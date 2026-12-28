@@ -186,6 +186,9 @@ func (c *serverCheck) adminUnprotected() {
 		if len(c.Snap.GroupsOf(p, directory.AdminRole, directory.ProtectedRole)) > 0 {
 			continue
 		}
+		if !(c.Adding != "" && p.Org == c.Adding) && !Resettable(c.Snap, p, c.Now) {
+			continue
+		}
 		var powers, where []string
 		has := func(name, cn string) { powers, where = append(powers, name), append(where, cn) }
 		for _, g := range c.Snap.GroupsOf(p, directory.ServiceGroup) {
@@ -530,7 +533,7 @@ func Checked(in ServerInput, found []Finding) []string {
 		{"password_plain", in.Snap.KindsKnown(), "檢查過的密碼都有加密"},
 		{"policy_mismatch", in.Snap.Policy != nil, "鎖定和密碼的規則和設定檔一樣"},
 		{"service_policy", true, "服務帳號用的密碼政策都對，不會被鎖住"},
-		{"admin_unprotected", true, "有管理員權限的人都有受保護"},
+		{"admin_unprotected", true, "有管理員權限的人，只有系統管理員能重設他們的密碼"},
 		{"protection_broken", true, "受保護的人，保護都有生效"},
 		{"leftover_names", true, "群組和 sudo 規則裡沒有已經不在的人"},
 		{"duplicate_values", true, "帳號、email、編號都沒有重複"},

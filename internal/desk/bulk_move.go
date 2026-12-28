@@ -72,7 +72,7 @@ func (m *move) plan(c *crowd, people []*directory.Person) (*Plan, error) {
 		if m.leave {
 			continue
 		}
-		if power && guarded(d.cfg, m.snap, p) == "" {
+		if power && d.exposed(m.snap, p) {
 			m.weak = append(m.weak, who(p))
 		}
 		if code != "" && d.cfg.UsesNTHash(code) && diagnose.SambaDiffers(p) {

@@ -265,11 +265,21 @@ func (d *Desk) NewLink(uid string) (*Plan, error) {
 	})
 }
 
+// unlocks 提醒他是被人用別的工具鎖住的，換了密碼鎖就解開了。沒有鎖是空的。
+func (b *Board) unlocks(p *directory.Person) []string {
+	if locked, _ := b.Snap.PasswordLocked(p); !locked {
+		return nil
+	}
+	return []string{"他的密碼是有人用別的工具鎖住的，換了密碼就會解開，他又能登入了。先確認真的要讓他回來"}
+}
+
 // beforeLink 是產生連結之前要知道的：是不是找錯人、什麼東西會馬上不能用、是不是其實不用換密碼。
 func (b *Board) beforeLink(p *directory.Person) []string {
 	d := b.d
-	out := b.notHim(p)
+	locked := b.unlocks(p)
+	out := append(b.notHim(p), locked...)
 	switch g := b.linkOf(p); {
+	case locked != nil: // 他現在的密碼本來就不能用
 	case p.PwdChanged.IsZero(): // 沒有密碼，也沒給過連結
 	case g == nil:
 		out = append(out, "他現在的密碼會馬上失效")

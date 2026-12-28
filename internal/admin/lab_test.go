@@ -299,6 +299,16 @@ func (l *lab) logins(add ...loginlog.Event) {
 	l.ok(l.store.Save(loginlog.Batch{Add: add}, store.Position{LastLine: l.now()}))
 }
 
+// gaveLink 記下他現在的密碼是 mgr.mei 給的連結。時間要和 LDAP 記的同一個，機器忙的時候現在已經過了好幾秒。
+func (l *lab) gaveLink(uid string) {
+	l.t.Helper()
+	_, p := l.look(uid)
+	l.logins(loginlog.Event{At: p.PwdChanged, UID: uid, DN: p.DN, What: loginlog.PasswordChanged, By: "mgr.mei", App: "ldapdesk-admin"})
+}
+
+// checked 用管理帳號看一次名單，之後每個人都知道密碼有沒有被別的工具鎖住。
+func (l *lab) checked() { l.as("admin").open("/people").want(200) }
+
 // visitor 是網站這邊記得的這個人。
 func (l *lab) visitor(b *browser) *visitor {
 	l.t.Helper()

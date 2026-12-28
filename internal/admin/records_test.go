@@ -403,7 +403,7 @@ func TestServer(t *testing.T) {
 	// 別的測試同時建的人也可能有問題，名字不一定在句子的開頭：「有 2 個 t0024，在 branch 和 hq」
 	found := b.page.all(func(n *node) bool {
 		words := strings.Fields(strings.NewReplacer("(", " ", ")", " ").Replace(n.String()))
-		return n.tag == "li" && n.class("card") && !slices.ContainsFunc(words, isMine)
+		return n.tag == "li" && n.class("card") && !slices.ContainsFunc(words, isMine) && !slices.Contains(words, "t-huge")
 	})
 	if len(found) != 5 {
 		t.Errorf("有 %d 個問題：%s", len(found), b.main())

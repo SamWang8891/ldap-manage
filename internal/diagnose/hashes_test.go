@@ -7,11 +7,98 @@ import (
 	"time"
 
 	"ldapdesk/internal/directory"
+	"ldapdesk/internal/loginlog"
 )
 
 // stored 記下 w.p 的密碼是怎麼存的，現在的密碼就是那時候的。
 func (w *world) stored(kinds ...string) {
 	w.Snap.KeepKinds([]directory.PasswordKind{{DN: w.p.DN, Kinds: kinds, Changed: w.p.PwdChanged}})
+}
+
+// lockedElsewhere 是別的工具把密碼鎖住了，管理帳號看過。
+func (w *world) lockedElsewhere() {
+	w.Snap.KeepKinds([]directory.PasswordKind{{DN: w.p.DN, Kinds: []string{"SSHA"}, Changed: w.p.PwdChanged, Locked: true}})
+}
+
+const sambaIsOff = "[DU         ]"
+
+// 密碼被別的工具鎖住。NAS 也停用的就是有人把他鎖起來了，放一邊；只鎖一半的才要處理。
+func TestLockedElsewhere(t *testing.T) {
+	const undo = "設新的密碼就會解開，所以不要給他設密碼連結。要換成這個工具的停用方式就把停用做完，以後他回來的話，按一下就能恢復。"
+	for _, x := range []struct {
+		name          string
+		set           func(w *world)
+		id            ID
+		title, short  string
+		detail        string
+		fixes         []Fix
+		attention     bool
+		password, nas string // 檢查表的那兩列，都要看得到
+	}{
+		{"密碼和 NAS 都鎖了", func(w *world) { w.p.SambaFlags = sambaIsOff; w.lockedElsewhere() }, LockedElsewhere,
+			"已經鎖住了，密碼和 NAS 都不能登入", "已鎖住", "是用別的工具鎖的，不用處理。" + undo, []Fix{FinishDisable}, false, "被別的工具鎖住了", "已停用"},
+		{"server 記成要先改密碼，也一樣", func(w *world) {
+			w.p.SambaFlags = sambaIsOff
+			w.setByOther(time.Hour, "", "cn=admin")
+			w.lockedElsewhere()
+		}, LockedElsewhere, "已經鎖住了，密碼和 NAS 都不能登入", "已鎖住", "是用別的工具鎖的，不用處理。" + undo, []Fix{FinishDisable}, false, "被別的工具鎖住了", "已停用"},
+		{"SSH key 還在，要說", func(w *world) {
+			w.p.SambaFlags, w.p.SSHKeys = sambaIsOff, []string{edKey}
+			w.lockedElsewhere()
+		}, LockedElsewhere, "已經鎖住了，密碼和 NAS 都不能登入", "已鎖住",
+			"是用別的工具鎖的，不用處理。他的 SSH key 還在，主機可能還進得去。" + undo, []Fix{FinishDisable}, false, "被別的工具鎖住了", "已停用"},
+		{"沒有 NAS 的欄位", func(w *world) { w.noSamba(); w.lockedElsewhere() }, LockedElsewhere,
+			"密碼已經鎖住了", "已鎖住", "是用別的工具鎖的，不用處理。" + undo, []Fix{FinishDisable}, false, "被別的工具鎖住了", ""},
+		{"只鎖了密碼", (*world).lockedElsewhere, HalfDisabled,
+			"密碼被鎖住了，但是 NAS 沒有停用", "NAS 沒停用",
+			"有人用別的工具鎖了他的密碼，但是 NAS 是另外管的，還能登入。這個帳號不用了就把停用做完；還要用的話，給他新的設密碼連結，他設好就解開了。",
+			[]Fix{FinishDisable, NewLink}, true, "被別的工具鎖住了", "還能登入"},
+	} {
+		t.Run(x.name, func(t *testing.T) {
+			w := newWorld(t)
+			w.saw(loginlog.Denied, "gitlab", ago(time.Minute)) // 鎖住的人登入失敗，和打錯密碼長得一樣，不能當成別的問題
+			x.set(w)
+			ps := w.check()
+			if len(ps) != 1 || ps[0].ID != x.id || ps[0].Title != x.title || ps[0].Short != x.short || ps[0].Detail != x.detail ||
+				!slices.Equal(ps[0].Fixes, x.fixes) || ps[0].NeedsAttention() != x.attention {
+				t.Errorf("得到 %+v", ps)
+			}
+			row := func(label string) string {
+				rows := Rows(w.Input, w.p)
+				if i := slices.IndexFunc(rows, func(r Row) bool { return r.Label == label }); i >= 0 {
+					return rows[i].Text
+				}
+				return ""
+			}
+			if a, b := row("密碼"), row("NAS 密碼"); a != x.password || b != x.nas {
+				t.Errorf("檢查表寫 %q 和 %q", a, b)
+			}
+			if bad := broken(w); bad != "" {
+				t.Error(bad)
+			}
+		})
+	}
+}
+
+// 看過密碼沒有鎖，才能說「只有」NAS 被停用。
+func TestOnlySambaOff(t *testing.T) {
+	for _, x := range []struct {
+		name  string
+		set   func(w *world)
+		title string
+	}{
+		{"看過，沒有鎖", func(w *world) { w.stored("SSHA") }, "只有 NAS 被停用"},
+		{"看過，沒有鎖，密碼是別人設的", func(w *world) { w.setByOther(time.Hour, "", "cn=admin"); w.stored("SSHA") }, "只有 NAS 被停用"},
+		{"沒看過", func(w *world) {}, "NAS 被停用"},
+		{"看過之後改過密碼", func(w *world) { w.stored("SSHA"); w.p.PwdChanged = ago(time.Hour) }, "NAS 被停用"},
+	} {
+		w := newWorld(t)
+		w.p.SambaFlags = sambaIsOff
+		x.set(w)
+		if p := find(t, w.check(), HalfDisabled); p.Title != x.title || !p.NeedsAttention() || strings.Contains(p.Detail, "看不出來") == (x.title == "只有 NAS 被停用") {
+			t.Errorf("%s：得到 %+v", x.name, p)
+		}
+	}
 }
 
 func TestPasswordPlain(t *testing.T) {

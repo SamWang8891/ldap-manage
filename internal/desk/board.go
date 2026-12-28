@@ -470,7 +470,9 @@ func (b *Board) View(uid string) (*View, error) {
 		diagnose.Sort(problems)
 	}
 	v := b.start(p, problems)
-	v.Stored = diagnose.Stored(b.Snap, p) // 不是系統管理員的話，Snap 裡沒有
+	if d.rights.Admin {
+		v.Stored = diagnose.Stored(b.Snap, p)
+	}
 	v.Rows, v.LogNote, v.Twins = diagnose.Rows(in, p), diagnose.MissingLogins(in, p), b.twins(p)
 	if off(p, in.Now) {
 		v.After = afterDisable(b, p)

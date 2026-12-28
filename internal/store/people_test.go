@@ -11,7 +11,7 @@ func TestPasswordKinds(t *testing.T) {
 	if got, err := s.PasswordKinds(); err != nil || got != nil {
 		t.Errorf("還沒看過：%v %v", got, err)
 	}
-	a := PasswordKind{DN: "uid=a,dc=example,dc=org", Kinds: []string{"ARGON2"}, Changed: noon}
+	a := PasswordKind{DN: "uid=a,dc=example,dc=org", Kinds: []string{"ARGON2"}, Changed: noon, Locked: true}
 	b := PasswordKind{DN: "uid=b,dc=example,dc=org", Kinds: []string{"MD5", "沒有加密"}} // 不知道什麼時候改的
 	for _, list := range [][]PasswordKind{{a, b}, {b}} {                             // 第二次沒有看到 a，就不能再留著
 		if err := s.SavePasswordKinds(list); err != nil {

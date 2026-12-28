@@ -9,16 +9,19 @@ import (
 	"ldapdesk/internal/store"
 )
 
-// passwordKinds 把每個密碼的存法放進 s，只給系統管理員。
+// passwordKinds 把每個密碼的存法、有沒有被別的工具鎖住放進 s。存法只給系統管理員；鎖住了沒有，管得到他的人都要知道，
+// 不然會以為他只是忘記密碼，給他新的連結就把鎖解開了。
 //
 // 個人帳號看不到別人的 hash，也不該看得到，所以只有用 cn=admin 登入的時候才真的去看，把種類記進資料庫，
-// 之後用個人帳號登入的系統管理員看的是那一份。那之後改過密碼的，directory 會認出來，當作還沒檢查。
+// 之後用個人帳號登入的人看的是那一份。那之後改過密碼的，directory 會認出來，當作還沒檢查。
 func (d *Desk) passwordKinds(s *directory.Snapshot) error {
-	if !d.rights.Admin {
-		return nil
-	}
 	had, err := d.lastKinds()
 	if !d.rights.Root {
+		if !d.rights.Admin {
+			for i := range had {
+				had[i].Kinds = nil
+			}
+		}
 		s.KeepKinds(had)
 		return err
 	}

@@ -88,6 +88,7 @@ func TestRoles(t *testing.T) {
 	} {
 		t.Run(x.user, func(t *testing.T) {
 			l := newLab(t)
+			l.gaveLink("must_change")
 			b := l.as(x.user)
 
 			menu := []string{"使用者"}
@@ -205,6 +206,7 @@ func TestWhoCanFix(t *testing.T) {
 	denied, locked := l.person("hq", "mantis"), l.person("hq", "mantis")
 	l.logins(loginlog.Event{At: l.now().Add(-time.Minute), UID: denied, App: "gitlab", What: loginlog.NotFound})
 	l.lock(locked)
+	l.gaveLink("must_change")
 	desk, boss := l.as("desk.lee"), l.as("mgr.mei")
 	for name, uid := range map[string]string{
 		"已停用": "disabled", "停用沒做完": "half_disabled", "只有 NAS 被停用": "half_samba_only", "還沒建完": "create_incomplete",

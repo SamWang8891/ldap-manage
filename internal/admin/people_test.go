@@ -21,6 +21,7 @@ func (b *browser) item(uid string) *node {
 // 需要處理的在上面，自己修不了的另外放。都沒有的時候，剩下的那一段就不能叫「其他人」。
 func TestList(t *testing.T) {
 	l := newLab(t)
+	l.gaveLink("must_change")
 	const needs, asks, waits, others = "需要處理", "要請別人處理", "等他自己處理", "其他人"
 	for user, want := range map[string][]string{
 		"admin.wang": {needs, waits, others}, "mgr.mei": {needs, asks, waits, others}, "desk.lee": {needs, asks, waits, others}, "branch.mgr": {"使用者"},
@@ -123,6 +124,7 @@ func TestPersonPage(t *testing.T) {
 	if got := main("create_incomplete"); !slices.Equal(got, []string{"把帳號建完"}) {
 		t.Errorf("明顯的按鈕是 %q", got)
 	}
+	l.gaveLink("must_change")
 	if got := main("must_change"); len(got) != 0 {
 		t.Errorf("在等他自己設密碼，不急，明顯的按鈕是 %q", got)
 	}

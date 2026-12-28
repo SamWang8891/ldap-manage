@@ -191,7 +191,7 @@ func (d *Desk) SetServices(uid string, add, remove []string) (*Plan, error) {
 			if d.cfg.UsesNTHash(code) && diagnose.SambaDiffers(p) {
 				plan.notes = append(plan.notes, say("請他改一次密碼，", name, "才登得進去"))
 			}
-			if d.cfg.AdminOnly(code) && guarded(d.cfg, s, p) == "" {
+			if d.cfg.AdminOnly(code) && d.exposed(s, p) {
 				plan.heed(say("他會變成", name, "，但是", d.weaker(), "還是能重設他的密碼，等於也能用他的身分登入。建議把他加進「受保護」"))
 			}
 		}

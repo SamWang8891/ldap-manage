@@ -66,6 +66,8 @@ func TestRows(t *testing.T) {
 			[]Row{mail, groups, {"密碼", "還沒設，連結不能用了", false}}},
 		{"有人讓舊連結完全失效了", func(w *world) { w.oneTime(time.Minute); w.LinkLost, w.LinkOff = true, true },
 			[]Row{mail, groups, {"密碼", "還沒設，舊的連結也失效了", false}}},
+		{"查不到密碼是誰設的，不能說他有連結", func(w *world) { w.oneTime(day); w.Changes = nil },
+			[]Row{mail, groups, {"密碼", "12/23 14:31 別人設的，他還沒換", false}}},
 		{"密碼是別的工具設的", func(w *world) { w.setByOther(30*day, "", "cn=admin") },
 			[]Row{mail, groups, {"密碼", "11/24 14:31 別人設的，他還沒換", false}}},
 		{"沒有給過連結", func(w *world) { w.p.PwdReset, w.p.PwdChanged = true, time.Time{} },
@@ -100,13 +102,13 @@ func TestRows(t *testing.T) {
 			[]Row{mail, groups, password, {"NAS 密碼", "NAS 被停用", false}}},
 
 		{"已停用", (*world).disable,
-			[]Row{mail, {"群組", "都收回來了", true}, {"密碼", "已停用", true}}},
+			[]Row{mail, {"群組", "都收回來了", true}, {"密碼", "已停用", true}, {"NAS 密碼", "已停用", true}}},
 		{"停用了，還在不歸我們管的群組，不能說都收回來了", func(w *world) { w.disable(); w.join(w.p, "old-team") },
-			[]Row{mail, {"群組", "還在 old-team (這個工具不管的群組)", false}, {"密碼", "已停用", true}}},
+			[]Row{mail, {"群組", "還在 old-team (這個工具不管的群組)", false}, {"密碼", "已停用", true}, {"NAS 密碼", "已停用", true}}},
 		{"同上，還有一個服務沒收", func(w *world) { w.disable(); w.join(w.p, "old-team", "app-gitlab") },
-			[]Row{mail, {"群組", "還在 GitLab、old-team (這個工具不管的群組)", false}, {"密碼", "已停用", true}}},
+			[]Row{mail, {"群組", "還在 GitLab、old-team (這個工具不管的群組)", false}, {"密碼", "已停用", true}, {"NAS 密碼", "已停用", true}}},
 		{"已停用，還在受保護的名單", func(w *world) { w.disable(); w.join(w.p, "ldap-protected") },
-			[]Row{mail, {"群組", "都收回來了", true}, {"密碼", "已停用", true}}},
+			[]Row{mail, {"群組", "都收回來了", true}, {"密碼", "已停用", true}, {"NAS 密碼", "已停用", true}}},
 		{"停用了，NAS 還開著", func(w *world) { w.disable(); w.p.SambaFlags = "[U          ]" },
 			[]Row{mail, {"群組", "都收回來了", true}, {"密碼", "已停用", true}, {"NAS 密碼", "還能登入", false}}},
 		{"停用了，還在一些地方", func(w *world) {
@@ -128,7 +130,7 @@ func TestRows(t *testing.T) {
 			w.p.SSHKeys = []string{edKey + " a", edKey, edKey + " b", edKey + " c", edKey + " d"}
 		}, []Row{mail, groups, password, {"SSH key", "5 把：a、b、c…", true}}},
 		{"停用了，SSH key 還在", func(w *world) { w.disable(); w.p.SSHKeys = []string{edKey + " home"} },
-			[]Row{mail, {"群組", "都收回來了", true}, {"密碼", "已停用", true}, {"SSH key", "還有 1 把：home", false}}},
+			[]Row{mail, {"群組", "都收回來了", true}, {"密碼", "已停用", true}, {"NAS 密碼", "已停用", true}, {"SSH key", "還有 1 把：home", false}}},
 
 		{"剛剛才鎖住，但是那之後的紀錄還沒進來", func(w *world) { w.LogAt, w.p.Locked = ago(5*time.Minute), ago(3*time.Minute) },
 			[]Row{mail, groups, password, {"登入", "14:26 之後的登入紀錄還沒進來，看不到是哪個服務", false}}},

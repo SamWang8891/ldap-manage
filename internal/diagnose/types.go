@@ -17,6 +17,7 @@ type ID string
 
 const (
 	Disabled         ID = "disabled"
+	LockedElsewhere  ID = "locked_elsewhere"
 	CreateIncomplete ID = "create_incomplete"
 	RenameIncomplete ID = "rename_incomplete"
 	OutsideOrg       ID = "outside_org"
@@ -40,7 +41,7 @@ const (
 )
 
 // severity 從嚴重排到不嚴重，和上面宣告的順序一樣。
-var severity = []ID{Disabled, CreateIncomplete, RenameIncomplete, OutsideOrg, WrongName, HalfDisabled, Locked, Retrying, Burst, PasswordPlain, LinkExpired, MustChange, Expired,
+var severity = []ID{Disabled, LockedElsewhere, CreateIncomplete, RenameIncomplete, OutsideOrg, WrongName, HalfDisabled, Locked, Retrying, Burst, PasswordPlain, LinkExpired, MustChange, Expired,
 	GroupBroken, Unprotected, DeniedService, ServiceBlind, SambaOld, MissingName, MissingClass, NoService}
 
 // Compare 讓嚴重的排前面。
@@ -87,7 +88,7 @@ type Problem struct {
 
 // NeedsAttention 說要不要放進「需要處理」。
 func (p Problem) NeedsAttention() bool {
-	return p.ID != Disabled && p.ID != NoService && !p.Calm && !p.Waiting
+	return p.ID != Disabled && p.ID != LockedElsewhere && p.ID != NoService && !p.Calm && !p.Waiting
 }
 
 // Sort 照嚴重程度排，第一個當標題。不用別人處理的排在後面，不然真的要處理的會被它蓋過去。
@@ -142,6 +143,7 @@ type ServerInput struct {
 	Hashes     int              // 現在登入的人讀得到幾個別人的 NT hash。用 cn=admin 登入時沒辦法判斷，填 -1
 	MoreHashes bool             // 不只 Hashes 個，多到 LDAP 一次給不完
 	Now        time.Time
+	Adding     string // 正要給這個組織加組織管理員或 helpdesk，當作已經有了，先看會出什麼問題
 }
 
 // Finding 是整台 server 的一個問題。

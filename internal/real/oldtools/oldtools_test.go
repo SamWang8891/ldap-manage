@@ -124,6 +124,18 @@ func (w *world) lamLock(t *testing.T) {
 	if e := w.entry(t, uid); w.login(t, uid, "My-Password-1") == nil || strings.Contains(e.GetAttributeValue("sambaAcctFlags"), "D") || e.GetAttributeValue("sshPublicKey") == "" {
 		t.Errorf("LAM 的鎖和 README.md 寫的不一樣：%s", e.GetAttributeValue("sambaAcctFlags"))
 	}
+	// 只鎖了密碼的還要處理；NAS 也停用的就是有人把他鎖起來了，放一邊
+	if got := w.problems(t, uid); !slices.Equal(got, []diagnose.ID{diagnose.HalfDisabled}) {
+		t.Errorf("LAM 只鎖了密碼，得到 %v", got)
+	}
+	samba := func(flags string) {
+		labtest.Shell(t, `printf 'dn: uid=`+uid+`,%s\nchangetype: modify\nreplace: sambaAcctFlags\nsambaAcctFlags: `+flags+`\n' $E | ldapmodify $ADM`)
+	}
+	samba("[DU         ]")
+	if got := w.problems(t, uid); !slices.Equal(got, []diagnose.ID{diagnose.LockedElsewhere}) {
+		t.Errorf("密碼和 NAS 都鎖了，得到 %v", got)
+	}
+	samba("[U          ]")
 
 	if got := w.readme(t, "./list-lam-locked.sh"); got != "LOCKED\tuid="+uid+"\n" {
 		t.Errorf("名單是 %q", got)

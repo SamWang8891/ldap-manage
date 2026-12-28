@@ -258,7 +258,7 @@ func (g gate) members(e *directory.Entry, attr string, added, gone []string) (wa
 		case p.Mark != nil:
 			return nil, notNow(who(p) + " 的帳號還沒建完，要先按「" + finishCreate + "」")
 		}
-		if power && guarded(g.d.cfg, g.snap, p) == "" {
+		if power && g.d.exposed(g.snap, p) {
 			open = append(open, who(p))
 		}
 		if x != nil && x.Kind == directory.AdminRole {

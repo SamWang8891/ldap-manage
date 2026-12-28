@@ -274,7 +274,7 @@ func TestParts(t *testing.T) {
 
 // 剛剛才給的連結，登入紀錄裡還沒有，要從操作紀錄找。說錯的話，看的人會再給一次，把他剛拿到的弄壞。
 func TestLinkFromAudits(t *testing.T) {
-	const known, unknown, lost = "許美 (mgr.mei) 在 14:26 給過他連結", "查不到是誰幫他設的密碼", "沒有人拿到那個連結"
+	const known, unknown, lost = "許美 (mgr.mei) 在 14:26 給過他連結", "別人幫他設的，查不到是誰", "沒有人拿到那個連結"
 	for _, x := range []struct {
 		name string
 		set  func(w *paper, at time.Time)
@@ -484,6 +484,7 @@ func TestButtons(t *testing.T) {
 	w.person("hq", "a.lock", "一").Locked = w.now.Add(-7 * time.Minute)
 	waiting := w.person("hq", "b.wait", "二")
 	waiting.PwdReset, waiting.PwdChanged = true, w.now.Add(-day)
+	w.audit(store.Audit{At: waiting.PwdChanged, Actor: "mgr.mei", Via: "web", Action: actLink, Target: "b.wait", Result: "ok"})
 	w.person("hq", "c.new", "三").Mark = directory.ParseMark("ldapdesk:creating at=20261224T060000Z by=mgr.mei groups=mantis")
 	back := w.person("hq", "d.back", "四")
 	back.Mark = directory.ParseMark("ldapdesk:creating at=20261224T060000Z by=mgr.mei groups=mantis")

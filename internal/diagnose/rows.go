@@ -25,12 +25,8 @@ func Rows(in Input, p *directory.Person) []Row {
 		rows = append(rows, Row{"其他群組", strings.Join(others, "、") + "，這個工具不管", true})
 	}
 	rows = append(rows, c.passwordRow())
-	// 不用 NAS 的人不列，除非 NAS 和密碼只停用了一個，標題會說到它
-	odd := p.SambaBlocked()
-	if p.PasswordOff(in.Now) {
-		odd = !p.SambaOff()
-	}
-	if c.usesSamba() || p.HasSamba() && odd {
+	// 不用 NAS 的人不列。有一邊停用或鎖住的話兩邊都要列，才看得出來是不是都關了
+	if c.usesSamba() || p.HasSamba() && (p.SambaBlocked() || p.PasswordOff(in.Now) || c.passwordLocked()) {
 		rows = append(rows, c.sambaRow())
 	}
 	if past := c.expiries(); len(past) > 0 && !p.PasswordOff(in.Now) { // 沒過的不列，那是正常的
@@ -146,6 +142,8 @@ func (c *checkup) passwordRow() Row {
 	switch p := c.p; {
 	case p.PasswordOff(c.Now):
 		return Row{label, "已停用", true}
+	case c.passwordLocked():
+		return Row{label, "被別的工具鎖住了", true}
 	case p.PwdReset && p.PwdChanged.IsZero():
 		return Row{label, "還沒設", false}
 	case p.PwdReset && c.ByHand:
@@ -183,7 +181,7 @@ func (c *checkup) changedBy() string {
 func (c *checkup) sambaRow() Row {
 	name := c.Cfg.SambaName()
 	label := say(name, "密碼")
-	switch off := c.p.PasswordOff(c.Now); {
+	switch off := c.p.PasswordOff(c.Now) || c.passwordLocked(); {
 	case !c.p.HasSamba(): // 本來就登不進去，停用的人這樣就對了
 		return Row{label, say("還沒有，少了", name, "要用的欄位"), off}
 	case off && c.p.SambaOff():

@@ -143,7 +143,7 @@ func (d *Desk) SetDuties(uid string, add, remove []string) (*Plan, error) {
 		if slices.ContainsFunc(all, func(x Duty) bool { return x.posix && (slices.Contains(add, x.ID) || slices.Contains(remove, x.ID)) }) {
 			plan.notes = append(plan.notes, d.hostsRemember())
 		}
-		if !safeAfter && len(powers) > 0 {
+		if !safeAfter && len(powers) > 0 && diagnose.Resettable(s, p, d.o.Now()) {
 			plan.heed(say("他有", strings.Join(powers, "、"), "，但是不是", d.cfg.Labels.Admin, "，也不在「受保護」裡，", d.weaker(), "能重設他的密碼，等於也能用他的身分登入"))
 		}
 		if note := d.whereToStart(all, p, add); note != "" {
@@ -191,7 +191,7 @@ func (d *Desk) powers(s *directory.Snapshot, p *directory.Person, add, remove []
 // unprotected 是這個組織裡，權限很大但是保護沒有生效的人。
 func (d *Desk) unprotected(s *directory.Snapshot, org string) ([]string, error) {
 	var out []string
-	for _, f := range diagnose.Server(diagnose.ServerInput{Cfg: d.cfg, Snap: s, Hashes: -1, Now: d.o.Now()}) {
+	for _, f := range diagnose.Server(diagnose.ServerInput{Cfg: d.cfg, Snap: s, Hashes: -1, Now: d.o.Now(), Adding: org}) {
 		if f.ID != "admin_unprotected" && f.ID != "protection_broken" {
 			continue
 		}

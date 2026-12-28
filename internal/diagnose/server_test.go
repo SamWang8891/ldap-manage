@@ -63,6 +63,7 @@ var serverRules = []struct {
 		w.Snap.Sudo[0].Users = []string{"%sudo-admins", "ALL", "all", "#1000", "+hosts", "!someone", "root", "", "left.sudo.rule"}
 	}, []string{"leftover_names left.sudo.rule admins-all"}},
 	{"sudo 規則裡的人大小寫不同，還是他，不是殘留的名字", func(w *world) {
+		w.manager()
 		w.Snap.Sudo[0].Users = []string{"Ming.Wang"}
 	}, []string{"admin_unprotected ming.wang admins-all"}},
 
@@ -82,20 +83,24 @@ var serverRules = []struct {
 		w.Snap.Sudo[0].Users = []string{"left.long.ago"}
 	}, []string{"leftover_names left.long.ago app-gitlab,sudo-admins,admins-all"}},
 
-	{"服務的管理員沒有受保護", func(w *world) { w.join(w.p, "app-harbor-admins") },
+	{"服務的管理員沒有受保護", func(w *world) { w.manager(); w.join(w.p, "app-harbor-admins") },
 		[]string{"admin_unprotected ming.wang app-harbor-admins"}},
-	{"服務的管理員有受保護", func(w *world) { w.join(w.p, "app-harbor-admins", "ldap-protected") }, nil},
-	{"服務的管理員是系統管理員", func(w *world) { w.join(w.p, "app-harbor-admins", "ldap-admins") }, nil},
-	{"服務的管理員是組織管理員", func(w *world) { w.join(w.p, "app-harbor-admins", "ldap-managers-hq") },
+	{"同上，但是只有系統管理員能重設他的密碼", func(w *world) { w.join(w.p, "app-harbor-admins") }, nil},
+	{"服務的管理員有受保護", func(w *world) { w.manager(); w.join(w.p, "app-harbor-admins", "ldap-protected") }, nil},
+	{"服務的管理員是系統管理員", func(w *world) { w.manager(); w.join(w.p, "app-harbor-admins", "ldap-admins") }, nil},
+	{"服務的管理員是組織管理員", func(w *world) { w.manager(); w.join(w.p, "app-harbor-admins", "ldap-managers-hq") },
 		[]string{"admin_unprotected ming.wang app-harbor-admins"}},
 	{"主機群組和 sudo 規則裡的人沒有受保護", func(w *world) {
+		w.manager()
 		w.Snap.Posix[0].Members = []string{"ming.wang"}
 		w.Snap.Sudo[0].Users = []string{"ming.wang"}
 	}, []string{"admin_unprotected ming.wang maintainer,admins-all"}},
 	{"放在別的地方的主機群組，不知道能做什麼就不說", func(w *world) {
+		w.manager()
 		w.Snap.Posix[0].Members, w.Snap.Posix[0].Elsewhere = []string{"ming.wang"}, true
 	}, nil},
 	{"放在別的地方，但是 sudo 規則寫到它", func(w *world) {
+		w.manager()
 		w.Snap.Posix[0].Members, w.Snap.Posix[0].Elsewhere = []string{"ming.wang"}, true
 		w.Snap.Sudo[0].Users = []string{"%maintainer"}
 	}, []string{"admin_unprotected ming.wang maintainer"}},
@@ -199,6 +204,7 @@ var serverRules = []struct {
 
 	{"好幾個問題，現在就要處理的在前面，再照代號和名字排", func(w *world) {
 		w.LogAt = ago(time.Hour)
+		w.manager()
 		w.join(w.p, "app-harbor-admins")
 		w.join(w.person("a.one", hq), "app-harbor-admins")
 		w.Snap.Posix[0].Members = []string{"left.b", "left.a"}
@@ -291,8 +297,8 @@ func TestFindingActions(t *testing.T) {
 		{"已經不在的人，留在好幾個地方", func(w *world) {
 			w.Snap.Posix[0].Members, w.Snap.Posix[1].Members = []string{"left.long.ago"}, []string{"left.long.ago"}
 		}, false, "把 left.long.ago 全部拿掉", ""},
-		{"沒有受保護的管理員", func(w *world) { w.join(w.p, "app-harbor-admins") }, false, "加進受保護", ""},
-		{"停用中的人要用停用收乾淨，不是保護他", func(w *world) { w.join(w.p, "app-harbor-admins"); w.p.PwdEnd = ago(time.Hour) }, false, "", ""},
+		{"沒有受保護的管理員", func(w *world) { w.manager(); w.join(w.p, "app-harbor-admins") }, false, "加進受保護", ""},
+		{"停用中的人要用停用收乾淨，不是保護他", func(w *world) { w.manager(); w.join(w.p, "app-harbor-admins"); w.p.PwdEnd = ago(time.Hour) }, false, "", ""},
 		{"服務帳號登不進去", func(w *world) { w.serviceDenied("harbor", ago(time.Hour)) }, true, "", "cn=harbor"},
 		{"管理帳號登入失敗", func(w *world) { w.admin(loginlog.Denied, ago(time.Hour)) }, true, "", "cn=admin"},
 		{"LDAP 一直重開", func(w *world) {
@@ -399,11 +405,11 @@ func TestServerWords(t *testing.T) {
 		{"服務帳號登不進去", func(w *world) { w.serviceDenied("harbor", ago(29*time.Minute)) },
 			"服務帳號 harbor 登不進 LDAP，最近一次是 14:02，之後還沒看到它成功過",
 			"看一下用這個帳號的服務或主機：設定裡的密碼對不對，有沒有用加密連線，是不是有人一直打錯把它鎖住了。不修的話，大家都會登不進去。修好之後，這一條最多會再留一天。"},
-		{"沒有受保護的管理員", func(w *world) { w.Snap.Sudo[0].Users = []string{"ming.wang"} },
+		{"沒有受保護的管理員", func(w *world) { w.manager(); w.Snap.Sudo[0].Users = []string{"ming.wang"} },
 			"王小明 (ming.wang) 有 sudo 規則 admins-all 的權限，但是沒有受保護",
 			"把他加進「受保護」。不然組織管理員或 helpdesk 重設他的密碼，就等於拿到他的管理員權限。"},
 		// helpdesk 本來就不能重設組織管理員的密碼，位置不對的人則是誰都不能，所以不能說大家都可以
-		{"沒有受保護的管理員是組織管理員", func(w *world) { w.join(w.p, "app-harbor-admins", "ldap-managers-hq") },
+		{"沒有受保護的管理員是組織管理員", func(w *world) { w.manager(); w.join(w.p, "app-harbor-admins", "ldap-managers-hq") },
 			"王小明 (ming.wang) 有 Harbor 管理員的權限，但是沒有受保護",
 			"把他加進「受保護」。不然組織管理員或 helpdesk 重設他的密碼，就等於拿到他的管理員權限。"},
 		{"保護沒生效", func(w *world) { w.joinBroken(w.p, "ldap-protected") },

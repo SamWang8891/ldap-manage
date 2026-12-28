@@ -461,18 +461,19 @@ func TestFixes(t *testing.T) {
 		{"只有 NAS 被停用", "mgr.mei", func(l *lab) string {
 			uid := l.person("hq", "nas")
 			l.set(uid, directory.Replace("sambaAcctFlags", "[DU         ]"))
+			l.checked()
 			return uid
 		}, "只有 NAS 被停用", "把 NAS 打開", "把 NAS 打開", "可以用 NAS 了", func(l *lab, uid string) bool { _, p := l.look(uid); return !p.SambaOff() }},
 		{"還沒設密碼", "desk.lee", func(l *lab) string {
 			uid := l.person("hq", "mantis")
 			l.set(uid, directory.Replace("pwdReset", "TRUE"))
+			l.gaveLink(uid)
 			return uid
 		}, "還沒設密碼", "連結不見了，給他新的", "產生連結", "的設密碼連結好了", func(l *lab, uid string) bool { return !l.can(uid, labtest.People) }},
 		{"連結過期", "desk.lee", func(l *lab) string {
 			uid := l.person("hq", "mantis")
 			l.set(uid, directory.Replace("pwdReset", "TRUE"))
-			_, p := l.look(uid) // 要和 LDAP 記的同一個時間，機器忙的時候現在已經過了好幾秒
-			l.logins(loginlog.Event{At: p.PwdChanged, UID: uid, DN: p.DN, What: loginlog.PasswordChanged, By: "mgr.mei", App: "ldapdesk-admin"})
+			l.gaveLink(uid)
 			l.pass(73 * time.Hour)
 			l.logins()
 			return uid
@@ -636,6 +637,7 @@ func TestSameFixOtherProblem(t *testing.T) {
 	l := newLab(t)
 	uid := l.person("hq", "mantis")
 	l.set(uid, directory.Replace("pwdReset", "TRUE"))
+	l.gaveLink(uid)
 	l.pass(time.Duration(l.cfg.PasswordLink.Hours)*time.Hour - time.Minute)
 	l.logins()
 	b := l.as("desk.lee").open("/people/"+uid).want(200, "還沒設密碼")

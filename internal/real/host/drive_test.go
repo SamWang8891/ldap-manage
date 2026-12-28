@@ -73,7 +73,7 @@ func driveProblems(h *host) {
 	for _, x := range []struct{ uid, drive, says string }{
 		{"ok", open, ""},
 		{"half_disabled", open, "NAS 還能登入"},
-		{"half_samba_only", disabled, "只有 NAS 被停用"},
+		{"half_samba_only", disabled, "NAS 被停用"},
 		{"half_in_group", disabled, "停用沒做完"},
 		{"disabled", disabled, "已停用"},
 		{"samba_old", open, "NAS 還是舊密碼"}, // 這是他的舊密碼，現在的反而進不去

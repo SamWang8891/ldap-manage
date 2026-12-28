@@ -28,7 +28,7 @@ const (
 // board 給動作用，要看登入紀錄的時候才需要。紀錄讀不到不能擋著不讓他做，就當作這台看不到。
 func (d *Desk) board(s *directory.Snapshot) *Board {
 	b := &Board{Snap: s, d: d}
-	if b.LoadLogins() != nil {
+	if d.passwordKinds(s) != nil || b.LoadLogins() != nil {
 		return &Board{Snap: s, d: d}
 	}
 	return b

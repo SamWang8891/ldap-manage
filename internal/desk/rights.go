@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"ldapdesk/internal/config"
+	"ldapdesk/internal/diagnose"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
 	"ldapdesk/internal/words"
@@ -112,6 +113,11 @@ func guarded(c *config.Config, s *directory.Snapshot, p *directory.Person) strin
 		}
 	}
 	return ""
+}
+
+// exposed 說系統管理員以外的人能不能重設他的密碼。給他很大的權限之前要提醒。
+func (d *Desk) exposed(s *directory.Snapshot, p *directory.Person) bool {
+	return guarded(d.cfg, s, p) == "" && diagnose.Resettable(s, p, d.o.Now())
 }
 
 // isManager 說他是不是自己組織的組織管理員。helpdesk 不能動組織管理員。

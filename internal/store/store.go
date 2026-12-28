@@ -53,9 +53,10 @@ CREATE TABLE IF NOT EXISTS audit (
   result TEXT NOT NULL                -- ok 或錯誤訊息
 );
 
-CREATE TABLE IF NOT EXISTS password_kind (  -- 上次用 cn=admin 登入的時候看到的，只有種類
+CREATE TABLE IF NOT EXISTS password_state (  -- 上次用 cn=admin 登入的時候看到的，只有種類和有沒有被鎖住
   dn TEXT PRIMARY KEY,
   kinds TEXT NOT NULL,                -- 例如 ARGON2，一行一種。不放密碼、hash
+  locked INTEGER NOT NULL,            -- 1 是被別的工具鎖住了
   changed_at INTEGER NOT NULL         -- 那時候的 pwdChangedTime
 );
 

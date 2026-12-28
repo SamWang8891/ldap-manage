@@ -60,8 +60,10 @@ func his(s string) string { return strings.ReplaceAll(s, "你的帳號", "他的
 // beforePassword 是設密碼之前要知道的：是不是找錯人、什麼東西會馬上不能用。
 func (b *Board) beforePassword(p *directory.Person) []string {
 	d := b.d
-	out := b.notHim(p)
+	locked := b.unlocks(p)
+	out := append(b.notHim(p), locked...)
 	switch g := b.linkOf(p); {
+	case locked != nil: // 他現在的密碼本來就不能用
 	case p.PwdChanged.IsZero(): // 還沒有密碼
 	case g.works():
 		out = append(out, say(b.gave(g), "才給過他設密碼連結，還沒用。設了密碼，那個連結就不能用了"))

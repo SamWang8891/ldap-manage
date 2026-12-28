@@ -29,6 +29,10 @@ func Person(in Input, p *directory.Person) []Problem {
 		// 停用的人登入失敗，在 log 裡和打錯密碼長得一樣，看其他規則只會誤判
 		c.disabled()
 		c.renameIncomplete()
+	case c.passwordLocked(): // 這種人登入失敗也一樣
+		c.lockedElsewhere()
+		c.renameIncomplete()
+		c.outsideOrg()
 	case p.Mark != nil && p.Mark.Kind == directory.Creating:
 		c.createIncomplete()
 	default:
@@ -260,6 +264,34 @@ func (c *checkup) outsideOrg() {
 	})
 }
 
+// passwordLocked 說他的密碼是不是被別的工具鎖住了。看不出來的話是 false。
+func (c *checkup) passwordLocked() bool {
+	locked, _ := c.Snap.PasswordLocked(c.p)
+	return locked
+}
+
+// lockedElsewhere 是密碼被別的工具鎖住的人。NAS 也停用的，就是有人把他鎖起來了，不用處理；只鎖了密碼的，NAS 還開著。
+func (c *checkup) lockedElsewhere() {
+	name := c.Cfg.SambaName()
+	if c.p.HasSamba() && !c.p.SambaOff() {
+		c.add(Problem{
+			ID: HalfDisabled, Title: say("密碼被鎖住了，但是", name, "沒有停用"), Short: say(name, "沒停用"),
+			Detail: say("有人用別的工具鎖了他的密碼，但是", name, "是另外管的，還能登入。這個帳號不用了就把停用做完；還要用的話，給他新的設密碼連結，他設好就解開了。"),
+			Fixes:  []Fix{FinishDisable, NewLink},
+		})
+		return
+	}
+	x := Problem{ID: LockedElsewhere, Title: "密碼已經鎖住了", Short: "已鎖住", Detail: "是用別的工具鎖的，不用處理。", Fixes: []Fix{FinishDisable}}
+	if c.p.HasSamba() {
+		x.Title = say("已經鎖住了，密碼和", name, "都不能登入")
+	}
+	if len(c.p.SSHKeys) > 0 {
+		x.Detail += "他的 SSH key 還在，主機可能還進得去。"
+	}
+	x.Detail += "設新的密碼就會解開，所以不要給他設密碼連結。要換成這個工具的停用方式就把停用做完，以後他回來的話，按一下就能恢復。"
+	c.add(x)
+}
+
 func (c *checkup) sambaOnly() {
 	if !c.p.SambaBlocked() {
 		return
@@ -284,9 +316,19 @@ func (c *checkup) sambaOnly() {
 		return
 	}
 	set := c.lastChange()
-	if c.p.PwdReset && (set == nil || !set.Ours()) { // 別的工具鎖人的時候會動到密碼，server 就會記成要先改密碼。看不出來是不是鎖住了
+	_, known := c.Snap.PasswordLocked(c.p)
+	switch {
+	case known || c.ByHand || set != nil && set.Ours(): // 確定沒有鎖
+	case c.p.PwdReset: // 別的工具鎖人的時候會動到密碼，server 就會記成要先改密碼。看不出來是不是鎖住了
 		x.Title = say(name, "被停用，可能整個帳號都被鎖住了")
 		x.Detail = say("他不能登入", name, "，密碼也被別人動過，可能是有人用別的工具把他鎖住了。先問清楚這個帳號還要不要用：不用的話把停用做完，要用的話把", name, "打開，再給他設密碼連結。")
+	default:
+		see := ""
+		if c.Admin == "" {
+			see = "，要用管理帳號 admin 登入一次才會檢查"
+		}
+		x.Title = say(name, "被停用")
+		x.Detail = say("他不能登入", name, "。密碼沒有停用，但是有沒有被別的工具鎖住，這裡看不出來"+see+"。先問清楚這個帳號還要不要用，再決定要把停用做完，還是把", name, "打開。")
 	}
 	c.add(x)
 }
@@ -445,7 +487,7 @@ func (c *checkup) lastChange() *loginlog.Event {
 }
 
 // noLink 說他現在的密碼不是連結的那一種：是別的工具設的，他可能每天都在用。叫人直接產生連結的話，他會馬上登不進去。
-// 查不到是誰設的，但是已經超過連結的期限，也當作是：這個工具設的都有紀錄，除非這台看不到。
+// 查不到是誰設的也當作是：這個工具設的都有紀錄，除非這台看不到。那時候要說他也可能有連結，見 noPassword。
 func (c *checkup) noLink() bool {
 	if c.ByHand {
 		return true
@@ -453,7 +495,7 @@ func (c *checkup) noLink() bool {
 	if e := c.lastChange(); e != nil {
 		return !e.Ours()
 	}
-	return !c.LinkLost && !c.Now.Before(c.linkEnds())
+	return !c.LinkLost
 }
 
 // moved 說給完連結之後他是不是搬過組織、改過帳號名稱。連結裡寫的是原本的 DN，換掉就登不進去了。
@@ -498,7 +540,11 @@ func (c *checkup) noPassword() {
 		x.Fixes, x.Copy = []Fix{Steps, NewLink}, c.changeIt()
 	case c.noLink():
 		x.Title, x.Short, x.Calm = "還沒換成自己的密碼", "要改密碼", true
-		x.Detail = say("他現在的密碼是", c.clock(c.p.PwdChanged), "別人幫他設的。先問他登不登得進去。") +
+		who, ask := "別人幫他設的。", "先問他登不登得進去。"
+		if c.lastChange() == nil && !expired { // 可能是在另一台給的連結
+			who, ask = "別人幫他設的，查不到是誰。", say("給過他設密碼連結的話，到", c.clock(ends), "都能用，請他打開來設。沒有的話，先問他登不登得進去。")
+		}
+		x.Detail = say("他現在的密碼是", c.clock(c.p.PwdChanged), who+ask) +
 			"登得進去：請他到自助頁改一次就好。登不進去：先確認不是有人故意鎖住他，再給他新的連結。"
 		x.Fixes = []Fix{Steps, NewLink}
 		x.Copy = c.changeIt()
@@ -583,9 +629,6 @@ func (c *checkup) setBy() string {
 func (c *checkup) hasLink() string {
 	ends, set := c.clock(c.linkEnds()), c.lastChange()
 	_, _, locked := c.p.LockedUntil(c.Cfg.Lockout, c.Now)
-	if set == nil {
-		return say("查不到是誰幫他設的密碼。手上有連結的話，到", ends, "都能用，提醒他打開來設；沒有的話，請他到自助頁改一次密碼。")
-	}
 	gave := say(c.clock(c.p.PwdChanged), "給過他連結，到", ends, "都能用")
 	if set.By != "" {
 		gave = say(c.who(set.By), "在", gave)
@@ -690,11 +733,28 @@ func (c *checkup) groupBroken() {
 	c.add(x)
 }
 
+// Resettable 說有沒有系統管理員以外的人能重設他的密碼：自己組織的組織管理員和 helpdesk，停用的不算。
+// 沒有的話，權限再大的人不加進「受保護」也沒關係，不用說。
+func Resettable(s *directory.Snapshot, p *directory.Person, now time.Time) bool {
+	if p.Org == "" {
+		return false
+	}
+	of := func(x *directory.Person, kind directory.GroupKind) bool {
+		return slices.ContainsFunc(s.Groups, func(g *directory.Group) bool {
+			return g.Kind == kind && g.Org == p.Org && (g.Has(x.DN) || x.InMemberOf(g.DN))
+		})
+	}
+	manager := of(p, directory.ManagerRole) // helpdesk 不能動組織管理員
+	return slices.ContainsFunc(s.People, func(x *directory.Person) bool {
+		return x != p && !x.PasswordOff(now) && (of(x, directory.ManagerRole) || !manager && of(x, directory.HelpdeskRole))
+	})
+}
+
 // Exposed 是有管理員權限、但是沒有受保護的人。只給系統管理員看他的頁面時用，不算他的帳號有問題，
 // 所以 Person 裡沒有。整台 server 的檢查 (admin_unprotected) 會把這種人全部列出來。
 func Exposed(in Input, p *directory.Person) []Problem {
 	c := newCheckup(in, p)
-	if p.PasswordOff(in.Now) || len(c.Snap.GroupsOf(p, directory.AdminRole, directory.ProtectedRole)) > 0 {
+	if p.PasswordOff(in.Now) || !Resettable(c.Snap, p, in.Now) || len(c.Snap.GroupsOf(p, directory.AdminRole, directory.ProtectedRole)) > 0 {
 		return nil
 	}
 	var powers []string

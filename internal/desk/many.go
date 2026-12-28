@@ -36,7 +36,7 @@ func (d *Desk) AddPeople(code string, typed []string) (*Plan, error) {
 			step := d.joinStep(name, g.DN, p.DN)
 			step.text, step.who = say("把", who(p), "加進", name), p.UID
 			plan.Will, plan.steps = append(plan.Will, step.text), append(plan.steps, step)
-			if d.cfg.AdminOnly(code) && guarded(d.cfg, s, p) == "" {
+			if d.cfg.AdminOnly(code) && d.exposed(s, p) {
 				weak = append(weak, who(p))
 			}
 			if d.cfg.UsesNTHash(code) && diagnose.SambaDiffers(p) {
