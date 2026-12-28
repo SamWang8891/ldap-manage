@@ -1,0 +1,139 @@
+2026-12-23T20:19:59.630941530Z 47a19aff415a slapd[16]: conn=1754 fd=14 ACCEPT from IP=192.0.2.10:44058 (IP=0.0.0.0:3899)
+2026-12-23T20:19:59.631031572Z 47a19aff415a slapd[16]: conn=1754 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:19:59.639246488Z 47a19aff415a slapd[16]: conn=1755 fd=16 ACCEPT from IP=192.0.2.10:44072 (IP=0.0.0.0:3899)
+2026-12-23T20:19:59.641579154Z 47a19aff415a slapd[16]: conn=1755 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:19:59.642400154Z 47a19aff415a slapd[16]: conn=1756 fd=18 ACCEPT from IP=192.0.2.10:44090 (IP=0.0.0.0:3899)
+2026-12-23T20:19:59.642483113Z 47a19aff415a slapd[16]: conn=1757 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:19:59.643334404Z 47a19aff415a slapd[16]: conn=1756 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:19:59.644323321Z 47a19aff415a slapd[16]: conn=1757 fd=17 ACCEPT from IP=192.0.2.10:44078 (IP=0.0.0.0:3899)
+2026-12-23T20:19:59.645673362Z 47a19aff415a slapd[16]: conn=1754 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:19:59.645903071Z 47a19aff415a slapd[16]: conn=1754 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.014885 text=
+2026-12-23T20:19:59.648353945Z 47a19aff415a slapd[16]: conn=1754 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:19:59.648415154Z 47a19aff415a slapd[16]: conn=1754 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:19:59.648486070Z 47a19aff415a slapd[16]: conn=1754 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000009 etime=0.000155 nentries=1 text=
+2026-12-23T20:19:59.649588779Z 47a19aff415a slapd[16]: conn=1754 op=2 SRCH base="uid=crowd.3,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org)"
+2026-12-23T20:19:59.649628987Z 47a19aff415a slapd[16]: conn=1754 op=2 SRCH attr=dn uid cn mail email userPrincipalName sAMAccountName userid
+2026-12-23T20:19:59.649758862Z 47a19aff415a slapd[16]: conn=1754 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000194 nentries=0 text=
+2026-12-23T20:19:59.650645654Z 47a19aff415a slapd[16]: conn=1754 op=3 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(|(mail=crowd.3@example.org)(email=crowd.3@example.org)(?userPrincipalName=crowd.3@example.org))(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org))"
+2026-12-23T20:19:59.650707279Z 47a19aff415a slapd[16]: conn=1754 op=3 SRCH attr=dn uid cn mail email userPrincipalName sAMAccountName userid
+2026-12-23T20:19:59.651142445Z 47a19aff415a slapd[16]: conn=1754 op=3 SEARCH RESULT tag=101 err=0 qtime=0.000010 etime=0.000526 nentries=0 text=
+2026-12-23T20:19:59.651676112Z 47a19aff415a slapd[16]: conn=1755 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:19:59.651732820Z 47a19aff415a slapd[16]: conn=1755 op=0 RESULT tag=97 err=0 qtime=0.000011 etime=0.010174 text=
+2026-12-23T20:19:59.653974112Z 47a19aff415a slapd[16]: conn=1755 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:19:59.654024778Z 47a19aff415a slapd[16]: conn=1755 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:19:59.654070653Z 47a19aff415a slapd[16]: conn=1755 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000005 etime=0.000115 nentries=1 text=
+2026-12-23T20:19:59.657347861Z 47a19aff415a slapd[16]: conn=1755 op=2 SRCH base="uid=ming.wang,ou=branch,dc=example,dc=org" scope=0 deref=0 filter="(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org)"
+2026-12-23T20:19:59.657384611Z 47a19aff415a slapd[16]: conn=1755 op=2 SRCH attr=dn uid cn mail email userPrincipalName sAMAccountName userid
+2026-12-23T20:19:59.657542903Z 47a19aff415a slapd[16]: conn=1755 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000006 etime=0.000217 nentries=1 text=
+2026-12-23T20:19:59.662128819Z 47a19aff415a slapd[16]: conn=1757 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:19:59.662229361Z 47a19aff415a slapd[16]: conn=1757 op=0 RESULT tag=97 err=0 qtime=0.000001 etime=0.019752 text=
+2026-12-23T20:19:59.662911527Z 47a19aff415a slapd[16]: conn=1756 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:19:59.663001569Z 47a19aff415a slapd[16]: conn=1756 op=0 RESULT tag=97 err=0 qtime=0.000876 etime=0.020547 text=
+2026-12-23T20:19:59.666374360Z 47a19aff415a slapd[16]: conn=1757 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:19:59.666451735Z 47a19aff415a slapd[16]: conn=1757 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:19:59.666512819Z 47a19aff415a slapd[16]: conn=1757 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000008 etime=0.000161 nentries=1 text=
+2026-12-23T20:19:59.667793819Z 47a19aff415a slapd[16]: conn=1754 fd=14 closed (connection lost)
+2026-12-23T20:19:59.674369568Z 47a19aff415a slapd[16]: conn=1756 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:19:59.674462526Z 47a19aff415a slapd[16]: conn=1756 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:19:59.674520026Z 47a19aff415a slapd[16]: conn=1756 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000005 etime=0.000170 nentries=1 text=
+2026-12-23T20:19:59.678368859Z 47a19aff415a slapd[16]: conn=1757 op=2 SRCH base="uid=crowd.1,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org)"
+2026-12-23T20:19:59.678426818Z 47a19aff415a slapd[16]: conn=1757 op=2 SRCH attr=dn uid cn mail email userPrincipalName sAMAccountName userid
+2026-12-23T20:19:59.678560359Z 47a19aff415a slapd[16]: conn=1757 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000005 etime=0.000216 nentries=0 text=
+2026-12-23T20:19:59.678368818Z 47a19aff415a slapd[16]: conn=1756 op=2 SRCH base="uid=builder,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org)"
+2026-12-23T20:19:59.679272151Z 47a19aff415a slapd[16]: conn=1756 op=2 SRCH attr=dn uid cn mail email userPrincipalName sAMAccountName userid
+2026-12-23T20:19:59.679391568Z 47a19aff415a slapd[16]: conn=1756 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000002 etime=0.001038 nentries=1 text=
+2026-12-23T20:19:59.682734984Z 47a19aff415a slapd[16]: conn=1757 op=3 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(|(mail=crowd.1@example.org)(email=crowd.1@example.org)(?userPrincipalName=crowd.1@example.org))(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org))"
+2026-12-23T20:19:59.682864942Z 47a19aff415a slapd[16]: conn=1757 op=3 SRCH attr=dn uid cn mail email userPrincipalName sAMAccountName userid
+2026-12-23T20:19:59.683935067Z 47a19aff415a slapd[16]: conn=1757 op=3 SEARCH RESULT tag=101 err=0 qtime=0.000008 etime=0.001252 nentries=0 text=
+2026-12-23T20:19:59.696255858Z 47a19aff415a slapd[16]: conn=1755 fd=16 closed (connection lost)
+2026-12-23T20:19:59.718280481Z 47a19aff415a slapd[16]: conn=1757 fd=17 closed (connection lost)
+2026-12-23T20:19:59.720568564Z 47a19aff415a slapd[16]: conn=1756 fd=18 closed (connection lost)
+2026-12-23T20:19:59.802388765Z 47a19aff415a slapd[16]: conn=1758 fd=14 ACCEPT from IP=192.0.2.10:44106 (IP=0.0.0.0:3899)
+2026-12-23T20:19:59.803356598Z 47a19aff415a slapd[16]: conn=1758 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:19:59.816877305Z 47a19aff415a slapd[16]: conn=1758 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:19:59.816996388Z 47a19aff415a slapd[16]: conn=1758 op=0 RESULT tag=97 err=0 qtime=0.000007 etime=0.013659 text=
+2026-12-23T20:19:59.820311596Z 47a19aff415a slapd[16]: conn=1758 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:19:59.820374388Z 47a19aff415a slapd[16]: conn=1758 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:19:59.820430430Z 47a19aff415a slapd[16]: conn=1758 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000137 nentries=1 text=
+2026-12-23T20:19:59.825370971Z 47a19aff415a slapd[16]: conn=1758 op=2 SRCH base="uid=release,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org)"
+2026-12-23T20:19:59.825439304Z 47a19aff415a slapd[16]: conn=1758 op=2 SRCH attr=dn uid cn mail email userPrincipalName sAMAccountName userid
+2026-12-23T20:19:59.825627263Z 47a19aff415a slapd[16]: conn=1758 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000010 etime=0.000293 nentries=1 text=
+2026-12-23T20:19:59.861037968Z 47a19aff415a slapd[16]: conn=1759 fd=16 ACCEPT from IP=192.0.2.10:44116 (IP=0.0.0.0:3899)
+2026-12-23T20:19:59.861213801Z 47a19aff415a slapd[16]: conn=1759 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:19:59.869385717Z 47a19aff415a slapd[16]: conn=1760 fd=17 ACCEPT from IP=192.0.2.10:44130 (IP=0.0.0.0:3899)
+2026-12-23T20:19:59.869518675Z 47a19aff415a slapd[16]: conn=1760 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:19:59.871182842Z 47a19aff415a slapd[16]: conn=1759 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:19:59.871270384Z 47a19aff415a slapd[16]: conn=1759 op=0 RESULT tag=97 err=0 qtime=0.000007 etime=0.010082 text=
+2026-12-23T20:19:59.874541092Z 47a19aff415a slapd[16]: conn=1758 fd=14 closed (connection lost)
+2026-12-23T20:19:59.874649758Z 47a19aff415a slapd[16]: conn=1761 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:19:59.878041466Z 47a19aff415a slapd[16]: conn=1761 fd=18 ACCEPT from IP=192.0.2.10:44146 (IP=0.0.0.0:3899)
+2026-12-23T20:19:59.878180133Z 47a19aff415a slapd[16]: conn=1759 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:19:59.878229383Z 47a19aff415a slapd[16]: conn=1759 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:19:59.878391758Z 47a19aff415a slapd[16]: conn=1759 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000011 etime=0.000247 nentries=1 text=
+2026-12-23T20:19:59.879353508Z 47a19aff415a slapd[16]: conn=1760 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:19:59.879435174Z 47a19aff415a slapd[16]: conn=1760 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009931 text=
+2026-12-23T20:19:59.882384383Z 47a19aff415a slapd[16]: conn=1759 op=2 SRCH base="uid=crowd.4,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org)"
+2026-12-23T20:19:59.882443007Z 47a19aff415a slapd[16]: conn=1759 op=2 SRCH attr=dn uid cn mail email userPrincipalName sAMAccountName userid
+2026-12-23T20:19:59.882597966Z 47a19aff415a slapd[16]: conn=1759 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000006 etime=0.000252 nentries=0 text=
+2026-12-23T20:19:59.882625924Z 47a19aff415a slapd[16]: conn=1760 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:19:59.882637257Z 47a19aff415a slapd[16]: conn=1760 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:19:59.882669882Z 47a19aff415a slapd[16]: conn=1760 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000001 etime=0.000052 nentries=1 text=
+2026-12-23T20:19:59.886358590Z 47a19aff415a slapd[16]: conn=1759 op=3 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(|(mail=crowd.4@example.org)(email=crowd.4@example.org)(?userPrincipalName=crowd.4@example.org))(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org))"
+2026-12-23T20:19:59.886406174Z 47a19aff415a slapd[16]: conn=1759 op=3 SRCH attr=dn uid cn mail email userPrincipalName sAMAccountName userid
+2026-12-23T20:19:59.887071965Z 47a19aff415a slapd[16]: conn=1760 op=2 SRCH base="uid=crowd.2,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org)"
+2026-12-23T20:19:59.887089965Z 47a19aff415a slapd[16]: conn=1760 op=2 SRCH attr=dn uid cn mail email userPrincipalName sAMAccountName userid
+2026-12-23T20:19:59.887140882Z 47a19aff415a slapd[16]: conn=1760 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000079 nentries=0 text=
+2026-12-23T20:19:59.887153590Z 47a19aff415a slapd[16]: conn=1759 op=3 SEARCH RESULT tag=101 err=0 qtime=0.000006 etime=0.000826 nentries=0 text=
+2026-12-23T20:19:59.891138757Z 47a19aff415a slapd[16]: conn=1761 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:19:59.891274132Z 47a19aff415a slapd[16]: conn=1761 op=0 RESULT tag=97 err=0 qtime=0.000005 etime=0.016644 text=
+2026-12-23T20:19:59.894539673Z 47a19aff415a slapd[16]: conn=1760 op=3 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(|(mail=crowd.2@example.org)(email=crowd.2@example.org)(?userPrincipalName=crowd.2@example.org))(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org))"
+2026-12-23T20:19:59.894634381Z 47a19aff415a slapd[16]: conn=1760 op=3 SRCH attr=dn uid cn mail email userPrincipalName sAMAccountName userid
+2026-12-23T20:19:59.895085631Z 47a19aff415a slapd[16]: conn=1760 op=3 SEARCH RESULT tag=101 err=0 qtime=0.000005 etime=0.000581 nentries=0 text=
+2026-12-23T20:19:59.897743423Z 47a19aff415a slapd[16]: conn=1761 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:19:59.897884214Z 47a19aff415a slapd[16]: conn=1761 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:19:59.898045923Z 47a19aff415a slapd[16]: conn=1761 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000015 etime=0.000343 nentries=1 text=
+2026-12-23T20:19:59.900484964Z 47a19aff415a slapd[16]: conn=1761 op=2 SRCH base="uid=crowd.6,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org)"
+2026-12-23T20:19:59.900622756Z 47a19aff415a slapd[16]: conn=1761 op=2 SRCH attr=dn uid cn mail email userPrincipalName sAMAccountName userid
+2026-12-23T20:19:59.900896922Z 47a19aff415a slapd[16]: conn=1761 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000015 etime=0.000475 nentries=0 text=
+2026-12-23T20:19:59.904171881Z 47a19aff415a slapd[16]: conn=1761 op=3 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(|(mail=crowd.6@example.org)(email=crowd.6@example.org)(?userPrincipalName=crowd.6@example.org))(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org))"
+2026-12-23T20:19:59.904247631Z 47a19aff415a slapd[16]: conn=1761 op=3 SRCH attr=dn uid cn mail email userPrincipalName sAMAccountName userid
+2026-12-23T20:19:59.904828880Z 47a19aff415a slapd[16]: conn=1761 op=3 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000683 nentries=0 text=
+2026-12-23T20:19:59.922225796Z 47a19aff415a slapd[16]: conn=1759 fd=16 closed (connection lost)
+2026-12-23T20:19:59.959759625Z 47a19aff415a slapd[16]: conn=1760 fd=17 closed (connection lost)
+2026-12-23T20:19:59.969731375Z 47a19aff415a slapd[16]: conn=1761 fd=18 closed (connection lost)
+2026-12-23T20:20:00.002631372Z 47a19aff415a slapd[16]: conn=1762 fd=14 ACCEPT from IP=192.0.2.10:44152 (IP=0.0.0.0:3899)
+2026-12-23T20:20:00.002713080Z 47a19aff415a slapd[16]: conn=1762 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:20:00.019649870Z 47a19aff415a slapd[16]: conn=1762 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:20:00.019822578Z 47a19aff415a slapd[16]: conn=1762 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.017120 text=
+2026-12-23T20:20:00.029149744Z 47a19aff415a slapd[16]: conn=1762 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:20:00.029345869Z 47a19aff415a slapd[16]: conn=1762 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:20:00.029414161Z 47a19aff415a slapd[16]: conn=1762 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000012 etime=0.000292 nentries=1 text=
+2026-12-23T20:20:00.036551035Z 47a19aff415a slapd[16]: conn=1762 op=2 SRCH base="uid=zh.two,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org)"
+2026-12-23T20:20:00.036692285Z 47a19aff415a slapd[16]: conn=1762 op=2 SRCH attr=dn uid cn mail email userPrincipalName sAMAccountName userid
+2026-12-23T20:20:00.038006993Z 47a19aff415a slapd[16]: conn=1762 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000020 etime=0.001519 nentries=1 text=
+2026-12-23T20:20:00.045678909Z 47a19aff415a slapd[16]: conn=1763 fd=16 ACCEPT from IP=192.0.2.10:44160 (IP=0.0.0.0:3899)
+2026-12-23T20:20:00.045841076Z 47a19aff415a slapd[16]: conn=1763 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:20:00.049425992Z 47a19aff415a slapd[16]: conn=1764 fd=17 ACCEPT from IP=192.0.2.10:44174 (IP=0.0.0.0:3899)
+2026-12-23T20:20:00.050344659Z 47a19aff415a slapd[16]: conn=1764 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:20:00.070269782Z 47a19aff415a slapd[16]: conn=1764 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:20:00.070869407Z 47a19aff415a slapd[16]: conn=1763 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:20:00.070962699Z 47a19aff415a slapd[16]: conn=1763 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.025136 text=
+2026-12-23T20:20:00.071188657Z 47a19aff415a slapd[16]: conn=1764 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.020856 text=
+2026-12-23T20:20:00.072920990Z 47a19aff415a slapd[16]: conn=1763 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:20:00.072959365Z 47a19aff415a slapd[16]: conn=1763 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:20:00.073023699Z 47a19aff415a slapd[16]: conn=1763 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000012 etime=0.000128 nentries=1 text=
+2026-12-23T20:20:00.073757657Z 47a19aff415a slapd[16]: conn=1764 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:20:00.073802032Z 47a19aff415a slapd[16]: conn=1764 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:20:00.073847532Z 47a19aff415a slapd[16]: conn=1764 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000101 nentries=1 text=
+2026-12-23T20:20:00.075643323Z 47a19aff415a slapd[16]: conn=1763 op=2 SRCH base="uid=gitops,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org)"
+2026-12-23T20:20:00.075855490Z 47a19aff415a slapd[16]: conn=1763 op=2 SRCH attr=dn uid cn mail email userPrincipalName sAMAccountName userid
+2026-12-23T20:20:00.076114032Z 47a19aff415a slapd[16]: conn=1763 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000024 etime=0.000538 nentries=1 text=
+2026-12-23T20:20:00.077533448Z 47a19aff415a slapd[16]: conn=1764 op=2 SRCH base="uid=crowd.5,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org)"
+2026-12-23T20:20:00.077589156Z 47a19aff415a slapd[16]: conn=1764 op=2 SRCH attr=dn uid cn mail email userPrincipalName sAMAccountName userid
+2026-12-23T20:20:00.077954365Z 47a19aff415a slapd[16]: conn=1764 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000444 nentries=0 text=
+2026-12-23T20:20:00.082537948Z 47a19aff415a slapd[16]: conn=1762 fd=14 closed (connection lost)
+2026-12-23T20:20:00.086494739Z 47a19aff415a slapd[16]: conn=1764 op=3 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(|(mail=crowd.5@example.org)(email=crowd.5@example.org)(?userPrincipalName=crowd.5@example.org))(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org))"
+2026-12-23T20:20:00.086546031Z 47a19aff415a slapd[16]: conn=1764 op=3 SRCH attr=dn uid cn mail email userPrincipalName sAMAccountName userid
+2026-12-23T20:20:00.087004781Z 47a19aff415a slapd[16]: conn=1764 op=3 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000561 nentries=0 text=
+2026-12-23T20:20:00.176255856Z 47a19aff415a slapd[16]: conn=1764 fd=17 closed (connection lost)
+2026-12-23T20:20:00.185303397Z 47a19aff415a slapd[16]: conn=1763 fd=16 closed (connection lost)

@@ -1,0 +1,131 @@
+# 測試用的設定，配 lab/up.sh --orgs 或 --roles。有兩個組織，只連本機
+# 在 repo 最上層跑: ldapdesk tui --config lab/config.yaml
+
+ldap:
+  url: ldap://127.0.0.1:3899
+  base: dc=example,dc=org
+  admin_dn: cn=admin,dc=example,dc=org
+  people_policy: cn=default,ou=Policies,dc=example,dc=org
+  service_policy: cn=services,ou=Policies,dc=example,dc=org
+
+orgs:
+  - id: hq
+    name: 總部
+    ou: ou=hq,dc=example,dc=org
+    mail_domain: example.org
+    managers: cn=ldap-managers-hq,ou=Groups,dc=example,dc=org
+    helpdesk: cn=ldap-helpdesk-hq,ou=Groups,dc=example,dc=org
+  - id: branch
+    name: 分部
+    ou: ou=branch,dc=example,dc=org
+    mail_domain: branch.example.org
+    managers: cn=ldap-managers-branch,ou=Groups,dc=example,dc=org
+    helpdesk: cn=ldap-helpdesk-branch,ou=Groups,dc=example,dc=org
+
+not_people: [sssd-reader]
+
+account:
+  object_classes: [inetOrgPerson, posixAccount, sambaSamAccount, ldapPublicKey]
+  uid_pattern: '^[a-z][a-z0-9._-]{1,30}$'
+  uid_rule: 要用小寫英文開頭，只能有小寫英文、數字和 . _ -，例如 zh.xu
+  reserved: [root, admin, administrator, ubuntu, debian, deploy, git, docker]
+  uid_number: {min: 50000, max: 59999}
+  gid_number: 10000
+  home: /home/{uid}
+  shell: /bin/bash
+  samba_domain: example
+  samba_sid: S-1-5-21-1111111111-2222222222-3333333333
+
+access:
+  admins: cn=ldap-admins,ou=Groups,dc=example,dc=org
+  protected: cn=ldap-protected,ou=Groups,dc=example,dc=org
+  posix_groups_base: ou=unix,dc=example,dc=org
+  host_groups: [root, sudo, wheel, docker]
+  after_change: 主機會記得查過的結果，最久一個半小時才會更新。急的話在主機執行 `sss_cache -E`
+  after_disable: 登入過的主機可能還會讓他進去。到每台主機執行 `sss_cache -E; pkill -KILL -u {uid}`，再刪掉他自己放在主機上的 SSH key 和 crontab
+  sudo_base: ou=SUDOers,dc=example,dc=org
+
+services:
+  base: ou=Groups,dc=example,dc=org
+  accounts_base: ou=services,dc=example,dc=org
+  prefix: app-
+  admin_only_suffix: -admins
+  list:
+    - code: gitlab
+      name: GitLab
+      url: https://git.example.org
+      steps: |
+        Windows：打開「控制台 → 認證管理員 → Windows 認證」，刪掉 `git:https://git.example.org`
+        Mac：打開「鑰匙圈存取」，搜尋 `git.example.org`，刪掉
+        Linux：執行 `printf 'protocol=https\nhost=git.example.org\n\n' | git credential reject`
+        下次 `git pull` 會重新問密碼，輸入現在的密碼
+        還是一直被鎖的話，在放 GitLab 專案的資料夾執行 `git remote -v`。網址裡有密碼的話 (`https://帳號:密碼@…`)，執行 `git remote set-url origin` 加上沒有帳號密碼的網址
+        家目錄裡有 `.netrc` 的話 (Windows 是 `_netrc`)，刪掉 `git.example.org` 那一段
+        排程和腳本不要放密碼，改用 GitLab 的 access token
+      after_add: 第一次要先用網頁登入，之後 git 才能用密碼
+      after_disable: 開著的網頁、access token、SSH key 最多還能用一小時，他設的排程不會自己停。急的話請 GitLab 的管理員封鎖 (Block) 他，以後恢復時也要解除封鎖
+      after_move: 請他用網頁重新登入一次，在那之前 git 用密碼會被拒絕。登入後變成空的新帳號的話，到 GitLab 後台刪掉那個新帳號，再把舊帳號的 LDAP identity 改成新的 DN
+    - code: harbor
+      name: Harbor
+    - code: openproject
+      name: OpenProject
+    - code: mantis
+      name: Mantis
+    - code: vpn
+      name: VPN
+      account: vpn-reader
+      steps: 打開 VPN 的連線設定，把裡面存的密碼換成現在的密碼
+    - code: nas
+      name: NAS
+      nt_hash: true
+    - code: wikijs
+      name: Wiki.js
+    - code: hedgedoc
+      name: HedgeDoc
+    - code: harbor-admins
+      name: Harbor 管理員
+
+roles:
+  - name: 一般
+    services: [openproject, mantis]
+  - name: 開發
+    services: [gitlab, harbor, openproject, mantis, vpn]
+
+password:
+  min_length: 10
+  require: [upper, lower, digit]
+  forbid_username: true
+  forbidden_words: [example, password]
+
+password_link:
+  url: http://localhost:8081/start
+  hours: 72
+
+lockout:
+  max_failure: 5
+  count_interval: 900
+  duration: 900
+
+logins:
+  file: .lab/logs/slapd.log
+  keep_days: 400
+  known_ips:
+    127.0.0.1: 這台電腦
+
+web:
+  timezone: Asia/Taipei
+  trusted_proxies: []
+  admin:
+    listen: 127.0.0.1:8080
+    url: http://localhost:8080
+    idle_minutes: 30
+    max_minutes: 480
+  portal:
+    listen: 127.0.0.1:8081
+    url: http://localhost:8081
+    idle_minutes: 10
+    max_minutes: 30
+
+data_dir: .lab/data
+secrets:
+  link_key_file: .lab/link_key

@@ -1,0 +1,54 @@
+{{define "main"}}<main class="page" id="main">
+<div class="head">
+<h1>群組</h1>
+<div class="actions"><a class="button" href="/samba">Samba 網域和電腦</a><a class="button" href="/groups/new">建立主機群組</a></div>
+</div>
+<nav class="jump" aria-label="這一頁有">
+{{- range .Sections}}
+<a href="#{{.ID}}">{{.Name}}</a>
+{{- end}}
+</nav>
+{{- range .Sections}}
+<section class="card" id="{{.ID}}" aria-labelledby="{{.ID}}-name">
+<h2 id="{{.ID}}-name">{{.Name}}</h2>
+{{- range .Groups}}
+<div class="group">
+{{- if or .Members .Admins}}
+<details id="{{.ID}}">
+<summary>{{template "group" .}}</summary>
+{{- with .Note}}
+<p class="hint">{{.}}</p>
+{{- end}}
+{{template "members" .Members}}
+{{- with .Admins}}
+<p class="title">其中是管理員的 <span class="mono small muted">{{.CN}}</span></p>
+{{template "members" .Members}}
+<p><a class="button" href="{{.AddURL}}">加人<span class="visually-hidden">進 {{.Name}}</span></a></p>
+{{- end}}
+{{- if .NoAdmins}}
+<p class="hint">它的管理員在它自己裡面設，這裡看不到。</p>
+{{- end}}
+{{template "change" .}}
+</details>
+{{- else}}
+<div id="{{.ID}}">
+<p class="title">{{template "group" .}}</p>
+{{- with .Note}}
+<p class="hint">{{.}}</p>
+{{- end}}
+{{template "change" .}}
+</div>
+{{- end}}
+{{- if .AddURL}}
+<a class="button" href="{{.AddURL}}">加人<span class="visually-hidden">進 {{.Name}}</span></a>
+{{- end}}
+</div>
+{{- end}}
+</section>
+{{- end}}
+<p class="hint">要拿掉一個人，點他的名字，到他的頁面改。</p>
+</main>{{end}}
+
+{{define "group"}}<strong>{{.Name}}</strong>{{if ne .Name .CN}} <span class="mono small muted">{{.CN}}</span>{{end}} <span class="small muted">{{.Count}}</span>{{end}}
+
+{{define "change"}}{{with .URL}}<p class="change"><a href="{{.}}">全部欄位<span class="visually-hidden">：{{$.Name}}</span></a></p>{{end}}{{end}}

@@ -1,0 +1,39 @@
+# Grafana 13 (Go)。每一行是一次登入：時間、情況、打的帳號、進去了沒有
+# 22:35:24 正常，w2norm.grafana：進去了
+# 22:35:25 密碼錯，w2bad.grafana：進不去
+# 22:35:25 沒有這個人，w2ghost.grafana：進不去
+# 22:35:25 大寫，W2CAPS.GRAFANA：進去了
+# 22:35:25 用 email，w2mail.grafana@example.org：進不去
+# 22:35:25 不在群組，w2out.grafana：進不去
+# 22:35:26 剛加入，w2add.grafana：進去了
+# 22:35:26 移除前，w2rem.grafana：進去了
+# 22:35:27 剛移除，w2rem.grafana：進不去
+# 22:35:27 停用前，w2off.grafana：進去了
+# 22:35:27 停用後，w2off.grafana：進不去
+# 22:35:27 要先改密碼，w2must.grafana：進去了
+# 22:35:28 空白密碼，w2blank.grafana：進不去
+# 22:35:28 連錯 1，w2lock.grafana：進不去
+# 22:35:28 連錯 2，w2lock.grafana：進不去
+# 22:35:28 連錯 3，w2lock.grafana：進不去
+# 22:35:28 連錯 4，w2lock.grafana：進不去
+# 22:35:29 連錯 5，w2lock.grafana：進不去
+# 22:35:29 連錯 6，w2lock.grafana：進不去
+# 22:35:29 鎖住後打對，w2lock.grafana：進不去
+# 22:35:29 解鎖後打對，w2lock.grafana：進不去
+22:35:25.006 conn=6504 w2norm.grafana ok app=grafana
+22:35:25.231 conn=6505 w2bad.grafana denied app=grafana
+22:35:25.401 conn=6506 w2ghost.grafana not_found app=grafana
+22:35:25.587 conn=6507 w2caps.grafana ok app=grafana
+22:35:25.806 conn=6510 w2mail.grafana@example.org not_found app=grafana
+22:35:25.979 conn=6511 w2out.grafana not_found app=grafana
+22:35:26.249 conn=6512 w2add.grafana ok app=grafana
+22:35:26.706 conn=6513 w2rem.grafana ok app=grafana
+22:35:27.086 conn=6514 w2rem.grafana not_found app=grafana
+22:35:27.321 conn=6515 w2off.grafana ok app=grafana
+22:35:27.668 conn=6516 w2off.grafana not_found app=grafana
+22:35:27.911 conn=6517 w2must.grafana ok app=grafana
+22:35:28.316 conn=6518 w2lock.grafana denied app=grafana
+22:35:28.521 conn=6519 w2lock.grafana denied app=grafana
+22:35:28.742 conn=6520 w2lock.grafana denied app=grafana
+22:35:28.943 conn=6521 w2lock.grafana denied app=grafana
+22:35:29.161 conn=6522 w2lock.grafana denied app=grafana locks

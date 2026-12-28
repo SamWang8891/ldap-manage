@@ -1,0 +1,6 @@
+# 用 ldapdesk setup 從設定檔產生的，不要手改。要改就改設定檔再產生一次
+# 一般帳號一次最多只能讀 500 筆，超過的話管人的人會打不開畫面，也沒有人能加 SSH key。只放寬給組織裡的人，服務帳號照舊
+dn: olcDatabase={1}mdb,cn=config
+changetype: modify
+add: olcLimits
+olcLimits: dn.onelevel="ou=hq,dc=example,dc=org" size=unlimited

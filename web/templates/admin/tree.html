@@ -1,0 +1,56 @@
+{{define "meta"}}<link rel="stylesheet" href="/static/tree.css">
+<script src="/static/tree.js" defer></script>
+{{end}}
+
+{{define "main"}}{{template "icons"}}
+<div class="people tree{{if .Entry}} one{{end}}">
+{{- if .Entry}}
+<section class="list" id="list" aria-label="目錄樹">
+{{template "tree-side" .}}
+</section>
+<main class="person" id="main">
+{{template "tree-entry" .Entry}}
+</main>
+{{- else}}
+<main class="list" id="main">
+<h1 class="visually-hidden">目錄樹</h1>
+{{template "tree-side" .}}
+</main>
+<div class="person nobody" id="nobody">
+<p class="muted">從樹上選一筆，看它的全部欄位。</p>
+</div>
+{{- end}}
+</div>{{end}}
+
+{{define "tree-side"}}{{template "advanced" .}}
+<form class="tree-find" method="get" action="/tree" role="search" aria-label="{{if .InName}}在 {{.InName}} 底下找{{else}}在整個目錄找{{end}}">
+{{- if .Place.In}}
+<input type="hidden" name="in" value="{{.Place.In}}">
+{{- end}}
+<input type="search" name="q" value="{{.Place.Q}}" aria-label="名字、DN 或搜尋條件" placeholder="名字、DN 或 (sudoUser=*)" autocomplete="off" autocapitalize="none" spellcheck="false"{{if .Error}} aria-invalid="true" aria-describedby="find-error"{{end}}>
+<button class="button">找</button>
+</form>
+{{- if .Place.Q}}
+<div class="found-tree">
+{{- with .Error}}
+<p class="error" id="find-error">{{.}}</p>
+{{- end}}
+{{- with .Found}}
+<p role="status">{{if $.InName}}{{$.InName}} 底下{{end}}{{if .Nodes}}找到 {{if .Note}}{{.Note}}{{else}}{{.Total}} 筆{{end}}{{else}}沒有找到{{end}}</p>
+{{- end}}
+<p class="links"><a href="{{.ClearURL}}">回到樹</a>{{if .Found}}{{if .Found.Nodes}} <a href="{{.ExportQ}}">匯出找到的</a>{{end}}{{end}}</p>
+</div>
+{{- with .Found}}{{if .Nodes}}
+<ul class="twigs">
+{{- range .Nodes}}
+<li data-dn="{{.DN}}">{{template "tree-node" .}}</li>
+{{- end}}
+</ul>
+{{- end}}{{end}}
+{{- else}}
+<div class="branches" id="branches">
+{{template "tree-node" .Top}}
+{{template "tree-level" .Top.Level}}
+</div>
+<p class="links tree-links"><a href="/tree/import">匯入 LDIF</a> <a href="/tree/export">匯出全部</a></p>
+{{- end}}{{end}}

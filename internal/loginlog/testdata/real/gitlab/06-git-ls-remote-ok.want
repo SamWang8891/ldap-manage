@@ -1,0 +1,3 @@
+# git ls-remote 一次，密碼對。GitLab 每一個 HTTP 請求都重新登入一次 LDAP，所以有兩筆。
+20:08:46.714 conn=1125 jh.lin ok app=gitlab
+20:08:46.853 conn=1128 jh.lin ok app=gitlab

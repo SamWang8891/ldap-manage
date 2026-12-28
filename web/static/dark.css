@@ -1,0 +1,38 @@
+/*
+暗色。這裡只有顏色，其他都在 base.css。
+base.css 裡的每一個顏色這裡都要再寫一次，一樣的也要，漏掉的會留著亮色。有測試會檢查。
+什麼時候用看 <link> 的 media：自動是 screen and (prefers-color-scheme: dark)，暗色是 screen，亮色是 not all。印在紙上一律是亮色。
+*/
+
+:root {
+  color-scheme: dark;
+
+  --main: #7CC7D8;
+  --page: #0F1514;
+  --surface: #18201F;
+  --ink: #E4EBE9;
+  --ink-soft: #C3CFCC;
+  --ink-weak: #9BADA9;
+  --line: #2C3836;
+  --edge: #647772;
+  --info-back: #13262C;
+  --chart-back: #131B1A;
+
+  --bar: #0B2F39;
+  --bar-ink: #FFFFFF;
+  --bar-soft: #D6E6E9;
+  --bar-edge: #8FB3BB;
+
+  --fill: #26788C;
+  --fill-ink: #FFFFFF;
+  --fill-hover: #1B6679;
+  --danger: #B4531B;
+
+  --warn: #FF9D66;
+  --warn-mark: #F0813F;
+  --warn-back: #34211A;
+  --warn-line: #5A3C2E;
+  --warn-edge: #93705C;
+}
+
+.portal { --page: #0F1514; }

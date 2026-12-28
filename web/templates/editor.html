@@ -1,0 +1,170 @@
+{{/* 一筆資料的全部欄位，哪一頁都可以放：{{template "editor" .Editor}}。資料是 internal/admin/fields.go 的 editor */}}
+
+{{define "editor"}}<div class="editor" id="editor">
+{{- with .Error}}
+<div class="warning" role="alert"><p>{{.}}</p></div>
+{{- end}}
+{{- if .Adding}}
+<p class="info" role="status">正要加上 {{range $i, $x := .Adding}}{{if $i}}、{{end}}<span class="mono">{{$x}}</span>{{end}}，還沒寫進去。要填的填好，再按「看看會改什麼」</p>
+{{- end}}
+<div class="field look" id="field-look" hidden>
+<label for="find-field">找欄位</label>
+<input type="search" id="find-field" placeholder="例如 shell、電話、到期" autocomplete="off" autocapitalize="none" spellcheck="false">
+<span class="hint" id="no-field" role="status"></span>
+</div>
+<form id="fields" method="post" action="{{.Action}}" novalidate>
+{{- range .Adding}}
+<input type="hidden" name="adding" value="{{.}}">
+{{- end}}
+{{- range .Parts}}
+<details class="fold"{{if .Open}} open{{end}}>
+<summary><span class="fold-title">{{.Title}}{{with .Note}} <span class="status muted">{{.}}</span>{{end}}</span> <span class="fold-names">{{.Names}}</span></summary>
+{{- range .Cells}}
+{{template "cell" .}}
+{{- end}}
+</details>
+{{- end}}
+<div class="save">
+<button class="button primary" id="look-first">看看會改什麼</button>
+<a class="button" href="{{.Back.URL}}">{{.Back.Name}}</a>
+</div>
+</form>
+{{- if .Friends}}
+<datalist id="people">
+{{- range .People}}
+<option value="{{.ID}}">{{.Text}}</option>
+{{- end}}
+</datalist>
+{{- end}}
+{{- if .Sided}}
+<datalist id="sids">
+{{- range .SIDs}}
+<option value="{{.ID}}">{{.Text}}</option>
+{{- end}}
+</datalist>
+{{- end}}
+{{- if .Hidden}}
+<p class="muted">設定檔沒有要顯示、但是有值的欄位：{{.Hidden}} 個。<a href="{{.AllURL}}">這次全部顯示</a></p>
+{{- end}}
+{{- if .Missing}}
+<details class="fold">
+<summary><span class="fold-title">還沒有的欄位</span> <span class="fold-names">{{range $i, $x := .Missing}}{{if $i}}、{{end}}{{.Name}}{{end}}</span></summary>
+<p class="hint">按「加上」只是把欄位列出來讓你填，還不會寫進去。</p>
+<ul class="kinds">
+{{- range .Missing}}
+<li><span class="what"><span class="mono">{{.Name}}</span> <span class="hint">{{range $i, $x := .Fields}}{{if $i}}、{{end}}{{$x}}{{end}}</span></span> <button class="button" form="fields" name="add" value="{{.Name}}">加上<span class="visually-hidden"> {{.Name}}</span></button></li>
+{{- end}}
+</ul>
+</details>
+{{- end}}
+<details class="fold">
+<summary><span class="fold-title">object class</span> <span class="fold-names">這筆資料可以有哪些欄位，由它決定</span></summary>
+<ul class="kinds">
+{{- range .Classes}}
+<li><span class="mono">{{.Name}}</span>{{if .Drop}} <button class="button" form="fields" name="drop" value="{{.Name}}">拿掉<span class="visually-hidden"> {{.Name}}</span></button>{{end}}</li>
+{{- end}}
+</ul>
+{{- if .More}}
+<div class="add-kind">
+<div class="field">
+<label for="class">加上其他的</label>
+<select id="class" name="class" class="mono" form="fields">
+{{- range .More}}
+<option value="{{.}}">{{.}}</option>
+{{- end}}
+</select>
+</div>
+<button class="button" form="fields" name="add" value="">加上</button>
+</div>
+{{- end}}
+{{- if .Unknown}}
+<p class="hint">這台 LDAP 沒有 {{range $i, $x := .Unknown}}{{if $i}}、{{end}}<span class="mono">{{$x}}</span>{{end}}，所以它們的欄位沒有列出來。</p>
+{{- end}}
+</details>
+</div>{{end}}
+
+{{define "cell"}}<div class="cell" data-find="{{.Find}}"{{if .Many}} data-many="{{.Label}}"{{end}}{{if .Changed}} data-changed{{end}}>
+{{- if eq .Input "fixed"}}
+<div class="cell-name"><span class="label">{{.Label}}</span>{{template "key" .}}</div>
+<div class="cell-value">
+{{- range .Say}}
+<p{{if $.Mono}} class="mono"{{end}}>{{.}}</p>
+{{- else}}{{if not .Secret}}
+<p class="muted">沒有</p>
+{{- end}}{{end}}
+<p class="hint{{if .System}} beside{{end}}">{{.Fixed}}{{if .Link.URL}}。<a href="{{.Link.URL}}">{{.Link.Name}}</a>{{end}}</p>
+{{- with .Hint}}
+<p class="hint">{{.}}</p>
+{{- end}}
+</div>
+{{- else}}
+<div class="cell-name">{{if eq .Input "week"}}<span class="label">{{.Label}}</span>{{else}}<label for="{{.ID}}">{{.Label}}</label>{{end}}{{template "key" .}}</div>
+<div class="cell-value field">
+<input type="hidden" name="seen.{{.Key}}" value="{{.Seen}}">
+{{template "input" .}}
+{{- with .Error}}
+<span class="error" id="{{$.ID}}-note">{{.}}</span>
+{{- end}}
+{{- if .Hint}}
+<span class="hint" id="{{.ID}}-hint">{{.Hint}}</span>
+{{- end}}
+{{- with .Follow}}
+<label class="check"><input type="checkbox" name="follow" value="1"{{if $.Followed}} checked{{end}}>{{.}}</label>
+{{- end}}
+</div>
+{{- end}}
+</div>{{end}}
+
+{{define "key"}}{{with .KeyName}} <span class="key-name mono">{{.}}</span>{{end}}{{end}}
+
+{{define "said"}}{{if .Error}} aria-invalid="true" aria-describedby="{{.ID}}-note"{{else if .Hint}} aria-describedby="{{.ID}}-hint"{{end}}{{end}}
+
+{{define "input"}}{{if eq .Input "switch" -}}
+<label class="check"><input type="checkbox" id="{{.ID}}" name="{{.Key}}" value="1"{{if .On}} checked{{end}}{{template "said" .}}>是</label>
+{{- else if eq .Input "select" -}}
+<select id="{{.ID}}" name="{{.Key}}"{{template "said" .}}>
+{{- $now := index .Typed 0}}
+{{- if or (not .Must) (not $now)}}
+<option value="">沒有設</option>
+{{- end}}
+{{- range .Options}}
+<option value="{{.Value}}"{{if eq .Value $now}} selected{{end}}>{{.Text}}</option>
+{{- end}}
+</select>
+{{- else if eq .Input "week" -}}
+<details class="week">
+<summary>{{.Summary}}</summary>
+<table class="hours">
+<thead><tr><td></td>{{range (index .Week 0).Days}}<th scope="col">{{slice .Name 6 9}}</th>{{end}}</tr></thead>
+<tbody>
+{{- range .Week}}
+<tr><th scope="row">{{.Name}}</th>{{range .Days}}<td><label><input type="checkbox" name="{{$.Key}}" value="{{.Value}}"{{if .On}} checked{{end}}><span class="visually-hidden">{{.Name}}</span></label></td>{{end}}</tr>
+{{- end}}
+</tbody>
+</table>
+</details>
+{{- else if eq .Input "members" -}}
+{{- if .Members}}
+<div class="checks">
+{{- range .Members}}
+<label class="check"><input type="checkbox" name="{{$.Key}}" value="{{.Value}}"{{if .On}} checked{{end}}>{{.Name}}</label>
+{{- end}}
+</div>
+{{- end}}
+{{- range $i, $x := .Typed}}
+<input {{if $i}}aria-label="{{$.Label}}，再加一個"{{else}}id="{{$.ID}}" placeholder="{{$.Adding}}"{{template "said" $}}{{end}} name="{{$.Key}}" value="{{$x}}" class="mono" list="{{$.List}}" autocomplete="off" autocapitalize="none" spellcheck="false">
+{{- end}}
+{{- else if eq .Input "lines" -}}
+{{- range $i, $x := .Typed}}
+<textarea {{if $i}}aria-label="{{$.Label}}，再加一個"{{else}}id="{{$.ID}}"{{template "said" $}}{{end}} name="{{$.Key}}" rows="3">
+{{$x}}</textarea>
+{{- end}}
+{{- else -}}
+{{- range $i, $x := .Typed}}
+<input {{if $i}}aria-label="{{$.Label}}，再加一個"{{else}}id="{{$.ID}}"{{template "said" $}}{{end}} name="{{$.Key}}" value="{{$x}}"
+{{- if eq $.Input "moment"}} type="datetime-local"
+{{- else if eq $.Input "day"}} type="date"
+{{- else}}{{if eq $.Input "number"}} inputmode="numeric"{{end}}{{if eq $.Input "person"}} list="people"{{end}}{{if or $.Mono (eq $.Input "number")}} class="mono" autocapitalize="none" spellcheck="false"{{end}}{{with $.Example}} placeholder="例如 {{.}}"{{end}} autocomplete="off"
+{{- end}}>
+{{- end}}
+{{- end}}{{end}}

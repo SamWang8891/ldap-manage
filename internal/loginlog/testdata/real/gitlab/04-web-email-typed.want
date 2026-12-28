@@ -1,0 +1,2 @@
+# 網頁登入，帳號欄打的是 email，GitLab 只拿它去比 uid。
+20:07:33.903 conn=1118 ming.wang@example.org not_found app=gitlab

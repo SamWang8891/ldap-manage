@@ -1,0 +1,224 @@
+2026-12-23T22:35:20.561059656Z 8270b8dd55a2 slapd[16]: conn=6473 fd=16 ACCEPT from IP=192.0.2.10:46594 (IP=0.0.0.0:3899)
+2026-12-23T22:35:20.561138448Z 8270b8dd55a2 slapd[16]: conn=6473 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:20.570729298Z 8270b8dd55a2 slapd[16]: conn=6473 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:20.570815841Z 8270b8dd55a2 slapd[16]: conn=6473 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009692 text=
+2026-12-23T22:35:20.570954175Z 8270b8dd55a2 slapd[16]: conn=6473 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=w2norm.gitea))"
+2026-12-23T22:35:20.571373594Z 8270b8dd55a2 slapd[16]: conn=6473 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000006 etime=0.000444 nentries=1 text=
+2026-12-23T22:35:20.571504345Z 8270b8dd55a2 slapd[16]: conn=6473 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T22:35:20.571529678Z 8270b8dd55a2 slapd[16]: conn=6473 op=2 BIND dn="uid=w2norm.gitea,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:20.580636692Z 8270b8dd55a2 slapd[16]: conn=6473 op=2 BIND dn="uid=w2norm.gitea,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:20.580717318Z 8270b8dd55a2 slapd[16]: connection_input: conn=6473 deferring operation: binding
+2026-12-23T22:35:20.580744443Z 8270b8dd55a2 slapd[16]: conn=6473 op=2 RESULT tag=97 err=0 qtime=0.000002 etime=0.009242 text=
+2026-12-23T22:35:20.580769026Z 8270b8dd55a2 slapd[16]: conn=6473 op=3 SRCH base="uid=w2norm.gitea,ou=hq,dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=w2norm.gitea))"
+2026-12-23T22:35:20.580780276Z 8270b8dd55a2 slapd[16]: conn=6473 op=3 SRCH attr=uid givenName sn mail
+2026-12-23T22:35:20.582987623Z 8270b8dd55a2 slapd[16]: conn=6473 op=3 SEARCH RESULT tag=101 err=0 qtime=0.000042 etime=0.002270 nentries=1 text=
+2026-12-23T22:35:20.583029248Z 8270b8dd55a2 slapd[16]: conn=6473 fd=16 closed (connection lost)
+2026-12-23T22:35:20.771215479Z 8270b8dd55a2 slapd[16]: conn=6474 fd=16 ACCEPT from IP=192.0.2.10:46610 (IP=0.0.0.0:3899)
+2026-12-23T22:35:20.771311146Z 8270b8dd55a2 slapd[16]: conn=6474 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:20.780573078Z 8270b8dd55a2 slapd[16]: conn=6474 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:20.780688995Z 8270b8dd55a2 slapd[16]: conn=6474 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009391 text=
+2026-12-23T22:35:20.780781787Z 8270b8dd55a2 slapd[16]: conn=6474 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=w2bad.gitea))"
+2026-12-23T22:35:20.781260082Z 8270b8dd55a2 slapd[16]: conn=6474 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000502 nentries=1 text=
+2026-12-23T22:35:20.781328541Z 8270b8dd55a2 slapd[16]: conn=6474 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T22:35:20.781345916Z 8270b8dd55a2 slapd[16]: conn=6474 op=2 BIND dn="uid=w2bad.gitea,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:20.795357793Z 8270b8dd55a2 slapd[16]: conn=6474 op=2 RESULT tag=97 err=49 qtime=0.000001 etime=0.014031 text=
+2026-12-23T22:35:20.795451377Z 8270b8dd55a2 slapd[16]: conn=6474 fd=16 closed (connection lost)
+2026-12-23T22:35:20.951152284Z 8270b8dd55a2 slapd[16]: conn=6475 fd=16 ACCEPT from IP=192.0.2.10:46624 (IP=0.0.0.0:3899)
+2026-12-23T22:35:20.951251451Z 8270b8dd55a2 slapd[16]: conn=6475 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:20.960675134Z 8270b8dd55a2 slapd[16]: conn=6475 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:20.960829218Z 8270b8dd55a2 slapd[16]: conn=6475 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009593 text=
+2026-12-23T22:35:20.960892719Z 8270b8dd55a2 slapd[16]: conn=6475 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=w2ghost.gitea))"
+2026-12-23T22:35:20.961002678Z 8270b8dd55a2 slapd[16]: conn=6475 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000011 etime=0.000143 nentries=0 text=
+2026-12-23T22:35:20.961916308Z 8270b8dd55a2 slapd[16]: conn=6475 fd=16 closed (connection lost)
+2026-12-23T22:35:21.116902003Z 8270b8dd55a2 slapd[16]: conn=6476 fd=16 ACCEPT from IP=192.0.2.10:46634 (IP=0.0.0.0:3899)
+2026-12-23T22:35:21.116999045Z 8270b8dd55a2 slapd[16]: conn=6476 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:21.126733438Z 8270b8dd55a2 slapd[16]: conn=6476 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:21.126855855Z 8270b8dd55a2 slapd[16]: conn=6476 op=0 RESULT tag=97 err=0 qtime=0.000004 etime=0.009877 text=
+2026-12-23T22:35:21.127027398Z 8270b8dd55a2 slapd[16]: conn=6476 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=w2caps.gitea))"
+2026-12-23T22:35:21.127524984Z 8270b8dd55a2 slapd[16]: conn=6476 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000010 etime=0.000529 nentries=1 text=
+2026-12-23T22:35:21.127655235Z 8270b8dd55a2 slapd[16]: conn=6476 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T22:35:21.127703860Z 8270b8dd55a2 slapd[16]: conn=6476 op=2 BIND dn="uid=w2caps.gitea,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:21.137327794Z 8270b8dd55a2 slapd[16]: conn=6476 op=2 BIND dn="uid=w2caps.gitea,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:21.137455211Z 8270b8dd55a2 slapd[16]: conn=6476 op=2 RESULT tag=97 err=0 qtime=0.000003 etime=0.009804 text=
+2026-12-23T22:35:21.137586712Z 8270b8dd55a2 slapd[16]: conn=6476 op=3 SRCH base="uid=w2caps.gitea,ou=hq,dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=w2caps.gitea))"
+2026-12-23T22:35:21.137636921Z 8270b8dd55a2 slapd[16]: conn=6476 op=3 SRCH attr=uid givenName sn mail
+2026-12-23T22:35:21.137884506Z 8270b8dd55a2 slapd[16]: conn=6476 op=3 SEARCH RESULT tag=101 err=0 qtime=0.000010 etime=0.000327 nentries=1 text=
+2026-12-23T22:35:21.138690344Z 8270b8dd55a2 slapd[16]: conn=6476 fd=16 closed (connection lost)
+2026-12-23T22:35:21.320474785Z 8270b8dd55a2 slapd[16]: conn=6477 fd=16 ACCEPT from IP=192.0.2.10:46642 (IP=0.0.0.0:3899)
+2026-12-23T22:35:21.320645870Z 8270b8dd55a2 slapd[16]: conn=6477 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:21.331258226Z 8270b8dd55a2 slapd[16]: conn=6477 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:21.331576936Z 8270b8dd55a2 slapd[16]: connection_input: conn=6477 deferring operation: binding
+2026-12-23T22:35:21.331654729Z 8270b8dd55a2 slapd[16]: conn=6477 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.011025 text=
+2026-12-23T22:35:21.331698687Z 8270b8dd55a2 slapd[16]: conn=6477 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=w2mail.gitea@example.org))"
+2026-12-23T22:35:21.331799188Z 8270b8dd55a2 slapd[16]: conn=6477 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000104 etime=0.000224 nentries=0 text=
+2026-12-23T22:35:21.331832021Z 8270b8dd55a2 slapd[16]: conn=6477 fd=16 closed (connection lost)
+2026-12-23T22:35:21.486423380Z 8270b8dd55a2 slapd[16]: conn=6478 fd=16 ACCEPT from IP=192.0.2.10:46656 (IP=0.0.0.0:3899)
+2026-12-23T22:35:21.486538256Z 8270b8dd55a2 slapd[16]: conn=6478 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:21.496381441Z 8270b8dd55a2 slapd[16]: conn=6478 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:21.496579442Z 8270b8dd55a2 slapd[16]: conn=6478 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.010059 text=
+2026-12-23T22:35:21.496591817Z 8270b8dd55a2 slapd[16]: connection_input: conn=6478 deferring operation: binding
+2026-12-23T22:35:21.496667610Z 8270b8dd55a2 slapd[16]: conn=6478 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=w2out.gitea))"
+2026-12-23T22:35:21.496772485Z 8270b8dd55a2 slapd[16]: conn=6478 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000057 etime=0.000181 nentries=0 text=
+2026-12-23T22:35:21.496825902Z 8270b8dd55a2 slapd[16]: conn=6478 fd=16 closed (connection lost)
+2026-12-23T22:35:21.713794766Z 8270b8dd55a2 slapd[16]: conn=6479 fd=16 ACCEPT from IP=192.0.2.10:46670 (IP=0.0.0.0:3899)
+2026-12-23T22:35:21.713835142Z 8270b8dd55a2 slapd[16]: conn=6479 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:21.723118323Z 8270b8dd55a2 slapd[16]: conn=6479 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:21.723240741Z 8270b8dd55a2 slapd[16]: connection_input: conn=6479 deferring operation: binding
+2026-12-23T22:35:21.723272616Z 8270b8dd55a2 slapd[16]: conn=6479 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.009443 text=
+2026-12-23T22:35:21.723295949Z 8270b8dd55a2 slapd[16]: conn=6479 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=w2add.gitea))"
+2026-12-23T22:35:21.723687785Z 8270b8dd55a2 slapd[16]: conn=6479 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T22:35:21.723704077Z 8270b8dd55a2 slapd[16]: conn=6479 op=2 BIND dn="uid=w2add.gitea,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:21.723735535Z 8270b8dd55a2 slapd[16]: conn=6479 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000046 etime=0.000496 nentries=1 text=
+2026-12-23T22:35:21.733318427Z 8270b8dd55a2 slapd[16]: conn=6479 op=2 BIND dn="uid=w2add.gitea,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:21.733430886Z 8270b8dd55a2 slapd[16]: conn=6479 op=2 RESULT tag=97 err=0 qtime=0.000003 etime=0.009746 text=
+2026-12-23T22:35:21.733471261Z 8270b8dd55a2 slapd[16]: conn=6479 op=3 SRCH base="uid=w2add.gitea,ou=hq,dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=w2add.gitea))"
+2026-12-23T22:35:21.733500095Z 8270b8dd55a2 slapd[16]: conn=6479 op=3 SRCH attr=uid givenName sn mail
+2026-12-23T22:35:21.733676096Z 8270b8dd55a2 slapd[16]: conn=6479 op=3 SEARCH RESULT tag=101 err=0 qtime=0.000007 etime=0.000226 nentries=1 text=
+2026-12-23T22:35:21.734498101Z 8270b8dd55a2 slapd[16]: conn=6479 fd=16 closed (connection lost)
+2026-12-23T22:35:21.923682671Z 8270b8dd55a2 slapd[16]: conn=6480 fd=16 ACCEPT from IP=192.0.2.10:46680 (IP=0.0.0.0:3899)
+2026-12-23T22:35:21.923824088Z 8270b8dd55a2 slapd[16]: conn=6480 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:21.933496647Z 8270b8dd55a2 slapd[16]: conn=6480 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:21.933700274Z 8270b8dd55a2 slapd[16]: connection_input: conn=6480 deferring operation: binding
+2026-12-23T22:35:21.933729607Z 8270b8dd55a2 slapd[16]: conn=6480 op=0 RESULT tag=97 err=0 qtime=0.000009 etime=0.009926 text=
+2026-12-23T22:35:21.933763274Z 8270b8dd55a2 slapd[16]: conn=6480 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=w2rem.gitea))"
+2026-12-23T22:35:21.934153776Z 8270b8dd55a2 slapd[16]: conn=6480 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000046 etime=0.000452 nentries=1 text=
+2026-12-23T22:35:21.934361778Z 8270b8dd55a2 slapd[16]: conn=6480 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T22:35:21.934400028Z 8270b8dd55a2 slapd[16]: conn=6480 op=2 BIND dn="uid=w2rem.gitea,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:21.943911336Z 8270b8dd55a2 slapd[16]: conn=6480 op=2 BIND dn="uid=w2rem.gitea,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:21.944069878Z 8270b8dd55a2 slapd[16]: connection_input: conn=6480 deferring operation: binding
+2026-12-23T22:35:21.944094379Z 8270b8dd55a2 slapd[16]: conn=6480 op=2 RESULT tag=97 err=0 qtime=0.000004 etime=0.009737 text=
+2026-12-23T22:35:21.944122920Z 8270b8dd55a2 slapd[16]: conn=6480 op=3 SRCH base="uid=w2rem.gitea,ou=hq,dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=w2rem.gitea))"
+2026-12-23T22:35:21.944141546Z 8270b8dd55a2 slapd[16]: conn=6480 op=3 SRCH attr=uid givenName sn mail
+2026-12-23T22:35:21.946458726Z 8270b8dd55a2 slapd[16]: conn=6480 op=3 SEARCH RESULT tag=101 err=0 qtime=0.000039 etime=0.002387 nentries=1 text=
+2026-12-23T22:35:21.946522393Z 8270b8dd55a2 slapd[16]: conn=6480 fd=16 closed (connection lost)
+2026-12-23T22:35:22.185220890Z 8270b8dd55a2 slapd[16]: conn=6481 fd=16 ACCEPT from IP=192.0.2.10:46688 (IP=0.0.0.0:3899)
+2026-12-23T22:35:22.185260432Z 8270b8dd55a2 slapd[16]: conn=6481 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:22.194651698Z 8270b8dd55a2 slapd[16]: conn=6481 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:22.194730698Z 8270b8dd55a2 slapd[16]: conn=6481 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009477 text=
+2026-12-23T22:35:22.194743990Z 8270b8dd55a2 slapd[16]: connection_input: conn=6481 deferring operation: binding
+2026-12-23T22:35:22.194791615Z 8270b8dd55a2 slapd[16]: conn=6481 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=w2rem.gitea))"
+2026-12-23T22:35:22.194834990Z 8270b8dd55a2 slapd[16]: conn=6481 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000037 etime=0.000091 nentries=0 text=
+2026-12-23T22:35:22.194945616Z 8270b8dd55a2 slapd[16]: conn=6481 fd=16 closed (connection lost)
+2026-12-23T22:35:22.350228271Z 8270b8dd55a2 slapd[16]: conn=6482 fd=16 ACCEPT from IP=192.0.2.10:46696 (IP=0.0.0.0:3899)
+2026-12-23T22:35:22.350337730Z 8270b8dd55a2 slapd[16]: conn=6482 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:22.359852788Z 8270b8dd55a2 slapd[16]: conn=6482 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:22.359929164Z 8270b8dd55a2 slapd[16]: conn=6482 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009606 text=
+2026-12-23T22:35:22.360054248Z 8270b8dd55a2 slapd[16]: conn=6482 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=w2off.gitea))"
+2026-12-23T22:35:22.360421333Z 8270b8dd55a2 slapd[16]: conn=6482 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000383 nentries=1 text=
+2026-12-23T22:35:22.360534459Z 8270b8dd55a2 slapd[16]: conn=6482 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T22:35:22.360572209Z 8270b8dd55a2 slapd[16]: conn=6482 op=2 BIND dn="uid=w2off.gitea,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:22.369934933Z 8270b8dd55a2 slapd[16]: conn=6482 op=2 BIND dn="uid=w2off.gitea,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:22.370016267Z 8270b8dd55a2 slapd[16]: conn=6482 op=2 RESULT tag=97 err=0 qtime=0.000002 etime=0.009484 text=
+2026-12-23T22:35:22.370030058Z 8270b8dd55a2 slapd[16]: connection_input: conn=6482 deferring operation: binding
+2026-12-23T22:35:22.370087392Z 8270b8dd55a2 slapd[16]: conn=6482 op=3 SRCH base="uid=w2off.gitea,ou=hq,dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=w2off.gitea))"
+2026-12-23T22:35:22.370113809Z 8270b8dd55a2 slapd[16]: conn=6482 op=3 SRCH attr=uid givenName sn mail
+2026-12-23T22:35:22.371040440Z 8270b8dd55a2 slapd[16]: conn=6482 op=3 SEARCH RESULT tag=101 err=0 qtime=0.000042 etime=0.001010 nentries=1 text=
+2026-12-23T22:35:22.371221107Z 8270b8dd55a2 slapd[16]: conn=6482 fd=16 closed (connection lost)
+2026-12-23T22:35:22.616203976Z 8270b8dd55a2 slapd[16]: conn=6483 fd=16 ACCEPT from IP=192.0.2.10:46708 (IP=0.0.0.0:3899)
+2026-12-23T22:35:22.616264018Z 8270b8dd55a2 slapd[16]: conn=6483 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:22.625436074Z 8270b8dd55a2 slapd[16]: conn=6483 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:22.625485282Z 8270b8dd55a2 slapd[16]: conn=6483 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009230 text=
+2026-12-23T22:35:22.625568116Z 8270b8dd55a2 slapd[16]: conn=6483 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=w2off.gitea))"
+2026-12-23T22:35:22.625602200Z 8270b8dd55a2 slapd[16]: conn=6483 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000002 etime=0.000046 nentries=0 text=
+2026-12-23T22:35:22.625806076Z 8270b8dd55a2 slapd[16]: conn=6483 fd=16 closed (connection lost)
+2026-12-23T22:35:22.781232815Z 8270b8dd55a2 slapd[16]: conn=6484 fd=16 ACCEPT from IP=192.0.2.10:46718 (IP=0.0.0.0:3899)
+2026-12-23T22:35:22.781400066Z 8270b8dd55a2 slapd[16]: conn=6484 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:22.790600872Z 8270b8dd55a2 slapd[16]: conn=6484 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:22.790837374Z 8270b8dd55a2 slapd[16]: connection_input: conn=6484 deferring operation: binding
+2026-12-23T22:35:22.790887332Z 8270b8dd55a2 slapd[16]: conn=6484 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009501 text=
+2026-12-23T22:35:22.790921582Z 8270b8dd55a2 slapd[16]: conn=6484 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=w2must.gitea))"
+2026-12-23T22:35:22.791365252Z 8270b8dd55a2 slapd[16]: conn=6484 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000068 etime=0.000528 nentries=1 text=
+2026-12-23T22:35:22.791427419Z 8270b8dd55a2 slapd[16]: conn=6484 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T22:35:22.791442336Z 8270b8dd55a2 slapd[16]: conn=6484 op=2 BIND dn="uid=w2must.gitea,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:22.800769767Z 8270b8dd55a2 slapd[16]: conn=6484 op=2 BIND dn="uid=w2must.gitea,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:22.800878268Z 8270b8dd55a2 slapd[16]: conn=6484 op=2 RESULT tag=97 err=0 qtime=0.000002 etime=0.009453 text=
+2026-12-23T22:35:22.800889643Z 8270b8dd55a2 slapd[16]: connection_input: conn=6484 deferring operation: binding
+2026-12-23T22:35:22.800955894Z 8270b8dd55a2 slapd[16]: conn=6484 op=3 SRCH base="uid=w2must.gitea,ou=hq,dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=w2must.gitea))"
+2026-12-23T22:35:22.800972935Z 8270b8dd55a2 slapd[16]: conn=6484 op=3 SRCH attr=uid givenName sn mail
+2026-12-23T22:35:22.801090103Z 8270b8dd55a2 slapd[16]: conn=6484 op=3 SEARCH RESULT tag=101 err=50 qtime=0.000050 etime=0.000201 nentries=0 text=Operations are restricted to bind/unbind/abandon/StartTLS/modify password
+2026-12-23T22:35:22.801127103Z 8270b8dd55a2 slapd[16]: conn=6484 fd=16 closed (connection lost)
+2026-12-23T22:35:23.111798413Z 8270b8dd55a2 slapd[16]: conn=6485 fd=16 ACCEPT from IP=192.0.2.10:46726 (IP=0.0.0.0:3899)
+2026-12-23T22:35:23.111893622Z 8270b8dd55a2 slapd[16]: conn=6485 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:23.121348347Z 8270b8dd55a2 slapd[16]: conn=6485 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:23.121394514Z 8270b8dd55a2 slapd[16]: conn=6485 op=0 RESULT tag=97 err=0 qtime=0.000004 etime=0.009517 text=
+2026-12-23T22:35:23.121497264Z 8270b8dd55a2 slapd[16]: conn=6485 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=w2lock.gitea))"
+2026-12-23T22:35:23.121900600Z 8270b8dd55a2 slapd[16]: conn=6485 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000421 nentries=1 text=
+2026-12-23T22:35:23.121994059Z 8270b8dd55a2 slapd[16]: conn=6485 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T22:35:23.122016434Z 8270b8dd55a2 slapd[16]: conn=6485 op=2 BIND dn="uid=w2lock.gitea,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:23.139185039Z 8270b8dd55a2 slapd[16]: conn=6485 op=2 RESULT tag=97 err=49 qtime=0.000002 etime=0.017193 text=
+2026-12-23T22:35:23.139305748Z 8270b8dd55a2 slapd[16]: conn=6485 fd=16 closed (connection lost)
+2026-12-23T22:35:23.294901613Z 8270b8dd55a2 slapd[16]: conn=6486 fd=16 ACCEPT from IP=192.0.2.10:46738 (IP=0.0.0.0:3899)
+2026-12-23T22:35:23.295005364Z 8270b8dd55a2 slapd[16]: conn=6486 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:23.310849835Z 8270b8dd55a2 slapd[16]: conn=6486 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:23.310959836Z 8270b8dd55a2 slapd[16]: conn=6486 op=0 RESULT tag=97 err=0 qtime=0.000004 etime=0.015970 text=
+2026-12-23T22:35:23.311180004Z 8270b8dd55a2 slapd[16]: conn=6486 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=w2lock.gitea))"
+2026-12-23T22:35:23.311620257Z 8270b8dd55a2 slapd[16]: conn=6486 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000006 etime=0.000463 nentries=1 text=
+2026-12-23T22:35:23.311851591Z 8270b8dd55a2 slapd[16]: conn=6486 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T22:35:23.311876841Z 8270b8dd55a2 slapd[16]: conn=6486 op=2 BIND dn="uid=w2lock.gitea,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:23.326092345Z 8270b8dd55a2 slapd[16]: conn=6486 op=2 RESULT tag=97 err=49 qtime=0.000003 etime=0.014244 text=
+2026-12-23T22:35:23.326150137Z 8270b8dd55a2 slapd[16]: conn=6486 fd=16 closed (connection lost)
+2026-12-23T22:35:23.478849859Z 8270b8dd55a2 slapd[16]: conn=6487 fd=16 ACCEPT from IP=192.0.2.10:46744 (IP=0.0.0.0:3899)
+2026-12-23T22:35:23.478923526Z 8270b8dd55a2 slapd[16]: conn=6487 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:23.488379251Z 8270b8dd55a2 slapd[16]: conn=6487 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:23.488464418Z 8270b8dd55a2 slapd[16]: conn=6487 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.009550 text=
+2026-12-23T22:35:23.488566585Z 8270b8dd55a2 slapd[16]: conn=6487 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=w2lock.gitea))"
+2026-12-23T22:35:23.488930421Z 8270b8dd55a2 slapd[16]: conn=6487 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000379 nentries=1 text=
+2026-12-23T22:35:23.489037588Z 8270b8dd55a2 slapd[16]: conn=6487 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T22:35:23.489055505Z 8270b8dd55a2 slapd[16]: conn=6487 op=2 BIND dn="uid=w2lock.gitea,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:23.504158180Z 8270b8dd55a2 slapd[16]: conn=6487 op=2 RESULT tag=97 err=49 qtime=0.000002 etime=0.015122 text=
+2026-12-23T22:35:23.504209347Z 8270b8dd55a2 slapd[16]: conn=6487 fd=16 closed (connection lost)
+2026-12-23T22:35:23.659401502Z 8270b8dd55a2 slapd[16]: conn=6488 fd=16 ACCEPT from IP=192.0.2.10:46758 (IP=0.0.0.0:3899)
+2026-12-23T22:35:23.659508252Z 8270b8dd55a2 slapd[16]: conn=6488 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:23.668921768Z 8270b8dd55a2 slapd[16]: conn=6488 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:23.669020935Z 8270b8dd55a2 slapd[16]: conn=6488 op=0 RESULT tag=97 err=0 qtime=0.000004 etime=0.009528 text=
+2026-12-23T22:35:23.669165978Z 8270b8dd55a2 slapd[16]: conn=6488 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=w2lock.gitea))"
+2026-12-23T22:35:23.669679314Z 8270b8dd55a2 slapd[16]: conn=6488 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T22:35:23.669716606Z 8270b8dd55a2 slapd[16]: conn=6488 op=2 BIND dn="uid=w2lock.gitea,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:23.673327628Z 8270b8dd55a2 slapd[16]: conn=6488 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000005 etime=0.004183 nentries=1 text=
+2026-12-23T22:35:23.683299731Z 8270b8dd55a2 slapd[16]: conn=6488 op=2 RESULT tag=97 err=49 qtime=0.000004 etime=0.013624 text=
+2026-12-23T22:35:23.683500773Z 8270b8dd55a2 slapd[16]: conn=6488 fd=16 closed (connection lost)
+2026-12-23T22:35:23.840332188Z 8270b8dd55a2 slapd[16]: conn=6489 fd=16 ACCEPT from IP=192.0.2.10:46762 (IP=0.0.0.0:3899)
+2026-12-23T22:35:23.840439355Z 8270b8dd55a2 slapd[16]: conn=6489 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:23.850029872Z 8270b8dd55a2 slapd[16]: conn=6489 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:23.850166081Z 8270b8dd55a2 slapd[16]: conn=6489 op=0 RESULT tag=97 err=0 qtime=0.000004 etime=0.009743 text=
+2026-12-23T22:35:23.850339874Z 8270b8dd55a2 slapd[16]: conn=6489 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=w2lock.gitea))"
+2026-12-23T22:35:23.850740001Z 8270b8dd55a2 slapd[16]: conn=6489 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000011 etime=0.000431 nentries=1 text=
+2026-12-23T22:35:23.850865710Z 8270b8dd55a2 slapd[16]: conn=6489 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T22:35:23.850883169Z 8270b8dd55a2 slapd[16]: conn=6489 op=2 BIND dn="uid=w2lock.gitea,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:23.864481293Z 8270b8dd55a2 slapd[16]: conn=6489 op=2 RESULT tag=97 err=49 qtime=0.000001 etime=0.013617 text=
+2026-12-23T22:35:23.864550085Z 8270b8dd55a2 slapd[16]: conn=6489 fd=16 closed (connection lost)
+2026-12-23T22:35:24.020191909Z 8270b8dd55a2 slapd[16]: conn=6490 fd=16 ACCEPT from IP=192.0.2.10:46764 (IP=0.0.0.0:3899)
+2026-12-23T22:35:24.020298618Z 8270b8dd55a2 slapd[16]: conn=6490 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:24.030352304Z 8270b8dd55a2 slapd[16]: conn=6490 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:24.030479597Z 8270b8dd55a2 slapd[16]: conn=6490 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.010195 text=
+2026-12-23T22:35:24.030668181Z 8270b8dd55a2 slapd[16]: conn=6490 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=w2lock.gitea))"
+2026-12-23T22:35:24.031097392Z 8270b8dd55a2 slapd[16]: conn=6490 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000009 etime=0.000461 nentries=1 text=
+2026-12-23T22:35:24.031255268Z 8270b8dd55a2 slapd[16]: conn=6490 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T22:35:24.031276143Z 8270b8dd55a2 slapd[16]: conn=6490 op=2 BIND dn="uid=w2lock.gitea,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:24.031302894Z 8270b8dd55a2 slapd[16]: conn=6490 op=2 RESULT tag=97 err=49 qtime=0.000003 etime=0.000051 text=
+2026-12-23T22:35:24.031374811Z 8270b8dd55a2 slapd[16]: conn=6490 fd=16 closed (connection lost)
+2026-12-23T22:35:24.193405215Z 8270b8dd55a2 slapd[16]: conn=6491 fd=16 ACCEPT from IP=192.0.2.10:46778 (IP=0.0.0.0:3899)
+2026-12-23T22:35:24.193556049Z 8270b8dd55a2 slapd[16]: conn=6491 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:24.205879791Z 8270b8dd55a2 slapd[16]: conn=6491 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:24.206032625Z 8270b8dd55a2 slapd[16]: conn=6491 op=0 RESULT tag=97 err=0 qtime=0.000009 etime=0.012498 text=
+2026-12-23T22:35:24.206284710Z 8270b8dd55a2 slapd[16]: conn=6491 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=w2lock.gitea))"
+2026-12-23T22:35:24.206810547Z 8270b8dd55a2 slapd[16]: conn=6491 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000547 nentries=1 text=
+2026-12-23T22:35:24.206843047Z 8270b8dd55a2 slapd[16]: conn=6491 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T22:35:24.206868964Z 8270b8dd55a2 slapd[16]: conn=6491 op=2 BIND dn="uid=w2lock.gitea,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:24.207214966Z 8270b8dd55a2 slapd[16]: conn=6491 op=2 RESULT tag=97 err=49 qtime=0.000003 etime=0.000373 text=
+2026-12-23T22:35:24.207446092Z 8270b8dd55a2 slapd[16]: conn=6491 fd=16 closed (connection lost)
+2026-12-23T22:35:24.436696281Z 8270b8dd55a2 slapd[16]: conn=6492 fd=16 ACCEPT from IP=192.0.2.10:46790 (IP=0.0.0.0:3899)
+2026-12-23T22:35:24.436749907Z 8270b8dd55a2 slapd[16]: conn=6492 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:24.446047297Z 8270b8dd55a2 slapd[16]: conn=6492 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:24.446138922Z 8270b8dd55a2 slapd[16]: connection_input: conn=6492 deferring operation: binding
+2026-12-23T22:35:24.446163173Z 8270b8dd55a2 slapd[16]: conn=6492 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009420 text=
+2026-12-23T22:35:24.446186423Z 8270b8dd55a2 slapd[16]: conn=6492 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=w2lock.gitea))"
+2026-12-23T22:35:24.446553592Z 8270b8dd55a2 slapd[16]: conn=6492 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000038 etime=0.000414 nentries=1 text=
+2026-12-23T22:35:24.446636092Z 8270b8dd55a2 slapd[16]: conn=6492 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T22:35:24.446665967Z 8270b8dd55a2 slapd[16]: conn=6492 op=2 BIND dn="uid=w2lock.gitea,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:24.455895732Z 8270b8dd55a2 slapd[16]: conn=6492 op=2 BIND dn="uid=w2lock.gitea,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:24.455931815Z 8270b8dd55a2 slapd[16]: conn=6492 op=2 RESULT tag=97 err=0 qtime=0.000002 etime=0.009298 text=
+2026-12-23T22:35:24.456012191Z 8270b8dd55a2 slapd[16]: conn=6492 op=3 SRCH base="uid=w2lock.gitea,ou=hq,dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=w2lock.gitea))"
+2026-12-23T22:35:24.456043941Z 8270b8dd55a2 slapd[16]: conn=6492 op=3 SRCH attr=uid givenName sn mail
+2026-12-23T22:35:24.456200525Z 8270b8dd55a2 slapd[16]: conn=6492 op=3 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000204 nentries=1 text=
+2026-12-23T22:35:24.456844029Z 8270b8dd55a2 slapd[16]: conn=6492 fd=16 closed (connection lost)

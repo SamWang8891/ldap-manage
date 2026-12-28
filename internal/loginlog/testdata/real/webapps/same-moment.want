@@ -1,0 +1,4 @@
+# 同一個人在同一刻登入兩個做法一樣的網站：conn=2499 是 Wiki.js，conn=2497 是 HedgeDoc。
+# 要在開始登入的時候就配，等有結果才配的話會兩個對調。
+20:26:44.242 conn=2499 p0.hed.wik ok app=wikijs
+20:26:44.245 conn=2497 p0.hed.wik ok app=hedgedoc

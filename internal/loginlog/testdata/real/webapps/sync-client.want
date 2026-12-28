@@ -1,0 +1,20 @@
+# 同步軟體每 30 秒用舊密碼試一次（真的密碼已經改了），每次 Nextcloud 都試兩遍，一分鐘就鎖住。
+# 第一段是別人打錯一次，看得出這個服務會自己再試。
+20:27:43.600 conn=2636 p3.nex.man denied app=nextcloud
+20:27:43.615 conn=2637 p3.nex.man denied app=nextcloud
+22:28:20.930 conn=6204 rt.sync ok app=nextcloud
+22:28:23.599 conn=6205 rt.sync ok app=nextcloud
+22:28:24.772 conn=6207 rt.sync denied app=nextcloud
+22:28:24.791 conn=6208 rt.sync denied app=nextcloud
+22:28:54.867 conn=6216 rt.sync denied app=nextcloud
+22:28:54.884 conn=6217 rt.sync denied app=nextcloud
+22:29:24.956 conn=6218 rt.sync denied app=nextcloud locks
+22:29:24.975 conn=6219 rt.sync locked app=nextcloud
+22:29:55.044 conn=6220 rt.sync locked app=nextcloud
+22:29:55.045 conn=6221 rt.sync locked app=nextcloud
+22:30:25.102 conn=6222 rt.sync locked app=nextcloud
+22:30:25.104 conn=6223 rt.sync locked app=nextcloud
+22:30:55.161 conn=6224 rt.sync locked app=nextcloud
+22:30:55.162 conn=6225 rt.sync locked app=nextcloud
+22:31:25.219 conn=6226 rt.sync locked app=nextcloud
+22:31:25.220 conn=6227 rt.sync locked app=nextcloud

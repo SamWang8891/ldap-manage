@@ -1,0 +1,29 @@
+{{define "main"}}<main class="page" id="main">
+<h1>{{.Title}}</h1>
+{{- if .Errors}}
+<section class="warning slim" role="alert" aria-labelledby="wrong">
+<h2 id="wrong">什麼都沒有匯入</h2>
+<ul id="ldif-note">
+{{- range .Errors}}
+<li>{{.}}</li>
+{{- end}}
+</ul>
+</section>
+{{- end}}
+<form class="card slim" method="post" action="/tree/import" enctype="multipart/form-data">
+<div class="field">
+<label for="file">選檔案</label>
+<input type="file" id="file" name="file" accept=".ldif,.ldf,.txt">
+</div>
+<div class="field">
+<label for="ldif">或貼在這裡</label>
+<textarea id="ldif" name="ldif" rows="12" class="mono" autocomplete="off" spellcheck="false"{{if .Errors}} aria-invalid="true" aria-describedby="ldif-note"{{end}}>
+{{.Text}}</textarea>
+</div>
+<p class="hint">可以新增、改、改名和刪除。密碼不能匯入。</p>
+<div class="actions">
+<button class="button primary">看看會改什麼</button>
+<a class="button back" href="{{.Back.URL}}">{{.Back.Name}}</a>
+</div>
+</form>
+</main>{{end}}

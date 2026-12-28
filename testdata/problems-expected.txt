@@ -1,0 +1,32 @@
+# ldapdesk doctor --all --ids
+admin.two no_service
+admin.wang samba_old
+branch.amy no_service
+branch.mgr no_service
+create_incomplete create_incomplete
+denied_service denied_service
+desk.lee no_service
+disabled disabled
+group_broken group_broken
+half_disabled half_disabled
+half_in_group half_disabled
+half_samba_only half_disabled
+jh.lin no_service
+link_expired link_expired
+locked locked
+mgr.mei no_service
+missing_class missing_class
+missing_name missing_name
+must_change must_change
+no_service no_service
+outside_org outside_org
+protected_broken group_broken
+samba_old samba_old
+service_blind service_blind
+yiting.chen no_service
+# ldapdesk check --ids
+admin_unprotected ming.wang app-harbor-admins
+leftover_names left.long.ago sudo-admins
+leftover_names left.sudo.rule admins-all
+protection_broken protected_broken ldap-protected
+service_policy old-app services

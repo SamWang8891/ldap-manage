@@ -1,0 +1,131 @@
+package words
+
+import (
+	"slices"
+	"testing"
+	"time"
+
+	"ldapdesk/internal/config"
+)
+
+func conf(t *testing.T) *config.Config {
+	t.Helper()
+	c, err := config.Load("../../config.example.yaml", config.ForDesk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func TestSay(t *testing.T) {
+	for _, x := range []struct {
+		parts []string
+		want  string
+	}{
+		{[]string{"登入", "GitLab", "時"}, "登入 GitLab 時"},
+		{[]string{"在", "總部", "底下"}, "在總部底下"},
+		{[]string{"從", "13:52", "開始"}, "從 13:52 開始"},
+		{[]string{"13:50", "admin", "改的"}, "13:50 admin 改的"},
+		{[]string{"還在", "GitLab", "，", "SSH key", "還在"}, "還在 GitLab，SSH key 還在"},
+		{[]string{"", "他想登入", "", "Harbor 管理員", "，但是"}, "他想登入 Harbor 管理員，但是"},
+		{[]string{"只有", "系統管理員", "能看"}, "只有系統管理員能看"},
+		{[]string{"只有", "IT", "能看"}, "只有 IT 能看"},
+		{[]string{"產生", "王小明 (ming.wang)", "的設密碼連結"}, "產生王小明 (ming.wang) 的設密碼連結"},
+		{[]string{"解鎖", "must_change"}, "解鎖 must_change"},
+		{[]string{"在", "(未命名)", "底下，", "(hq)", "。"}, "在 (未命名) 底下，(hq)。"},
+		{nil, ""},
+	} {
+		if got := Say(x.parts...); got != x.want {
+			t.Errorf("得到「%s」，應該是「%s」", got, x.want)
+		}
+	}
+}
+
+func TestList(t *testing.T) {
+	for _, x := range []struct {
+		names     []string
+		list, any string
+	}{
+		{nil, "", ""},
+		{[]string{"GitLab"}, "GitLab", "GitLab"},
+		{[]string{"GitLab", "NAS"}, "GitLab 和 NAS", "GitLab 或 NAS"},
+		{[]string{"組織管理員", "helpdesk"}, "組織管理員和 helpdesk", "組織管理員或 helpdesk"},
+		{[]string{"「姓」", "「名」"}, "「姓」和「名」", "「姓」或「名」"},
+		{[]string{"GitLab", "VPN", "總部的名單"}, "GitLab、VPN、總部的名單", "GitLab、VPN 或總部的名單"},
+	} {
+		if got := List(x.names); got != x.list {
+			t.Errorf("得到「%s」，應該是「%s」", got, x.list)
+		}
+		if got := Or(x.names...); got != x.any {
+			t.Errorf("得到「%s」，應該是「%s」", got, x.any)
+		}
+	}
+}
+
+// 同一天看的是設定檔的時區，不是 UTC。
+func TestClock(t *testing.T) {
+	c := conf(t)
+	midnight := time.Date(2026, 12, 23, 16, 0, 0, 0, time.UTC) // 台北 12/24 0:00
+	for _, x := range []struct {
+		at, now time.Time
+		want    string
+	}{
+		{midnight, midnight.Add(time.Hour), "00:00"},
+		{midnight.Add(-time.Minute), midnight.Add(time.Hour), "12/23 23:59"},
+		{midnight.Add(25 * time.Hour), midnight, "12/25 01:00"},
+		{time.Date(2026, 3, 1, 20, 5, 0, 0, time.UTC), midnight, "3/2 04:05"},
+		{midnight, midnight.AddDate(0, 1, 0), "2026/12/24 00:00"},
+	} {
+		if got := Clock(c, x.at, x.now); got != x.want {
+			t.Errorf("得到 %s，應該是 %s", got, x.want)
+		}
+	}
+}
+
+func TestEvery(t *testing.T) {
+	for d, want := range map[time.Duration]string{
+		20 * time.Second:                       "每 20 秒",
+		60*time.Second + 300*time.Millisecond:  "每 1 分鐘",
+		90 * time.Second:                       "每 90 秒",
+		2 * time.Minute:                        "每 2 分鐘",
+		360*time.Second + 700*time.Millisecond: "每 6 分鐘",
+		59*time.Minute + 45*time.Second:        "每 1 小時",
+		90 * time.Minute:                       "每 90 分鐘",
+		2 * time.Hour:                          "每 2 小時",
+	} {
+		if got := Every(d); got != want {
+			t.Errorf("%s 得到「%s」，應該是「%s」", d, got, want)
+		}
+	}
+	if got := Minutes(15 * time.Minute); got != "15 分鐘" {
+		t.Errorf("得到「%s」", got)
+	}
+}
+
+func TestApp(t *testing.T) {
+	c := conf(t)
+	for code, want := range map[string]string{
+		"gitlab": "GitLab", "grafana": "grafana", "": "",
+		"ldapdesk-portal": "自助頁", "ldapdesk-admin": "管理網頁", "ldapdesk-tui": "終端機介面", "ldapdesk-cli": "ldapdesk 指令",
+		"sssd-reader": "主機",
+	} {
+		if got := App(c, code); got != want {
+			t.Errorf("%q 得到「%s」，應該是「%s」", code, got, want)
+		}
+	}
+	c.Services.List = append(c.Services.List, config.Service{Code: "sssd-reader", Name: "跳板機"})
+	if got := App(c, "sssd-reader"); got != "跳板機" {
+		t.Errorf("設定檔有寫名稱就要用設定檔的，得到「%s」", got)
+	}
+	c.NotPeople = append(c.NotPeople, "scanner") // 不只一個就不知道哪個是主機的
+	if got := App(c, "scanner"); got != "scanner" {
+		t.Errorf("得到「%s」", got)
+	}
+}
+
+func TestNotes(t *testing.T) {
+	got := Notes(conf(t), []string{"gitlab", "wikijs", "沒寫過"}, func(s config.Service) string { return s.AfterDisable })
+	if want := []string{"GitLab：開著的網頁、access token、SSH key 最多還能用一小時，他設的排程不會自己停。急的話請 GitLab 的管理員封鎖 (Block) 他，以後恢復時也要解除封鎖"}; !slices.Equal(got, want) {
+		t.Errorf("得到 %q", got)
+	}
+}

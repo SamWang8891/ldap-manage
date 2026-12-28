@@ -1,0 +1,106 @@
+{{define "meta"}}<link rel="stylesheet" href="/static/tree.css">
+{{end}}
+
+{{define "main"}}<main class="page schema" id="main">
+{{template "advanced" .}}
+<div class="name">
+<h1>{{.Title}}</h1>
+{{- with .Attr}}{{if .Label}}<span class="mono">{{.Name}}</span>{{end}}{{end}}
+</div>
+<form class="tree-find slim" method="get" action="/schema" role="search" aria-label="找欄位或 object class">
+<input type="search" name="q" value="{{.Q}}" aria-label="欄位或 object class 的名稱" placeholder="名稱、中文或說明" autocomplete="off" autocapitalize="none" spellcheck="false">
+<button class="button">找</button>
+</form>
+{{- with .Attr}}
+<section class="card slim facts" aria-label="這個欄位">
+<dl>
+{{- with .Note}}
+<div><dt>說明</dt><dd><p>{{.}}</p></dd></div>
+{{- end}}
+{{- with .Desc}}
+<div><dt>schema 的說明</dt><dd><p lang="en">{{.}}</p></dd></div>
+{{- end}}
+<div><dt>放什麼</dt><dd><p>{{if .Format}}{{.Format}}{{else}}沒有寫{{end}}，{{if .Many}}可以有好幾個{{else}}只能有一個{{end}}</p></dd></div>
+{{- if .System}}
+<div><dt>誰填的</dt><dd><p>LDAP 自己記的，改不了</p></dd></div>
+{{- end}}
+{{- if .Secret}}
+<div><dt>注意</dt><dd><p>這是密碼，哪裡都不會顯示</p></dd></div>
+{{- end}}
+{{- if .Others}}
+<div><dt>別的名字</dt><dd><p class="mono">{{range $i, $x := .Others}}{{if $i}}、{{end}}{{$x}}{{end}}</p></dd></div>
+{{- end}}
+{{- with .Parent}}
+<div><dt>接著哪個欄位</dt><dd><p><a class="mono" href="/schema?name={{.}}">{{.}}</a></p></dd></div>
+{{- end}}
+<div><dt>編號</dt><dd><p class="mono">{{.OID}}</p></dd></div>
+</dl>
+{{- if .Must}}
+<div class="part"><h2>一定要有它的 object class</h2>{{template "schema-links" .Must}}</div>
+{{- end}}
+{{- if .May}}
+<div class="part"><h2>可以有它的 object class</h2>{{template "schema-links" .May}}</div>
+{{- end}}
+{{- with .Used}}
+<p><a href="{{.}}">看哪些資料有填</a></p>
+{{- end}}
+</section>
+{{- end}}
+{{- with .Class}}
+<section class="card slim facts" aria-label="這個 object class">
+<dl>
+{{- with .Desc}}
+<div><dt>schema 的說明</dt><dd><p lang="en">{{.}}</p></dd></div>
+{{- end}}
+<div><dt>怎麼用</dt><dd><p>{{.Kind}}</p></dd></div>
+{{- if .Parents}}
+<div><dt>接著哪一個</dt><dd>{{template "schema-links" .Parents}}</dd></div>
+{{- end}}
+<div><dt>編號</dt><dd><p class="mono">{{.OID}}</p></dd></div>
+</dl>
+{{- if .Must}}
+<div class="part"><h2>一定要有的欄位</h2>{{template "schema-fields" .Must}}</div>
+{{- end}}
+{{- if .May}}
+<div class="part"><h2>可以有的欄位</h2>{{template "schema-fields" .May}}</div>
+{{- end}}
+<p><a href="{{.Used}}">看哪些資料是這一種</a></p>
+</section>
+{{- end}}
+{{- if and .Q (not .Attrs) (not .Classes)}}
+<p>沒有找到「{{.Q}}」。</p>
+{{- end}}
+{{- if .More}}
+<p class="info slim">太多了，只列前面的。多打幾個字。</p>
+{{- end}}
+{{- if .Attrs}}
+<section class="card" aria-labelledby="attrs">
+<h2 id="attrs">欄位</h2>
+<ul class="terms">
+{{- range .Attrs}}
+<li><a class="mono" href="/schema?name={{.Name}}">{{.Name}}</a>{{with .Label}} {{.}}{{end}}</li>
+{{- end}}
+</ul>
+</section>
+{{- else if .Count}}
+<p>這台 LDAP 認得 {{.Count}} 個欄位，打名稱或中文找。</p>
+{{- end}}
+{{- if .Classes}}
+<section class="card" aria-labelledby="classes">
+<h2 id="classes">object class</h2>
+<ul class="terms">
+{{- range .Classes}}
+<li><a class="mono" href="/schema?name={{.Name}}">{{.Name}}</a></li>
+{{- end}}
+</ul>
+</section>
+{{- end}}
+</main>{{end}}
+
+{{define "schema-links"}}<p class="links">{{range .}}<a class="mono" href="{{.URL}}">{{.Name}}</a> {{end}}</p>{{end}}
+
+{{define "schema-fields"}}<ul class="terms">
+{{- range .}}
+<li><a class="mono" href="{{.URL}}">{{.Name}}</a>{{with .Label}} {{.}}{{end}}</li>
+{{- end}}
+</ul>{{end}}

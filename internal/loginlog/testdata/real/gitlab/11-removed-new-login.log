@@ -1,0 +1,20 @@
+2026-12-23T20:11:41.535448496Z 47a19aff415a slapd[16]: conn=1258 fd=14 ACCEPT from IP=192.0.2.10:55042 (IP=0.0.0.0:3899)
+2026-12-23T20:11:41.535596579Z 47a19aff415a slapd[16]: conn=1258 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:11:41.545267537Z 47a19aff415a slapd[16]: conn=1258 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:11:41.545381537Z 47a19aff415a slapd[16]: conn=1258 op=0 RESULT tag=97 err=0 qtime=0.000001 etime=0.009798 text=
+2026-12-23T20:11:41.545596495Z 47a19aff415a slapd[16]: conn=1258 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:11:41.545751870Z 47a19aff415a slapd[16]: conn=1258 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:11:41.546015828Z 47a19aff415a slapd[16]: conn=1258 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000007 etime=0.000436 nentries=1 text=
+2026-12-23T20:11:41.546114370Z 47a19aff415a slapd[16]: conn=1258 op=2 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=ming.wang)(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org))"
+2026-12-23T20:11:41.546170578Z 47a19aff415a slapd[16]: conn=1258 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000046 etime=0.000118 nentries=0 text=
+2026-12-23T20:11:41.549379703Z 47a19aff415a slapd[16]: conn=1258 fd=14 closed (connection lost)
+2026-12-23T20:11:42.182892270Z 47a19aff415a slapd[16]: conn=1259 fd=14 ACCEPT from IP=192.0.2.10:55054 (IP=0.0.0.0:3899)
+2026-12-23T20:11:42.183075895Z 47a19aff415a slapd[16]: conn=1259 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:11:42.193211145Z 47a19aff415a slapd[16]: conn=1259 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:11:42.193364311Z 47a19aff415a slapd[16]: conn=1259 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.010299 text=
+2026-12-23T20:11:42.193575936Z 47a19aff415a slapd[16]: conn=1259 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:11:42.193605686Z 47a19aff415a slapd[16]: conn=1259 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:11:42.193642686Z 47a19aff415a slapd[16]: conn=1259 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000005 etime=0.000081 nentries=1 text=
+2026-12-23T20:11:42.193828186Z 47a19aff415a slapd[16]: conn=1259 op=2 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=ming.wang)(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org))"
+2026-12-23T20:11:42.193885561Z 47a19aff415a slapd[16]: conn=1259 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000002 etime=0.000071 nentries=0 text=
+2026-12-23T20:11:42.193945436Z 47a19aff415a slapd[16]: conn=1259 fd=14 closed (connection lost)

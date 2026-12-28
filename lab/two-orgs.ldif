@@ -1,0 +1,61 @@
+# 第二個組織「分部」，用來測一個 LDAP 有好幾個組織的情況。線上現在沒有
+dn: ou=branch,dc=example,dc=org
+changetype: add
+objectClass: organizationalUnit
+ou: branch
+
+dn: cn=ldap-managers-branch,ou=Groups,dc=example,dc=org
+changetype: add
+objectClass: groupOfUniqueNames
+cn: ldap-managers-branch
+description: ldapdesk role: managers of ou=branch
+uniqueMember: cn=admin,dc=example,dc=org
+
+dn: cn=ldap-helpdesk-branch,ou=Groups,dc=example,dc=org
+changetype: add
+objectClass: groupOfUniqueNames
+cn: ldap-helpdesk-branch
+description: ldapdesk role: helpdesk of ou=branch
+uniqueMember: cn=admin,dc=example,dc=org
+
+dn: uid=branch.mgr,ou=branch,dc=example,dc=org
+changetype: add
+objectClass: inetOrgPerson
+objectClass: posixAccount
+objectClass: sambaSamAccount
+objectClass: ldapPublicKey
+uid: branch.mgr
+cn: branch.mgr
+sn: 吳
+givenName: 佳蓉
+displayName: 吳佳蓉
+mail: branch.mgr@branch.example.org
+uidNumber: 40201
+gidNumber: 10000
+homeDirectory: /home/branch.mgr
+loginShell: /bin/bash
+sambaDomainName: example
+sambaSID: S-1-5-21-1111111111-2222222222-3333333333-81402
+sambaAcctFlags: [U          ]
+userPassword: Lab-Password-1
+
+dn: uid=branch.amy,ou=branch,dc=example,dc=org
+changetype: add
+objectClass: inetOrgPerson
+objectClass: posixAccount
+objectClass: sambaSamAccount
+objectClass: ldapPublicKey
+uid: branch.amy
+cn: branch.amy
+sn: Chou
+givenName: Amy
+displayName: Amy Chou
+mail: branch.amy@branch.example.org
+uidNumber: 40202
+gidNumber: 10000
+homeDirectory: /home/branch.amy
+loginShell: /bin/bash
+sambaDomainName: example
+sambaSID: S-1-5-21-1111111111-2222222222-3333333333-81404
+sambaAcctFlags: [U          ]
+userPassword: Lab-Password-1

@@ -1,0 +1,257 @@
+2026-12-23T20:09:06.623194146Z 47a19aff415a slapd[16]: conn=1175 fd=14 ACCEPT from IP=192.0.2.10:52364 (IP=0.0.0.0:3899)
+2026-12-23T20:09:06.623291396Z 47a19aff415a slapd[16]: conn=1175 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:09:06.632668354Z 47a19aff415a slapd[16]: conn=1175 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:09:06.632786770Z 47a19aff415a slapd[16]: conn=1175 op=0 RESULT tag=97 err=0 qtime=0.000004 etime=0.009510 text=
+2026-12-23T20:09:06.633055812Z 47a19aff415a slapd[16]: conn=1175 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:09:06.633114645Z 47a19aff415a slapd[16]: conn=1175 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:09:06.633165062Z 47a19aff415a slapd[16]: conn=1175 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000006 etime=0.000149 nentries=1 text=
+2026-12-23T20:09:06.633514437Z 47a19aff415a slapd[16]: conn=1175 fd=14 closed (connection lost)
+2026-12-23T20:09:06.633858562Z 47a19aff415a slapd[16]: conn=1176 fd=14 ACCEPT from IP=192.0.2.10:52374 (IP=0.0.0.0:3899)
+2026-12-23T20:09:06.633937687Z 47a19aff415a slapd[16]: conn=1176 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:09:06.643687770Z 47a19aff415a slapd[16]: conn=1176 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:09:06.643797311Z 47a19aff415a slapd[16]: conn=1176 op=0 RESULT tag=97 err=0 qtime=0.000005 etime=0.009873 text=
+2026-12-23T20:09:06.644105520Z 47a19aff415a slapd[16]: conn=1176 op=1 SRCH base="uid=jh.lin,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org)"
+2026-12-23T20:09:06.644125061Z 47a19aff415a slapd[16]: conn=1176 op=1 SRCH attr=dn uid cn mail email userPrincipalName sAMAccountName userid
+2026-12-23T20:09:06.644299436Z 47a19aff415a slapd[16]: conn=1176 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000006 etime=0.000221 nentries=1 text=
+2026-12-23T20:09:06.644907395Z 47a19aff415a slapd[16]: conn=1176 fd=14 closed (connection lost)
+2026-12-23T20:09:06.645196770Z 47a19aff415a slapd[16]: conn=1177 fd=14 ACCEPT from IP=192.0.2.10:52386 (IP=0.0.0.0:3899)
+2026-12-23T20:09:06.645298186Z 47a19aff415a slapd[16]: conn=1177 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:09:06.654708186Z 47a19aff415a slapd[16]: conn=1177 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:09:06.654798353Z 47a19aff415a slapd[16]: conn=1177 op=0 RESULT tag=97 err=0 qtime=0.000004 etime=0.009508 text=
+2026-12-23T20:09:06.655012103Z 47a19aff415a slapd[16]: conn=1177 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:09:06.655052519Z 47a19aff415a slapd[16]: conn=1177 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:09:06.655102061Z 47a19aff415a slapd[16]: conn=1177 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000010 etime=0.000112 nentries=1 text=
+2026-12-23T20:09:06.655309769Z 47a19aff415a slapd[16]: conn=1177 op=2 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=jh.lin)(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org))"
+2026-12-23T20:09:06.655597644Z 47a19aff415a slapd[16]: conn=1177 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000304 nentries=1 text=
+2026-12-23T20:09:06.655723936Z 47a19aff415a slapd[16]: conn=1177 op=3 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T20:09:06.655737769Z 47a19aff415a slapd[16]: conn=1177 op=3 BIND dn="uid=jh.lin,ou=hq,dc=example,dc=org" method=128
+2026-12-23T20:09:06.676434602Z 47a19aff415a slapd[16]: conn=1177 op=3 RESULT tag=97 err=49 qtime=0.000003 etime=0.020713 text=
+2026-12-23T20:09:06.676665352Z 47a19aff415a slapd[16]: conn=1177 fd=14 closed (connection lost)
+2026-12-23T20:09:15.202378089Z 47a19aff415a slapd[16]: conn=1179 fd=14 ACCEPT from IP=192.0.2.10:53956 (IP=0.0.0.0:3899)
+2026-12-23T20:09:15.202503464Z 47a19aff415a slapd[16]: conn=1179 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:09:15.211834797Z 47a19aff415a slapd[16]: conn=1179 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:09:15.212048713Z 47a19aff415a slapd[16]: connection_input: conn=1179 deferring operation: binding
+2026-12-23T20:09:15.212077922Z 47a19aff415a slapd[16]: conn=1179 op=0 RESULT tag=97 err=0 qtime=0.000006 etime=0.009592 text=
+2026-12-23T20:09:15.212106172Z 47a19aff415a slapd[16]: conn=1179 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:09:15.212117755Z 47a19aff415a slapd[16]: conn=1179 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:09:15.212395672Z 47a19aff415a slapd[16]: conn=1179 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000048 etime=0.000347 nentries=1 text=
+2026-12-23T20:09:15.212432588Z 47a19aff415a slapd[16]: conn=1179 fd=14 closed (connection lost)
+2026-12-23T20:09:15.212737338Z 47a19aff415a slapd[16]: conn=1180 fd=14 ACCEPT from IP=192.0.2.10:53972 (IP=0.0.0.0:3899)
+2026-12-23T20:09:15.212764880Z 47a19aff415a slapd[16]: conn=1180 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:09:15.222074421Z 47a19aff415a slapd[16]: conn=1180 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:09:15.222102880Z 47a19aff415a slapd[16]: conn=1180 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009346 text=
+2026-12-23T20:09:15.222204546Z 47a19aff415a slapd[16]: conn=1180 op=1 SRCH base="uid=jh.lin,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org)"
+2026-12-23T20:09:15.222215255Z 47a19aff415a slapd[16]: conn=1180 op=1 SRCH attr=dn uid cn mail email userPrincipalName sAMAccountName userid
+2026-12-23T20:09:15.222369713Z 47a19aff415a slapd[16]: conn=1180 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000002 etime=0.000184 nentries=1 text=
+2026-12-23T20:09:15.222955171Z 47a19aff415a slapd[16]: conn=1180 fd=14 closed (connection lost)
+2026-12-23T20:09:15.223190796Z 47a19aff415a slapd[16]: conn=1181 fd=14 ACCEPT from IP=192.0.2.10:53980 (IP=0.0.0.0:3899)
+2026-12-23T20:09:15.223234046Z 47a19aff415a slapd[16]: conn=1181 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:09:15.232728504Z 47a19aff415a slapd[16]: conn=1181 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:09:15.232861921Z 47a19aff415a slapd[16]: connection_input: conn=1181 deferring operation: binding
+2026-12-23T20:09:15.232881962Z 47a19aff415a slapd[16]: conn=1181 op=0 RESULT tag=97 err=0 qtime=0.000001 etime=0.009651 text=
+2026-12-23T20:09:15.232901754Z 47a19aff415a slapd[16]: conn=1181 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:09:15.232910712Z 47a19aff415a slapd[16]: conn=1181 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:09:15.233063587Z 47a19aff415a slapd[16]: conn=1181 op=2 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=jh.lin)(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org))"
+2026-12-23T20:09:15.233412296Z 47a19aff415a slapd[16]: conn=1181 op=3 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T20:09:15.233425087Z 47a19aff415a slapd[16]: conn=1181 op=3 BIND dn="uid=jh.lin,ou=hq,dc=example,dc=org" method=128
+2026-12-23T20:09:15.236321546Z 47a19aff415a slapd[16]: conn=1181 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.003267 nentries=1 text=
+2026-12-23T20:09:15.236336212Z 47a19aff415a slapd[16]: conn=1181 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000033 etime=0.003474 nentries=1 text=
+2026-12-23T20:09:15.265511503Z 47a19aff415a slapd[16]: conn=1181 op=3 RESULT tag=97 err=49 qtime=0.000002 etime=0.032099 text=
+2026-12-23T20:09:15.265581003Z 47a19aff415a slapd[16]: conn=1181 fd=14 closed (connection lost)
+2026-12-23T20:09:16.379404202Z 47a19aff415a slapd[16]: conn=1182 fd=14 ACCEPT from IP=192.0.2.10:53994 (IP=0.0.0.0:3899)
+2026-12-23T20:09:16.379494202Z 47a19aff415a slapd[16]: conn=1182 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:09:16.389218493Z 47a19aff415a slapd[16]: conn=1182 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:09:16.389543326Z 47a19aff415a slapd[16]: conn=1182 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.010061 text=
+2026-12-23T20:09:16.389925160Z 47a19aff415a slapd[16]: conn=1182 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:09:16.389950493Z 47a19aff415a slapd[16]: conn=1182 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:09:16.390009326Z 47a19aff415a slapd[16]: conn=1182 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000005 etime=0.000104 nentries=1 text=
+2026-12-23T20:09:16.390438451Z 47a19aff415a slapd[16]: conn=1182 fd=14 closed (connection lost)
+2026-12-23T20:09:16.390787951Z 47a19aff415a slapd[16]: conn=1183 fd=14 ACCEPT from IP=192.0.2.10:54000 (IP=0.0.0.0:3899)
+2026-12-23T20:09:16.390887410Z 47a19aff415a slapd[16]: conn=1183 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:09:16.400362076Z 47a19aff415a slapd[16]: conn=1183 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:09:16.400695951Z 47a19aff415a slapd[16]: connection_input: conn=1183 deferring operation: binding
+2026-12-23T20:09:16.400728284Z 47a19aff415a slapd[16]: conn=1183 op=0 RESULT tag=97 err=0 qtime=0.000001 etime=0.009852 text=
+2026-12-23T20:09:16.400771284Z 47a19aff415a slapd[16]: conn=1183 op=1 SRCH base="uid=jh.lin,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org)"
+2026-12-23T20:09:16.400782701Z 47a19aff415a slapd[16]: conn=1183 op=1 SRCH attr=dn uid cn mail email userPrincipalName sAMAccountName userid
+2026-12-23T20:09:16.401719659Z 47a19aff415a slapd[16]: conn=1183 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000055 etime=0.001023 nentries=1 text=
+2026-12-23T20:09:16.401779576Z 47a19aff415a slapd[16]: conn=1183 fd=14 closed (connection lost)
+2026-12-23T20:09:16.402145243Z 47a19aff415a slapd[16]: conn=1184 fd=14 ACCEPT from IP=192.0.2.10:54006 (IP=0.0.0.0:3899)
+2026-12-23T20:09:16.402207951Z 47a19aff415a slapd[16]: conn=1184 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:09:16.411302117Z 47a19aff415a slapd[16]: conn=1184 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:09:16.411380075Z 47a19aff415a slapd[16]: conn=1184 op=0 RESULT tag=97 err=0 qtime=0.000008 etime=0.009189 text=
+2026-12-23T20:09:16.411533034Z 47a19aff415a slapd[16]: conn=1184 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:09:16.411557992Z 47a19aff415a slapd[16]: conn=1184 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:09:16.411599617Z 47a19aff415a slapd[16]: conn=1184 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000005 etime=0.000080 nentries=1 text=
+2026-12-23T20:09:16.411855325Z 47a19aff415a slapd[16]: conn=1184 op=2 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=jh.lin)(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org))"
+2026-12-23T20:09:16.412106159Z 47a19aff415a slapd[16]: conn=1184 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000263 nentries=1 text=
+2026-12-23T20:09:16.412218700Z 47a19aff415a slapd[16]: conn=1184 op=3 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T20:09:16.412231034Z 47a19aff415a slapd[16]: conn=1184 op=3 BIND dn="uid=jh.lin,ou=hq,dc=example,dc=org" method=128
+2026-12-23T20:09:16.431246283Z 47a19aff415a slapd[16]: conn=1184 op=3 RESULT tag=97 err=49 qtime=0.000001 etime=0.019029 text=
+2026-12-23T20:09:16.431437866Z 47a19aff415a slapd[16]: conn=1184 fd=14 closed (connection lost)
+2026-12-23T20:09:17.550525190Z 47a19aff415a slapd[16]: conn=1185 fd=14 ACCEPT from IP=192.0.2.10:54014 (IP=0.0.0.0:3899)
+2026-12-23T20:09:17.550613065Z 47a19aff415a slapd[16]: conn=1185 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:09:17.560178607Z 47a19aff415a slapd[16]: conn=1185 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:09:17.560271857Z 47a19aff415a slapd[16]: conn=1185 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009674 text=
+2026-12-23T20:09:17.560483440Z 47a19aff415a slapd[16]: conn=1185 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:09:17.560496607Z 47a19aff415a slapd[16]: conn=1185 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:09:17.560541607Z 47a19aff415a slapd[16]: conn=1185 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000078 nentries=1 text=
+2026-12-23T20:09:17.560853148Z 47a19aff415a slapd[16]: conn=1185 fd=14 closed (connection lost)
+2026-12-23T20:09:17.561543815Z 47a19aff415a slapd[16]: conn=1186 fd=14 ACCEPT from IP=192.0.2.10:54022 (IP=0.0.0.0:3899)
+2026-12-23T20:09:17.561611148Z 47a19aff415a slapd[16]: conn=1186 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:09:17.571205814Z 47a19aff415a slapd[16]: conn=1186 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:09:17.571299398Z 47a19aff415a slapd[16]: conn=1186 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009699 text=
+2026-12-23T20:09:17.571474398Z 47a19aff415a slapd[16]: connection_input: conn=1186 deferring operation: binding
+2026-12-23T20:09:17.571570856Z 47a19aff415a slapd[16]: conn=1186 op=1 SRCH base="uid=jh.lin,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org)"
+2026-12-23T20:09:17.571618106Z 47a19aff415a slapd[16]: conn=1186 op=1 SRCH attr=dn uid cn mail email userPrincipalName sAMAccountName userid
+2026-12-23T20:09:17.571791231Z 47a19aff415a slapd[16]: conn=1186 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000071 etime=0.000317 nentries=1 text=
+2026-12-23T20:09:17.572024606Z 47a19aff415a slapd[16]: conn=1186 fd=14 closed (connection lost)
+2026-12-23T20:09:17.572844981Z 47a19aff415a slapd[16]: conn=1187 fd=14 ACCEPT from IP=192.0.2.10:54038 (IP=0.0.0.0:3899)
+2026-12-23T20:09:17.572890106Z 47a19aff415a slapd[16]: conn=1187 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:09:17.582471231Z 47a19aff415a slapd[16]: conn=1187 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:09:17.582564106Z 47a19aff415a slapd[16]: conn=1187 op=0 RESULT tag=97 err=0 qtime=0.000001 etime=0.009681 text=
+2026-12-23T20:09:17.582767980Z 47a19aff415a slapd[16]: conn=1187 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:09:17.582803730Z 47a19aff415a slapd[16]: conn=1187 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:09:17.582990439Z 47a19aff415a slapd[16]: conn=1187 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000009 etime=0.000247 nentries=1 text=
+2026-12-23T20:09:17.583104564Z 47a19aff415a slapd[16]: conn=1187 op=2 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=jh.lin)(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org))"
+2026-12-23T20:09:17.583401022Z 47a19aff415a slapd[16]: conn=1187 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000001 etime=0.000312 nentries=1 text=
+2026-12-23T20:09:17.583697730Z 47a19aff415a slapd[16]: conn=1187 op=3 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T20:09:17.583720772Z 47a19aff415a slapd[16]: conn=1187 op=3 BIND dn="uid=jh.lin,ou=hq,dc=example,dc=org" method=128
+2026-12-23T20:09:17.598057938Z 47a19aff415a slapd[16]: conn=1187 op=3 RESULT tag=97 err=49 qtime=0.000005 etime=0.014364 text=
+2026-12-23T20:09:17.599061271Z 47a19aff415a slapd[16]: conn=1187 fd=14 closed (connection lost)
+2026-12-23T20:09:18.741729594Z 47a19aff415a slapd[16]: conn=1188 fd=14 ACCEPT from IP=192.0.2.10:54052 (IP=0.0.0.0:3899)
+2026-12-23T20:09:18.741835344Z 47a19aff415a slapd[16]: conn=1188 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:09:18.753447261Z 47a19aff415a slapd[16]: conn=1188 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:09:18.753810386Z 47a19aff415a slapd[16]: connection_input: conn=1188 deferring operation: binding
+2026-12-23T20:09:18.753842636Z 47a19aff415a slapd[16]: conn=1188 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.012029 text=
+2026-12-23T20:09:18.753871719Z 47a19aff415a slapd[16]: conn=1188 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:09:18.753903802Z 47a19aff415a slapd[16]: conn=1188 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:09:18.754037636Z 47a19aff415a slapd[16]: conn=1188 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000049 etime=0.000227 nentries=1 text=
+2026-12-23T20:09:18.754150886Z 47a19aff415a slapd[16]: conn=1188 fd=14 closed (connection lost)
+2026-12-23T20:09:18.755049177Z 47a19aff415a slapd[16]: conn=1189 fd=14 ACCEPT from IP=192.0.2.10:54066 (IP=0.0.0.0:3899)
+2026-12-23T20:09:18.755388052Z 47a19aff415a slapd[16]: conn=1189 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:09:18.765459177Z 47a19aff415a slapd[16]: conn=1189 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:09:18.765594010Z 47a19aff415a slapd[16]: conn=1189 op=0 RESULT tag=97 err=0 qtime=0.000004 etime=0.010234 text=
+2026-12-23T20:09:18.765865760Z 47a19aff415a slapd[16]: conn=1189 op=1 SRCH base="uid=jh.lin,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org)"
+2026-12-23T20:09:18.765883968Z 47a19aff415a slapd[16]: conn=1189 op=1 SRCH attr=dn uid cn mail email userPrincipalName sAMAccountName userid
+2026-12-23T20:09:18.766056927Z 47a19aff415a slapd[16]: conn=1189 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000217 nentries=1 text=
+2026-12-23T20:09:18.766710760Z 47a19aff415a slapd[16]: conn=1189 fd=14 closed (connection lost)
+2026-12-23T20:09:18.771461010Z 47a19aff415a slapd[16]: conn=1190 fd=14 ACCEPT from IP=192.0.2.10:54076 (IP=0.0.0.0:3899)
+2026-12-23T20:09:18.771552926Z 47a19aff415a slapd[16]: conn=1190 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:09:18.783186509Z 47a19aff415a slapd[16]: conn=1190 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:09:18.783335884Z 47a19aff415a slapd[16]: conn=1190 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.011795 text=
+2026-12-23T20:09:18.783607968Z 47a19aff415a slapd[16]: conn=1190 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:09:18.783629176Z 47a19aff415a slapd[16]: conn=1190 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:09:18.783670884Z 47a19aff415a slapd[16]: conn=1190 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000082 nentries=1 text=
+2026-12-23T20:09:18.783865301Z 47a19aff415a slapd[16]: conn=1190 op=2 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=jh.lin)(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org))"
+2026-12-23T20:09:18.784295093Z 47a19aff415a slapd[16]: conn=1190 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000001 etime=0.000445 nentries=1 text=
+2026-12-23T20:09:18.784485593Z 47a19aff415a slapd[16]: conn=1190 op=3 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T20:09:18.784661509Z 47a19aff415a slapd[16]: conn=1190 op=3 BIND dn="uid=jh.lin,ou=hq,dc=example,dc=org" method=128
+2026-12-23T20:09:18.810583466Z 47a19aff415a slapd[16]: conn=1190 op=3 RESULT tag=97 err=49 qtime=0.000003 etime=0.026098 text=
+2026-12-23T20:09:18.811228800Z 47a19aff415a slapd[16]: conn=1190 fd=14 closed (connection lost)
+2026-12-23T20:09:19.978042413Z 47a19aff415a slapd[16]: conn=1191 fd=14 ACCEPT from IP=192.0.2.10:54090 (IP=0.0.0.0:3899)
+2026-12-23T20:09:19.978160247Z 47a19aff415a slapd[16]: conn=1191 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:09:19.987899288Z 47a19aff415a slapd[16]: conn=1191 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:09:19.988195579Z 47a19aff415a slapd[16]: connection_input: conn=1191 deferring operation: binding
+2026-12-23T20:09:19.988227788Z 47a19aff415a slapd[16]: conn=1191 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.010078 text=
+2026-12-23T20:09:19.988264371Z 47a19aff415a slapd[16]: conn=1191 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:09:19.988274246Z 47a19aff415a slapd[16]: conn=1191 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:09:19.988641746Z 47a19aff415a slapd[16]: conn=1191 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000059 etime=0.000446 nentries=1 text=
+2026-12-23T20:09:19.988676163Z 47a19aff415a slapd[16]: conn=1191 fd=14 closed (connection lost)
+2026-12-23T20:09:19.989148829Z 47a19aff415a slapd[16]: conn=1192 fd=14 ACCEPT from IP=192.0.2.10:54106 (IP=0.0.0.0:3899)
+2026-12-23T20:09:19.989200038Z 47a19aff415a slapd[16]: conn=1192 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:09:19.999096287Z 47a19aff415a slapd[16]: conn=1192 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:09:19.999195537Z 47a19aff415a slapd[16]: conn=1192 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.010005 text=
+2026-12-23T20:09:19.999426329Z 47a19aff415a slapd[16]: conn=1192 op=1 SRCH base="uid=jh.lin,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org)"
+2026-12-23T20:09:19.999442371Z 47a19aff415a slapd[16]: conn=1192 op=1 SRCH attr=dn uid cn mail email userPrincipalName sAMAccountName userid
+2026-12-23T20:09:19.999597829Z 47a19aff415a slapd[16]: conn=1192 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000002 etime=0.000196 nentries=1 text=
+2026-12-23T20:09:20.000269579Z 47a19aff415a slapd[16]: conn=1192 fd=14 closed (connection lost)
+2026-12-23T20:09:20.000797746Z 47a19aff415a slapd[16]: conn=1193 fd=14 ACCEPT from IP=192.0.2.10:54116 (IP=0.0.0.0:3899)
+2026-12-23T20:09:20.000858704Z 47a19aff415a slapd[16]: conn=1193 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:09:20.010901662Z 47a19aff415a slapd[16]: conn=1193 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:09:20.011131078Z 47a19aff415a slapd[16]: connection_input: conn=1193 deferring operation: binding
+2026-12-23T20:09:20.011154620Z 47a19aff415a slapd[16]: conn=1193 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.010301 text=
+2026-12-23T20:09:20.011187495Z 47a19aff415a slapd[16]: conn=1193 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:09:20.011204328Z 47a19aff415a slapd[16]: conn=1193 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:09:20.011328453Z 47a19aff415a slapd[16]: conn=1193 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000042 etime=0.000197 nentries=1 text=
+2026-12-23T20:09:20.011559245Z 47a19aff415a slapd[16]: conn=1193 op=2 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=jh.lin)(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org))"
+2026-12-23T20:09:20.011851287Z 47a19aff415a slapd[16]: conn=1193 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000308 nentries=1 text=
+2026-12-23T20:09:20.012037912Z 47a19aff415a slapd[16]: conn=1193 op=3 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T20:09:20.012055245Z 47a19aff415a slapd[16]: conn=1193 op=3 BIND dn="uid=jh.lin,ou=hq,dc=example,dc=org" method=128
+2026-12-23T20:09:20.012082662Z 47a19aff415a slapd[16]: conn=1193 op=3 RESULT tag=97 err=49 qtime=0.000003 etime=0.000048 text=
+2026-12-23T20:09:20.012172037Z 47a19aff415a slapd[16]: conn=1193 fd=14 closed (connection lost)
+2026-12-23T20:09:21.133727736Z 47a19aff415a slapd[16]: conn=1194 fd=14 ACCEPT from IP=192.0.2.10:54122 (IP=0.0.0.0:3899)
+2026-12-23T20:09:21.133901569Z 47a19aff415a slapd[16]: conn=1194 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:09:21.143224152Z 47a19aff415a slapd[16]: conn=1194 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:09:21.143433819Z 47a19aff415a slapd[16]: conn=1194 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.009547 text=
+2026-12-23T20:09:21.143459694Z 47a19aff415a slapd[16]: connection_input: conn=1194 deferring operation: binding
+2026-12-23T20:09:21.143569694Z 47a19aff415a slapd[16]: conn=1194 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:09:21.143585652Z 47a19aff415a slapd[16]: conn=1194 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:09:21.143632735Z 47a19aff415a slapd[16]: conn=1194 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000100 etime=0.000175 nentries=1 text=
+2026-12-23T20:09:21.143832277Z 47a19aff415a slapd[16]: conn=1194 fd=14 closed (connection lost)
+2026-12-23T20:09:21.144335444Z 47a19aff415a slapd[16]: conn=1195 fd=14 ACCEPT from IP=192.0.2.10:54136 (IP=0.0.0.0:3899)
+2026-12-23T20:09:21.144427777Z 47a19aff415a slapd[16]: conn=1195 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:09:21.154325485Z 47a19aff415a slapd[16]: conn=1195 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:09:21.154581651Z 47a19aff415a slapd[16]: connection_input: conn=1195 deferring operation: binding
+2026-12-23T20:09:21.154715360Z 47a19aff415a slapd[16]: conn=1195 op=0 RESULT tag=97 err=0 qtime=0.000001 etime=0.010298 text=
+2026-12-23T20:09:21.154755568Z 47a19aff415a slapd[16]: conn=1195 op=1 SRCH base="uid=jh.lin,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org)"
+2026-12-23T20:09:21.154766776Z 47a19aff415a slapd[16]: conn=1195 op=1 SRCH attr=dn uid cn mail email userPrincipalName sAMAccountName userid
+2026-12-23T20:09:21.155570943Z 47a19aff415a slapd[16]: conn=1195 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000155 etime=0.000989 nentries=1 text=
+2026-12-23T20:09:21.155617151Z 47a19aff415a slapd[16]: conn=1195 fd=14 closed (connection lost)
+2026-12-23T20:09:21.155997276Z 47a19aff415a slapd[16]: conn=1196 fd=14 ACCEPT from IP=192.0.2.10:54144 (IP=0.0.0.0:3899)
+2026-12-23T20:09:21.156040860Z 47a19aff415a slapd[16]: conn=1196 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:09:21.166206443Z 47a19aff415a slapd[16]: conn=1196 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:09:21.166486359Z 47a19aff415a slapd[16]: connection_input: conn=1196 deferring operation: binding
+2026-12-23T20:09:21.166515943Z 47a19aff415a slapd[16]: conn=1196 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.010484 text=
+2026-12-23T20:09:21.166540818Z 47a19aff415a slapd[16]: conn=1196 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:09:21.166551526Z 47a19aff415a slapd[16]: conn=1196 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:09:21.166587651Z 47a19aff415a slapd[16]: conn=1196 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000045 etime=0.000102 nentries=1 text=
+2026-12-23T20:09:21.166745192Z 47a19aff415a slapd[16]: conn=1196 op=2 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=jh.lin)(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org))"
+2026-12-23T20:09:21.167048276Z 47a19aff415a slapd[16]: conn=1196 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000001 etime=0.000316 nentries=1 text=
+2026-12-23T20:09:21.167172984Z 47a19aff415a slapd[16]: conn=1196 op=3 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T20:09:21.167186234Z 47a19aff415a slapd[16]: conn=1196 op=3 BIND dn="uid=jh.lin,ou=hq,dc=example,dc=org" method=128
+2026-12-23T20:09:21.167215651Z 47a19aff415a slapd[16]: conn=1196 op=3 RESULT tag=97 err=49 qtime=0.000001 etime=0.000044 text=
+2026-12-23T20:09:21.170366776Z 47a19aff415a slapd[16]: conn=1196 fd=14 closed (connection lost)
+2026-12-23T20:09:22.281173100Z 47a19aff415a slapd[16]: conn=1197 fd=14 ACCEPT from IP=192.0.2.10:54152 (IP=0.0.0.0:3899)
+2026-12-23T20:09:22.281336142Z 47a19aff415a slapd[16]: conn=1197 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:09:22.290783641Z 47a19aff415a slapd[16]: conn=1197 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:09:22.290989891Z 47a19aff415a slapd[16]: connection_input: conn=1197 deferring operation: binding
+2026-12-23T20:09:22.291024100Z 47a19aff415a slapd[16]: conn=1197 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.009701 text=
+2026-12-23T20:09:22.291050641Z 47a19aff415a slapd[16]: conn=1197 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:09:22.291061141Z 47a19aff415a slapd[16]: conn=1197 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:09:22.291382933Z 47a19aff415a slapd[16]: conn=1197 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000049 etime=0.000393 nentries=1 text=
+2026-12-23T20:09:22.291421016Z 47a19aff415a slapd[16]: conn=1197 fd=14 closed (connection lost)
+2026-12-23T20:09:22.291820558Z 47a19aff415a slapd[16]: conn=1198 fd=14 ACCEPT from IP=192.0.2.10:54160 (IP=0.0.0.0:3899)
+2026-12-23T20:09:22.291864891Z 47a19aff415a slapd[16]: conn=1198 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:09:22.301675183Z 47a19aff415a slapd[16]: conn=1198 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:09:22.301796141Z 47a19aff415a slapd[16]: conn=1198 op=0 RESULT tag=97 err=0 qtime=0.000001 etime=0.009940 text=
+2026-12-23T20:09:22.302049433Z 47a19aff415a slapd[16]: conn=1198 op=1 SRCH base="uid=jh.lin,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org)"
+2026-12-23T20:09:22.302064849Z 47a19aff415a slapd[16]: conn=1198 op=1 SRCH attr=dn uid cn mail email userPrincipalName sAMAccountName userid
+2026-12-23T20:09:22.302243183Z 47a19aff415a slapd[16]: conn=1198 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000221 nentries=1 text=
+2026-12-23T20:09:22.302457016Z 47a19aff415a slapd[16]: conn=1198 fd=14 closed (connection lost)
+2026-12-23T20:09:22.303487016Z 47a19aff415a slapd[16]: conn=1199 fd=14 ACCEPT from IP=192.0.2.10:54166 (IP=0.0.0.0:3899)
+2026-12-23T20:09:22.303558016Z 47a19aff415a slapd[16]: conn=1199 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:09:22.312897432Z 47a19aff415a slapd[16]: conn=1199 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:09:22.312957765Z 47a19aff415a slapd[16]: conn=1199 op=0 RESULT tag=97 err=0 qtime=0.000001 etime=0.009409 text=
+2026-12-23T20:09:22.313144099Z 47a19aff415a slapd[16]: conn=1199 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:09:22.313200640Z 47a19aff415a slapd[16]: conn=1199 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:09:22.313259140Z 47a19aff415a slapd[16]: conn=1199 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000007 etime=0.000134 nentries=1 text=
+2026-12-23T20:09:22.313500015Z 47a19aff415a slapd[16]: conn=1199 op=2 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=jh.lin)(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org))"
+2026-12-23T20:09:22.313778890Z 47a19aff415a slapd[16]: conn=1199 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000294 nentries=1 text=
+2026-12-23T20:09:22.313944599Z 47a19aff415a slapd[16]: conn=1199 op=3 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T20:09:22.313981390Z 47a19aff415a slapd[16]: conn=1199 op=3 BIND dn="uid=jh.lin,ou=hq,dc=example,dc=org" method=128
+2026-12-23T20:09:22.314014182Z 47a19aff415a slapd[16]: conn=1199 op=3 RESULT tag=97 err=49 qtime=0.000005 etime=0.000075 text=
+2026-12-23T20:09:22.317196515Z 47a19aff415a slapd[16]: conn=1199 fd=14 closed (connection lost)
+2026-12-23T20:10:07.266354011Z 47a19aff415a slapd[16]: conn=1203 fd=14 ACCEPT from IP=192.0.2.10:39306 (IP=0.0.0.0:3899)
+2026-12-23T20:10:07.266601636Z 47a19aff415a slapd[16]: conn=1203 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:10:07.277941633Z 47a19aff415a slapd[16]: conn=1203 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:10:07.278322591Z 47a19aff415a slapd[16]: connection_input: conn=1203 deferring operation: binding
+2026-12-23T20:10:07.278379382Z 47a19aff415a slapd[16]: conn=1203 op=0 RESULT tag=97 err=0 qtime=0.000005 etime=0.011794 text=
+2026-12-23T20:10:07.278418841Z 47a19aff415a slapd[16]: conn=1203 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:10:07.278440299Z 47a19aff415a slapd[16]: conn=1203 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T20:10:07.278644382Z 47a19aff415a slapd[16]: conn=1203 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000092 etime=0.000333 nentries=1 text=
+2026-12-23T20:10:07.278742132Z 47a19aff415a slapd[16]: conn=1203 op=2 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=jh.lin)(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org))"
+2026-12-23T20:10:07.279229132Z 47a19aff415a slapd[16]: conn=1203 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000002 etime=0.000504 nentries=1 text=
+2026-12-23T20:10:07.279631924Z 47a19aff415a slapd[16]: conn=1203 op=3 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T20:10:07.279651424Z 47a19aff415a slapd[16]: conn=1203 op=3 BIND dn="uid=jh.lin,ou=hq,dc=example,dc=org" method=128
+2026-12-23T20:10:07.279688882Z 47a19aff415a slapd[16]: conn=1203 op=3 RESULT tag=97 err=49 qtime=0.000008 etime=0.000065 text=
+2026-12-23T20:10:07.281354382Z 47a19aff415a slapd[16]: conn=1203 fd=14 closed (connection lost)

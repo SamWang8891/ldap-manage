@@ -1,0 +1,12 @@
+# 改密碼時由 server 自己更新 sambaNTPassword 和 sambaPwdLastSet
+dn: cn=module{0},cn=config
+changetype: modify
+add: olcModuleLoad
+olcModuleLoad: smbk5pwd
+
+dn: olcOverlay=smbk5pwd,olcDatabase={1}mdb,cn=config
+changetype: add
+objectClass: olcOverlayConfig
+objectClass: olcSmbK5PwdConfig
+olcOverlay: smbk5pwd
+olcSmbK5PwdEnable: samba

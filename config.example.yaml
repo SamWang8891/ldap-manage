@@ -1,0 +1,466 @@
+# ldapdesk 設定範例。複製一份，換成你的 LDAP 的值
+# 密碼和金鑰不放這裡，放 secrets 指的檔案
+# DN 裡有逗號，寫在 [ ] 裡面時一定要加引號
+
+ldap:
+  url: ldaps://ldap.example.org:636
+  base: dc=example,dc=org
+  admin_dn: cn=admin,dc=example,dc=org          # 帳號輸入 admin 就用這個登入，當備用
+  people_policy: cn=default,ou=Policies,dc=example,dc=org
+  service_policy: cn=services,ou=Policies,dc=example,dc=org     # 不會鎖的那一份
+
+labels:                     # 畫面上怎麼稱呼這三種角色。寫使用者看了知道該找誰的，例如「資訊組」「服務台」
+  admin: 系統管理員          # 管全部
+  manager: 組織管理員        # 管一個組織
+  helpdesk: helpdesk        # 只能幫一個組織的人解鎖、產生設密碼連結
+
+orgs:                       # 一個組織對一個 OU。要多一個就加一段，再照 setup 產生的 README.md「多加一個組織」做
+  - id: hq
+    name: 總部
+    ou: ou=hq,dc=example,dc=org
+    mail_domain: example.org                    # email 是 帳號@這個網域
+    managers: cn=ldap-managers-hq,ou=Groups,dc=example,dc=org   # 誰管這個組織
+    helpdesk: cn=ldap-helpdesk-hq,ou=Groups,dc=example,dc=org   # 誰能幫這個組織的人解鎖
+    contact: 分機 1234                          # 自助頁叫他找人的時候會寫出來。可以不寫
+
+not_people: [sssd-reader]   # 放在組織的 OU 裡、但不是人的帳號。只有系統管理員能動
+
+account:                    # 新帳號的固定欄位
+  object_classes: [inetOrgPerson, posixAccount, sambaSamAccount, ldapPublicKey]
+  uid_pattern: '^[a-z][a-z0-9._-]{1,30}$'
+  uid_rule: 要用小寫英文開頭，只能有小寫英文、數字和 . _ -，例如 zh.xu     # 上面那一行用一句話說，新增的人會看到
+  # 組織管理員不能建這些名字。要加進來的有三種：各主機的本機帳號；別的服務裡有、但 LDAP 沒有的帳號
+  # (例如機器人、那個服務的管理員)；這些帳號的 email 在 @ 前面的那一段。
+  # 有些服務 (例如 GitLab) 用 email 認人，不加的話，組織管理員建一個同名的人就會拿到那個帳號
+  reserved: [root, admin, administrator, ubuntu, debian, ec2-user, deploy, git, docker, nobody, postgres, mysql, redis, nginx, www-data, backup, daemon, bin, sys, sync, mail, news, sshd, bot]
+  uid_number: {min: 50000, max: 59999}      # 新帳號的編號從這裡面挑
+  gid_number: 10000
+  home: /home/{uid}
+  shell: /bin/bash
+  # Samba 第一次接上這台 LDAP 之前，LDAP 裡要先有一筆 sambaDomain，SID 和下面一樣。它的服務帳號只能讀，自己建不了
+  samba_domain: example
+  samba_sid: S-1-5-21-1111111111-2222222222-3333333333    # 後面接 uidNumber*2+1000
+
+access:                     # 誰能做什麼。成員在 LDAP 群組裡改，不用動這個檔
+  admins: cn=ldap-admins,ou=Groups,dc=example,dc=org            # 管全部的人
+  protected: cn=ldap-protected,ou=Groups,dc=example,dc=org      # 只有系統管理員能動的人
+  posix_groups_base: ou=unix,dc=example,dc=org                  # 新的主機群組建在這裡。裡面的人在主機上有特別權限，要受保護。別的地方的 posixGroup 也讀得到
+  sudo_base: ou=SUDOers,dc=example,dc=org
+  # 主機本來就有、裡面的人有特別權限的群組。建立或改成同名的主機群組會先提醒。可以不寫
+  host_groups: [root, sudo, wheel, adm, admin, docker, lxd, libvirt, disk, shadow]
+  # 改了主機群組或帳號名稱之後，主機什麼時候才會知道。可以不寫
+  after_change: 主機會記得查過的結果，最久一個半小時才會更新。急的話在主機執行 `sss_cache -E`
+  # 停用能用主機的人之後，到主機要做什麼。{uid} 會換成他的帳號。可以不寫
+  # 照 setup 產生的 README.md 第 9 步設定好的主機，不會再讓停用的人登入，這裡只要寫開著的連線怎麼關
+  after_disable: 登入過的主機可能還會讓他進去。到每台主機執行 `sss_cache -E; pkill -KILL -u {uid}`，再刪掉他自己放在主機上的 SSH key 和 crontab
+
+services:                   # 可以用的服務。LDAP 裡多一個 app-xxx 群組，畫面上就多一個，不用寫在這裡
+  base: ou=Groups,dc=example,dc=org
+  accounts_base: ou=services,dc=example,dc=org
+  prefix: app-
+  admin_only_suffix: -admins                    # 這個結尾的只有系統管理員能加減人
+  list:                     # 名稱、順序和說明。除了 code 和 name 都可以不寫
+    - code: gitlab
+      name: GitLab
+      url: https://git.example.org      # 他設好密碼之後，可以從那一頁點過去
+      steps: |              # 有程式一直用舊密碼登入的時候，給他看的處理步驟，一行一步。指令用反引號 (`) 包起來，網頁會用等寬字
+        Windows：打開「控制台 → 認證管理員 → Windows 認證」，刪掉 `git:https://git.example.org`
+        Mac：打開「鑰匙圈存取」，搜尋 `git.example.org`，刪掉
+        Linux：執行 `printf 'protocol=https\nhost=git.example.org\n\n' | git credential reject`
+        下次 `git pull` 會重新問密碼，輸入現在的密碼
+        還是一直被鎖的話，在放 GitLab 專案的資料夾執行 `git remote -v`。網址裡有密碼的話 (`https://帳號:密碼@…`)，執行 `git remote set-url origin` 加上沒有帳號密碼的網址
+        家目錄裡有 `.netrc` 的話 (Windows 是 `_netrc`)，刪掉 `git.example.org` 那一段
+        排程和腳本不要放密碼，改用 GitLab 的 access token
+      # 第一次用要知道的。加他進來的人會看到，他自己設好密碼的那一頁也有，所以不要寫「你」或「他」
+      after_add: 第一次要先用網頁登入，之後 git 才能用密碼
+      after_disable: 開著的網頁、access token、SSH key 最多還能用一小時，他設的排程不會自己停。急的話請 GitLab 的管理員封鎖 (Block) 他，以後恢復時也要解除封鎖
+      after_move: 請他用網頁重新登入一次，在那之前 git 用密碼會被拒絕。登入後變成空的新帳號的話，到 GitLab 後台刪掉那個新帳號，再把舊帳號的 LDAP identity 改成新的 DN
+    - code: harbor
+      name: Harbor
+      steps: |
+        打開終端機，執行 `docker logout registry.example.org`
+        再執行 `docker login registry.example.org`，輸入現在的密碼
+    - code: wikijs
+      name: Wiki.js
+    - code: vpn
+      name: VPN
+      account: vpn-reader   # 服務帳號的名字和代號不一樣時才寫，用來從 log 認出是哪個服務
+      steps: 打開 VPN 的連線設定，把裡面存的密碼換成現在的密碼
+    - code: nas
+      name: NAS
+      # 用 NT hash 登入的。它的服務帳號讀得到 NT hash，用它的人會檢查兩邊密碼有沒有一樣。
+      # 它自己不會看 app-nas 這個群組：要在它的 LDAP 設定裡加過濾條件 (memberOf=cn=app-nas,ou=Groups,dc=example,dc=org)，
+      # 不然沒有這個服務的人也進得去。加完拿一個不在裡面的人試一次
+      nt_hash: true
+      steps: |
+        中斷網路磁碟機的連線
+        重新連線，輸入現在的密碼
+    - code: ssh
+      name: 主機            # 每台主機的 sssd 要照 setup 產生的 README.md 第 9 步設定，這個服務才有用
+    - code: harbor-admins
+      name: Harbor 管理員
+
+  # 「服務帳號」那一頁可以勾什麼。整段不寫就是下面這樣。改了要重新產生權限規則再套用一次 (setup 產生的 README.md 第 7 步)
+  scope:
+    attribute: description    # 範圍寫在服務帳號的這個欄位
+    always: [uid, cn, sn, givenName, displayName, mail]       # 看得到他就一定看得到的
+    fields:                   # see 是勾「看」看得到的欄位，change 是勾「改」改得了的。entries 是另外看得到的資料
+                              # 限制登入的欄位 (到期日、可以登入的時間和電腦) 不要拿掉：服務看不到的話，會當作沒有限制
+      - id: name
+        name: 姓名
+        change: [sn, givenName, displayName]
+      - id: contact
+        name: 職稱和電話
+        see: [title, telephoneNumber]
+        change: [title, telephoneNumber]
+      - id: groups
+        name: 群組
+        see: [memberOf]
+        entries: [groups]
+      - id: unix
+        name: UNIX
+        see: [uidNumber, gidNumber, homeDirectory, loginShell, gecos,
+              shadowLastChange, shadowMin, shadowMax, shadowWarning, shadowInactive, shadowExpire, shadowFlag]
+        change: [loginShell]                      # 不要放 uidNumber 和 gidNumber，改成 0 就是主機的 root
+      - id: hosts
+        name: 主機群組和 sudo
+        entries: [hosts, sudo]
+      - id: ssh
+        name: SSH key
+        see: [sshPublicKey]
+        change: [sshPublicKey]
+      - id: samba
+        name: Samba
+        see: [sambaSID, sambaPrimaryGroupSID, sambaAcctFlags, sambaPwdLastSet, sambaDomainName,
+              sambaLogonTime, sambaLogoffTime, sambaKickoffTime, sambaPwdCanChange, sambaPwdMustChange, sambaLogonHours, sambaUserWorkstations,
+              sambaBadPasswordCount, sambaBadPasswordTime, sambaHomePath, sambaHomeDrive, sambaLogonScript, sambaProfilePath, sambaMungedDial]
+        entries: [samba_domain]
+      - id: state
+        name: 停用和鎖定
+        see: [pwdEndTime, pwdAccountLockedTime, pwdReset, pwdChangedTime]
+
+roles:                      # 新增使用者時的「角色」，只是一組預設的服務
+  - name: 一般
+    services: [wikijs]
+  - name: 開發
+    services: [gitlab, harbor, wikijs, vpn]
+
+password:                   # 不能比 server 鬆。server 要求符號的話，require 要加 symbol
+  min_length: 10            # 不能比 people_policy 的 pwdMinLength 小
+  require: [upper, lower, digit]
+  forbid_username: true
+  forbidden_words: [example, password]
+
+password_link:
+  url: https://password.example.org/start       # 自助頁的網址加上 /start
+  hours: 72
+
+lockout:                    # 要和 people_policy 那份一樣，ldapdesk check 會比對
+  max_failure: 5
+  count_interval: 900       # 打錯的次數過幾秒就不算，至少 60
+  duration: 900             # 鎖幾秒之後自己解開。0 是不會自己解開，要有人解鎖
+
+logins:
+  file: /logs/slapd.log
+  keep_days: 400
+  known_ips:                # slapd 看到的是服務所在的機器，不是使用者的電腦
+    192.0.2.10: 放服務的主機
+    192.0.2.53: NAS
+
+web:
+  timezone: Asia/Taipei
+  trusted_proxies: [172.23.0.0/16]              # 只放前面的 reverse proxy，越小越好
+  admin:
+    listen: :8080
+    url: https://ldap-admin.example.org
+    idle_minutes: 30
+    max_minutes: 480
+    ldap_admin: true        # 可以用 LDAP 管理帳號 (admin_dn) 登入，忘記自己的密碼時還進得來。false 是不行
+  portal:
+    listen: :8081
+    url: https://password.example.org
+    idle_minutes: 10
+    max_minutes: 30
+
+data_dir: /data                                 # 沒有這個資料夾也能跑 TUI，只是沒有登入紀錄和操作紀錄
+secrets:
+  link_key_file: /run/secrets/link_key          # openssl rand -base64 32
+
+# 管理網頁「全部欄位」顯示什麼。整段不寫就是全部都顯示。
+# 不想看到哪一個，就把那一行刪掉或在前面加 #。順序就是畫面上的順序，也可以自己分段、改標題。
+# 沒有顯示的欄位不會被改到，有值的話頁面最下面會說有幾個。
+# 要換名稱或只給幾個選項，把那一行寫成：- loginShell: {name: 登入 shell, choices: [/bin/bash, /sbin/nologin]}
+# 這裡沒有的欄位也可以寫，名稱用 LDAP 的。寫錯的話 ldapdesk check 會說
+fields:
+  person:                   # 使用者
+    - title: 基本資料
+      show:
+        - uid                                # 帳號
+        - cn                                 # 名稱 (cn)
+        - sn                                 # 姓
+        - givenName                          # 名
+        - displayName                        # 顯示名稱
+        - initials                           # 縮寫
+        - description                        # 說明
+        - preferredLanguage                  # 語言
+        - jpegPhoto                          # 照片
+    - title: 工作
+      show:
+        - title                              # 職稱
+        - employeeType                       # 人員類別
+        - employeeNumber                     # 人員編號
+        - departmentNumber                   # 部門
+        - ou                                 # 單位 (ou)
+        - o                                  # 機構 (o)
+        - businessCategory                   # 業務類別
+        - manager                            # 主管
+        - secretary                          # 秘書
+        - roomNumber                         # 辦公室號碼
+        - physicalDeliveryOfficeName         # 辦公室名稱
+        - carLicense                         # 車牌
+    - title: 聯絡方式
+      show:
+        - mail                               # email
+        - telephoneNumber                    # 電話
+        - mobile                             # 手機
+        - homePhone                          # 家裡電話
+        - pager                              # 呼叫器
+        - facsimileTelephoneNumber           # 傳真
+        - labeledURI                         # 網站
+    - title: 地址
+      show:
+        - street                             # 街道
+        - postOfficeBox                      # 郵政信箱
+        - postalCode                         # 郵遞區號
+        - l                                  # 城市
+        - st                                 # 縣市或州 (st)
+        - postalAddress                      # 郵寄地址
+        - registeredAddress                  # 登記地址
+        - homePostalAddress                  # 家裡地址
+    - title: UNIX
+      show:
+        - uidNumber                          # 使用者編號 (uidNumber)
+        - gidNumber                          # 主要群組 (gidNumber)
+        - homeDirectory                      # 家目錄
+        - loginShell                         # 登入 shell
+        - gecos                              # 主機上的全名 (gecos)
+    - title: SSH 公鑰
+      show:
+        - sshPublicKey                       # SSH 公鑰
+    - title: 密碼和鎖定
+      show:
+        - userPassword                       # 密碼
+        - pwdReset                           # 下次要先換密碼
+        - pwdAccountLockedTime               # 鎖住
+        - pwdStartTime                       # 密碼從什麼時候開始能用
+        - pwdEndTime                         # 密碼到什麼時候不能用
+        - pwdPolicySubentry                  # 用哪一份密碼政策
+        - pwdChangedTime                     # 上次換密碼
+        - pwdFailureTime                     # 最近打錯密碼
+        - pwdGraceUseTime                    # 過期後還登入過
+        - pwdLastSuccess                     # 上次登入成功
+    - title: Samba 帳號
+      show:
+        - sambaNTPassword                    # Samba 的密碼
+        - sambaAcctFlags.D                   # 停用
+        - sambaAcctFlags.N                   # 不用密碼
+        - sambaAcctFlags.X                   # 密碼不會過期
+        - sambaAcctFlags.L                   # 鎖住
+        - sambaPwdLastSet.0                  # 下次連線要先換密碼
+        - sambaPwdLastSet                    # 上次換密碼
+        - sambaPwdCanChange                  # 什麼時候可以再換密碼
+        - sambaPwdMustChange                 # 什麼時候一定要換密碼
+        - sambaKickoffTime                   # Samba 的到期時間
+        - sambaUserWorkstations              # 可以從哪些電腦登入
+        - sambaLogonTime                     # 上次登入
+        - sambaLogoffTime                    # 上次登出
+        - sambaBadPasswordCount              # 打錯密碼幾次
+        - sambaBadPasswordTime               # 上次打錯密碼
+        - sambaSID                           # SID
+        - sambaPrimaryGroupSID               # 主要群組的 SID
+        - sambaDomainName                    # 網域
+    - title: Samba 可以登入的時間
+      show:
+        - sambaLogonHours                    # 可以登入的時間
+    - title: Windows 登入
+      show:
+        - sambaHomePath                      # 家目錄的網路位置
+        - sambaHomeDrive                     # 家目錄的磁碟代號
+        - sambaLogonScript                   # 登入時執行的程式
+        - sambaProfilePath                   # 使用者設定檔的位置
+    - title: 終端機伺服器
+      show:
+        - sambaMungedDial.login              # 可以登入終端機伺服器
+        - sambaMungedDial.home               # 家目錄
+        - sambaMungedDial.drive              # 家目錄的磁碟代號
+        - sambaMungedDial.profile            # 使用者設定檔的位置
+        - sambaMungedDial.inherit            # 開始的程式照他的電腦設定
+        - sambaMungedDial.program            # 開始的程式
+        - sambaMungedDial.directory          # 程式的資料夾
+        - sambaMungedDial.connected          # 最多連多久
+        - sambaMungedDial.disconnected       # 斷線後保留多久
+        - sambaMungedDial.idle               # 沒有動作多久就斷線
+        - sambaMungedDial.drives             # 接上他電腦的磁碟機
+        - sambaMungedDial.printers           # 接上他電腦的印表機
+        - sambaMungedDial.default_printer    # 用他電腦預設的印表機
+        - sambaMungedDial.shadow             # 管理員遠端看他的畫面
+        - sambaMungedDial.broken             # 斷線或超過時間就登出
+        - sambaMungedDial.reconnect          # 只能從原本的電腦接回去
+    - title: 主機的密碼期限 (shadow)
+      show:
+        - shadowLastChange                   # 上次換密碼
+        - shadowMin                          # 幾天內不能再換密碼
+        - shadowMax                          # 幾天後一定要換密碼
+        - shadowWarning                      # 到期前幾天開始提醒
+        - shadowInactive                     # 密碼到期後還能用幾天
+        - shadowExpire                       # 主機的到期日
+        - shadowFlag                         # 保留欄位 (shadowFlag)
+    - title: 限制主機和服務
+      show:
+        - host                               # 可以登入的主機
+        - authorizedService                  # 可以用的 PAM 服務
+    - title: 郵件轉寄
+      show:
+        - mailLocalAddress                   # 收信的地址
+        - mailRoutingAddress                 # 轉寄到
+        - mailHost                           # 郵件伺服器
+    - title: 憑證
+      show:
+        - userCertificate;binary             # 憑證 (X.509)
+    - title: 所在的群組
+      show:
+        - memberOf                           # 所在的群組
+    - title: LDAP 記的
+      show:
+        - createTimestamp                    # 什麼時候建的
+        - creatorsName                       # 誰建的
+        - modifyTimestamp                    # 上次什麼時候改
+        - modifiersName                      # 上次誰改的
+        - entryUUID                          # 固定的編號
+  group:                    # 群組
+    - title: 基本資料
+      show:
+        - cn                                 # 名稱
+        - description                        # 說明
+        - displayName                        # 在 Windows 上的名稱
+        - gidNumber                          # 群組編號 (gidNumber)
+        - owner                              # 負責人
+    - title: 成員
+      show:
+        - memberUid                          # 成員
+        - uniqueMember                       # 成員
+        - member                             # 成員
+    - title: Samba 群組
+      show:
+        - sambaSID                           # SID
+        - sambaGroupType                     # Samba 群組的種類
+        - sambaSIDList                       # 成員 (SID)
+    - title: 限制主機
+      show:
+        - host                               # 可以登入的主機
+    - title: 郵件轉寄
+      show:
+        - mailLocalAddress                   # 收信的地址
+        - mailRoutingAddress                 # 轉寄到
+        - mailHost                           # 郵件伺服器
+    - title: LDAP 記的
+      show:
+        - createTimestamp                    # 什麼時候建的
+        - creatorsName                       # 誰建的
+        - modifyTimestamp                    # 上次什麼時候改
+        - modifiersName                      # 上次誰改的
+        - entryUUID                          # 固定的編號
+  host:                     # 主機和電腦的帳號
+    - title: 基本資料
+      show:
+        - uid                                # 電腦名稱
+        - cn                                 # 名稱 (cn)
+        - description                        # 說明
+        - serialNumber                       # 序號
+        - owner                              # 負責人
+        - manager                            # 主管
+        - seeAlso                            # 相關的資料
+        - l                                  # 城市
+        - ou                                 # 單位 (ou)
+        - o                                  # 機構 (o)
+    - title: 網路
+      show:
+        - ipHostNumber                       # IP
+        - macAddress                         # MAC 位址
+    - title: UNIX
+      show:
+        - uidNumber                          # 使用者編號 (uidNumber)
+        - gidNumber                          # 主要群組 (gidNumber)
+        - homeDirectory                      # 家目錄
+        - loginShell                         # 登入 shell
+        - gecos                              # 主機上的全名 (gecos)
+    - title: Samba 帳號
+      show:
+        - sambaNTPassword                    # Samba 的密碼
+        - sambaAcctFlags.D                   # 停用
+        - sambaAcctFlags.N                   # 不用密碼
+        - sambaAcctFlags.X                   # 密碼不會過期
+        - sambaAcctFlags.L                   # 鎖住
+        - sambaPwdLastSet.0                  # 下次連線要先換密碼
+        - sambaPwdLastSet                    # 上次換密碼
+        - sambaPwdCanChange                  # 什麼時候可以再換密碼
+        - sambaPwdMustChange                 # 什麼時候一定要換密碼
+        - sambaKickoffTime                   # Samba 的到期時間
+        - sambaLogonTime                     # 上次登入
+        - sambaLogoffTime                    # 上次登出
+        - displayName                        # 顯示名稱
+        - sambaSID                           # SID
+        - sambaPrimaryGroupSID               # 主要群組的 SID
+        - sambaDomainName                    # 網域
+    - title: Puppet
+      show:
+        - puppetClass                        # Puppet 的 class
+        - parentNode                         # Puppet 的上層節點
+        - environment                        # Puppet 的環境
+        - puppetVar                          # Puppet 的變數
+    - title: LDAP 記的
+      show:
+        - createTimestamp                    # 什麼時候建的
+        - creatorsName                       # 誰建的
+        - modifyTimestamp                    # 上次什麼時候改
+        - modifiersName                      # 上次誰改的
+        - entryUUID                          # 固定的編號
+  samba_domain:             # Samba 網域
+    - title: 網域
+      show:
+        - sambaDomainName                    # 網域
+        - sambaSID                           # 網域的 SID
+    - title: 密碼規則
+      show:
+        - sambaMinPwdLength                  # 密碼最少幾個字
+        - sambaPwdHistoryLength              # 不能和前幾個密碼一樣
+        - sambaMinPwdAge                     # 多久內不能再換密碼
+        - sambaMaxPwdAge                     # 多久後一定要換密碼
+        - sambaLogonToChgPwd                 # 要先登入才能換密碼
+        - sambaRefuseMachinePwdChange        # 電腦帳號可以自己換密碼
+    - title: 鎖定
+      show:
+        - sambaLockoutThreshold              # 打錯幾次就鎖住
+        - sambaLockoutDuration               # 鎖多久
+        - sambaLockoutObservationWindow      # 多久沒打錯就重新算
+        - sambaForceLogoff                   # 過了可以登入的時間就斷線
+    - title: 編號
+      show:
+        - sambaNextRid                       # 下一個編號 (RID)
+        - sambaNextUserRid                   # 下一個使用者編號
+        - sambaNextGroupRid                  # 下一個群組編號
+        - sambaAlgorithmicRidBase            # 編號從哪裡開始算
+    - title: LDAP 記的
+      show:
+        - createTimestamp                    # 什麼時候建的
+        - creatorsName                       # 誰建的
+        - modifyTimestamp                    # 上次什麼時候改
+        - modifiersName                      # 上次誰改的
+        - entryUUID                          # 固定的編號
+
+# 管理網頁「表格」有哪幾欄，順序就是畫面上的順序。任何 LDAP 欄位都可以寫，名稱和上面 fields 的一樣。
+# 沒寫的那一種就是下面這幾欄。要換名稱的話寫成：departmentNumber: {name: 組別}
+table:
+  person: [uid, displayName, mail, uidNumber, memberOf, createTimestamp]
+  group: [cn, description, gidNumber, memberUid, uniqueMember, member]
+  host: [cn, description, ipHostNumber, macAddress]

@@ -1,0 +1,113 @@
+{{define "main"}}<main class="page" id="main">
+{{template "advanced" .}}
+<div class="name">
+<h1>{{.Label}}</h1>
+{{- if .Reader}} <span class="status muted">寫在 not_people</span>{{end}}
+{{- if .Off}} <span class="status bad">停用中</span>{{end}}
+</div>
+{{- if .Half}}
+<p class="warning slim">上次建到一半，還不能用。刪掉它，再重新建一次。</p>
+{{- end}}
+<section class="card slim" aria-labelledby="now">
+<h2 id="now">現在</h2>
+<table class="table">
+<tbody>
+{{- with .OffWhen}}
+<tr><th scope="row">停用</th><td>{{.}}</td></tr>
+{{- end}}
+<tr><th scope="row">最近用過</th><td>{{.UsedAt}}{{with .LogNote}} <span class="hint">{{.}}</span>{{end}}</td></tr>
+{{- if or .Asked .AsksAll}}
+<tr><th scope="row">最近 7 天查過</th><td>{{range $i, $x := .Asked}}{{if $i}}、{{end}}{{$x}}{{end}}{{if .AsksAll}}{{if .Asked}}，{{end}}有時候一次拿全部的欄位{{end}}</td></tr>
+{{- end}}
+{{- if .Blind}}
+<tr><th scope="row">查了但是看不到</th><td class="bad">{{range $i, $x := .Blind}}{{if $i}}、{{end}}{{$x}}{{end}}</td></tr>
+{{- end}}
+{{- with .Roles}}
+<tr><th scope="row">管理用的群組</th><td class="bad">在 {{.}} 裡{{if $.Scope.Limited}}，但是限制了範圍，所以沒有用{{else}}，也能改那個角色能改的{{end}}</td></tr>
+{{- end}}
+{{- with .Stored}}
+<tr><th scope="row">密碼怎麼存的</th><td>{{.}}</td></tr>
+{{- end}}
+<tr><th scope="row">DN</th><td><span class="mono small">{{.DN}}</span><br><a href="{{.Raw}}">全部欄位</a></td></tr>
+</tbody>
+</table>
+<form class="actions" method="post">
+<a class="button" href="{{.Password}}">換密碼</a>
+{{- with .Rename}}
+<a class="button" href="{{.}}">換名字</a>
+{{- end}}
+{{- if .Off}}
+<button class="button" name="form" value="enable">恢復</button>
+{{- else}}
+<button class="button" name="form" value="disable">停用</button>
+{{- end}}
+{{- with .Delete}}
+<a class="button" href="{{.}}">刪除</a>
+{{- end}}
+</form>
+</section>
+<form class="card slim scope" id="scope" method="post">
+<h2>看得到什麼</h2>
+{{- if .Scope.Limited}}
+<p>{{if .Off}}停用中，現在什麼都看不到。恢復之後{{else}}現在{{end}}看得到 {{.People}} 個人裡的 {{.Sees}} 個。</p>
+{{- end}}
+<fieldset>
+<legend>哪些人</legend>
+<div class="roles">
+<label class="role"><input type="radio" name="who" value="open"{{if eq .Mode "open"}} checked{{end}}><span>不限制 <span class="hint">每個人和每個群組，除了密碼全部都看得到{{if .ReadsNT}}，還有 NT hash{{end}}</span></span></label>
+<label class="role"><input type="radio" name="who" value="all"{{if eq .Mode "all"}} checked{{end}}><span>全部的人 <span class="hint">只看得到下面勾的欄位</span></span></label>
+<label class="role"><input type="radio" name="who" value="some"{{if eq .Mode "some"}} checked{{end}}><span>只有勾起來的 <span class="hint">別人對它來說不存在</span></span></label>
+</div>
+<div class="some">
+<div class="checks">
+{{- range .Main}}
+{{template "within" .}}
+{{- end}}
+</div>
+{{- if .Others}}
+<details class="help">
+<summary>能用別的服務的人</summary>
+<div class="checks">
+{{- range .Others}}
+{{template "within" .}}
+{{- end}}
+</div>
+</details>
+{{- end}}
+</div>
+</fieldset>
+<fieldset class="limits">
+<legend>哪些欄位</legend>
+<table class="table ticks-table">
+<thead><tr><th scope="col">欄位</th><th scope="col">看</th><th scope="col">改</th></tr></thead>
+<tbody>
+<tr><th scope="row">基本資料 <span class="hint mono">{{.Always}}</span></th><td>一定</td><td></td></tr>
+{{- range .Fields}}
+<tr><th scope="row">{{.Name}}{{if .Asked}} <span class="status good">最近查過</span>{{end}}{{if .Hint}} <span class="hint">{{.Hint}}</span>{{else if .Text}} <span class="hint mono">{{.Text}}</span>{{end}}</th>
+<td>{{if .MaySee}}<label class="tick"><input type="checkbox" name="see" value="{{.ID}}"{{if .See}} checked{{end}}><span class="visually-hidden">看 {{.Name}}</span></label>{{end}}</td>
+<td>{{if .MayChange}}<label class="tick"><input type="checkbox" name="change" value="{{.ID}}"{{if .Change}} checked{{end}}><span class="visually-hidden">改 {{.Name}}</span></label>{{end}}</td></tr>
+{{- end}}
+</tbody>
+</table>
+<p class="hint">{{.ChangeNote}}。</p>
+{{- with .NTNote}}
+<p class="hint">{{template "text" .}}</p>
+{{- end}}
+</fieldset>
+<div class="actions">
+<button class="button primary">看會差在哪裡</button>
+{{- with .Undo}}
+<button class="button" formaction="{{.}}">改回剛剛的設定</button>
+{{- end}}
+{{- if .Same}} <span class="small" role="status">和現在一樣，還沒有改任何東西</span>{{end}}
+</div>
+</form>
+<form class="card slim" id="note-form" method="post">
+<input type="hidden" name="form" value="note">
+{{template "field" .NoteField}}
+<div class="actions"><button class="button">存說明</button>{{if .NoteSaved}} <span class="small" role="status">存好了</span>{{end}}</div>
+</form>
+<p><a href="{{.Back.URL}}">{{.Back.Name}}</a></p>
+</main>{{end}}
+
+{{define "within"}}<label class="check"><input type="checkbox" name="within" value="{{.Value}}"{{if .On}} checked{{end}}><span>{{.Name}} <span class="small muted">{{.People}} 個</span></span></label>{{end}}

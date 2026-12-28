@@ -1,0 +1,138 @@
+/* 只有自助頁用到的樣子。共用的和全部的顏色在 base.css，這裡不寫顏色 */
+
+.intro { display: flex; flex-direction: column; gap: 10px; }
+
+.intro p { color: var(--ink-soft); }
+
+.portal strong { font-weight: 500; }
+
+/* 單獨一行的連結，用手指也要按得到 */
+
+.next { display: inline-block; padding: 10px 0; }
+
+.info p + p, .hint p + p { margin-top: 6px; }
+
+/* 改密碼和 SSH key 是兩頁，不是同一頁的兩塊。接在標題列下面，現在這一頁的下面有一條粗線。線畫滿整個畫面，字對齊內容 */
+
+.tabs {
+  display: flex;
+  gap: 0 32px;
+  padding: 0 max(var(--gutter), calc((100% - var(--width)) / 2 + var(--gutter)));
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.portal .topbar:has(+ .tabs) { border-bottom: 0; }
+
+.tabs a {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 3px 0;
+  color: var(--ink-weak);
+  font-size: 18px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.tabs a:hover { color: var(--ink); }
+
+.tabs a[aria-current] { padding-bottom: 0; border-bottom: 3px solid var(--main); color: var(--ink); font-weight: 700; }
+
+/* 邊打邊說這個密碼能不能用。還沒打的時候不要多空一行 */
+
+.field .hint:empty { margin-top: -8px; }
+
+/* 顯示密碼 */
+
+.show { display: flex; align-items: center; gap: 10px; width: fit-content; min-height: 44px; margin: -12px 0; cursor: pointer; }
+
+.start .show { margin: -14px 0; }
+
+.portal .topbar .brand { padding: 8px 0; }
+
+/* 左邊改密碼，右邊是改完之後要換的地方。擠不下就排成一欄 */
+
+.split { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 32px 64px; }
+
+.split > form { flex: 1 1 400px; max-width: 640px; }
+
+.split > .warning { flex: 1 1 380px; }
+
+.warning strong { font-weight: 700; }
+
+details.warning { display: block; }
+
+details.warning > * + * { margin-top: 14px; }
+
+.warning li p + p { margin-top: 6px; } /* 每一步都可能斷成兩行，要看得出來從哪裡開始是下一步 */
+
+/* SSH key */
+
+.keys { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+
+.keys ul { padding: 0; border-top: 1px solid var(--line); list-style: none; }
+
+.keys ul li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 24px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.keys ul .button { min-height: 44px; }
+
+.key { display: flex; flex: 1 1 260px; flex-direction: column; gap: 2px; min-width: 0; }
+
+.key span.mono { color: var(--ink-weak); font-size: 14px; }
+
+.key strong.mono { font-size: 15px; font-weight: 400; } /* 沒有註解，指紋就是名字 */
+
+.keys form { max-width: 640px; }
+
+.keys h2 { margin-top: 14px; }
+
+/* 一把都沒有的時候，表單收在按鈕後面。打開之後按鈕就是標題 */
+
+.new > summary::-webkit-details-marker { display: none; }
+
+.new[open] > summary { margin-bottom: 12px; padding: 0; border: 0; background: none; color: var(--ink); font-size: var(--h2); }
+
+.keys ol { padding-left: 1.5em; }
+
+/* 第一次設密碼 */
+
+.whose { display: flex; flex-wrap: wrap; gap: 6px 32px; }
+
+.start dt { color: var(--ink-soft); font-size: 14px; }
+
+.start dd { font-size: 20px; font-weight: 500; }
+
+.start .last { margin-top: auto; } /* 手機上貼在最下面 */
+
+.services { display: flex; flex-direction: column; gap: 6px; padding-left: 1.3em; }
+
+.services p { color: var(--ink-soft); font-size: 15px; }
+
+/* 矮的手機：排緊一點，不用捲就按得到「設定密碼」 */
+
+@media (max-height: 700px) {
+  body.start { --h1: 26px; --top: 24px; --gap: 18px; }
+
+  .start .stack { gap: 14px; }
+}
+
+/* 手機：標題列排成兩排，上面是標題和亮暗，下面是名字和登出 */
+
+@media (max-width: 600px) {
+  .topbar .who { display: contents; }
+
+  .topbar .theme { margin: 0 -8px 0 auto; }
+
+  .topbar .me { flex: 1 1 60%; }
+
+  .topbar .me + form { flex: none; margin-right: -13px; }
+}

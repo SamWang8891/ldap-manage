@@ -1,0 +1,42 @@
+# Wiki.js 2.5 (Node，passport-ldapauth)。每一行是一次登入：時間、情況、打的帳號、進去了沒有
+# 22:35:15 正常，w2norm.wikijs：進去了
+# 22:35:16 密碼錯，w2bad.wikijs：進不去
+# 22:35:16 沒有這個人，w2ghost.wikijs：進不去
+# 22:35:16 大寫，W2CAPS.WIKIJS：進去了
+# 22:35:16 用 email，w2mail.wikijs@example.org：進不去
+# 22:35:16 不在群組，w2out.wikijs：進不去
+# 22:35:17 剛加入，w2add.wikijs：進去了
+# 22:35:17 移除前，w2rem.wikijs：進去了
+# 22:35:17 剛移除，w2rem.wikijs：進不去
+# 22:35:17 停用前，w2off.wikijs：進去了
+# 22:35:18 停用後，w2off.wikijs：進不去
+# 22:35:18 要先改密碼，w2must.wikijs：進去了
+# 22:35:18 空白密碼，w2blank.wikijs：進不去
+# 22:35:18 連錯 1，w2lock.wikijs：進不去
+# 22:35:18 連錯 2，w2lock.wikijs：進不去
+# 22:35:19 連錯 3，w2lock.wikijs：進不去
+# 22:35:19 連錯 4，w2lock.wikijs：進不去
+# 22:35:19 連錯 5，w2lock.wikijs：進不去
+# 22:35:19 連錯 6，w2lock.wikijs：進不去
+# 22:35:19 鎖住後打對，w2lock.wikijs：進不去
+# 22:35:20 解鎖後打對，w2lock.wikijs：進去了
+22:35:15.989 conn=6422 w2norm.wikijs ok app=wikijs
+22:35:16.186 conn=6425 w2bad.wikijs denied app=wikijs
+22:35:16.395 conn=6426 w2ghost.wikijs not_found app=wikijs
+22:35:16.574 conn=6429 w2caps.wikijs ok app=wikijs
+22:35:16.766 conn=6430 w2mail.wikijs@example.org not_found app=wikijs
+22:35:16.933 conn=6432 w2out.wikijs not_found app=wikijs
+22:35:17.182 conn=6434 w2add.wikijs ok app=wikijs
+22:35:17.375 conn=6436 w2rem.wikijs ok app=wikijs
+22:35:17.640 conn=6438 w2rem.wikijs not_found app=wikijs
+22:35:17.822 conn=6441 w2off.wikijs ok app=wikijs
+22:35:18.193 conn=6443 w2off.wikijs not_found app=wikijs
+22:35:18.372 conn=6445 w2must.wikijs ok app=wikijs
+22:35:18.721 conn=6446 w2lock.wikijs denied app=wikijs
+22:35:18.901 conn=6448 w2lock.wikijs denied app=wikijs
+22:35:19.089 conn=6451 w2lock.wikijs denied app=wikijs
+22:35:19.304 conn=6453 w2lock.wikijs denied app=wikijs
+22:35:19.484 conn=6454 w2lock.wikijs denied app=wikijs locks
+22:35:19.653 conn=6456 w2lock.wikijs locked app=wikijs
+22:35:19.820 conn=6458 w2lock.wikijs locked app=wikijs
+22:35:20.060 conn=6461 w2lock.wikijs ok app=wikijs

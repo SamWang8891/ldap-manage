@@ -1,0 +1,80 @@
+# 正式用的：三個一直開著的容器，加一個用的時候才跑的 tui。image 從 ghcr.io 下載，每個 release 都有。
+# 這個檔案不用改。每台不一樣的寫在旁邊的 .env，照 .env.example 填，少填了會說是哪一個。
+# 要多加東西的話 (例如自己的 CA)，寫在旁邊的 compose.override.yaml，會自動合起來。
+name: ldapdesk
+
+x-common: &common
+  image: ${LDAPDESK_IMAGE:-ghcr.io/samwang8891/ldapdesk}:${LDAPDESK_VERSION:?要跑哪一版，填在 .env}
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+# create_host_path 關掉，路徑寫錯就會停下來。不關的話 Docker 會自己建一個空的資料夾，再照樣啟動
+x-config: &config
+  type: bind
+  source: ${LDAPDESK_CONFIG_FILE:?設定檔在哪裡，填在 .env}
+  target: /config.yaml
+  read_only: true
+  bind: {create_host_path: false}
+x-data: &data
+  type: bind
+  source: ${LDAPDESK_DATA_DIR:?放資料庫的資料夾，填在 .env}
+  target: /data
+  bind: {create_host_path: false}
+
+services:
+  # 管理網頁
+  ldapdesk-admin:
+    <<: *common
+    container_name: ldapdesk-admin
+    command: admin
+    networks: [proxy]
+    volumes: [*config, *data]
+    secrets: [link_key]
+
+  # 自助頁。所有人都連得到，所以不給它資料庫和 log，image 也是另一個，裡面沒有管理用的程式
+  ldapdesk-portal:
+    <<: *common
+    image: ${LDAPDESK_IMAGE:-ghcr.io/samwang8891/ldapdesk}-portal:${LDAPDESK_VERSION:?要跑哪一版，填在 .env}
+    container_name: ldapdesk-portal
+    command: portal
+    networks: [proxy]
+    volumes: [*config]
+    secrets: [link_key]
+
+  # 把 slapd 的 log 存成登入紀錄。只讀檔案，所以不給它網路
+  ldapdesk-collect:
+    <<: *common
+    container_name: ldapdesk-collect
+    command: collect
+    network_mode: none
+    group_add: ["${LDAPDESK_LOG_GID:?slapd.log 的群組編號，填在 .env}"]
+    volumes:
+      - *config
+      - *data
+      - type: bind
+        source: ${LDAPDESK_LOG_DIR:?放 slapd.log 的資料夾，填在 .env}
+        target: /logs
+        read_only: true
+        bind: {create_host_path: false}
+
+  # 終端機介面和指令。up 的時候不會開，用 docker compose run --rm tui
+  tui:
+    <<: *common
+    profiles: [tui]
+    restart: "no"
+    command: tui
+    networks: [proxy]
+    volumes: [*config, *data]
+    secrets: [link_key]
+    environment: [TERM, COLORTERM, NO_COLOR, LDAPDESK_USER, LDAPDESK_ORG, LDAPDESK_THEME]
+
+networks:
+  proxy:
+    external: true
+    name: ${LDAPDESK_PROXY_NETWORK:?reverse proxy 在哪一個 Docker 網路，填在 .env}
+
+secrets:
+  link_key:
+    file: ${LDAPDESK_LINK_KEY_FILE:?產生連結用的金鑰在哪裡，填在 .env}

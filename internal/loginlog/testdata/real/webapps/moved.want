@@ -1,0 +1,8 @@
+# 搬組織之後，Nextcloud 還記得他原本的 DN，密碼對也進不去（大約十分鐘）；Gitea 馬上可以。
+# 順序是：Nextcloud 對、搬到分部、Nextcloud 進不去、Gitea 進去了。
+22:35:44.493 conn=6558 w2bad.nextcloud denied app=nextcloud
+22:35:44.520 conn=6559 w2bad.nextcloud denied app=nextcloud
+01:25:30.139 conn=7380 mv.three ok app=nextcloud
+01:25:32.118 conn=7383 mv.three denied app=nextcloud
+01:25:32.119 conn=7384 mv.three denied app=nextcloud
+01:25:32.195 conn=7385 mv.three ok app=gitea

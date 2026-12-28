@@ -1,0 +1,16 @@
+{{define "title"}}密碼設好了{{end}}
+
+{{define "main"}}
+<div class="intro">
+<h1>{{.Person}}，<br>密碼設好了</h1>
+{{if .Services}}<p>現在可以用這個帳號和新密碼登入：</p>
+{{template "doors" .Services}}
+{{with .NoURL}}<p>{{.}}</p>{{end}}{{else}}<p>{{.Ask}}</p>{{end}}
+</div>
+{{template "whose" .}}
+{{with .Places}}<section class="warning">
+<h2>以前用過這個帳號的話，這些地方也要換成新密碼</h2>
+{{template "stale" .}}
+</section>{{end}}
+<p>以後要改密碼或放 SSH key，到這裡：<a href="{{.Home}}">{{.Home}}</a>{{with .Org}}，組織選「{{.}}」{{end}}。可以先加到書籤。</p>
+{{end}}

@@ -1,0 +1,9 @@
+{{define "title"}}{{.Title}}{{end}}
+
+{{define "main"}}
+<h1>{{.Title}}</h1>
+{{range .Text}}<p>{{.}}</p>
+{{end -}}
+{{template "contact" .Contact}}
+<p><a class="next" href="{{.NextTo}}">{{.Next}}</a></p>
+{{end}}

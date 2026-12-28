@@ -1,0 +1,13 @@
+# slapd 把 log 另外寫一份到檔案，用正常的 UTC 時間格式。原本的 docker logs 不受影響
+# 每天或滿 100 MB 換檔，留 30 份，最多佔 3 GB (和資料庫在同一顆磁碟，不要調太大)
+# 先建目錄: docker exec openldap install -d -o openldap -g openldap -m 750 /var/lib/ldap/logs
+dn: cn=config
+changetype: modify
+replace: olcLogFileFormat
+olcLogFileFormat: rfc3339-utc
+-
+replace: olcLogFile
+olcLogFile: /var/lib/ldap/logs/slapd.log
+-
+replace: olcLogFileRotate
+olcLogFileRotate: 30 100 24

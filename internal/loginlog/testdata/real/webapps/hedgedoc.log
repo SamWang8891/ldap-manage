@@ -1,0 +1,261 @@
+2026-12-23T22:35:10.533464529Z 8270b8dd55a2 slapd[16]: conn=6371 fd=16 ACCEPT from IP=192.0.2.10:56736 (IP=0.0.0.0:3899)
+2026-12-23T22:35:10.533536447Z 8270b8dd55a2 slapd[16]: conn=6372 fd=17 ACCEPT from IP=192.0.2.10:56750 (IP=0.0.0.0:3899)
+2026-12-23T22:35:10.533891990Z 8270b8dd55a2 slapd[16]: conn=6371 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:10.544825015Z 8270b8dd55a2 slapd[16]: conn=6371 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:10.544905558Z 8270b8dd55a2 slapd[16]: conn=6371 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.011022 text=
+2026-12-23T22:35:10.546009439Z 8270b8dd55a2 slapd[16]: conn=6371 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-hedgedoc,ou=groups,dc=example,dc=org)(uid=w2norm.hedgedoc))"
+2026-12-23T22:35:10.546395150Z 8270b8dd55a2 slapd[16]: conn=6371 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000405 nentries=1 text=
+2026-12-23T22:35:10.546889236Z 8270b8dd55a2 slapd[16]: conn=6372 op=0 BIND dn="uid=w2norm.hedgedoc,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:10.559547605Z 8270b8dd55a2 slapd[16]: conn=6372 op=0 BIND dn="uid=w2norm.hedgedoc,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:10.559839357Z 8270b8dd55a2 slapd[16]: conn=6372 op=0 RESULT tag=97 err=0 qtime=0.000008 etime=0.012975 text=
+2026-12-23T22:35:10.560217234Z 8270b8dd55a2 slapd[16]: conn=6371 op=2 UNBIND
+2026-12-23T22:35:10.560447277Z 8270b8dd55a2 slapd[16]: conn=6371 fd=16 closed
+2026-12-23T22:35:10.562012954Z 8270b8dd55a2 slapd[16]: conn=6372 op=1 UNBIND
+2026-12-23T22:35:10.562190163Z 8270b8dd55a2 slapd[16]: conn=6372 fd=17 closed
+2026-12-23T22:35:10.778207521Z 8270b8dd55a2 slapd[16]: conn=6373 fd=16 ACCEPT from IP=192.0.2.10:56766 (IP=0.0.0.0:3899)
+2026-12-23T22:35:10.778547815Z 8270b8dd55a2 slapd[16]: conn=6373 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:10.780387743Z 8270b8dd55a2 slapd[16]: conn=6374 fd=17 ACCEPT from IP=192.0.2.10:56770 (IP=0.0.0.0:3899)
+2026-12-23T22:35:10.789851926Z 8270b8dd55a2 slapd[16]: conn=6373 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:10.790248345Z 8270b8dd55a2 slapd[16]: conn=6373 op=0 RESULT tag=97 err=0 qtime=0.000004 etime=0.011711 text=
+2026-12-23T22:35:10.790302137Z 8270b8dd55a2 slapd[16]: conn=6373 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-hedgedoc,ou=groups,dc=example,dc=org)(uid=w2bad.hedgedoc))"
+2026-12-23T22:35:10.790658264Z 8270b8dd55a2 slapd[16]: conn=6373 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000371 nentries=1 text=
+2026-12-23T22:35:10.790857682Z 8270b8dd55a2 slapd[16]: conn=6374 op=0 BIND dn="uid=w2bad.hedgedoc,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:10.821241159Z 8270b8dd55a2 slapd[16]: conn=6374 op=0 RESULT tag=97 err=49 qtime=0.000002 etime=0.030389 text=
+2026-12-23T22:35:10.823481839Z 8270b8dd55a2 slapd[16]: conn=6373 op=2 UNBIND
+2026-12-23T22:35:10.823526089Z 8270b8dd55a2 slapd[16]: conn=6373 fd=16 closed
+2026-12-23T22:35:10.823778049Z 8270b8dd55a2 slapd[16]: conn=6374 op=1 UNBIND
+2026-12-23T22:35:10.823805258Z 8270b8dd55a2 slapd[16]: conn=6374 fd=17 closed
+2026-12-23T22:35:11.010544354Z 8270b8dd55a2 slapd[16]: conn=6375 fd=16 ACCEPT from IP=192.0.2.10:56778 (IP=0.0.0.0:3899)
+2026-12-23T22:35:11.010807648Z 8270b8dd55a2 slapd[16]: conn=6376 fd=17 ACCEPT from IP=192.0.2.10:56782 (IP=0.0.0.0:3899)
+2026-12-23T22:35:11.010823898Z 8270b8dd55a2 slapd[16]: conn=6375 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:11.023058222Z 8270b8dd55a2 slapd[16]: conn=6375 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:11.023209182Z 8270b8dd55a2 slapd[16]: conn=6375 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.012396 text=
+2026-12-23T22:35:11.023645768Z 8270b8dd55a2 slapd[16]: conn=6375 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-hedgedoc,ou=groups,dc=example,dc=org)(uid=w2ghost.hedgedoc))"
+2026-12-23T22:35:11.023715435Z 8270b8dd55a2 slapd[16]: conn=6375 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000088 nentries=0 text=
+2026-12-23T22:35:11.023848394Z 8270b8dd55a2 slapd[16]: conn=6375 op=2 UNBIND
+2026-12-23T22:35:11.023878936Z 8270b8dd55a2 slapd[16]: conn=6375 fd=16 closed
+2026-12-23T22:35:11.025148860Z 8270b8dd55a2 slapd[16]: conn=6376 op=0 UNBIND
+2026-12-23T22:35:11.025196235Z 8270b8dd55a2 slapd[16]: conn=6376 fd=17 closed
+2026-12-23T22:35:11.232151289Z 8270b8dd55a2 slapd[16]: conn=6377 fd=16 ACCEPT from IP=192.0.2.10:56784 (IP=0.0.0.0:3899)
+2026-12-23T22:35:11.232372707Z 8270b8dd55a2 slapd[16]: conn=6378 fd=17 ACCEPT from IP=192.0.2.10:56790 (IP=0.0.0.0:3899)
+2026-12-23T22:35:11.232419415Z 8270b8dd55a2 slapd[16]: conn=6378 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:11.245414036Z 8270b8dd55a2 slapd[16]: conn=6378 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:11.245869497Z 8270b8dd55a2 slapd[16]: connection_input: conn=6378 deferring operation: binding
+2026-12-23T22:35:11.245894289Z 8270b8dd55a2 slapd[16]: conn=6378 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.013484 text=
+2026-12-23T22:35:11.245924248Z 8270b8dd55a2 slapd[16]: conn=6378 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-hedgedoc,ou=groups,dc=example,dc=org)(uid=w2caps.hedgedoc))"
+2026-12-23T22:35:11.246454167Z 8270b8dd55a2 slapd[16]: conn=6378 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000042 etime=0.000585 nentries=1 text=
+2026-12-23T22:35:11.246484626Z 8270b8dd55a2 slapd[16]: conn=6377 op=0 BIND dn="uid=w2caps.hedgedoc,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:11.256368145Z 8270b8dd55a2 slapd[16]: conn=6377 op=0 BIND dn="uid=w2caps.hedgedoc,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:11.257486735Z 8270b8dd55a2 slapd[16]: conn=6378 op=2 UNBIND
+2026-12-23T22:35:11.257542818Z 8270b8dd55a2 slapd[16]: conn=6378 fd=17 closed
+2026-12-23T22:35:11.257931196Z 8270b8dd55a2 slapd[16]: conn=6377 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.011452 text=
+2026-12-23T22:35:11.257974904Z 8270b8dd55a2 slapd[16]: conn=6377 op=1 UNBIND
+2026-12-23T22:35:11.258001071Z 8270b8dd55a2 slapd[16]: conn=6377 fd=16 closed
+2026-12-23T22:35:11.464920583Z 8270b8dd55a2 slapd[16]: conn=6379 fd=16 ACCEPT from IP=192.0.2.10:56798 (IP=0.0.0.0:3899)
+2026-12-23T22:35:11.465306418Z 8270b8dd55a2 slapd[16]: conn=6380 fd=17 ACCEPT from IP=192.0.2.10:56808 (IP=0.0.0.0:3899)
+2026-12-23T22:35:11.465514294Z 8270b8dd55a2 slapd[16]: conn=6380 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:11.475951691Z 8270b8dd55a2 slapd[16]: conn=6380 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:11.476384236Z 8270b8dd55a2 slapd[16]: conn=6380 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.010880 text=
+2026-12-23T22:35:11.476424069Z 8270b8dd55a2 slapd[16]: conn=6380 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-hedgedoc,ou=groups,dc=example,dc=org)(uid=w2mail.hedgedoc@example.org))"
+2026-12-23T22:35:11.477724952Z 8270b8dd55a2 slapd[16]: conn=6379 op=0 UNBIND
+2026-12-23T22:35:11.477789578Z 8270b8dd55a2 slapd[16]: conn=6379 fd=16 closed
+2026-12-23T22:35:11.477995704Z 8270b8dd55a2 slapd[16]: conn=6380 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.001588 nentries=0 text=
+2026-12-23T22:35:11.478025162Z 8270b8dd55a2 slapd[16]: conn=6380 op=2 UNBIND
+2026-12-23T22:35:11.478119163Z 8270b8dd55a2 slapd[16]: conn=6380 fd=17 closed
+2026-12-23T22:35:11.684014085Z 8270b8dd55a2 slapd[16]: conn=6381 fd=16 ACCEPT from IP=192.0.2.10:56810 (IP=0.0.0.0:3899)
+2026-12-23T22:35:11.684153419Z 8270b8dd55a2 slapd[16]: conn=6382 fd=17 ACCEPT from IP=192.0.2.10:56812 (IP=0.0.0.0:3899)
+2026-12-23T22:35:11.685386510Z 8270b8dd55a2 slapd[16]: conn=6381 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:11.701007313Z 8270b8dd55a2 slapd[16]: conn=6381 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:11.701455274Z 8270b8dd55a2 slapd[16]: conn=6381 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.016083 text=
+2026-12-23T22:35:11.701544942Z 8270b8dd55a2 slapd[16]: conn=6381 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-hedgedoc,ou=groups,dc=example,dc=org)(uid=w2out.hedgedoc))"
+2026-12-23T22:35:11.702335530Z 8270b8dd55a2 slapd[16]: conn=6381 op=2 UNBIND
+2026-12-23T22:35:11.702369113Z 8270b8dd55a2 slapd[16]: conn=6381 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000018 etime=0.000872 nentries=0 text=
+2026-12-23T22:35:11.702400197Z 8270b8dd55a2 slapd[16]: conn=6381 fd=16 closed
+2026-12-23T22:35:11.702862783Z 8270b8dd55a2 slapd[16]: conn=6382 op=0 UNBIND
+2026-12-23T22:35:11.702900825Z 8270b8dd55a2 slapd[16]: conn=6382 fd=17 closed
+2026-12-23T22:35:11.960046809Z 8270b8dd55a2 slapd[16]: conn=6383 fd=16 ACCEPT from IP=192.0.2.10:56824 (IP=0.0.0.0:3899)
+2026-12-23T22:35:11.960202393Z 8270b8dd55a2 slapd[16]: conn=6384 fd=17 ACCEPT from IP=192.0.2.10:56838 (IP=0.0.0.0:3899)
+2026-12-23T22:35:11.960436395Z 8270b8dd55a2 slapd[16]: conn=6384 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:11.971814339Z 8270b8dd55a2 slapd[16]: conn=6384 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:11.972265259Z 8270b8dd55a2 slapd[16]: conn=6384 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.011837 text=
+2026-12-23T22:35:11.972431718Z 8270b8dd55a2 slapd[16]: conn=6384 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-hedgedoc,ou=groups,dc=example,dc=org)(uid=w2add.hedgedoc))"
+2026-12-23T22:35:11.972821720Z 8270b8dd55a2 slapd[16]: conn=6384 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000005 etime=0.000408 nentries=1 text=
+2026-12-23T22:35:11.973343098Z 8270b8dd55a2 slapd[16]: conn=6383 op=0 BIND dn="uid=w2add.hedgedoc,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:11.996278822Z 8270b8dd55a2 slapd[16]: conn=6383 op=0 BIND dn="uid=w2add.hedgedoc,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:11.996671241Z 8270b8dd55a2 slapd[16]: conn=6383 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.023335 text=
+2026-12-23T22:35:11.996898534Z 8270b8dd55a2 slapd[16]: conn=6384 op=2 UNBIND
+2026-12-23T22:35:11.997177785Z 8270b8dd55a2 slapd[16]: conn=6384 fd=17 closed
+2026-12-23T22:35:12.001079184Z 8270b8dd55a2 slapd[16]: conn=6383 op=1 UNBIND
+2026-12-23T22:35:12.001126351Z 8270b8dd55a2 slapd[16]: conn=6383 fd=16 closed
+2026-12-23T22:35:12.185373433Z 8270b8dd55a2 slapd[16]: conn=6385 fd=16 ACCEPT from IP=192.0.2.10:56842 (IP=0.0.0.0:3899)
+2026-12-23T22:35:12.185822477Z 8270b8dd55a2 slapd[16]: conn=6386 fd=17 ACCEPT from IP=192.0.2.10:56856 (IP=0.0.0.0:3899)
+2026-12-23T22:35:12.186371314Z 8270b8dd55a2 slapd[16]: conn=6386 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:12.197856050Z 8270b8dd55a2 slapd[16]: conn=6386 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:12.198245261Z 8270b8dd55a2 slapd[16]: conn=6386 op=0 RESULT tag=97 err=0 qtime=0.000005 etime=0.011894 text=
+2026-12-23T22:35:12.198299470Z 8270b8dd55a2 slapd[16]: conn=6386 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-hedgedoc,ou=groups,dc=example,dc=org)(uid=w2rem.hedgedoc))"
+2026-12-23T22:35:12.198857140Z 8270b8dd55a2 slapd[16]: conn=6385 op=0 BIND dn="uid=w2rem.hedgedoc,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:12.199327226Z 8270b8dd55a2 slapd[16]: conn=6386 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.001043 nentries=1 text=
+2026-12-23T22:35:12.208586991Z 8270b8dd55a2 slapd[16]: conn=6385 op=0 BIND dn="uid=w2rem.hedgedoc,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:12.208805242Z 8270b8dd55a2 slapd[16]: conn=6385 op=0 RESULT tag=97 err=0 qtime=0.000001 etime=0.009952 text=
+2026-12-23T22:35:12.208920618Z 8270b8dd55a2 slapd[16]: conn=6386 op=2 UNBIND
+2026-12-23T22:35:12.209032077Z 8270b8dd55a2 slapd[16]: conn=6386 fd=17 closed
+2026-12-23T22:35:12.209369371Z 8270b8dd55a2 slapd[16]: conn=6385 op=1 UNBIND
+2026-12-23T22:35:12.209495455Z 8270b8dd55a2 slapd[16]: conn=6385 fd=16 closed
+2026-12-23T22:35:12.461383157Z 8270b8dd55a2 slapd[16]: conn=6387 fd=16 ACCEPT from IP=192.0.2.10:56864 (IP=0.0.0.0:3899)
+2026-12-23T22:35:12.461688117Z 8270b8dd55a2 slapd[16]: conn=6387 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:12.465426806Z 8270b8dd55a2 slapd[16]: conn=6388 fd=17 ACCEPT from IP=192.0.2.10:56868 (IP=0.0.0.0:3899)
+2026-12-23T22:35:12.475253741Z 8270b8dd55a2 slapd[16]: conn=6387 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:12.475480701Z 8270b8dd55a2 slapd[16]: conn=6387 op=0 RESULT tag=97 err=0 qtime=0.000056 etime=0.013855 text=
+2026-12-23T22:35:12.476198372Z 8270b8dd55a2 slapd[16]: conn=6387 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-hedgedoc,ou=groups,dc=example,dc=org)(uid=w2rem.hedgedoc))"
+2026-12-23T22:35:12.476577124Z 8270b8dd55a2 slapd[16]: conn=6387 op=2 UNBIND
+2026-12-23T22:35:12.477745048Z 8270b8dd55a2 slapd[16]: conn=6387 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000007 etime=0.001580 nentries=0 text=
+2026-12-23T22:35:12.477908424Z 8270b8dd55a2 slapd[16]: conn=6387 fd=16 closed
+2026-12-23T22:35:12.478807221Z 8270b8dd55a2 slapd[16]: conn=6388 op=0 UNBIND
+2026-12-23T22:35:12.478949389Z 8270b8dd55a2 slapd[16]: conn=6388 fd=17 closed
+2026-12-23T22:35:12.657952980Z 8270b8dd55a2 slapd[16]: conn=6389 fd=16 ACCEPT from IP=192.0.2.10:56872 (IP=0.0.0.0:3899)
+2026-12-23T22:35:12.658009439Z 8270b8dd55a2 slapd[16]: conn=6389 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:12.658854027Z 8270b8dd55a2 slapd[16]: conn=6390 fd=17 ACCEPT from IP=192.0.2.10:56888 (IP=0.0.0.0:3899)
+2026-12-23T22:35:12.673712951Z 8270b8dd55a2 slapd[16]: conn=6389 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:12.673801827Z 8270b8dd55a2 slapd[16]: conn=6389 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.015802 text=
+2026-12-23T22:35:12.674244038Z 8270b8dd55a2 slapd[16]: conn=6389 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-hedgedoc,ou=groups,dc=example,dc=org)(uid=w2off.hedgedoc))"
+2026-12-23T22:35:12.676010215Z 8270b8dd55a2 slapd[16]: conn=6389 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.001783 nentries=1 text=
+2026-12-23T22:35:12.676260800Z 8270b8dd55a2 slapd[16]: conn=6390 op=0 BIND dn="uid=w2off.hedgedoc,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:12.686773447Z 8270b8dd55a2 slapd[16]: conn=6390 op=0 BIND dn="uid=w2off.hedgedoc,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:12.688185373Z 8270b8dd55a2 slapd[16]: conn=6389 op=2 UNBIND
+2026-12-23T22:35:12.688235206Z 8270b8dd55a2 slapd[16]: conn=6389 fd=16 closed
+2026-12-23T22:35:12.688255373Z 8270b8dd55a2 slapd[16]: conn=6390 op=1 UNBIND
+2026-12-23T22:35:12.688268373Z 8270b8dd55a2 slapd[16]: conn=6390 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.012013 text=
+2026-12-23T22:35:12.688386374Z 8270b8dd55a2 slapd[16]: conn=6390 fd=17 closed
+2026-12-23T22:35:12.949907468Z 8270b8dd55a2 slapd[16]: conn=6391 fd=16 ACCEPT from IP=192.0.2.10:56904 (IP=0.0.0.0:3899)
+2026-12-23T22:35:12.949966343Z 8270b8dd55a2 slapd[16]: conn=6392 fd=17 ACCEPT from IP=192.0.2.10:56916 (IP=0.0.0.0:3899)
+2026-12-23T22:35:12.949992510Z 8270b8dd55a2 slapd[16]: conn=6391 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:12.960916702Z 8270b8dd55a2 slapd[16]: conn=6391 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:12.961352455Z 8270b8dd55a2 slapd[16]: connection_input: conn=6391 deferring operation: binding
+2026-12-23T22:35:12.961383121Z 8270b8dd55a2 slapd[16]: conn=6391 op=0 RESULT tag=97 err=0 qtime=0.000005 etime=0.011402 text=
+2026-12-23T22:35:12.961588956Z 8270b8dd55a2 slapd[16]: conn=6391 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-hedgedoc,ou=groups,dc=example,dc=org)(uid=w2off.hedgedoc))"
+2026-12-23T22:35:12.962374044Z 8270b8dd55a2 slapd[16]: conn=6391 op=2 UNBIND
+2026-12-23T22:35:12.962403753Z 8270b8dd55a2 slapd[16]: conn=6391 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000223 etime=0.001052 nentries=0 text=
+2026-12-23T22:35:12.962432128Z 8270b8dd55a2 slapd[16]: conn=6391 fd=16 closed
+2026-12-23T22:35:12.962896714Z 8270b8dd55a2 slapd[16]: conn=6392 op=0 UNBIND
+2026-12-23T22:35:12.963021631Z 8270b8dd55a2 slapd[16]: conn=6392 fd=17 closed
+2026-12-23T22:35:13.129435479Z 8270b8dd55a2 slapd[16]: conn=6393 fd=16 ACCEPT from IP=192.0.2.10:56930 (IP=0.0.0.0:3899)
+2026-12-23T22:35:13.130067025Z 8270b8dd55a2 slapd[16]: conn=6394 fd=17 ACCEPT from IP=192.0.2.10:56946 (IP=0.0.0.0:3899)
+2026-12-23T22:35:13.130125192Z 8270b8dd55a2 slapd[16]: conn=6394 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:13.140100044Z 8270b8dd55a2 slapd[16]: conn=6394 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:13.140551047Z 8270b8dd55a2 slapd[16]: conn=6394 op=0 RESULT tag=97 err=0 qtime=0.000001 etime=0.010435 text=
+2026-12-23T22:35:13.140611422Z 8270b8dd55a2 slapd[16]: conn=6394 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-hedgedoc,ou=groups,dc=example,dc=org)(uid=w2must.hedgedoc))"
+2026-12-23T22:35:13.141117800Z 8270b8dd55a2 slapd[16]: conn=6393 op=0 BIND dn="uid=w2must.hedgedoc,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:13.142187349Z 8270b8dd55a2 slapd[16]: conn=6394 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.001593 nentries=1 text=
+2026-12-23T22:35:13.151502155Z 8270b8dd55a2 slapd[16]: conn=6393 op=0 BIND dn="uid=w2must.hedgedoc,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:13.151768990Z 8270b8dd55a2 slapd[16]: conn=6393 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.010657 text=
+2026-12-23T22:35:13.151879741Z 8270b8dd55a2 slapd[16]: conn=6394 op=2 UNBIND
+2026-12-23T22:35:13.151932783Z 8270b8dd55a2 slapd[16]: conn=6394 fd=17 closed
+2026-12-23T22:35:13.152386702Z 8270b8dd55a2 slapd[16]: conn=6393 op=1 UNBIND
+2026-12-23T22:35:13.152706288Z 8270b8dd55a2 slapd[16]: conn=6393 fd=16 closed
+2026-12-23T22:35:13.487689246Z 8270b8dd55a2 slapd[16]: conn=6395 fd=16 ACCEPT from IP=192.0.2.10:56950 (IP=0.0.0.0:3899)
+2026-12-23T22:35:13.487974040Z 8270b8dd55a2 slapd[16]: conn=6396 fd=17 ACCEPT from IP=192.0.2.10:56966 (IP=0.0.0.0:3899)
+2026-12-23T22:35:13.488031665Z 8270b8dd55a2 slapd[16]: conn=6395 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:13.498262602Z 8270b8dd55a2 slapd[16]: conn=6395 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:13.498619230Z 8270b8dd55a2 slapd[16]: conn=6395 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.010596 text=
+2026-12-23T22:35:13.498974440Z 8270b8dd55a2 slapd[16]: conn=6395 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-hedgedoc,ou=groups,dc=example,dc=org)(uid=w2lock.hedgedoc))"
+2026-12-23T22:35:13.499435735Z 8270b8dd55a2 slapd[16]: conn=6395 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000476 nentries=1 text=
+2026-12-23T22:35:13.500234323Z 8270b8dd55a2 slapd[16]: conn=6396 op=0 BIND dn="uid=w2lock.hedgedoc,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:13.513811239Z 8270b8dd55a2 slapd[16]: conn=6395 op=2 UNBIND
+2026-12-23T22:35:13.513860906Z 8270b8dd55a2 slapd[16]: conn=6395 fd=16 closed
+2026-12-23T22:35:13.513887698Z 8270b8dd55a2 slapd[16]: conn=6396 op=0 RESULT tag=97 err=49 qtime=0.000002 etime=0.013661 text=
+2026-12-23T22:35:13.513902739Z 8270b8dd55a2 slapd[16]: conn=6396 op=1 UNBIND
+2026-12-23T22:35:13.513933490Z 8270b8dd55a2 slapd[16]: conn=6396 fd=17 closed
+2026-12-23T22:35:13.677656696Z 8270b8dd55a2 slapd[16]: conn=6397 fd=16 ACCEPT from IP=192.0.2.10:56980 (IP=0.0.0.0:3899)
+2026-12-23T22:35:13.800575320Z 8270b8dd55a2 slapd[16]: conn=6398 fd=17 ACCEPT from IP=192.0.2.10:56996 (IP=0.0.0.0:3899)
+2026-12-23T22:35:13.800615112Z 8270b8dd55a2 slapd[16]: conn=6398 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:13.812076557Z 8270b8dd55a2 slapd[16]: conn=6398 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:13.812536185Z 8270b8dd55a2 slapd[16]: conn=6398 op=0 RESULT tag=97 err=0 qtime=0.000001 etime=0.011936 text=
+2026-12-23T22:35:13.812579893Z 8270b8dd55a2 slapd[16]: conn=6398 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-hedgedoc,ou=groups,dc=example,dc=org)(uid=w2lock.hedgedoc))"
+2026-12-23T22:35:13.813110730Z 8270b8dd55a2 slapd[16]: conn=6398 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000005 etime=0.000551 nentries=1 text=
+2026-12-23T22:35:13.813138314Z 8270b8dd55a2 slapd[16]: conn=6397 op=0 BIND dn="uid=w2lock.hedgedoc,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:13.826044392Z 8270b8dd55a2 slapd[16]: conn=6397 op=0 RESULT tag=97 err=49 qtime=0.000006 etime=0.012918 text=
+2026-12-23T22:35:13.826391978Z 8270b8dd55a2 slapd[16]: conn=6398 op=2 UNBIND
+2026-12-23T22:35:13.826702021Z 8270b8dd55a2 slapd[16]: conn=6398 fd=17 closed
+2026-12-23T22:35:13.827545401Z 8270b8dd55a2 slapd[16]: conn=6397 op=1 UNBIND
+2026-12-23T22:35:13.827574277Z 8270b8dd55a2 slapd[16]: conn=6397 fd=16 closed
+2026-12-23T22:35:13.999564992Z 8270b8dd55a2 slapd[16]: conn=6399 fd=16 ACCEPT from IP=192.0.2.10:57010 (IP=0.0.0.0:3899)
+2026-12-23T22:35:14.001079876Z 8270b8dd55a2 slapd[16]: conn=6400 fd=17 ACCEPT from IP=192.0.2.10:57026 (IP=0.0.0.0:3899)
+2026-12-23T22:35:14.001159960Z 8270b8dd55a2 slapd[16]: conn=6400 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:14.013103491Z 8270b8dd55a2 slapd[16]: conn=6400 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:14.013277909Z 8270b8dd55a2 slapd[16]: conn=6400 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.012129 text=
+2026-12-23T22:35:14.013726495Z 8270b8dd55a2 slapd[16]: conn=6400 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-hedgedoc,ou=groups,dc=example,dc=org)(uid=w2lock.hedgedoc))"
+2026-12-23T22:35:14.015592756Z 8270b8dd55a2 slapd[16]: conn=6400 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000005 etime=0.001891 nentries=1 text=
+2026-12-23T22:35:14.015666215Z 8270b8dd55a2 slapd[16]: conn=6399 op=0 BIND dn="uid=w2lock.hedgedoc,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:14.049752048Z 8270b8dd55a2 slapd[16]: conn=6399 op=0 RESULT tag=97 err=49 qtime=0.000002 etime=0.034094 text=
+2026-12-23T22:35:14.049867465Z 8270b8dd55a2 slapd[16]: conn=6400 op=2 UNBIND
+2026-12-23T22:35:14.049914465Z 8270b8dd55a2 slapd[16]: conn=6400 fd=17 closed
+2026-12-23T22:35:14.049931299Z 8270b8dd55a2 slapd[16]: conn=6399 op=1 UNBIND
+2026-12-23T22:35:14.049953424Z 8270b8dd55a2 slapd[16]: conn=6399 fd=16 closed
+2026-12-23T22:35:14.239247036Z 8270b8dd55a2 slapd[16]: conn=6402 fd=17 ACCEPT from IP=192.0.2.10:57042 (IP=0.0.0.0:3899)
+2026-12-23T22:35:14.239207869Z 8270b8dd55a2 slapd[16]: conn=6401 fd=16 ACCEPT from IP=192.0.2.10:57040 (IP=0.0.0.0:3899)
+2026-12-23T22:35:14.239344120Z 8270b8dd55a2 slapd[16]: conn=6402 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:14.250630022Z 8270b8dd55a2 slapd[16]: conn=6402 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:14.250730606Z 8270b8dd55a2 slapd[16]: conn=6402 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.011400 text=
+2026-12-23T22:35:14.251197234Z 8270b8dd55a2 slapd[16]: conn=6402 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-hedgedoc,ou=groups,dc=example,dc=org)(uid=w2lock.hedgedoc))"
+2026-12-23T22:35:14.251772071Z 8270b8dd55a2 slapd[16]: conn=6402 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000599 nentries=1 text=
+2026-12-23T22:35:14.251832196Z 8270b8dd55a2 slapd[16]: conn=6401 op=0 BIND dn="uid=w2lock.hedgedoc,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:14.279257363Z 8270b8dd55a2 slapd[16]: conn=6401 op=0 RESULT tag=97 err=49 qtime=0.000003 etime=0.027433 text=
+2026-12-23T22:35:14.279541448Z 8270b8dd55a2 slapd[16]: conn=6402 op=2 UNBIND
+2026-12-23T22:35:14.279657407Z 8270b8dd55a2 slapd[16]: conn=6402 fd=17 closed
+2026-12-23T22:35:14.280544121Z 8270b8dd55a2 slapd[16]: conn=6401 op=1 UNBIND
+2026-12-23T22:35:14.280615747Z 8270b8dd55a2 slapd[16]: conn=6401 fd=16 closed
+2026-12-23T22:35:14.459431253Z 8270b8dd55a2 slapd[16]: conn=6403 fd=16 ACCEPT from IP=192.0.2.10:57050 (IP=0.0.0.0:3899)
+2026-12-23T22:35:14.459558212Z 8270b8dd55a2 slapd[16]: conn=6404 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:14.463319485Z 8270b8dd55a2 slapd[16]: conn=6404 fd=17 ACCEPT from IP=192.0.2.10:57060 (IP=0.0.0.0:3899)
+2026-12-23T22:35:14.469005687Z 8270b8dd55a2 slapd[16]: conn=6404 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:14.469076937Z 8270b8dd55a2 slapd[16]: conn=6404 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.009529 text=
+2026-12-23T22:35:14.469490356Z 8270b8dd55a2 slapd[16]: conn=6404 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-hedgedoc,ou=groups,dc=example,dc=org)(uid=w2lock.hedgedoc))"
+2026-12-23T22:35:14.470051776Z 8270b8dd55a2 slapd[16]: conn=6404 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000581 nentries=1 text=
+2026-12-23T22:35:14.470086485Z 8270b8dd55a2 slapd[16]: conn=6403 op=0 BIND dn="uid=w2lock.hedgedoc,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:14.484949867Z 8270b8dd55a2 slapd[16]: conn=6403 op=0 RESULT tag=97 err=49 qtime=0.000009 etime=0.014881 text=
+2026-12-23T22:35:14.486074999Z 8270b8dd55a2 slapd[16]: conn=6404 op=2 UNBIND
+2026-12-23T22:35:14.486131208Z 8270b8dd55a2 slapd[16]: conn=6404 fd=17 closed
+2026-12-23T22:35:14.486501502Z 8270b8dd55a2 slapd[16]: conn=6403 op=1 UNBIND
+2026-12-23T22:35:14.486708586Z 8270b8dd55a2 slapd[16]: conn=6403 fd=16 closed
+2026-12-23T22:35:14.651210506Z 8270b8dd55a2 slapd[16]: conn=6405 fd=16 ACCEPT from IP=192.0.2.10:57074 (IP=0.0.0.0:3899)
+2026-12-23T22:35:14.651305965Z 8270b8dd55a2 slapd[16]: conn=6405 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:14.654367525Z 8270b8dd55a2 slapd[16]: conn=6406 fd=17 ACCEPT from IP=192.0.2.10:57086 (IP=0.0.0.0:3899)
+2026-12-23T22:35:14.661146650Z 8270b8dd55a2 slapd[16]: conn=6405 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:14.661704486Z 8270b8dd55a2 slapd[16]: conn=6405 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.010409 text=
+2026-12-23T22:35:14.661720736Z 8270b8dd55a2 slapd[16]: connection_input: conn=6405 deferring operation: binding
+2026-12-23T22:35:14.661767987Z 8270b8dd55a2 slapd[16]: conn=6405 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-hedgedoc,ou=groups,dc=example,dc=org)(uid=w2lock.hedgedoc))"
+2026-12-23T22:35:14.662129114Z 8270b8dd55a2 slapd[16]: conn=6405 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000035 etime=0.000408 nentries=1 text=
+2026-12-23T22:35:14.662299490Z 8270b8dd55a2 slapd[16]: conn=6406 op=0 BIND dn="uid=w2lock.hedgedoc,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:14.662341990Z 8270b8dd55a2 slapd[16]: conn=6406 op=0 RESULT tag=97 err=49 qtime=0.000002 etime=0.000049 text=
+2026-12-23T22:35:14.662637992Z 8270b8dd55a2 slapd[16]: conn=6405 op=2 UNBIND
+2026-12-23T22:35:14.662829368Z 8270b8dd55a2 slapd[16]: conn=6405 fd=16 closed
+2026-12-23T22:35:14.663457414Z 8270b8dd55a2 slapd[16]: conn=6406 op=1 UNBIND
+2026-12-23T22:35:14.663503081Z 8270b8dd55a2 slapd[16]: conn=6406 fd=17 closed
+2026-12-23T22:35:14.827860499Z 8270b8dd55a2 slapd[16]: conn=6407 fd=16 ACCEPT from IP=192.0.2.10:57088 (IP=0.0.0.0:3899)
+2026-12-23T22:35:14.828072500Z 8270b8dd55a2 slapd[16]: conn=6407 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:14.837252931Z 8270b8dd55a2 slapd[16]: conn=6408 fd=17 ACCEPT from IP=192.0.2.10:57098 (IP=0.0.0.0:3899)
+2026-12-23T22:35:14.847245659Z 8270b8dd55a2 slapd[16]: conn=6407 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:14.847871538Z 8270b8dd55a2 slapd[16]: conn=6407 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.019813 text=
+2026-12-23T22:35:14.847897913Z 8270b8dd55a2 slapd[16]: connection_input: conn=6407 deferring operation: binding
+2026-12-23T22:35:14.848006539Z 8270b8dd55a2 slapd[16]: conn=6407 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-hedgedoc,ou=groups,dc=example,dc=org)(uid=w2lock.hedgedoc))"
+2026-12-23T22:35:14.848778585Z 8270b8dd55a2 slapd[16]: conn=6408 op=0 BIND dn="uid=w2lock.hedgedoc,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:14.849078837Z 8270b8dd55a2 slapd[16]: conn=6407 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000090 etime=0.001182 nentries=1 text=
+2026-12-23T22:35:14.849102295Z 8270b8dd55a2 slapd[16]: conn=6407 op=2 UNBIND
+2026-12-23T22:35:14.849106129Z 8270b8dd55a2 slapd[16]: conn=6408 op=0 RESULT tag=97 err=49 qtime=0.000003 etime=0.000335 text=
+2026-12-23T22:35:14.849207088Z 8270b8dd55a2 slapd[16]: conn=6407 fd=16 closed
+2026-12-23T22:35:14.849619382Z 8270b8dd55a2 slapd[16]: conn=6408 op=1 UNBIND
+2026-12-23T22:35:14.849649257Z 8270b8dd55a2 slapd[16]: conn=6408 fd=17 closed
+2026-12-23T22:35:15.176369290Z 8270b8dd55a2 slapd[16]: conn=6409 fd=16 ACCEPT from IP=192.0.2.10:34706 (IP=0.0.0.0:3899)
+2026-12-23T22:35:15.176424707Z 8270b8dd55a2 slapd[16]: conn=6410 fd=17 ACCEPT from IP=192.0.2.10:34718 (IP=0.0.0.0:3899)
+2026-12-23T22:35:15.176463083Z 8270b8dd55a2 slapd[16]: conn=6410 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:15.188485822Z 8270b8dd55a2 slapd[16]: conn=6410 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:15.188996826Z 8270b8dd55a2 slapd[16]: conn=6410 op=0 RESULT tag=97 err=0 qtime=0.000004 etime=0.012548 text=
+2026-12-23T22:35:15.189095160Z 8270b8dd55a2 slapd[16]: conn=6410 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-hedgedoc,ou=groups,dc=example,dc=org)(uid=w2lock.hedgedoc))"
+2026-12-23T22:35:15.189709247Z 8270b8dd55a2 slapd[16]: conn=6410 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000647 nentries=1 text=
+2026-12-23T22:35:15.190218833Z 8270b8dd55a2 slapd[16]: conn=6409 op=0 BIND dn="uid=w2lock.hedgedoc,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:15.200968274Z 8270b8dd55a2 slapd[16]: conn=6409 op=0 BIND dn="uid=w2lock.hedgedoc,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:15.201176608Z 8270b8dd55a2 slapd[16]: conn=6409 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.010965 text=
+2026-12-23T22:35:15.208276235Z 8270b8dd55a2 slapd[16]: conn=6410 op=2 UNBIND
+2026-12-23T22:35:15.209330658Z 8270b8dd55a2 slapd[16]: conn=6410 fd=17 closed
+2026-12-23T22:35:15.209595618Z 8270b8dd55a2 slapd[16]: conn=6409 op=1 UNBIND
+2026-12-23T22:35:15.209896828Z 8270b8dd55a2 slapd[16]: conn=6409 fd=16 closed

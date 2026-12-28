@@ -1,0 +1,12 @@
+# 建 image 只送編譯要用的檔案，別的都不送
+*
+!go.mod
+!go.sum
+!cmd
+!internal
+!web
+!slapd
+# 在這裡照 slapd/README.md 做過的話，會留下 LDAP 的備份，裡面有密碼 hash。只要編號的那些
+slapd/*.ldif
+!slapd/[0-9]*.ldif
+**/*_test.go

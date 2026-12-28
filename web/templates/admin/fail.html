@@ -1,0 +1,5 @@
+{{define "main"}}<main class="page" id="main">
+<h1>{{.Title}}</h1>
+<p>{{template "text" .Text}}</p>
+<div class="actions"><a class="button" href="{{.Back.URL}}">{{.Back.Name}}</a></div>
+</main>{{end}}

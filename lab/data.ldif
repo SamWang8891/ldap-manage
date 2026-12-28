@@ -1,0 +1,337 @@
+dn: dc=example,dc=org
+objectClass: dcObject
+objectClass: organization
+dc: example
+o: lab
+
+dn: ou=hq,dc=example,dc=org
+objectClass: organizationalUnit
+ou: hq
+
+dn: ou=Groups,dc=example,dc=org
+objectClass: organizationalUnit
+ou: Groups
+
+dn: ou=services,dc=example,dc=org
+objectClass: organizationalUnit
+ou: services
+
+dn: ou=unix,dc=example,dc=org
+objectClass: organizationalUnit
+ou: unix
+
+dn: ou=SUDOers,dc=example,dc=org
+objectClass: organizationalUnit
+ou: SUDOers
+
+dn: ou=Policies,dc=example,dc=org
+objectClass: organizationalUnit
+ou: Policies
+
+dn: cn=default,ou=Policies,dc=example,dc=org
+objectClass: device
+objectClass: pwdPolicy
+cn: default
+pwdAttribute: userPassword
+pwdMustChange: TRUE
+pwdLockout: TRUE
+pwdMaxFailure: 5
+pwdLockoutDuration: 900
+pwdFailureCountInterval: 0
+pwdMinLength: 10
+pwdCheckQuality: 2
+pwdMaxAge: 0
+pwdInHistory: 0
+pwdAllowUserChange: TRUE
+pwdSafeModify: FALSE
+
+dn: cn=services,ou=Policies,dc=example,dc=org
+objectClass: device
+objectClass: pwdPolicy
+cn: services
+pwdAttribute: userPassword
+pwdMustChange: FALSE
+pwdLockout: FALSE
+pwdMaxAge: 0
+pwdAllowUserChange: FALSE
+
+dn: uid=admin.wang,ou=hq,dc=example,dc=org
+objectClass: inetOrgPerson
+objectClass: posixAccount
+objectClass: sambaSamAccount
+objectClass: ldapPublicKey
+uid: admin.wang
+cn: admin.wang
+sn:: 546L
+givenName:: 5bCP5bGx
+displayName:: 546L5bCP5bGx
+mail: admin.wang@example.org
+uidNumber: 40001
+gidNumber: 10000
+homeDirectory: /home/admin.wang
+loginShell: /bin/bash
+sambaSID: S-1-5-21-1111111111-2222222222-3333333333-81002
+sambaAcctFlags: [U          ]
+userPassword: Lab-Password-1
+
+dn: uid=admin.two,ou=hq,dc=example,dc=org
+objectClass: inetOrgPerson
+objectClass: posixAccount
+objectClass: sambaSamAccount
+objectClass: ldapPublicKey
+uid: admin.two
+cn: admin.two
+sn:: 5L2V
+givenName:: 5om/5oGp
+displayName:: 5L2V5om/5oGp
+mail: admin.two@example.org
+uidNumber: 40002
+gidNumber: 10000
+homeDirectory: /home/admin.two
+loginShell: /bin/bash
+sambaSID: S-1-5-21-1111111111-2222222222-3333333333-81004
+sambaAcctFlags: [U          ]
+userPassword: Lab-Password-1
+
+dn: uid=mgr.mei,ou=hq,dc=example,dc=org
+objectClass: inetOrgPerson
+objectClass: posixAccount
+objectClass: sambaSamAccount
+objectClass: ldapPublicKey
+uid: mgr.mei
+cn: mgr.mei
+sn:: 6Kix
+givenName:: 576O
+displayName:: 6Kix576O
+mail: mgr.mei@example.org
+uidNumber: 40101
+gidNumber: 10000
+homeDirectory: /home/mgr.mei
+loginShell: /bin/bash
+sambaSID: S-1-5-21-1111111111-2222222222-3333333333-81202
+sambaAcctFlags: [U          ]
+userPassword: Lab-Password-1
+
+dn: uid=desk.lee,ou=hq,dc=example,dc=org
+objectClass: inetOrgPerson
+objectClass: posixAccount
+objectClass: sambaSamAccount
+objectClass: ldapPublicKey
+uid: desk.lee
+cn: desk.lee
+sn:: 5p2O
+givenName:: 5a6H
+displayName:: 5p2O5a6H
+mail: desk.lee@example.org
+uidNumber: 40102
+gidNumber: 10000
+homeDirectory: /home/desk.lee
+loginShell: /bin/bash
+sambaSID: S-1-5-21-1111111111-2222222222-3333333333-81204
+sambaAcctFlags: [U          ]
+userPassword: Lab-Password-1
+
+dn: uid=ming.wang,ou=hq,dc=example,dc=org
+objectClass: inetOrgPerson
+objectClass: posixAccount
+objectClass: sambaSamAccount
+objectClass: ldapPublicKey
+uid: ming.wang
+cn: ming.wang
+sn:: 546L
+givenName:: 5bCP5piO
+displayName:: 546L5bCP5piO
+mail: ming.wang@example.org
+uidNumber: 40103
+gidNumber: 10000
+homeDirectory: /home/ming.wang
+loginShell: /bin/bash
+sambaSID: S-1-5-21-1111111111-2222222222-3333333333-81206
+sambaAcctFlags: [U          ]
+userPassword: Lab-Password-1
+
+dn: uid=yiting.chen,ou=hq,dc=example,dc=org
+objectClass: inetOrgPerson
+objectClass: posixAccount
+objectClass: sambaSamAccount
+objectClass: ldapPublicKey
+uid: yiting.chen
+cn: yiting.chen
+sn:: 6Zmz
+givenName:: 5oCh5am3
+displayName:: 6Zmz5oCh5am3
+mail: yiting.chen@example.org
+uidNumber: 40104
+gidNumber: 10000
+homeDirectory: /home/yiting.chen
+loginShell: /bin/bash
+sambaSID: S-1-5-21-1111111111-2222222222-3333333333-81208
+sambaAcctFlags: [U          ]
+userPassword: Lab-Password-1
+
+dn: uid=jh.lin,ou=hq,dc=example,dc=org
+objectClass: inetOrgPerson
+objectClass: posixAccount
+objectClass: sambaSamAccount
+objectClass: ldapPublicKey
+uid: jh.lin
+cn: jh.lin
+sn:: 5p6X
+givenName:: 5bu65a6P
+displayName:: 5p6X5bu65a6P
+mail: jh.lin@example.org
+uidNumber: 40105
+gidNumber: 10000
+homeDirectory: /home/jh.lin
+loginShell: /bin/bash
+sambaSID: S-1-5-21-1111111111-2222222222-3333333333-81210
+sambaAcctFlags: [U          ]
+userPassword: Lab-Password-1
+
+dn: uid=sssd-reader,ou=hq,dc=example,dc=org
+objectClass: inetOrgPerson
+uid: sssd-reader
+cn: sssd-reader
+sn: reader
+userPassword: Lab-Password-1
+
+dn: cn=gitlab,ou=services,dc=example,dc=org
+objectClass: organizationalRole
+objectClass: simpleSecurityObject
+cn: gitlab
+userPassword: Lab-Service-1
+pwdPolicySubentry: cn=services,ou=Policies,dc=example,dc=org
+
+dn: cn=harbor,ou=services,dc=example,dc=org
+objectClass: organizationalRole
+objectClass: simpleSecurityObject
+cn: harbor
+userPassword: Lab-Service-1
+pwdPolicySubentry: cn=services,ou=Policies,dc=example,dc=org
+
+dn: cn=openproject,ou=services,dc=example,dc=org
+objectClass: organizationalRole
+objectClass: simpleSecurityObject
+cn: openproject
+userPassword: Lab-Service-1
+pwdPolicySubentry: cn=services,ou=Policies,dc=example,dc=org
+
+dn: cn=wikijs,ou=services,dc=example,dc=org
+objectClass: organizationalRole
+objectClass: simpleSecurityObject
+cn: wikijs
+userPassword: Lab-Service-1
+pwdPolicySubentry: cn=services,ou=Policies,dc=example,dc=org
+
+dn: cn=hedgedoc,ou=services,dc=example,dc=org
+objectClass: organizationalRole
+objectClass: simpleSecurityObject
+cn: hedgedoc
+userPassword: Lab-Service-1
+pwdPolicySubentry: cn=services,ou=Policies,dc=example,dc=org
+
+dn: cn=mantis,ou=services,dc=example,dc=org
+objectClass: organizationalRole
+objectClass: simpleSecurityObject
+cn: mantis
+userPassword: Lab-Service-1
+pwdPolicySubentry: cn=services,ou=Policies,dc=example,dc=org
+
+dn: cn=nas,ou=services,dc=example,dc=org
+objectClass: organizationalRole
+objectClass: simpleSecurityObject
+cn: nas
+userPassword: Lab-Service-1
+pwdPolicySubentry: cn=services,ou=Policies,dc=example,dc=org
+
+dn: cn=vpn-reader,ou=services,dc=example,dc=org
+objectClass: organizationalRole
+objectClass: simpleSecurityObject
+cn: vpn-reader
+userPassword: Lab-Service-1
+pwdPolicySubentry: cn=services,ou=Policies,dc=example,dc=org
+
+dn: cn=ssp,ou=services,dc=example,dc=org
+objectClass: organizationalRole
+objectClass: simpleSecurityObject
+cn: ssp
+userPassword: Lab-Service-1
+pwdPolicySubentry: cn=services,ou=Policies,dc=example,dc=org
+
+dn: cn=ldap-admins,ou=Groups,dc=example,dc=org
+objectClass: groupOfUniqueNames
+cn: ldap-admins
+uniqueMember: cn=admin,dc=example,dc=org
+
+dn: cn=app-gitlab,ou=Groups,dc=example,dc=org
+objectClass: groupOfUniqueNames
+cn: app-gitlab
+uniqueMember: uid=admin.wang,ou=hq,dc=example,dc=org
+uniqueMember: uid=ming.wang,ou=hq,dc=example,dc=org
+
+dn: cn=app-harbor,ou=Groups,dc=example,dc=org
+objectClass: groupOfUniqueNames
+cn: app-harbor
+uniqueMember: uid=admin.wang,ou=hq,dc=example,dc=org
+uniqueMember: uid=ming.wang,ou=hq,dc=example,dc=org
+
+dn: cn=app-openproject,ou=Groups,dc=example,dc=org
+objectClass: groupOfUniqueNames
+cn: app-openproject
+uniqueMember: uid=admin.wang,ou=hq,dc=example,dc=org
+uniqueMember: uid=ming.wang,ou=hq,dc=example,dc=org
+
+dn: cn=app-mantis,ou=Groups,dc=example,dc=org
+objectClass: groupOfUniqueNames
+cn: app-mantis
+uniqueMember: uid=admin.wang,ou=hq,dc=example,dc=org
+uniqueMember: uid=ming.wang,ou=hq,dc=example,dc=org
+
+dn: cn=app-harbor-admins,ou=Groups,dc=example,dc=org
+objectClass: groupOfUniqueNames
+cn: app-harbor-admins
+uniqueMember: uid=admin.wang,ou=hq,dc=example,dc=org
+
+dn: cn=app-wikijs,ou=Groups,dc=example,dc=org
+objectClass: groupOfUniqueNames
+cn: app-wikijs
+uniqueMember: uid=admin.wang,ou=hq,dc=example,dc=org
+
+dn: cn=app-hedgedoc,ou=Groups,dc=example,dc=org
+objectClass: groupOfUniqueNames
+cn: app-hedgedoc
+uniqueMember: uid=admin.wang,ou=hq,dc=example,dc=org
+
+dn: cn=app-vpn,ou=Groups,dc=example,dc=org
+objectClass: groupOfUniqueNames
+cn: app-vpn
+uniqueMember: uid=admin.wang,ou=hq,dc=example,dc=org
+
+dn: cn=app-nas,ou=Groups,dc=example,dc=org
+objectClass: groupOfUniqueNames
+cn: app-nas
+uniqueMember: uid=admin.wang,ou=hq,dc=example,dc=org
+
+dn: cn=users,ou=Groups,dc=example,dc=org
+objectClass: posixGroup
+cn: users
+gidNumber: 10000
+
+dn: cn=maintainer,ou=unix,dc=example,dc=org
+objectClass: posixGroup
+cn: maintainer
+gidNumber: 10002
+memberUid: admin.wang
+
+dn: cn=sudo-admins,ou=unix,dc=example,dc=org
+objectClass: posixGroup
+cn: sudo-admins
+gidNumber: 10003
+memberUid: admin.wang
+
+dn: cn=admins-all,ou=SUDOers,dc=example,dc=org
+objectClass: sudoRole
+cn: admins-all
+sudoUser: %sudo-admins
+sudoHost: ALL
+sudoCommand: ALL

@@ -1,0 +1,5 @@
+# 很多人同時登入，slapd 把查詢的結果寫在他登入的結果後面（時間是對的，行的順序不對）。
+# conn=5302 是 lk2.45 登入 Wiki.js（他那時候已經鎖住了，這一段看不到前面打錯的那幾次），conn=2496 是 p0.git.wik 登入 Wiki.js（同一秒也登入了 Gitea）。
+20:26:43.826 conn=2494 p0.git.wik ok app=gitea
+20:26:43.840 conn=2496 p0.git.wik ok app=wikijs
+22:14:11.747 conn=5302 lk2.45 denied app=wikijs

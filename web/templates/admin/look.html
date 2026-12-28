@@ -1,0 +1,17 @@
+{{define "meta"}}<link rel="stylesheet" href="/static/tree.css">
+{{end}}
+
+{{define "main"}}<main class="page" id="main">
+<div class="head">
+<div class="name">
+<h1>{{.Title}}</h1>
+<span class="mono small muted">{{.DN}}</span>
+</div>
+<div class="actions"><a class="button" href="{{.Back.URL}}">{{.Back.Name}}</a></div>
+</div>
+<p class="muted">{{.Note}}。</p>
+{{- template "look" .}}
+{{- if .AllURL}}
+<p class="muted">設定檔沒有要顯示、但是有值的欄位：{{.Hidden}} 個。<a href="{{.AllURL}}">這次全部顯示</a></p>
+{{- end}}
+</main>{{end}}

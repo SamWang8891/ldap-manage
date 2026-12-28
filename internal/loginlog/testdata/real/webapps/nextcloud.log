@@ -1,0 +1,412 @@
+2026-12-23T22:35:36.317038827Z 8270b8dd55a2 slapd[16]: conn=6554 fd=17 ACCEPT from IP=192.0.2.10:37558 (IP=0.0.0.0:3899)
+2026-12-23T22:35:36.317112411Z 8270b8dd55a2 slapd[16]: conn=6554 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:36.327204514Z 8270b8dd55a2 slapd[16]: conn=6554 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:36.327281806Z 8270b8dd55a2 slapd[16]: conn=6554 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.010180 text=
+2026-12-23T22:35:36.327513016Z 8270b8dd55a2 slapd[16]: conn=6554 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-nextcloud,ou=groups,dc=example,dc=org)(|(uid=w2norm.nextcloud)(mail=w2norm.nextcloud)))"
+2026-12-23T22:35:36.327528266Z 8270b8dd55a2 slapd[16]: conn=6554 op=1 SRCH attr=entryuuid nsuniqueid objectguid guid ipauniqueid dn uid samaccountname memberof mail displayname jpegphoto thumbnailphoto
+2026-12-23T22:35:36.328524064Z 8270b8dd55a2 slapd[16]: conn=6554 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.001039 nentries=1 text=
+2026-12-23T22:35:36.368301098Z 8270b8dd55a2 slapd[16]: conn=6554 op=2 SRCH base="uid=w2norm.nextcloud,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:35:36.368365265Z 8270b8dd55a2 slapd[16]: conn=6554 op=2 SRCH attr=displayname
+2026-12-23T22:35:36.368520891Z 8270b8dd55a2 slapd[16]: conn=6554 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000007 etime=0.000238 nentries=1 text=
+2026-12-23T22:35:36.889920361Z 8270b8dd55a2 slapd[16]: conn=6555 fd=18 ACCEPT from IP=192.0.2.10:37560 (IP=0.0.0.0:3899)
+2026-12-23T22:35:36.889969861Z 8270b8dd55a2 slapd[16]: conn=6555 op=0 BIND dn="uid=w2norm.nextcloud,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:36.915331474Z 8270b8dd55a2 slapd[16]: conn=6555 op=0 BIND dn="uid=w2norm.nextcloud,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:36.915418225Z 8270b8dd55a2 slapd[16]: conn=6555 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.025457 text=
+2026-12-23T22:35:43.786534485Z 8270b8dd55a2 slapd[16]: conn=6555 op=1 UNBIND
+2026-12-23T22:35:43.786556319Z 8270b8dd55a2 slapd[16]: conn=6554 op=3 UNBIND
+2026-12-23T22:35:43.786832487Z 8270b8dd55a2 slapd[16]: conn=6554 fd=17 closed
+2026-12-23T22:35:43.786598652Z 8270b8dd55a2 slapd[16]: conn=6555 fd=18 closed
+2026-12-23T22:35:43.880816393Z 8270b8dd55a2 slapd[16]: conn=6556 fd=17 ACCEPT from IP=192.0.2.10:37568 (IP=0.0.0.0:3899)
+2026-12-23T22:35:43.880871352Z 8270b8dd55a2 slapd[16]: conn=6556 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:43.895349274Z 8270b8dd55a2 slapd[16]: conn=6556 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:43.895427899Z 8270b8dd55a2 slapd[16]: conn=6556 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.014568 text=
+2026-12-23T22:35:43.895757109Z 8270b8dd55a2 slapd[16]: conn=6556 op=1 SRCH base="uid=w2norm.nextcloud,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:35:43.895775401Z 8270b8dd55a2 slapd[16]: conn=6556 op=1 SRCH attr=jpegphoto
+2026-12-23T22:35:43.895979569Z 8270b8dd55a2 slapd[16]: conn=6556 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000002 etime=0.000233 nentries=1 text=
+2026-12-23T22:35:43.896357405Z 8270b8dd55a2 slapd[16]: conn=6556 op=2 SRCH base="uid=w2norm.nextcloud,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:35:43.896582614Z 8270b8dd55a2 slapd[16]: conn=6556 op=2 SRCH attr=thumbnailphoto
+2026-12-23T22:35:43.896997367Z 8270b8dd55a2 slapd[16]: conn=6556 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000002 etime=0.000646 nentries=1 text=
+2026-12-23T22:35:43.913663093Z 8270b8dd55a2 slapd[16]: conn=6556 op=3 UNBIND
+2026-12-23T22:35:43.913857136Z 8270b8dd55a2 slapd[16]: conn=6556 fd=17 closed
+2026-12-23T22:35:44.101956450Z 8270b8dd55a2 slapd[16]: conn=6557 fd=17 ACCEPT from IP=192.0.2.10:37574 (IP=0.0.0.0:3899)
+2026-12-23T22:35:44.102600787Z 8270b8dd55a2 slapd[16]: conn=6557 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:44.113559145Z 8270b8dd55a2 slapd[16]: conn=6557 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:44.113645313Z 8270b8dd55a2 slapd[16]: conn=6557 op=0 RESULT tag=97 err=0 qtime=0.000020 etime=0.011073 text=
+2026-12-23T22:35:44.114031232Z 8270b8dd55a2 slapd[16]: conn=6557 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-nextcloud,ou=groups,dc=example,dc=org)(|(uid=w2bad.nextcloud)(mail=w2bad.nextcloud)))"
+2026-12-23T22:35:44.114082274Z 8270b8dd55a2 slapd[16]: conn=6557 op=1 SRCH attr=entryuuid nsuniqueid objectguid guid ipauniqueid dn uid samaccountname memberof mail displayname jpegphoto thumbnailphoto
+2026-12-23T22:35:44.114329275Z 8270b8dd55a2 slapd[16]: conn=6557 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000328 nentries=1 text=
+2026-12-23T22:35:44.126821643Z 8270b8dd55a2 slapd[16]: conn=6557 op=2 SRCH base="uid=w2bad.nextcloud,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:35:44.126873602Z 8270b8dd55a2 slapd[16]: conn=6557 op=2 SRCH attr=displayname
+2026-12-23T22:35:44.127049603Z 8270b8dd55a2 slapd[16]: conn=6557 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000246 nentries=1 text=
+2026-12-23T22:35:44.458338914Z 8270b8dd55a2 slapd[16]: conn=6558 fd=18 ACCEPT from IP=192.0.2.10:37580 (IP=0.0.0.0:3899)
+2026-12-23T22:35:44.458402164Z 8270b8dd55a2 slapd[16]: conn=6558 op=0 BIND dn="uid=w2bad.nextcloud,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:44.493397752Z 8270b8dd55a2 slapd[16]: conn=6558 op=0 RESULT tag=97 err=49 qtime=0.000003 etime=0.035008 text=
+2026-12-23T22:35:44.495689058Z 8270b8dd55a2 slapd[16]: conn=6558 op=1 UNBIND
+2026-12-23T22:35:44.495740767Z 8270b8dd55a2 slapd[16]: conn=6558 fd=18 closed
+2026-12-23T22:35:44.495764600Z 8270b8dd55a2 slapd[16]: conn=6559 fd=19 ACCEPT from IP=192.0.2.10:37586 (IP=0.0.0.0:3899)
+2026-12-23T22:35:44.495791725Z 8270b8dd55a2 slapd[16]: conn=6559 op=0 BIND dn="uid=w2bad.nextcloud,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:44.520569751Z 8270b8dd55a2 slapd[16]: conn=6559 op=0 RESULT tag=97 err=49 qtime=0.000002 etime=0.024786 text=
+2026-12-23T22:35:44.523848980Z 8270b8dd55a2 slapd[16]: conn=6559 op=1 UNBIND
+2026-12-23T22:35:44.523893772Z 8270b8dd55a2 slapd[16]: conn=6557 op=3 UNBIND
+2026-12-23T22:35:44.523925230Z 8270b8dd55a2 slapd[16]: conn=6559 fd=19 closed
+2026-12-23T22:35:44.523951230Z 8270b8dd55a2 slapd[16]: conn=6557 fd=17 closed
+2026-12-23T22:35:44.767349922Z 8270b8dd55a2 slapd[16]: conn=6560 fd=17 ACCEPT from IP=192.0.2.10:37592 (IP=0.0.0.0:3899)
+2026-12-23T22:35:44.767432631Z 8270b8dd55a2 slapd[16]: conn=6560 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:44.777011731Z 8270b8dd55a2 slapd[16]: conn=6560 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:44.777185024Z 8270b8dd55a2 slapd[16]: conn=6560 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.009763 text=
+2026-12-23T22:35:44.777468526Z 8270b8dd55a2 slapd[16]: conn=6560 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-nextcloud,ou=groups,dc=example,dc=org)(|(uid=w2ghost.nextcloud)(mail=w2ghost.nextcloud)))"
+2026-12-23T22:35:44.777486318Z 8270b8dd55a2 slapd[16]: conn=6560 op=1 SRCH attr=entryuuid nsuniqueid objectguid guid ipauniqueid dn uid samaccountname memberof mail displayname jpegphoto thumbnailphoto
+2026-12-23T22:35:44.777539360Z 8270b8dd55a2 slapd[16]: conn=6560 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000102 nentries=0 text=
+2026-12-23T22:35:44.778308698Z 8270b8dd55a2 slapd[16]: conn=6560 op=2 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-nextcloud,ou=groups,dc=example,dc=org)(|(uid=w2ghost.nextcloud)(mail=w2ghost.nextcloud)))"
+2026-12-23T22:35:44.778354365Z 8270b8dd55a2 slapd[16]: conn=6560 op=2 SRCH attr=entryuuid nsuniqueid objectguid guid ipauniqueid dn uid samaccountname memberof mail displayname jpegphoto thumbnailphoto
+2026-12-23T22:35:44.778410157Z 8270b8dd55a2 slapd[16]: conn=6560 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000130 nentries=0 text=
+2026-12-23T22:35:44.778768825Z 8270b8dd55a2 slapd[16]: conn=6560 op=3 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-nextcloud,ou=groups,dc=example,dc=org)(|(uid=w2ghost.nextcloud)(mail=w2ghost.nextcloud)))"
+2026-12-23T22:35:44.778805742Z 8270b8dd55a2 slapd[16]: conn=6560 op=3 SRCH attr=entryuuid nsuniqueid objectguid guid ipauniqueid dn uid samaccountname memberof mail displayname jpegphoto thumbnailphoto
+2026-12-23T22:35:44.778848409Z 8270b8dd55a2 slapd[16]: conn=6560 op=3 SEARCH RESULT tag=101 err=0 qtime=0.000002 etime=0.000097 nentries=0 text=
+2026-12-23T22:35:44.781269674Z 8270b8dd55a2 slapd[16]: conn=6560 op=4 UNBIND
+2026-12-23T22:35:44.781711718Z 8270b8dd55a2 slapd[16]: conn=6560 fd=17 closed
+2026-12-23T22:35:44.998738333Z 8270b8dd55a2 slapd[16]: conn=6561 fd=17 ACCEPT from IP=192.0.2.10:35536 (IP=0.0.0.0:3899)
+2026-12-23T22:35:44.998803208Z 8270b8dd55a2 slapd[16]: conn=6561 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:45.010090235Z 8270b8dd55a2 slapd[16]: conn=6561 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:45.010166903Z 8270b8dd55a2 slapd[16]: conn=6561 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.011377 text=
+2026-12-23T22:35:45.010539405Z 8270b8dd55a2 slapd[16]: conn=6561 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-nextcloud,ou=groups,dc=example,dc=org)(|(uid=w2caps.nextcloud)(mail=w2caps.nextcloud)))"
+2026-12-23T22:35:45.010579280Z 8270b8dd55a2 slapd[16]: conn=6561 op=1 SRCH attr=entryuuid nsuniqueid objectguid guid ipauniqueid dn uid samaccountname memberof mail displayname jpegphoto thumbnailphoto
+2026-12-23T22:35:45.010845615Z 8270b8dd55a2 slapd[16]: conn=6561 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000006 etime=0.000355 nentries=1 text=
+2026-12-23T22:35:45.025139536Z 8270b8dd55a2 slapd[16]: conn=6561 op=2 SRCH base="uid=w2caps.nextcloud,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:35:45.025207244Z 8270b8dd55a2 slapd[16]: conn=6561 op=2 SRCH attr=displayname
+2026-12-23T22:35:45.025568455Z 8270b8dd55a2 slapd[16]: conn=6561 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000006 etime=0.000437 nentries=1 text=
+2026-12-23T22:35:45.406970113Z 8270b8dd55a2 slapd[16]: conn=6562 fd=18 ACCEPT from IP=192.0.2.10:35544 (IP=0.0.0.0:3899)
+2026-12-23T22:35:45.407070280Z 8270b8dd55a2 slapd[16]: conn=6562 op=0 BIND dn="uid=w2caps.nextcloud,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:45.416910049Z 8270b8dd55a2 slapd[16]: conn=6562 op=0 BIND dn="uid=w2caps.nextcloud,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:45.417090008Z 8270b8dd55a2 slapd[16]: conn=6562 op=0 RESULT tag=97 err=0 qtime=0.000005 etime=0.010034 text=
+2026-12-23T22:35:50.446374124Z 8270b8dd55a2 slapd[16]: conn=6562 op=1 UNBIND
+2026-12-23T22:35:50.446428500Z 8270b8dd55a2 slapd[16]: conn=6562 fd=18 closed
+2026-12-23T22:35:50.446442458Z 8270b8dd55a2 slapd[16]: conn=6561 op=3 UNBIND
+2026-12-23T22:35:50.446461875Z 8270b8dd55a2 slapd[16]: conn=6561 fd=17 closed
+2026-12-23T22:35:50.509569509Z 8270b8dd55a2 slapd[16]: conn=6563 fd=17 ACCEPT from IP=192.0.2.10:35548 (IP=0.0.0.0:3899)
+2026-12-23T22:35:50.510359473Z 8270b8dd55a2 slapd[16]: conn=6563 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:50.521274831Z 8270b8dd55a2 slapd[16]: conn=6563 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:50.521420457Z 8270b8dd55a2 slapd[16]: conn=6563 op=0 RESULT tag=97 err=0 qtime=0.000010 etime=0.011083 text=
+2026-12-23T22:35:50.522343462Z 8270b8dd55a2 slapd[16]: conn=6563 op=1 SRCH base="uid=w2caps.nextcloud,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:35:50.522369629Z 8270b8dd55a2 slapd[16]: conn=6563 op=1 SRCH attr=jpegphoto
+2026-12-23T22:35:50.522515505Z 8270b8dd55a2 slapd[16]: conn=6563 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000005 etime=0.000189 nentries=1 text=
+2026-12-23T22:35:50.522761048Z 8270b8dd55a2 slapd[16]: conn=6563 op=2 SRCH base="uid=w2caps.nextcloud,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:35:50.522782632Z 8270b8dd55a2 slapd[16]: conn=6563 op=2 SRCH attr=thumbnailphoto
+2026-12-23T22:35:50.522913174Z 8270b8dd55a2 slapd[16]: conn=6563 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000163 nentries=1 text=
+2026-12-23T22:35:50.538351518Z 8270b8dd55a2 slapd[16]: conn=6563 op=3 UNBIND
+2026-12-23T22:35:50.538415102Z 8270b8dd55a2 slapd[16]: conn=6563 fd=17 closed
+2026-12-23T22:35:50.713650087Z 8270b8dd55a2 slapd[16]: conn=6564 fd=17 ACCEPT from IP=192.0.2.10:35550 (IP=0.0.0.0:3899)
+2026-12-23T22:35:50.713703921Z 8270b8dd55a2 slapd[16]: conn=6564 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:50.724824113Z 8270b8dd55a2 slapd[16]: conn=6564 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:50.724912572Z 8270b8dd55a2 slapd[16]: conn=6564 op=0 RESULT tag=97 err=0 qtime=0.000004 etime=0.011220 text=
+2026-12-23T22:35:50.725151365Z 8270b8dd55a2 slapd[16]: conn=6564 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-nextcloud,ou=groups,dc=example,dc=org)(|(uid=w2mail.nextcloud@example.org)(mail=w2mail.nextcloud@example.org)))"
+2026-12-23T22:35:50.725179490Z 8270b8dd55a2 slapd[16]: conn=6564 op=1 SRCH attr=entryuuid nsuniqueid objectguid guid ipauniqueid dn uid samaccountname memberof mail displayname jpegphoto thumbnailphoto
+2026-12-23T22:35:50.725443492Z 8270b8dd55a2 slapd[16]: conn=6564 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000319 nentries=1 text=
+2026-12-23T22:35:50.732171866Z 8270b8dd55a2 slapd[16]: conn=6564 op=2 SRCH base="uid=w2mail.nextcloud,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:35:50.732195867Z 8270b8dd55a2 slapd[16]: conn=6564 op=2 SRCH attr=displayname
+2026-12-23T22:35:50.732311284Z 8270b8dd55a2 slapd[16]: conn=6564 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000006 etime=0.000155 nentries=1 text=
+2026-12-23T22:35:51.000372626Z 8270b8dd55a2 slapd[16]: conn=6565 fd=18 ACCEPT from IP=192.0.2.10:35562 (IP=0.0.0.0:3899)
+2026-12-23T22:35:51.000444877Z 8270b8dd55a2 slapd[16]: conn=6565 op=0 BIND dn="uid=w2mail.nextcloud,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:51.011066983Z 8270b8dd55a2 slapd[16]: conn=6565 op=0 BIND dn="uid=w2mail.nextcloud,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:51.011274818Z 8270b8dd55a2 slapd[16]: conn=6565 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.010844 text=
+2026-12-23T22:35:53.380900304Z 8270b8dd55a2 slapd[16]: conn=6565 op=1 UNBIND
+2026-12-23T22:35:53.380995847Z 8270b8dd55a2 slapd[16]: conn=6565 fd=18 closed
+2026-12-23T22:35:53.381015638Z 8270b8dd55a2 slapd[16]: conn=6564 op=3 UNBIND
+2026-12-23T22:35:53.381037847Z 8270b8dd55a2 slapd[16]: conn=6564 fd=17 closed
+2026-12-23T22:35:53.431813448Z 8270b8dd55a2 slapd[16]: conn=6566 fd=17 ACCEPT from IP=192.0.2.10:35576 (IP=0.0.0.0:3899)
+2026-12-23T22:35:53.431908782Z 8270b8dd55a2 slapd[16]: conn=6566 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:53.441406840Z 8270b8dd55a2 slapd[16]: conn=6566 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:53.441543216Z 8270b8dd55a2 slapd[16]: conn=6566 op=0 RESULT tag=97 err=0 qtime=0.000004 etime=0.009649 text=
+2026-12-23T22:35:53.441797717Z 8270b8dd55a2 slapd[16]: conn=6566 op=1 SRCH base="uid=w2mail.nextcloud,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:35:53.441848634Z 8270b8dd55a2 slapd[16]: conn=6566 op=1 SRCH attr=jpegphoto
+2026-12-23T22:35:53.441990510Z 8270b8dd55a2 slapd[16]: conn=6566 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000212 nentries=1 text=
+2026-12-23T22:35:53.442107552Z 8270b8dd55a2 slapd[16]: conn=6566 op=2 SRCH base="uid=w2mail.nextcloud,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:35:53.442121053Z 8270b8dd55a2 slapd[16]: conn=6566 op=2 SRCH attr=thumbnailphoto
+2026-12-23T22:35:53.442182886Z 8270b8dd55a2 slapd[16]: conn=6566 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000001 etime=0.000081 nentries=1 text=
+2026-12-23T22:35:53.453561581Z 8270b8dd55a2 slapd[16]: conn=6566 op=3 UNBIND
+2026-12-23T22:35:53.453671540Z 8270b8dd55a2 slapd[16]: conn=6566 fd=17 closed
+2026-12-23T22:35:53.631613291Z 8270b8dd55a2 slapd[16]: conn=6567 fd=17 ACCEPT from IP=192.0.2.10:35586 (IP=0.0.0.0:3899)
+2026-12-23T22:35:53.631723208Z 8270b8dd55a2 slapd[16]: conn=6567 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:53.641494393Z 8270b8dd55a2 slapd[16]: conn=6567 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:53.641651894Z 8270b8dd55a2 slapd[16]: conn=6567 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.009943 text=
+2026-12-23T22:35:53.641850603Z 8270b8dd55a2 slapd[16]: conn=6567 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-nextcloud,ou=groups,dc=example,dc=org)(|(uid=w2out.nextcloud)(mail=w2out.nextcloud)))"
+2026-12-23T22:35:53.641866687Z 8270b8dd55a2 slapd[16]: conn=6567 op=1 SRCH attr=entryuuid nsuniqueid objectguid guid ipauniqueid dn uid samaccountname memberof mail displayname jpegphoto thumbnailphoto
+2026-12-23T22:35:53.641918145Z 8270b8dd55a2 slapd[16]: conn=6567 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000101 nentries=0 text=
+2026-12-23T22:35:53.642612191Z 8270b8dd55a2 slapd[16]: conn=6567 op=2 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-nextcloud,ou=groups,dc=example,dc=org)(|(uid=w2out.nextcloud)(mail=w2out.nextcloud)))"
+2026-12-23T22:35:53.642629358Z 8270b8dd55a2 slapd[16]: conn=6567 op=2 SRCH attr=entryuuid nsuniqueid objectguid guid ipauniqueid dn uid samaccountname memberof mail displayname jpegphoto thumbnailphoto
+2026-12-23T22:35:53.642668358Z 8270b8dd55a2 slapd[16]: conn=6567 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000001 etime=0.000066 nentries=0 text=
+2026-12-23T22:35:53.642963277Z 8270b8dd55a2 slapd[16]: conn=6567 op=3 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-nextcloud,ou=groups,dc=example,dc=org)(|(uid=w2out.nextcloud)(mail=w2out.nextcloud)))"
+2026-12-23T22:35:53.642977360Z 8270b8dd55a2 slapd[16]: conn=6567 op=3 SRCH attr=entryuuid nsuniqueid objectguid guid ipauniqueid dn uid samaccountname memberof mail displayname jpegphoto thumbnailphoto
+2026-12-23T22:35:53.643001735Z 8270b8dd55a2 slapd[16]: conn=6567 op=3 SEARCH RESULT tag=101 err=0 qtime=0.000002 etime=0.000049 nentries=0 text=
+2026-12-23T22:35:53.645060290Z 8270b8dd55a2 slapd[16]: conn=6567 op=4 UNBIND
+2026-12-23T22:35:53.645094123Z 8270b8dd55a2 slapd[16]: conn=6567 fd=17 closed
+2026-12-23T22:35:53.927856888Z 8270b8dd55a2 slapd[16]: conn=6568 fd=17 ACCEPT from IP=192.0.2.10:35594 (IP=0.0.0.0:3899)
+2026-12-23T22:35:53.927970723Z 8270b8dd55a2 slapd[16]: conn=6568 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:53.937960867Z 8270b8dd55a2 slapd[16]: conn=6568 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:53.938098243Z 8270b8dd55a2 slapd[16]: conn=6568 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.010142 text=
+2026-12-23T22:35:53.938339327Z 8270b8dd55a2 slapd[16]: conn=6568 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-nextcloud,ou=groups,dc=example,dc=org)(|(uid=w2add.nextcloud)(mail=w2add.nextcloud)))"
+2026-12-23T22:35:53.938388244Z 8270b8dd55a2 slapd[16]: conn=6568 op=1 SRCH attr=entryuuid nsuniqueid objectguid guid ipauniqueid dn uid samaccountname memberof mail displayname jpegphoto thumbnailphoto
+2026-12-23T22:35:53.938636246Z 8270b8dd55a2 slapd[16]: conn=6568 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000343 nentries=1 text=
+2026-12-23T22:35:53.948677265Z 8270b8dd55a2 slapd[16]: conn=6568 op=2 SRCH base="uid=w2add.nextcloud,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:35:53.948737641Z 8270b8dd55a2 slapd[16]: conn=6568 op=2 SRCH attr=displayname
+2026-12-23T22:35:53.949783980Z 8270b8dd55a2 slapd[16]: conn=6568 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000010 etime=0.001133 nentries=1 text=
+2026-12-23T22:35:54.168188645Z 8270b8dd55a2 slapd[16]: conn=6569 fd=18 ACCEPT from IP=192.0.2.10:35596 (IP=0.0.0.0:3899)
+2026-12-23T22:35:54.168260812Z 8270b8dd55a2 slapd[16]: conn=6569 op=0 BIND dn="uid=w2add.nextcloud,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:54.177574661Z 8270b8dd55a2 slapd[16]: conn=6569 op=0 BIND dn="uid=w2add.nextcloud,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:54.177850121Z 8270b8dd55a2 slapd[16]: conn=6569 op=0 RESULT tag=97 err=0 qtime=0.000004 etime=0.009606 text=
+2026-12-23T22:35:55.805347500Z 8270b8dd55a2 slapd[16]: conn=6570 fd=19 ACCEPT from IP=192.0.2.10:55898 (IP=0.0.0.0:3899)
+2026-12-23T22:35:55.805445001Z 8270b8dd55a2 slapd[16]: conn=6570 op=0 BIND dn="uid=rt.sync,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:55.805618002Z 8270b8dd55a2 slapd[16]: conn=6570 op=0 RESULT tag=97 err=49 qtime=0.000005 etime=0.000189 text=
+2026-12-23T22:35:55.805835878Z 8270b8dd55a2 slapd[16]: conn=6570 op=1 UNBIND
+2026-12-23T22:35:55.805887337Z 8270b8dd55a2 slapd[16]: conn=6570 fd=19 closed
+2026-12-23T22:35:55.806083088Z 8270b8dd55a2 slapd[16]: conn=6571 fd=19 ACCEPT from IP=192.0.2.10:55902 (IP=0.0.0.0:3899)
+2026-12-23T22:35:55.806135463Z 8270b8dd55a2 slapd[16]: conn=6571 op=0 BIND dn="uid=rt.sync,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:55.806163380Z 8270b8dd55a2 slapd[16]: conn=6571 op=0 RESULT tag=97 err=49 qtime=0.000002 etime=0.000034 text=
+2026-12-23T22:35:55.806654425Z 8270b8dd55a2 slapd[16]: conn=6571 op=1 UNBIND
+2026-12-23T22:35:55.806693633Z 8270b8dd55a2 slapd[16]: conn=6571 fd=19 closed
+2026-12-23T22:35:56.329711197Z 8270b8dd55a2 slapd[16]: conn=6569 op=1 UNBIND
+2026-12-23T22:35:56.329792072Z 8270b8dd55a2 slapd[16]: conn=6569 fd=18 closed
+2026-12-23T22:35:56.329829197Z 8270b8dd55a2 slapd[16]: conn=6568 op=3 UNBIND
+2026-12-23T22:35:56.329850322Z 8270b8dd55a2 slapd[16]: conn=6568 fd=17 closed
+2026-12-23T22:35:56.389817730Z 8270b8dd55a2 slapd[16]: conn=6572 fd=17 ACCEPT from IP=192.0.2.10:55906 (IP=0.0.0.0:3899)
+2026-12-23T22:35:56.389919980Z 8270b8dd55a2 slapd[16]: conn=6572 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:56.399751707Z 8270b8dd55a2 slapd[16]: conn=6572 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:56.399871208Z 8270b8dd55a2 slapd[16]: conn=6572 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009967 text=
+2026-12-23T22:35:56.400416919Z 8270b8dd55a2 slapd[16]: conn=6572 op=1 SRCH base="uid=w2add.nextcloud,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:35:56.400451211Z 8270b8dd55a2 slapd[16]: conn=6572 op=1 SRCH attr=jpegphoto
+2026-12-23T22:35:56.400604879Z 8270b8dd55a2 slapd[16]: conn=6572 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000207 nentries=1 text=
+2026-12-23T22:35:56.400870714Z 8270b8dd55a2 slapd[16]: conn=6572 op=2 SRCH base="uid=w2add.nextcloud,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:35:56.400925131Z 8270b8dd55a2 slapd[16]: conn=6572 op=2 SRCH attr=thumbnailphoto
+2026-12-23T22:35:56.401040381Z 8270b8dd55a2 slapd[16]: conn=6572 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000185 nentries=1 text=
+2026-12-23T22:35:56.409795976Z 8270b8dd55a2 slapd[16]: conn=6572 op=3 UNBIND
+2026-12-23T22:35:56.409893352Z 8270b8dd55a2 slapd[16]: conn=6572 fd=17 closed
+2026-12-23T22:35:56.587564935Z 8270b8dd55a2 slapd[16]: conn=6573 fd=17 ACCEPT from IP=192.0.2.10:55914 (IP=0.0.0.0:3899)
+2026-12-23T22:35:56.587673519Z 8270b8dd55a2 slapd[16]: conn=6573 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:56.597033326Z 8270b8dd55a2 slapd[16]: conn=6573 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:56.597118202Z 8270b8dd55a2 slapd[16]: conn=6573 op=0 RESULT tag=97 err=0 qtime=0.000004 etime=0.009460 text=
+2026-12-23T22:35:56.597370036Z 8270b8dd55a2 slapd[16]: conn=6573 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-nextcloud,ou=groups,dc=example,dc=org)(|(uid=w2rem.nextcloud)(mail=w2rem.nextcloud)))"
+2026-12-23T22:35:56.597422870Z 8270b8dd55a2 slapd[16]: conn=6573 op=1 SRCH attr=entryuuid nsuniqueid objectguid guid ipauniqueid dn uid samaccountname memberof mail displayname jpegphoto thumbnailphoto
+2026-12-23T22:35:56.597680538Z 8270b8dd55a2 slapd[16]: conn=6573 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000005 etime=0.000348 nentries=1 text=
+2026-12-23T22:35:56.604890749Z 8270b8dd55a2 slapd[16]: conn=6573 op=2 SRCH base="uid=w2rem.nextcloud,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:35:56.604920124Z 8270b8dd55a2 slapd[16]: conn=6573 op=2 SRCH attr=displayname
+2026-12-23T22:35:56.605035208Z 8270b8dd55a2 slapd[16]: conn=6573 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000157 nentries=1 text=
+2026-12-23T22:35:56.838158838Z 8270b8dd55a2 slapd[16]: conn=6574 fd=18 ACCEPT from IP=192.0.2.10:55924 (IP=0.0.0.0:3899)
+2026-12-23T22:35:56.838275005Z 8270b8dd55a2 slapd[16]: conn=6574 op=0 BIND dn="uid=w2rem.nextcloud,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:56.848187399Z 8270b8dd55a2 slapd[16]: conn=6574 op=0 BIND dn="uid=w2rem.nextcloud,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:56.848350691Z 8270b8dd55a2 slapd[16]: conn=6574 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.010116 text=
+2026-12-23T22:36:00.827778116Z 8270b8dd55a2 slapd[16]: conn=6574 op=1 UNBIND
+2026-12-23T22:36:00.827893783Z 8270b8dd55a2 slapd[16]: conn=6574 fd=18 closed
+2026-12-23T22:36:00.828145077Z 8270b8dd55a2 slapd[16]: conn=6573 op=3 UNBIND
+2026-12-23T22:36:00.828249952Z 8270b8dd55a2 slapd[16]: conn=6573 fd=17 closed
+2026-12-23T22:36:00.930398533Z 8270b8dd55a2 slapd[16]: conn=6575 fd=17 ACCEPT from IP=192.0.2.10:55928 (IP=0.0.0.0:3899)
+2026-12-23T22:36:00.930695743Z 8270b8dd55a2 slapd[16]: conn=6575 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:36:00.943478738Z 8270b8dd55a2 slapd[16]: conn=6575 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:36:00.943570530Z 8270b8dd55a2 slapd[16]: conn=6575 op=0 RESULT tag=97 err=0 qtime=0.000004 etime=0.012885 text=
+2026-12-23T22:36:00.944055908Z 8270b8dd55a2 slapd[16]: conn=6575 op=1 SRCH base="uid=w2rem.nextcloud,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:36:00.944080617Z 8270b8dd55a2 slapd[16]: conn=6575 op=1 SRCH attr=jpegphoto
+2026-12-23T22:36:00.944216951Z 8270b8dd55a2 slapd[16]: conn=6575 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000175 nentries=1 text=
+2026-12-23T22:36:00.944416702Z 8270b8dd55a2 slapd[16]: conn=6575 op=2 SRCH base="uid=w2rem.nextcloud,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:36:00.944434744Z 8270b8dd55a2 slapd[16]: conn=6575 op=2 SRCH attr=thumbnailphoto
+2026-12-23T22:36:00.944498078Z 8270b8dd55a2 slapd[16]: conn=6575 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000002 etime=0.000088 nentries=1 text=
+2026-12-23T22:36:00.954555806Z 8270b8dd55a2 slapd[16]: conn=6575 op=3 UNBIND
+2026-12-23T22:36:00.954608848Z 8270b8dd55a2 slapd[16]: conn=6575 fd=17 closed
+2026-12-23T22:36:01.273999794Z 8270b8dd55a2 slapd[16]: conn=6576 fd=17 ACCEPT from IP=192.0.2.10:55936 (IP=0.0.0.0:3899)
+2026-12-23T22:36:01.274108753Z 8270b8dd55a2 slapd[16]: conn=6576 op=0 BIND dn="uid=w2rem.nextcloud,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:36:01.284100731Z 8270b8dd55a2 slapd[16]: conn=6576 op=0 BIND dn="uid=w2rem.nextcloud,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:36:01.284187607Z 8270b8dd55a2 slapd[16]: conn=6576 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.010091 text=
+2026-12-23T22:36:01.823498144Z 8270b8dd55a2 slapd[16]: conn=6576 op=1 UNBIND
+2026-12-23T22:36:01.823569895Z 8270b8dd55a2 slapd[16]: conn=6576 fd=17 closed
+2026-12-23T22:36:01.887535993Z 8270b8dd55a2 slapd[16]: conn=6577 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:36:01.887578826Z 8270b8dd55a2 slapd[16]: conn=6577 fd=17 ACCEPT from IP=192.0.2.10:55950 (IP=0.0.0.0:3899)
+2026-12-23T22:36:01.899713109Z 8270b8dd55a2 slapd[16]: conn=6577 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:36:01.899826943Z 8270b8dd55a2 slapd[16]: conn=6577 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.012301 text=
+2026-12-23T22:36:01.900387321Z 8270b8dd55a2 slapd[16]: conn=6577 op=1 SRCH base="uid=w2rem.nextcloud,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:36:01.900420446Z 8270b8dd55a2 slapd[16]: conn=6577 op=1 SRCH attr=jpegphoto
+2026-12-23T22:36:01.900759782Z 8270b8dd55a2 slapd[16]: conn=6577 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000385 nentries=1 text=
+2026-12-23T22:36:01.901220368Z 8270b8dd55a2 slapd[16]: conn=6577 op=2 SRCH base="uid=w2rem.nextcloud,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:36:01.901331285Z 8270b8dd55a2 slapd[16]: conn=6577 op=2 SRCH attr=thumbnailphoto
+2026-12-23T22:36:01.905329726Z 8270b8dd55a2 slapd[16]: conn=6577 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000006 etime=0.004156 nentries=1 text=
+2026-12-23T22:36:01.909587377Z 8270b8dd55a2 slapd[16]: conn=6577 op=3 UNBIND
+2026-12-23T22:36:01.909645419Z 8270b8dd55a2 slapd[16]: conn=6577 fd=17 closed
+2026-12-23T22:36:02.093069037Z 8270b8dd55a2 slapd[16]: conn=6578 fd=17 ACCEPT from IP=192.0.2.10:55956 (IP=0.0.0.0:3899)
+2026-12-23T22:36:02.093126246Z 8270b8dd55a2 slapd[16]: conn=6578 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:36:02.105876699Z 8270b8dd55a2 slapd[16]: conn=6578 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:36:02.105989158Z 8270b8dd55a2 slapd[16]: conn=6578 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.012873 text=
+2026-12-23T22:36:02.106306201Z 8270b8dd55a2 slapd[16]: conn=6578 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-nextcloud,ou=groups,dc=example,dc=org)(|(uid=w2off.nextcloud)(mail=w2off.nextcloud)))"
+2026-12-23T22:36:02.106344827Z 8270b8dd55a2 slapd[16]: conn=6578 op=1 SRCH attr=entryuuid nsuniqueid objectguid guid ipauniqueid dn uid samaccountname memberof mail displayname jpegphoto thumbnailphoto
+2026-12-23T22:36:02.106575495Z 8270b8dd55a2 slapd[16]: conn=6578 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000298 nentries=1 text=
+2026-12-23T22:36:02.120069577Z 8270b8dd55a2 slapd[16]: conn=6578 op=2 SRCH base="uid=w2off.nextcloud,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:36:02.120116911Z 8270b8dd55a2 slapd[16]: conn=6578 op=2 SRCH attr=displayname
+2026-12-23T22:36:02.120295162Z 8270b8dd55a2 slapd[16]: conn=6578 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000241 nentries=1 text=
+2026-12-23T22:36:02.424458057Z 8270b8dd55a2 slapd[16]: conn=6579 fd=18 ACCEPT from IP=192.0.2.10:55968 (IP=0.0.0.0:3899)
+2026-12-23T22:36:02.424660559Z 8270b8dd55a2 slapd[16]: conn=6579 op=0 BIND dn="uid=w2off.nextcloud,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:36:02.435287999Z 8270b8dd55a2 slapd[16]: conn=6579 op=0 BIND dn="uid=w2off.nextcloud,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:36:02.435537125Z 8270b8dd55a2 slapd[16]: conn=6579 op=0 RESULT tag=97 err=0 qtime=0.000004 etime=0.010888 text=
+2026-12-23T22:36:05.553213755Z 8270b8dd55a2 slapd[16]: conn=6579 op=1 UNBIND
+2026-12-23T22:36:05.553264880Z 8270b8dd55a2 slapd[16]: conn=6579 fd=18 closed
+2026-12-23T22:36:05.553279630Z 8270b8dd55a2 slapd[16]: conn=6578 op=3 UNBIND
+2026-12-23T22:36:05.553300005Z 8270b8dd55a2 slapd[16]: conn=6578 fd=17 closed
+2026-12-23T22:36:05.636462471Z 8270b8dd55a2 slapd[16]: conn=6580 fd=17 ACCEPT from IP=192.0.2.10:54602 (IP=0.0.0.0:3899)
+2026-12-23T22:36:05.636546138Z 8270b8dd55a2 slapd[16]: conn=6580 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:36:05.648287168Z 8270b8dd55a2 slapd[16]: conn=6580 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:36:05.648378627Z 8270b8dd55a2 slapd[16]: conn=6580 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.011845 text=
+2026-12-23T22:36:05.649542759Z 8270b8dd55a2 slapd[16]: conn=6580 op=1 SRCH base="uid=w2off.nextcloud,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:36:05.649663551Z 8270b8dd55a2 slapd[16]: conn=6580 op=1 SRCH attr=jpegphoto
+2026-12-23T22:36:05.650008428Z 8270b8dd55a2 slapd[16]: conn=6580 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000008 etime=0.000493 nentries=1 text=
+2026-12-23T22:36:05.650389556Z 8270b8dd55a2 slapd[16]: conn=6580 op=2 SRCH base="uid=w2off.nextcloud,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:36:05.650423639Z 8270b8dd55a2 slapd[16]: conn=6580 op=2 SRCH attr=thumbnailphoto
+2026-12-23T22:36:05.650801475Z 8270b8dd55a2 slapd[16]: conn=6580 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000002 etime=0.000421 nentries=1 text=
+2026-12-23T22:36:05.663349593Z 8270b8dd55a2 slapd[16]: conn=6580 op=3 UNBIND
+2026-12-23T22:36:05.663407135Z 8270b8dd55a2 slapd[16]: conn=6580 fd=17 closed
+2026-12-23T22:36:05.987765529Z 8270b8dd55a2 slapd[16]: conn=6581 fd=17 ACCEPT from IP=192.0.2.10:54612 (IP=0.0.0.0:3899)
+2026-12-23T22:36:05.987832196Z 8270b8dd55a2 slapd[16]: conn=6581 op=0 BIND dn="uid=w2off.nextcloud,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:36:05.987872571Z 8270b8dd55a2 slapd[16]: conn=6581 op=0 RESULT tag=97 err=49 qtime=0.000003 etime=0.000055 text=
+2026-12-23T22:36:05.988766327Z 8270b8dd55a2 slapd[16]: conn=6581 op=1 UNBIND
+2026-12-23T22:36:05.988812660Z 8270b8dd55a2 slapd[16]: conn=6581 fd=17 closed
+2026-12-23T22:36:05.992044138Z 8270b8dd55a2 slapd[16]: conn=6582 fd=17 ACCEPT from IP=192.0.2.10:54628 (IP=0.0.0.0:3899)
+2026-12-23T22:36:05.992417349Z 8270b8dd55a2 slapd[16]: conn=6582 op=0 BIND dn="uid=w2off.nextcloud,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:36:05.992591392Z 8270b8dd55a2 slapd[16]: conn=6582 op=0 RESULT tag=97 err=49 qtime=0.000007 etime=0.000194 text=
+2026-12-23T22:36:05.995421576Z 8270b8dd55a2 slapd[16]: conn=6582 op=1 UNBIND
+2026-12-23T22:36:05.995477909Z 8270b8dd55a2 slapd[16]: conn=6582 fd=17 closed
+2026-12-23T22:36:06.214012950Z 8270b8dd55a2 slapd[16]: conn=6583 fd=17 ACCEPT from IP=192.0.2.10:54636 (IP=0.0.0.0:3899)
+2026-12-23T22:36:06.214094159Z 8270b8dd55a2 slapd[16]: conn=6583 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:36:06.232380520Z 8270b8dd55a2 slapd[16]: conn=6583 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:36:06.232463104Z 8270b8dd55a2 slapd[16]: conn=6583 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.018381 text=
+2026-12-23T22:36:06.233704861Z 8270b8dd55a2 slapd[16]: conn=6583 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-nextcloud,ou=groups,dc=example,dc=org)(|(uid=w2must.nextcloud)(mail=w2must.nextcloud)))"
+2026-12-23T22:36:06.233720195Z 8270b8dd55a2 slapd[16]: conn=6583 op=1 SRCH attr=entryuuid nsuniqueid objectguid guid ipauniqueid dn uid samaccountname memberof mail displayname jpegphoto thumbnailphoto
+2026-12-23T22:36:06.233965530Z 8270b8dd55a2 slapd[16]: conn=6583 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000287 nentries=1 text=
+2026-12-23T22:36:06.241924995Z 8270b8dd55a2 slapd[16]: conn=6583 op=2 SRCH base="uid=w2must.nextcloud,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:36:06.241964745Z 8270b8dd55a2 slapd[16]: conn=6583 op=2 SRCH attr=displayname
+2026-12-23T22:36:06.242112288Z 8270b8dd55a2 slapd[16]: conn=6583 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000202 nentries=1 text=
+2026-12-23T22:36:06.537712548Z 8270b8dd55a2 slapd[16]: conn=6584 fd=18 ACCEPT from IP=192.0.2.10:54648 (IP=0.0.0.0:3899)
+2026-12-23T22:36:06.537839382Z 8270b8dd55a2 slapd[16]: conn=6584 op=0 BIND dn="uid=w2must.nextcloud,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:36:06.550674460Z 8270b8dd55a2 slapd[16]: conn=6584 op=0 BIND dn="uid=w2must.nextcloud,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:36:06.551084213Z 8270b8dd55a2 slapd[16]: conn=6584 op=0 RESULT tag=97 err=0 qtime=0.000018 etime=0.013277 text=
+2026-12-23T22:36:13.805217475Z 8270b8dd55a2 slapd[16]: conn=6584 op=1 UNBIND
+2026-12-23T22:36:13.805241808Z 8270b8dd55a2 slapd[16]: conn=6583 op=3 UNBIND
+2026-12-23T22:36:13.805298350Z 8270b8dd55a2 slapd[16]: conn=6584 fd=18 closed
+2026-12-23T22:36:13.805385184Z 8270b8dd55a2 slapd[16]: conn=6583 fd=17 closed
+2026-12-23T22:36:13.963466939Z 8270b8dd55a2 slapd[16]: conn=6585 fd=17 ACCEPT from IP=192.0.2.10:54656 (IP=0.0.0.0:3899)
+2026-12-23T22:36:13.963630399Z 8270b8dd55a2 slapd[16]: conn=6585 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:36:13.979033076Z 8270b8dd55a2 slapd[16]: conn=6585 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:36:13.979269286Z 8270b8dd55a2 slapd[16]: conn=6585 op=0 RESULT tag=97 err=0 qtime=0.000006 etime=0.015664 text=
+2026-12-23T22:36:13.979884581Z 8270b8dd55a2 slapd[16]: conn=6585 op=1 SRCH base="uid=w2must.nextcloud,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:36:13.979907748Z 8270b8dd55a2 slapd[16]: conn=6585 op=1 SRCH attr=jpegphoto
+2026-12-23T22:36:13.980064124Z 8270b8dd55a2 slapd[16]: conn=6585 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000193 nentries=1 text=
+2026-12-23T22:36:13.980394751Z 8270b8dd55a2 slapd[16]: conn=6585 op=2 SRCH base="uid=w2must.nextcloud,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:36:13.980413334Z 8270b8dd55a2 slapd[16]: conn=6585 op=2 SRCH attr=thumbnailphoto
+2026-12-23T22:36:13.980493501Z 8270b8dd55a2 slapd[16]: conn=6585 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000001 etime=0.000104 nentries=1 text=
+2026-12-23T22:36:13.992780826Z 8270b8dd55a2 slapd[16]: conn=6585 op=3 UNBIND
+2026-12-23T22:36:13.992844785Z 8270b8dd55a2 slapd[16]: conn=6585 fd=17 closed
+2026-12-23T22:36:14.187388804Z 8270b8dd55a2 slapd[16]: conn=6586 fd=17 ACCEPT from IP=192.0.2.10:54668 (IP=0.0.0.0:3899)
+2026-12-23T22:36:14.187459430Z 8270b8dd55a2 slapd[16]: conn=6586 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:36:14.197089322Z 8270b8dd55a2 slapd[16]: conn=6586 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:36:14.197163947Z 8270b8dd55a2 slapd[16]: conn=6586 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009716 text=
+2026-12-23T22:36:14.200112715Z 8270b8dd55a2 slapd[16]: conn=6586 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-nextcloud,ou=groups,dc=example,dc=org)(|(uid=w2blank.nextcloud)(mail=w2blank.nextcloud)))"
+2026-12-23T22:36:14.200170424Z 8270b8dd55a2 slapd[16]: conn=6586 op=1 SRCH attr=entryuuid nsuniqueid objectguid guid ipauniqueid dn uid samaccountname memberof mail displayname jpegphoto thumbnailphoto
+2026-12-23T22:36:14.200828469Z 8270b8dd55a2 slapd[16]: conn=6586 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000008 etime=0.000763 nentries=1 text=
+2026-12-23T22:36:14.235177054Z 8270b8dd55a2 slapd[16]: conn=6586 op=2 SRCH base="uid=w2blank.nextcloud,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:36:14.235223346Z 8270b8dd55a2 slapd[16]: conn=6586 op=2 SRCH attr=displayname
+2026-12-23T22:36:14.235440139Z 8270b8dd55a2 slapd[16]: conn=6586 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000005 etime=0.000284 nentries=1 text=
+2026-12-23T22:36:14.634544447Z 8270b8dd55a2 slapd[16]: conn=6586 op=3 UNBIND
+2026-12-23T22:36:14.634737948Z 8270b8dd55a2 slapd[16]: conn=6586 fd=17 closed
+2026-12-23T22:36:14.868704082Z 8270b8dd55a2 slapd[16]: conn=6587 fd=17 ACCEPT from IP=192.0.2.10:54682 (IP=0.0.0.0:3899)
+2026-12-23T22:36:14.868770166Z 8270b8dd55a2 slapd[16]: conn=6587 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:36:14.892965564Z 8270b8dd55a2 slapd[16]: conn=6587 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:36:14.893085898Z 8270b8dd55a2 slapd[16]: conn=6587 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.024324 text=
+2026-12-23T22:36:14.893601818Z 8270b8dd55a2 slapd[16]: conn=6587 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-nextcloud,ou=groups,dc=example,dc=org)(|(uid=w2lock.nextcloud)(mail=w2lock.nextcloud)))"
+2026-12-23T22:36:14.893669068Z 8270b8dd55a2 slapd[16]: conn=6587 op=1 SRCH attr=entryuuid nsuniqueid objectguid guid ipauniqueid dn uid samaccountname memberof mail displayname jpegphoto thumbnailphoto
+2026-12-23T22:36:14.893955570Z 8270b8dd55a2 slapd[16]: conn=6587 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000381 nentries=1 text=
+2026-12-23T22:36:14.910519629Z 8270b8dd55a2 slapd[16]: conn=6587 op=2 SRCH base="uid=w2lock.nextcloud,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:36:14.910670505Z 8270b8dd55a2 slapd[16]: conn=6587 op=2 SRCH attr=displayname
+2026-12-23T22:36:14.911492260Z 8270b8dd55a2 slapd[16]: conn=6587 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000007 etime=0.001001 nentries=1 text=
+2026-12-23T22:36:15.307189339Z 8270b8dd55a2 slapd[16]: conn=6588 fd=18 ACCEPT from IP=192.0.2.10:60510 (IP=0.0.0.0:3899)
+2026-12-23T22:36:15.307243506Z 8270b8dd55a2 slapd[16]: conn=6588 op=0 BIND dn="uid=w2lock.nextcloud,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:36:15.338529738Z 8270b8dd55a2 slapd[16]: conn=6588 op=0 RESULT tag=97 err=49 qtime=0.000003 etime=0.031295 text=
+2026-12-23T22:36:15.339182742Z 8270b8dd55a2 slapd[16]: conn=6588 op=1 UNBIND
+2026-12-23T22:36:15.339215492Z 8270b8dd55a2 slapd[16]: conn=6588 fd=18 closed
+2026-12-23T22:36:15.339457619Z 8270b8dd55a2 slapd[16]: conn=6589 fd=18 ACCEPT from IP=192.0.2.10:60516 (IP=0.0.0.0:3899)
+2026-12-23T22:36:15.339488744Z 8270b8dd55a2 slapd[16]: conn=6589 op=0 BIND dn="uid=w2lock.nextcloud,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:36:15.372772405Z 8270b8dd55a2 slapd[16]: conn=6589 op=0 RESULT tag=97 err=49 qtime=0.000003 etime=0.033293 text=
+2026-12-23T22:36:15.374875001Z 8270b8dd55a2 slapd[16]: conn=6589 op=1 UNBIND
+2026-12-23T22:36:15.374913668Z 8270b8dd55a2 slapd[16]: conn=6587 op=3 UNBIND
+2026-12-23T22:36:15.375500130Z 8270b8dd55a2 slapd[16]: conn=6589 fd=18 closed
+2026-12-23T22:36:15.375564922Z 8270b8dd55a2 slapd[16]: conn=6587 fd=17 closed
+2026-12-23T22:36:15.630179224Z 8270b8dd55a2 slapd[16]: conn=6590 fd=17 ACCEPT from IP=192.0.2.10:60526 (IP=0.0.0.0:3899)
+2026-12-23T22:36:15.630231391Z 8270b8dd55a2 slapd[16]: conn=6590 op=0 BIND dn="uid=w2lock.nextcloud,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:36:15.649352008Z 8270b8dd55a2 slapd[16]: conn=6590 op=0 RESULT tag=97 err=49 qtime=0.000003 etime=0.019131 text=
+2026-12-23T22:36:15.650291972Z 8270b8dd55a2 slapd[16]: conn=6590 op=1 UNBIND
+2026-12-23T22:36:15.650347514Z 8270b8dd55a2 slapd[16]: conn=6590 fd=17 closed
+2026-12-23T22:36:15.650933684Z 8270b8dd55a2 slapd[16]: conn=6591 fd=17 ACCEPT from IP=192.0.2.10:60532 (IP=0.0.0.0:3899)
+2026-12-23T22:36:15.650989184Z 8270b8dd55a2 slapd[16]: conn=6591 op=0 BIND dn="uid=w2lock.nextcloud,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:36:15.682126624Z 8270b8dd55a2 slapd[16]: conn=6591 op=0 RESULT tag=97 err=49 qtime=0.000002 etime=0.031145 text=
+2026-12-23T22:36:15.684345429Z 8270b8dd55a2 slapd[16]: conn=6591 op=1 UNBIND
+2026-12-23T22:36:15.684512722Z 8270b8dd55a2 slapd[16]: conn=6591 fd=17 closed
+2026-12-23T22:36:15.908075877Z 8270b8dd55a2 slapd[16]: conn=6592 fd=17 ACCEPT from IP=192.0.2.10:60544 (IP=0.0.0.0:3899)
+2026-12-23T22:36:15.908145335Z 8270b8dd55a2 slapd[16]: conn=6592 op=0 BIND dn="uid=w2lock.nextcloud,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:36:15.930175553Z 8270b8dd55a2 slapd[16]: conn=6592 op=0 RESULT tag=97 err=49 qtime=0.000001 etime=0.022038 text=
+2026-12-23T22:36:15.932346525Z 8270b8dd55a2 slapd[16]: conn=6592 op=1 UNBIND
+2026-12-23T22:36:15.932400942Z 8270b8dd55a2 slapd[16]: conn=6592 fd=17 closed
+2026-12-23T22:36:15.932452150Z 8270b8dd55a2 slapd[16]: conn=6593 fd=17 ACCEPT from IP=192.0.2.10:60560 (IP=0.0.0.0:3899)
+2026-12-23T22:36:15.932486109Z 8270b8dd55a2 slapd[16]: conn=6593 op=0 BIND dn="uid=w2lock.nextcloud,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:36:15.932532776Z 8270b8dd55a2 slapd[16]: conn=6593 op=0 RESULT tag=97 err=49 qtime=0.000003 etime=0.000058 text=
+2026-12-23T22:36:15.935577461Z 8270b8dd55a2 slapd[16]: conn=6593 op=1 UNBIND
+2026-12-23T22:36:15.935642545Z 8270b8dd55a2 slapd[16]: conn=6593 fd=17 closed
+2026-12-23T22:36:16.157472689Z 8270b8dd55a2 slapd[16]: conn=6594 fd=17 ACCEPT from IP=192.0.2.10:60574 (IP=0.0.0.0:3899)
+2026-12-23T22:36:16.157532314Z 8270b8dd55a2 slapd[16]: conn=6594 op=0 BIND dn="uid=w2lock.nextcloud,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:36:16.157569856Z 8270b8dd55a2 slapd[16]: conn=6594 op=0 RESULT tag=97 err=49 qtime=0.000002 etime=0.000047 text=
+2026-12-23T22:36:16.157894108Z 8270b8dd55a2 slapd[16]: conn=6594 op=1 UNBIND
+2026-12-23T22:36:16.157921483Z 8270b8dd55a2 slapd[16]: conn=6594 fd=17 closed
+2026-12-23T22:36:16.158097984Z 8270b8dd55a2 slapd[16]: conn=6595 fd=17 ACCEPT from IP=192.0.2.10:60584 (IP=0.0.0.0:3899)
+2026-12-23T22:36:16.158119859Z 8270b8dd55a2 slapd[16]: conn=6595 op=0 BIND dn="uid=w2lock.nextcloud,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:36:16.158140901Z 8270b8dd55a2 slapd[16]: conn=6595 op=0 RESULT tag=97 err=49 qtime=0.000002 etime=0.000026 text=
+2026-12-23T22:36:16.159220116Z 8270b8dd55a2 slapd[16]: conn=6595 op=1 UNBIND
+2026-12-23T22:36:16.159252658Z 8270b8dd55a2 slapd[16]: conn=6595 fd=17 closed
+2026-12-23T22:36:16.370610988Z 8270b8dd55a2 slapd[16]: conn=6596 fd=17 ACCEPT from IP=192.0.2.10:60600 (IP=0.0.0.0:3899)
+2026-12-23T22:36:16.370678780Z 8270b8dd55a2 slapd[16]: conn=6596 op=0 BIND dn="uid=w2lock.nextcloud,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:36:16.370728280Z 8270b8dd55a2 slapd[16]: conn=6596 op=0 RESULT tag=97 err=49 qtime=0.000003 etime=0.000060 text=
+2026-12-23T22:36:16.371201325Z 8270b8dd55a2 slapd[16]: conn=6596 op=1 UNBIND
+2026-12-23T22:36:16.371232283Z 8270b8dd55a2 slapd[16]: conn=6596 fd=17 closed
+2026-12-23T22:36:16.371260533Z 8270b8dd55a2 slapd[16]: conn=6597 fd=17 ACCEPT from IP=192.0.2.10:60604 (IP=0.0.0.0:3899)
+2026-12-23T22:36:16.371283700Z 8270b8dd55a2 slapd[16]: conn=6597 op=0 BIND dn="uid=w2lock.nextcloud,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:36:16.371304867Z 8270b8dd55a2 slapd[16]: conn=6597 op=0 RESULT tag=97 err=49 qtime=0.000003 etime=0.000027 text=
+2026-12-23T22:36:16.372642875Z 8270b8dd55a2 slapd[16]: conn=6597 op=1 UNBIND
+2026-12-23T22:36:16.372680292Z 8270b8dd55a2 slapd[16]: conn=6597 fd=17 closed
+2026-12-23T22:36:16.579396677Z 8270b8dd55a2 slapd[16]: conn=6598 fd=17 ACCEPT from IP=192.0.2.10:60612 (IP=0.0.0.0:3899)
+2026-12-23T22:36:16.579461261Z 8270b8dd55a2 slapd[16]: conn=6598 op=0 BIND dn="uid=w2lock.nextcloud,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:36:16.579748513Z 8270b8dd55a2 slapd[16]: conn=6598 op=0 RESULT tag=97 err=49 qtime=0.000001 etime=0.000296 text=
+2026-12-23T22:36:16.579778305Z 8270b8dd55a2 slapd[16]: conn=6598 op=1 UNBIND
+2026-12-23T22:36:16.579803930Z 8270b8dd55a2 slapd[16]: conn=6598 fd=17 closed
+2026-12-23T22:36:16.579981056Z 8270b8dd55a2 slapd[16]: conn=6599 fd=17 ACCEPT from IP=192.0.2.10:60628 (IP=0.0.0.0:3899)
+2026-12-23T22:36:16.580017681Z 8270b8dd55a2 slapd[16]: conn=6599 op=0 BIND dn="uid=w2lock.nextcloud,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:36:16.581110396Z 8270b8dd55a2 slapd[16]: conn=6599 op=0 RESULT tag=97 err=49 qtime=0.000002 etime=0.001098 text=
+2026-12-23T22:36:16.581170980Z 8270b8dd55a2 slapd[16]: conn=6599 op=1 UNBIND
+2026-12-23T22:36:16.581196396Z 8270b8dd55a2 slapd[16]: conn=6599 fd=17 closed
+2026-12-23T22:36:16.785090723Z 8270b8dd55a2 slapd[16]: conn=6600 fd=17 ACCEPT from IP=192.0.2.10:60630 (IP=0.0.0.0:3899)
+2026-12-23T22:36:16.785167807Z 8270b8dd55a2 slapd[16]: conn=6600 op=0 BIND dn="uid=w2lock.nextcloud,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:36:16.785386975Z 8270b8dd55a2 slapd[16]: conn=6600 op=0 RESULT tag=97 err=49 qtime=0.000003 etime=0.000233 text=
+2026-12-23T22:36:16.785613018Z 8270b8dd55a2 slapd[16]: conn=6600 op=1 UNBIND
+2026-12-23T22:36:16.785639226Z 8270b8dd55a2 slapd[16]: conn=6600 fd=17 closed
+2026-12-23T22:36:16.786462981Z 8270b8dd55a2 slapd[16]: conn=6601 fd=17 ACCEPT from IP=192.0.2.10:60632 (IP=0.0.0.0:3899)
+2026-12-23T22:36:16.786522773Z 8270b8dd55a2 slapd[16]: conn=6601 op=0 BIND dn="uid=w2lock.nextcloud,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:36:16.788019241Z 8270b8dd55a2 slapd[16]: conn=6601 op=0 RESULT tag=97 err=49 qtime=0.000002 etime=0.001502 text=
+2026-12-23T22:36:16.788185450Z 8270b8dd55a2 slapd[16]: conn=6601 op=1 UNBIND
+2026-12-23T22:36:16.788433535Z 8270b8dd55a2 slapd[16]: conn=6601 fd=17 closed
+2026-12-23T22:36:17.170987158Z 8270b8dd55a2 slapd[16]: conn=6602 fd=17 ACCEPT from IP=192.0.2.10:60646 (IP=0.0.0.0:3899)
+2026-12-23T22:36:17.172620627Z 8270b8dd55a2 slapd[16]: conn=6602 op=0 BIND dn="uid=w2lock.nextcloud,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:36:17.184547408Z 8270b8dd55a2 slapd[16]: conn=6602 op=0 BIND dn="uid=w2lock.nextcloud,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:36:17.184717617Z 8270b8dd55a2 slapd[16]: conn=6602 op=0 RESULT tag=97 err=0 qtime=0.000027 etime=0.012143 text=
+2026-12-23T22:36:20.944273868Z 8270b8dd55a2 slapd[16]: conn=6602 op=1 UNBIND
+2026-12-23T22:36:20.944674454Z 8270b8dd55a2 slapd[16]: conn=6602 fd=17 closed
+2026-12-23T22:36:21.323474221Z 8270b8dd55a2 slapd[16]: conn=6603 fd=17 ACCEPT from IP=192.0.2.10:60648 (IP=0.0.0.0:3899)
+2026-12-23T22:36:21.325355191Z 8270b8dd55a2 slapd[16]: conn=6603 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:36:21.335757130Z 8270b8dd55a2 slapd[16]: conn=6603 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:36:21.335880255Z 8270b8dd55a2 slapd[16]: conn=6603 op=0 RESULT tag=97 err=0 qtime=0.000014 etime=0.010546 text=
+2026-12-23T22:36:21.336051298Z 8270b8dd55a2 slapd[16]: conn=6603 op=1 SRCH base="uid=w2lock.nextcloud,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:36:21.336090423Z 8270b8dd55a2 slapd[16]: conn=6603 op=1 SRCH attr=jpegphoto
+2026-12-23T22:36:21.336232257Z 8270b8dd55a2 slapd[16]: conn=6603 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000196 nentries=1 text=
+2026-12-23T22:36:21.336413634Z 8270b8dd55a2 slapd[16]: conn=6603 op=2 SRCH base="uid=w2lock.nextcloud,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:36:21.336439259Z 8270b8dd55a2 slapd[16]: conn=6603 op=2 SRCH attr=thumbnailphoto
+2026-12-23T22:36:21.336517634Z 8270b8dd55a2 slapd[16]: conn=6603 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000002 etime=0.000112 nentries=1 text=
+2026-12-23T22:36:21.348956168Z 8270b8dd55a2 slapd[16]: conn=6603 op=3 UNBIND
+2026-12-23T22:36:21.349189211Z 8270b8dd55a2 slapd[16]: conn=6603 fd=17 closed

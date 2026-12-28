@@ -1,0 +1,3 @@
+# 移出群組之後，用 git 登入一次、用網頁登入一次。
+20:11:41.546 conn=1258 ming.wang not_found app=gitlab
+20:11:42.193 conn=1259 ming.wang not_found app=gitlab

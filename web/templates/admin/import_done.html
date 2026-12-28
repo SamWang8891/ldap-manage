@@ -1,0 +1,55 @@
+{{define "main"}}<main class="page" id="main">
+<h1>{{.Title}}</h1>
+{{- if .Sends}}
+<section class="card slim" aria-labelledby="send">
+<h2 id="send">把每個人的話傳給他</h2>
+<p>裡面有他設密碼的連結，不要傳錯人。你登出之後這裡就看不到了，來不及傳的，到他的頁面再產生一次連結。</p>
+<ul class="plain send-each">
+{{- range $i, $x := .Sends}}
+<li>
+<div class="actions"><strong>{{$x.Who}}</strong> <button class="button" type="button" data-copy="message-{{$i}}" hidden>複製<span class="visually-hidden">給 {{$x.Who}} 的話</span></button></div>
+<details>
+<summary>看內容<span class="visually-hidden">：{{$x.Who}}</span></summary>
+<textarea id="message-{{$i}}" rows="9" readonly autocomplete="off" spellcheck="false" aria-label="要傳給 {{$x.Who}} 的話">{{$x.Text}}</textarea>
+</details>
+</li>
+{{- end}}
+</ul>
+</section>
+{{- end}}
+{{- if or .Bad .More}}
+<section class="warning slim" aria-labelledby="bad">
+<h2 id="bad">還沒有建好的</h2>
+{{- with .Err}}
+<p>{{template "text" .}}</p>
+{{- end}}
+{{- if .Bad}}
+<ul class="plain not-made">
+{{- range .Bad}}
+<li><strong>{{.Name}}</strong><br>{{.Why}}{{with .URL}} <a href="{{.}}">到他的頁面</a>{{end}}</li>
+{{- end}}
+</ul>
+{{- end}}
+{{- with .Skipped}}
+<p>{{.}}</p>
+{{- end}}
+{{- if .More}}
+<div class="actions"><a class="button" href="{{.Again}}">{{.More}}</a></div>
+{{- end}}
+</section>
+{{- end}}
+{{- if .Notes}}
+<section class="info slim next" aria-labelledby="notes">
+<h2 id="notes">接下來要注意</h2>
+<ul class="about">
+{{- range .Notes}}
+<li>{{template "text" .}}</li>
+{{- end}}
+</ul>
+</section>
+{{- end}}
+<div class="actions">
+<a class="button" href="{{.Back.URL}}">{{.Back.Name}}</a>
+<a class="button" href="/import">再用檔案新增</a>
+</div>
+</main>{{end}}

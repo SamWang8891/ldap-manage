@@ -1,0 +1,1 @@
+# 沒有人登入。管 GitLab 的人在那台主機執行 gitlab-rake gitlab:cleanup:block_removed_ldap_users，八個人已經不在群組裡。

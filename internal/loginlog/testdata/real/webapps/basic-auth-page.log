@@ -1,0 +1,98 @@
+2026-12-23T23:31:31.852873939Z 8270b8dd55a2 slapd[16]: conn=7155 fd=17 ACCEPT from IP=192.0.2.10:46892 (IP=0.0.0.0:3899)
+2026-12-23T23:31:31.853038481Z 8270b8dd55a2 slapd[16]: conn=7155 op=0 BIND dn="cn=docs,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:31:31.856345777Z 8270b8dd55a2 slapd[16]: conn=7156 fd=18 ACCEPT from IP=192.0.2.10:46896 (IP=0.0.0.0:3899)
+2026-12-23T23:31:31.856390069Z 8270b8dd55a2 slapd[16]: conn=7156 op=0 BIND dn="cn=docs,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:31:31.856422444Z 8270b8dd55a2 slapd[16]: conn=7157 fd=19 ACCEPT from IP=192.0.2.10:46906 (IP=0.0.0.0:3899)
+2026-12-23T23:31:31.859347573Z 8270b8dd55a2 slapd[16]: conn=7157 op=0 BIND dn="cn=docs,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:31:31.859399865Z 8270b8dd55a2 slapd[16]: conn=7158 fd=20 ACCEPT from IP=192.0.2.10:46908 (IP=0.0.0.0:3899)
+2026-12-23T23:31:31.859411698Z 8270b8dd55a2 slapd[16]: conn=7159 fd=21 ACCEPT from IP=192.0.2.10:46914 (IP=0.0.0.0:3899)
+2026-12-23T23:31:31.859429698Z 8270b8dd55a2 slapd[16]: conn=7158 op=0 BIND dn="cn=docs,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:31:31.862327327Z 8270b8dd55a2 slapd[16]: conn=7160 fd=22 ACCEPT from IP=192.0.2.10:46910 (IP=0.0.0.0:3899)
+2026-12-23T23:31:31.862402285Z 8270b8dd55a2 slapd[16]: conn=7159 op=0 BIND dn="cn=docs,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:31:31.865329206Z 8270b8dd55a2 slapd[16]: conn=7161 fd=24 ACCEPT from IP=192.0.2.10:46920 (IP=0.0.0.0:3899)
+2026-12-23T23:31:31.865391706Z 8270b8dd55a2 slapd[16]: conn=7160 op=0 BIND dn="cn=docs,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:31:31.865403664Z 8270b8dd55a2 slapd[16]: conn=7161 op=0 BIND dn="cn=docs,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:31:31.869239336Z 8270b8dd55a2 slapd[16]: conn=7157 op=0 BIND dn="cn=docs,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:31:31.869424212Z 8270b8dd55a2 slapd[16]: conn=7157 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.010083 text=
+2026-12-23T23:31:31.870359630Z 8270b8dd55a2 slapd[16]: conn=7157 op=1 SRCH base="dc=example,dc=org" scope=2 deref=3 filter="(&(&(objectClass=inetOrgPerson)(memberOf=cn=app-docs,ou=groups,dc=example,dc=org))(uid=st1.basic))"
+2026-12-23T23:31:31.870397296Z 8270b8dd55a2 slapd[16]: conn=7157 op=1 SRCH attr=uid
+2026-12-23T23:31:31.871014214Z 8270b8dd55a2 slapd[16]: conn=7157 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000006 etime=0.000681 nentries=1 text=
+2026-12-23T23:31:31.871065547Z 8270b8dd55a2 slapd[16]: conn=7157 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T23:31:31.871081131Z 8270b8dd55a2 slapd[16]: conn=7157 op=2 BIND dn="uid=st1.basic,ou=hq,dc=example,dc=org" method=128
+2026-12-23T23:31:31.871337006Z 8270b8dd55a2 slapd[16]: conn=7162 op=0 BIND dn="cn=docs,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:31:31.868327793Z 8270b8dd55a2 slapd[16]: conn=7162 fd=23 ACCEPT from IP=192.0.2.10:46928 (IP=0.0.0.0:3899)
+2026-12-23T23:31:31.878280932Z 8270b8dd55a2 slapd[16]: conn=7155 op=0 BIND dn="cn=docs,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:31:31.878379807Z 8270b8dd55a2 slapd[16]: conn=7155 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.025359 text=
+2026-12-23T23:31:31.879385517Z 8270b8dd55a2 slapd[16]: conn=7155 op=1 SRCH base="dc=example,dc=org" scope=2 deref=3 filter="(&(&(objectClass=inetOrgPerson)(memberOf=cn=app-docs,ou=groups,dc=example,dc=org))(uid=st1.basic))"
+2026-12-23T23:31:31.879412809Z 8270b8dd55a2 slapd[16]: conn=7155 op=1 SRCH attr=uid
+2026-12-23T23:31:31.879607392Z 8270b8dd55a2 slapd[16]: conn=7155 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T23:31:31.879629017Z 8270b8dd55a2 slapd[16]: conn=7155 op=2 BIND dn="uid=st1.basic,ou=hq,dc=example,dc=org" method=128
+2026-12-23T23:31:31.881706562Z 8270b8dd55a2 slapd[16]: conn=7156 op=0 BIND dn="cn=docs,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:31:31.883339856Z 8270b8dd55a2 slapd[16]: connection_input: conn=7156 deferring operation: binding
+2026-12-23T23:31:31.883342189Z 8270b8dd55a2 slapd[16]: conn=7160 op=0 BIND dn="cn=docs,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:31:31.883458689Z 8270b8dd55a2 slapd[16]: connection_input: conn=7160 deferring operation: binding
+2026-12-23T23:31:31.883487856Z 8270b8dd55a2 slapd[16]: conn=7160 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.018108 text=
+2026-12-23T23:31:31.883522273Z 8270b8dd55a2 slapd[16]: conn=7160 op=1 SRCH base="dc=example,dc=org" scope=2 deref=3 filter="(&(&(objectClass=inetOrgPerson)(memberOf=cn=app-docs,ou=groups,dc=example,dc=org))(uid=st1.basic))"
+2026-12-23T23:31:31.883533231Z 8270b8dd55a2 slapd[16]: conn=7160 op=1 SRCH attr=uid
+2026-12-23T23:31:31.883694356Z 8270b8dd55a2 slapd[16]: conn=7160 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000053 etime=0.000235 nentries=1 text=
+2026-12-23T23:31:31.883710898Z 8270b8dd55a2 slapd[16]: conn=7160 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T23:31:31.883723106Z 8270b8dd55a2 slapd[16]: conn=7160 op=2 BIND dn="uid=st1.basic,ou=hq,dc=example,dc=org" method=128
+2026-12-23T23:31:31.885324650Z 8270b8dd55a2 slapd[16]: conn=7156 op=0 RESULT tag=97 err=0 qtime=0.000001 etime=0.028939 text=
+2026-12-23T23:31:31.885397275Z 8270b8dd55a2 slapd[16]: conn=7156 op=1 SRCH base="dc=example,dc=org" scope=2 deref=3 filter="(&(&(objectClass=inetOrgPerson)(memberOf=cn=app-docs,ou=groups,dc=example,dc=org))(uid=st1.basic))"
+2026-12-23T23:31:31.885403025Z 8270b8dd55a2 slapd[16]: conn=7162 op=0 BIND dn="cn=docs,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:31:31.885496525Z 8270b8dd55a2 slapd[16]: conn=7162 op=0 RESULT tag=97 err=0 qtime=0.000005 etime=0.014169 text=
+2026-12-23T23:31:31.885412525Z 8270b8dd55a2 slapd[16]: conn=7156 op=1 SRCH attr=uid
+2026-12-23T23:31:31.886188151Z 8270b8dd55a2 slapd[16]: conn=7156 op=1 SEARCH RESULT tag=101 err=0 qtime=0.002045 etime=0.002849 nentries=1 text=
+2026-12-23T23:31:31.886010151Z 8270b8dd55a2 slapd[16]: conn=7161 op=0 BIND dn="cn=docs,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:31:31.886238110Z 8270b8dd55a2 slapd[16]: conn=7161 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.020842 text=
+2026-12-23T23:31:31.886345527Z 8270b8dd55a2 slapd[16]: conn=7162 op=1 SRCH base="dc=example,dc=org" scope=2 deref=3 filter="(&(&(objectClass=inetOrgPerson)(memberOf=cn=app-docs,ou=groups,dc=example,dc=org))(uid=st1.basic))"
+2026-12-23T23:31:31.886366318Z 8270b8dd55a2 slapd[16]: conn=7155 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000009 etime=0.007007 nentries=1 text=
+2026-12-23T23:31:31.886372902Z 8270b8dd55a2 slapd[16]: conn=7162 op=1 SRCH attr=uid
+2026-12-23T23:31:31.886566193Z 8270b8dd55a2 slapd[16]: conn=7162 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000002 etime=0.000229 nentries=1 text=
+2026-12-23T23:31:31.886355443Z 8270b8dd55a2 slapd[16]: conn=7156 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T23:31:31.886597860Z 8270b8dd55a2 slapd[16]: conn=7156 op=2 BIND dn="uid=st1.basic,ou=hq,dc=example,dc=org" method=128
+2026-12-23T23:31:31.886921027Z 8270b8dd55a2 slapd[16]: conn=7158 op=0 BIND dn="cn=docs,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:31:31.886975777Z 8270b8dd55a2 slapd[16]: conn=7158 op=0 RESULT tag=97 err=0 qtime=0.000001 etime=0.027552 text=
+2026-12-23T23:31:31.887329445Z 8270b8dd55a2 slapd[16]: conn=7162 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T23:31:31.887343820Z 8270b8dd55a2 slapd[16]: conn=7162 op=2 BIND dn="uid=st1.basic,ou=hq,dc=example,dc=org" method=128
+2026-12-23T23:31:31.887347778Z 8270b8dd55a2 slapd[16]: conn=7158 op=1 SRCH base="dc=example,dc=org" scope=2 deref=3 filter="(&(&(objectClass=inetOrgPerson)(memberOf=cn=app-docs,ou=groups,dc=example,dc=org))(uid=st1.basic))"
+2026-12-23T23:31:31.887368611Z 8270b8dd55a2 slapd[16]: conn=7158 op=1 SRCH attr=uid
+2026-12-23T23:31:31.887517445Z 8270b8dd55a2 slapd[16]: conn=7158 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000181 nentries=1 text=
+2026-12-23T23:31:31.890341699Z 8270b8dd55a2 slapd[16]: conn=7158 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T23:31:31.890394490Z 8270b8dd55a2 slapd[16]: conn=7158 op=2 BIND dn="uid=st1.basic,ou=hq,dc=example,dc=org" method=128
+2026-12-23T23:31:31.891633492Z 8270b8dd55a2 slapd[16]: conn=7159 op=0 BIND dn="cn=docs,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:31:31.893052202Z 8270b8dd55a2 slapd[16]: conn=7159 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.030655 text=
+2026-12-23T23:31:31.893337494Z 8270b8dd55a2 slapd[16]: conn=7159 op=1 SRCH base="dc=example,dc=org" scope=2 deref=3 filter="(&(&(objectClass=inetOrgPerson)(memberOf=cn=app-docs,ou=groups,dc=example,dc=org))(uid=st1.basic))"
+2026-12-23T23:31:31.893357536Z 8270b8dd55a2 slapd[16]: conn=7159 op=1 SRCH attr=uid
+2026-12-23T23:31:31.893488370Z 8270b8dd55a2 slapd[16]: conn=7159 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000001 etime=0.000160 nentries=1 text=
+2026-12-23T23:31:31.893508078Z 8270b8dd55a2 slapd[16]: conn=7159 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T23:31:31.893524203Z 8270b8dd55a2 slapd[16]: conn=7159 op=2 BIND dn="uid=st1.basic,ou=hq,dc=example,dc=org" method=128
+2026-12-23T23:31:31.886386652Z 8270b8dd55a2 slapd[16]: conn=7161 op=1 SRCH base="dc=example,dc=org" scope=2 deref=3 filter="(&(&(objectClass=inetOrgPerson)(memberOf=cn=app-docs,ou=groups,dc=example,dc=org))(uid=st1.basic))"
+2026-12-23T23:31:31.894796996Z 8270b8dd55a2 slapd[16]: conn=7161 op=1 SRCH attr=uid
+2026-12-23T23:31:31.894981538Z 8270b8dd55a2 slapd[16]: conn=7161 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.008602 nentries=1 text=
+2026-12-23T23:31:31.896335124Z 8270b8dd55a2 slapd[16]: conn=7161 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T23:31:31.897498875Z 8270b8dd55a2 slapd[16]: conn=7161 op=2 BIND dn="uid=st1.basic,ou=hq,dc=example,dc=org" method=128
+2026-12-23T23:31:31.907820556Z 8270b8dd55a2 slapd[16]: conn=7157 op=2 RESULT tag=97 err=49 qtime=0.000002 etime=0.036757 text=
+2026-12-23T23:31:31.908352723Z 8270b8dd55a2 slapd[16]: conn=7157 op=3 UNBIND
+2026-12-23T23:31:31.908406515Z 8270b8dd55a2 slapd[16]: conn=7157 fd=19 closed
+2026-12-23T23:31:31.912049687Z 8270b8dd55a2 slapd[16]: conn=7160 op=2 RESULT tag=97 err=49 qtime=0.000003 etime=0.028340 text=
+2026-12-23T23:31:31.912287979Z 8270b8dd55a2 slapd[16]: conn=7160 op=3 UNBIND
+2026-12-23T23:31:31.912375062Z 8270b8dd55a2 slapd[16]: conn=7160 fd=22 closed
+2026-12-23T23:31:31.914893107Z 8270b8dd55a2 slapd[16]: conn=7156 op=3 UNBIND
+2026-12-23T23:31:31.914897399Z 8270b8dd55a2 slapd[16]: conn=7156 op=2 RESULT tag=97 err=49 qtime=0.000004 etime=0.028546 text=
+2026-12-23T23:31:31.914966899Z 8270b8dd55a2 slapd[16]: conn=7156 fd=18 closed
+2026-12-23T23:31:31.917453903Z 8270b8dd55a2 slapd[16]: conn=7155 op=2 RESULT tag=97 err=49 qtime=0.000002 etime=0.037849 text=
+2026-12-23T23:31:31.917610361Z 8270b8dd55a2 slapd[16]: conn=7155 op=3 UNBIND
+2026-12-23T23:31:31.917652070Z 8270b8dd55a2 slapd[16]: conn=7155 fd=17 closed
+2026-12-23T23:31:31.920297823Z 8270b8dd55a2 slapd[16]: conn=7162 op=2 RESULT tag=97 err=49 qtime=0.000002 etime=0.032971 text=
+2026-12-23T23:31:31.920325198Z 8270b8dd55a2 slapd[16]: conn=7162 op=3 UNBIND
+2026-12-23T23:31:31.920411157Z 8270b8dd55a2 slapd[16]: conn=7162 fd=23 closed
+2026-12-23T23:31:31.926271915Z 8270b8dd55a2 slapd[16]: conn=7159 op=2 RESULT tag=97 err=49 qtime=0.000001 etime=0.032765 text=
+2026-12-23T23:31:31.926389998Z 8270b8dd55a2 slapd[16]: conn=7159 op=3 UNBIND
+2026-12-23T23:31:31.926430915Z 8270b8dd55a2 slapd[16]: conn=7159 fd=21 closed
+2026-12-23T23:31:31.928925960Z 8270b8dd55a2 slapd[16]: conn=7158 op=2 RESULT tag=97 err=49 qtime=0.000002 etime=0.038587 text=
+2026-12-23T23:31:31.929027043Z 8270b8dd55a2 slapd[16]: conn=7158 op=3 UNBIND
+2026-12-23T23:31:31.929077585Z 8270b8dd55a2 slapd[16]: conn=7158 fd=20 closed
+2026-12-23T23:31:31.932094964Z 8270b8dd55a2 slapd[16]: conn=7161 op=2 RESULT tag=97 err=49 qtime=0.000002 etime=0.035762 text=
+2026-12-23T23:31:31.932191839Z 8270b8dd55a2 slapd[16]: conn=7161 op=3 UNBIND
+2026-12-23T23:31:31.932235715Z 8270b8dd55a2 slapd[16]: conn=7161 fd=24 closed

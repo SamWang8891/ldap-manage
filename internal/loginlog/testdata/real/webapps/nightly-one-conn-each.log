@@ -1,0 +1,578 @@
+2026-12-23T23:18:58.260408841Z 8270b8dd55a2 slapd[16]: conn=6894 fd=14 ACCEPT from IP=192.0.2.10:50458 (IP=0.0.0.0:3899)
+2026-12-23T23:18:58.261188758Z 8270b8dd55a2 slapd[16]: conn=6894 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:18:58.274310940Z 8270b8dd55a2 slapd[16]: conn=6894 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:18:58.274423065Z 8270b8dd55a2 slapd[16]: conn=6894 op=0 RESULT tag=97 err=0 qtime=0.000014 etime=0.013299 text=
+2026-12-23T23:18:58.274821524Z 8270b8dd55a2 slapd[16]: conn=6894 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T23:18:58.274853774Z 8270b8dd55a2 slapd[16]: conn=6894 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T23:18:58.275111941Z 8270b8dd55a2 slapd[16]: conn=6894 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000016 etime=0.000365 nentries=1 text=
+2026-12-23T23:18:58.275268650Z 8270b8dd55a2 slapd[16]: conn=6894 fd=14 closed (connection lost)
+2026-12-23T23:18:58.275882900Z 8270b8dd55a2 slapd[16]: conn=6895 fd=14 ACCEPT from IP=192.0.2.10:50468 (IP=0.0.0.0:3899)
+2026-12-23T23:18:58.275945525Z 8270b8dd55a2 slapd[16]: conn=6895 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:18:58.286271329Z 8270b8dd55a2 slapd[16]: conn=6895 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:18:58.286389663Z 8270b8dd55a2 slapd[16]: conn=6895 op=0 RESULT tag=97 err=0 qtime=0.000005 etime=0.010455 text=
+2026-12-23T23:18:58.286581246Z 8270b8dd55a2 slapd[16]: conn=6895 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=ow21.openproject)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:18:58.286619330Z 8270b8dd55a2 slapd[16]: conn=6895 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:18:58.287861248Z 8270b8dd55a2 slapd[16]: conn=6895 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.001314 nentries=1 text=
+2026-12-23T23:18:58.287938039Z 8270b8dd55a2 slapd[16]: conn=6895 fd=14 closed (connection lost)
+2026-12-23T23:18:58.288444957Z 8270b8dd55a2 slapd[16]: conn=6896 fd=14 ACCEPT from IP=192.0.2.10:50484 (IP=0.0.0.0:3899)
+2026-12-23T23:18:58.288522415Z 8270b8dd55a2 slapd[16]: conn=6896 op=0 BIND dn="uid=ow21.openproject,ou=hq,dc=example,dc=org" method=128
+2026-12-23T23:18:58.299765428Z 8270b8dd55a2 slapd[16]: conn=6896 op=0 BIND dn="uid=ow21.openproject,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:18:58.299929053Z 8270b8dd55a2 slapd[16]: conn=6896 op=0 RESULT tag=97 err=0 qtime=0.000011 etime=0.011422 text=
+2026-12-23T23:18:58.300101345Z 8270b8dd55a2 slapd[16]: conn=6896 fd=14 closed (connection lost)
+2026-12-23T23:30:00.475226074Z 8270b8dd55a2 slapd[16]: conn=7078 fd=17 ACCEPT from IP=192.0.2.10:43482 (IP=0.0.0.0:3899)
+2026-12-23T23:30:00.475978283Z 8270b8dd55a2 slapd[16]: conn=7078 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:00.496597728Z 8270b8dd55a2 slapd[16]: conn=7078 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:00.496693520Z 8270b8dd55a2 slapd[16]: conn=7078 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.020729 text=
+2026-12-23T23:30:00.502367486Z 8270b8dd55a2 slapd[16]: conn=7078 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T23:30:00.502405028Z 8270b8dd55a2 slapd[16]: conn=7078 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T23:30:00.502457486Z 8270b8dd55a2 slapd[16]: conn=7078 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000007 etime=0.000127 nentries=1 text=
+2026-12-23T23:30:00.503353737Z 8270b8dd55a2 slapd[16]: conn=7078 fd=17 closed (connection lost)
+2026-12-23T23:30:00.504074113Z 8270b8dd55a2 slapd[16]: conn=7079 fd=17 ACCEPT from IP=192.0.2.10:43496 (IP=0.0.0.0:3899)
+2026-12-23T23:30:00.504221905Z 8270b8dd55a2 slapd[16]: conn=7079 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:00.520382927Z 8270b8dd55a2 slapd[16]: conn=7079 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:00.520479052Z 8270b8dd55a2 slapd[16]: conn=7079 op=0 RESULT tag=97 err=0 qtime=0.000012 etime=0.016276 text=
+2026-12-23T23:30:00.520796470Z 8270b8dd55a2 slapd[16]: conn=7079 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=ok.all)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:00.520813845Z 8270b8dd55a2 slapd[16]: conn=7079 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:00.521328512Z 8270b8dd55a2 slapd[16]: conn=7079 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000550 nentries=1 text=
+2026-12-23T23:30:00.524974684Z 8270b8dd55a2 slapd[16]: conn=7079 fd=17 closed (connection lost)
+2026-12-23T23:30:00.623363235Z 8270b8dd55a2 slapd[16]: conn=7080 fd=17 ACCEPT from IP=192.0.2.10:43508 (IP=0.0.0.0:3899)
+2026-12-23T23:30:00.623807694Z 8270b8dd55a2 slapd[16]: conn=7080 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:00.642870345Z 8270b8dd55a2 slapd[16]: conn=7080 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:00.642949012Z 8270b8dd55a2 slapd[16]: conn=7080 op=0 RESULT tag=97 err=0 qtime=0.000006 etime=0.019155 text=
+2026-12-23T23:30:00.645378432Z 8270b8dd55a2 slapd[16]: conn=7080 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=m3norm.openproject)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:00.645491307Z 8270b8dd55a2 slapd[16]: conn=7080 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:00.645686058Z 8270b8dd55a2 slapd[16]: conn=7080 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000013 etime=0.000354 nentries=0 text=
+2026-12-23T23:30:00.645931808Z 8270b8dd55a2 slapd[16]: conn=7080 fd=17 closed (connection lost)
+2026-12-23T23:30:00.648915062Z 8270b8dd55a2 slapd[16]: conn=7081 fd=17 ACCEPT from IP=192.0.2.10:43524 (IP=0.0.0.0:3899)
+2026-12-23T23:30:00.648965312Z 8270b8dd55a2 slapd[16]: conn=7081 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:00.658747242Z 8270b8dd55a2 slapd[16]: conn=7081 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:00.658916868Z 8270b8dd55a2 slapd[16]: conn=7081 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.009959 text=
+2026-12-23T23:30:00.659070159Z 8270b8dd55a2 slapd[16]: conn=7081 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=m3caps.openproject)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:00.659108118Z 8270b8dd55a2 slapd[16]: conn=7081 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:00.659181951Z 8270b8dd55a2 slapd[16]: conn=7081 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000007 etime=0.000137 nentries=0 text=
+2026-12-23T23:30:00.659433660Z 8270b8dd55a2 slapd[16]: conn=7081 fd=17 closed (connection lost)
+2026-12-23T23:30:00.666625086Z 8270b8dd55a2 slapd[16]: conn=7082 fd=17 ACCEPT from IP=192.0.2.10:43530 (IP=0.0.0.0:3899)
+2026-12-23T23:30:00.666679420Z 8270b8dd55a2 slapd[16]: conn=7082 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:00.690848745Z 8270b8dd55a2 slapd[16]: conn=7082 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:00.691085953Z 8270b8dd55a2 slapd[16]: conn=7082 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.024415 text=
+2026-12-23T23:30:00.694358916Z 8270b8dd55a2 slapd[16]: conn=7082 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=m3add.openproject)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:00.694391583Z 8270b8dd55a2 slapd[16]: conn=7082 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:00.694469708Z 8270b8dd55a2 slapd[16]: conn=7082 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000132 nentries=0 text=
+2026-12-23T23:30:00.696553378Z 8270b8dd55a2 slapd[16]: conn=7082 fd=17 closed (connection lost)
+2026-12-23T23:30:00.699666382Z 8270b8dd55a2 slapd[16]: conn=7083 fd=17 ACCEPT from IP=192.0.2.10:43546 (IP=0.0.0.0:3899)
+2026-12-23T23:30:00.699858007Z 8270b8dd55a2 slapd[16]: conn=7083 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:00.709267228Z 8270b8dd55a2 slapd[16]: conn=7083 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:00.709451104Z 8270b8dd55a2 slapd[16]: conn=7083 op=0 RESULT tag=97 err=0 qtime=0.000005 etime=0.009608 text=
+2026-12-23T23:30:00.709638354Z 8270b8dd55a2 slapd[16]: conn=7083 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=m3rem.openproject)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:00.709676187Z 8270b8dd55a2 slapd[16]: conn=7083 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:00.709860812Z 8270b8dd55a2 slapd[16]: conn=7083 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000244 nentries=0 text=
+2026-12-23T23:30:00.709902896Z 8270b8dd55a2 slapd[16]: conn=7083 fd=17 closed (connection lost)
+2026-12-23T23:30:00.715983613Z 8270b8dd55a2 slapd[16]: conn=7084 fd=17 ACCEPT from IP=192.0.2.10:43558 (IP=0.0.0.0:3899)
+2026-12-23T23:30:00.716157113Z 8270b8dd55a2 slapd[16]: conn=7084 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:00.725936001Z 8270b8dd55a2 slapd[16]: conn=7084 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:00.726223210Z 8270b8dd55a2 slapd[16]: connection_input: conn=7084 deferring operation: binding
+2026-12-23T23:30:00.726258585Z 8270b8dd55a2 slapd[16]: conn=7084 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.010114 text=
+2026-12-23T23:30:00.726289960Z 8270b8dd55a2 slapd[16]: conn=7084 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=m3off.openproject)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:00.726302918Z 8270b8dd55a2 slapd[16]: conn=7084 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:00.726503835Z 8270b8dd55a2 slapd[16]: conn=7084 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000051 etime=0.000281 nentries=0 text=
+2026-12-23T23:30:00.726536085Z 8270b8dd55a2 slapd[16]: conn=7084 fd=17 closed (connection lost)
+2026-12-23T23:30:00.729204339Z 8270b8dd55a2 slapd[16]: conn=7085 fd=17 ACCEPT from IP=192.0.2.10:43568 (IP=0.0.0.0:3899)
+2026-12-23T23:30:00.729254506Z 8270b8dd55a2 slapd[16]: conn=7085 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:00.738867019Z 8270b8dd55a2 slapd[16]: conn=7085 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:00.739604062Z 8270b8dd55a2 slapd[16]: connection_input: conn=7085 deferring operation: binding
+2026-12-23T23:30:00.739629895Z 8270b8dd55a2 slapd[16]: conn=7085 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.010383 text=
+2026-12-23T23:30:00.739662103Z 8270b8dd55a2 slapd[16]: conn=7085 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=m3must.openproject)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:00.739676270Z 8270b8dd55a2 slapd[16]: conn=7085 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:00.739717728Z 8270b8dd55a2 slapd[16]: conn=7085 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000042 etime=0.000114 nentries=0 text=
+2026-12-23T23:30:00.739887062Z 8270b8dd55a2 slapd[16]: conn=7085 fd=17 closed (connection lost)
+2026-12-23T23:30:00.745292653Z 8270b8dd55a2 slapd[16]: conn=7086 fd=17 ACCEPT from IP=192.0.2.10:43578 (IP=0.0.0.0:3899)
+2026-12-23T23:30:00.745406986Z 8270b8dd55a2 slapd[16]: conn=7086 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:00.771190105Z 8270b8dd55a2 slapd[16]: conn=7086 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:00.771309397Z 8270b8dd55a2 slapd[16]: conn=7086 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.025912 text=
+2026-12-23T23:30:00.772443773Z 8270b8dd55a2 slapd[16]: conn=7086 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=m3lock.openproject)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:00.772587190Z 8270b8dd55a2 slapd[16]: conn=7086 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:00.773297566Z 8270b8dd55a2 slapd[16]: conn=7086 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000007 etime=0.000900 nentries=0 text=
+2026-12-23T23:30:00.773427858Z 8270b8dd55a2 slapd[16]: conn=7086 fd=17 closed (connection lost)
+2026-12-23T23:30:00.776048695Z 8270b8dd55a2 slapd[16]: conn=7087 fd=17 ACCEPT from IP=192.0.2.10:43594 (IP=0.0.0.0:3899)
+2026-12-23T23:30:00.776461862Z 8270b8dd55a2 slapd[16]: conn=7087 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:00.786264042Z 8270b8dd55a2 slapd[16]: conn=7087 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:00.786563043Z 8270b8dd55a2 slapd[16]: conn=7087 op=0 RESULT tag=97 err=0 qtime=0.000015 etime=0.010130 text=
+2026-12-23T23:30:00.786614918Z 8270b8dd55a2 slapd[16]: conn=7087 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=rel.one)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:00.786629293Z 8270b8dd55a2 slapd[16]: conn=7087 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:00.787184085Z 8270b8dd55a2 slapd[16]: conn=7087 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000005 etime=0.000592 nentries=1 text=
+2026-12-23T23:30:00.787613419Z 8270b8dd55a2 slapd[16]: conn=7087 fd=17 closed (connection lost)
+2026-12-23T23:30:00.803159732Z 8270b8dd55a2 slapd[16]: conn=7088 fd=17 ACCEPT from IP=192.0.2.10:43600 (IP=0.0.0.0:3899)
+2026-12-23T23:30:00.803216607Z 8270b8dd55a2 slapd[16]: conn=7088 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:00.814437539Z 8270b8dd55a2 slapd[16]: conn=7088 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:00.814992248Z 8270b8dd55a2 slapd[16]: conn=7088 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.011787 text=
+2026-12-23T23:30:00.815292332Z 8270b8dd55a2 slapd[16]: conn=7088 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p1.nex.ope)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:00.815348624Z 8270b8dd55a2 slapd[16]: conn=7088 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:00.815475374Z 8270b8dd55a2 slapd[16]: conn=7088 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000007 etime=0.000225 nentries=0 text=
+2026-12-23T23:30:00.816036875Z 8270b8dd55a2 slapd[16]: conn=7088 fd=17 closed (connection lost)
+2026-12-23T23:30:00.820501214Z 8270b8dd55a2 slapd[16]: conn=7089 fd=17 ACCEPT from IP=192.0.2.10:43616 (IP=0.0.0.0:3899)
+2026-12-23T23:30:00.820566339Z 8270b8dd55a2 slapd[16]: conn=7089 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:00.838864115Z 8270b8dd55a2 slapd[16]: conn=7089 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:00.839055782Z 8270b8dd55a2 slapd[16]: conn=7089 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.018499 text=
+2026-12-23T23:30:00.839354115Z 8270b8dd55a2 slapd[16]: conn=7089 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p1.ope.nex)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:00.839377324Z 8270b8dd55a2 slapd[16]: conn=7089 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:00.839443032Z 8270b8dd55a2 slapd[16]: conn=7089 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000110 nentries=0 text=
+2026-12-23T23:30:00.839940699Z 8270b8dd55a2 slapd[16]: conn=7089 fd=17 closed (connection lost)
+2026-12-23T23:30:00.844237830Z 8270b8dd55a2 slapd[16]: conn=7090 fd=17 ACCEPT from IP=192.0.2.10:43618 (IP=0.0.0.0:3899)
+2026-12-23T23:30:00.844380955Z 8270b8dd55a2 slapd[16]: conn=7090 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:00.856258972Z 8270b8dd55a2 slapd[16]: conn=7090 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:00.857579182Z 8270b8dd55a2 slapd[16]: conn=7090 op=0 RESULT tag=97 err=0 qtime=0.000006 etime=0.013215 text=
+2026-12-23T23:30:00.865649985Z 8270b8dd55a2 slapd[16]: conn=7090 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p1.ope.git)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:00.865686651Z 8270b8dd55a2 slapd[16]: conn=7090 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:00.866012944Z 8270b8dd55a2 slapd[16]: conn=7090 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000005 etime=0.000387 nentries=0 text=
+2026-12-23T23:30:00.872375952Z 8270b8dd55a2 slapd[16]: conn=7090 fd=17 closed (connection lost)
+2026-12-23T23:30:00.941004671Z 8270b8dd55a2 slapd[16]: conn=7091 fd=17 ACCEPT from IP=192.0.2.10:43622 (IP=0.0.0.0:3899)
+2026-12-23T23:30:00.941324589Z 8270b8dd55a2 slapd[16]: conn=7091 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:00.952262020Z 8270b8dd55a2 slapd[16]: conn=7091 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:00.952415020Z 8270b8dd55a2 slapd[16]: conn=7091 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.011106 text=
+2026-12-23T23:30:00.953441605Z 8270b8dd55a2 slapd[16]: conn=7091 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p1.doc.ope)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:00.953535897Z 8270b8dd55a2 slapd[16]: conn=7091 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:00.953612980Z 8270b8dd55a2 slapd[16]: conn=7091 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000193 nentries=0 text=
+2026-12-23T23:30:00.953805189Z 8270b8dd55a2 slapd[16]: conn=7091 fd=17 closed (connection lost)
+2026-12-23T23:30:00.956274276Z 8270b8dd55a2 slapd[16]: conn=7092 fd=17 ACCEPT from IP=192.0.2.10:43628 (IP=0.0.0.0:3899)
+2026-12-23T23:30:00.956557901Z 8270b8dd55a2 slapd[16]: conn=7092 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:00.967121082Z 8270b8dd55a2 slapd[16]: conn=7092 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:00.967378208Z 8270b8dd55a2 slapd[16]: conn=7092 op=0 RESULT tag=97 err=0 qtime=0.000008 etime=0.010833 text=
+2026-12-23T23:30:00.967407083Z 8270b8dd55a2 slapd[16]: connection_input: conn=7092 deferring operation: binding
+2026-12-23T23:30:00.967452708Z 8270b8dd55a2 slapd[16]: conn=7092 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p1.man.ope)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:00.967463749Z 8270b8dd55a2 slapd[16]: conn=7092 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:00.967855667Z 8270b8dd55a2 slapd[16]: conn=7092 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000030 etime=0.000448 nentries=0 text=
+2026-12-23T23:30:00.967890167Z 8270b8dd55a2 slapd[16]: conn=7092 fd=17 closed (connection lost)
+2026-12-23T23:30:00.970294337Z 8270b8dd55a2 slapd[16]: conn=7093 fd=17 ACCEPT from IP=192.0.2.10:43630 (IP=0.0.0.0:3899)
+2026-12-23T23:30:00.970362087Z 8270b8dd55a2 slapd[16]: conn=7093 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:00.980292267Z 8270b8dd55a2 slapd[16]: conn=7093 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:00.980491934Z 8270b8dd55a2 slapd[16]: conn=7093 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.010138 text=
+2026-12-23T23:30:00.981693894Z 8270b8dd55a2 slapd[16]: conn=7093 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p1.ope.gra)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:00.981713977Z 8270b8dd55a2 slapd[16]: conn=7093 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:00.981769061Z 8270b8dd55a2 slapd[16]: conn=7093 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000070 etime=0.000164 nentries=0 text=
+2026-12-23T23:30:00.982015853Z 8270b8dd55a2 slapd[16]: conn=7093 fd=17 closed (connection lost)
+2026-12-23T23:30:00.984800565Z 8270b8dd55a2 slapd[16]: conn=7094 fd=17 ACCEPT from IP=192.0.2.10:43642 (IP=0.0.0.0:3899)
+2026-12-23T23:30:00.984872440Z 8270b8dd55a2 slapd[16]: conn=7094 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:00.994227245Z 8270b8dd55a2 slapd[16]: conn=7094 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:00.994486745Z 8270b8dd55a2 slapd[16]: conn=7094 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009623 text=
+2026-12-23T23:30:00.994524870Z 8270b8dd55a2 slapd[16]: conn=7094 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p1.git.ope)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:00.994537787Z 8270b8dd55a2 slapd[16]: conn=7094 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:00.994579412Z 8270b8dd55a2 slapd[16]: conn=7094 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000006 etime=0.000073 nentries=0 text=
+2026-12-23T23:30:00.995103662Z 8270b8dd55a2 slapd[16]: conn=7094 fd=17 closed (connection lost)
+2026-12-23T23:30:00.998780042Z 8270b8dd55a2 slapd[16]: conn=7095 fd=17 ACCEPT from IP=192.0.2.10:43644 (IP=0.0.0.0:3899)
+2026-12-23T23:30:00.998870126Z 8270b8dd55a2 slapd[16]: conn=7095 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.013482979Z 8270b8dd55a2 slapd[16]: conn=7095 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.013626105Z 8270b8dd55a2 slapd[16]: conn=7095 op=0 RESULT tag=97 err=0 qtime=0.000005 etime=0.014766 text=
+2026-12-23T23:30:01.013994063Z 8270b8dd55a2 slapd[16]: conn=7095 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p1.wik.ope)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.014194772Z 8270b8dd55a2 slapd[16]: conn=7095 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.014276022Z 8270b8dd55a2 slapd[16]: conn=7095 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000002 etime=0.000335 nentries=0 text=
+2026-12-23T23:30:01.014663773Z 8270b8dd55a2 slapd[16]: conn=7095 fd=17 closed (connection lost)
+2026-12-23T23:30:01.018073944Z 8270b8dd55a2 slapd[16]: conn=7096 fd=17 ACCEPT from IP=192.0.2.10:43650 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.018553445Z 8270b8dd55a2 slapd[16]: conn=7096 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.028207541Z 8270b8dd55a2 slapd[16]: conn=7096 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.028414833Z 8270b8dd55a2 slapd[16]: conn=7096 op=0 RESULT tag=97 err=0 qtime=0.000012 etime=0.009888 text=
+2026-12-23T23:30:01.028539708Z 8270b8dd55a2 slapd[16]: conn=7096 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p1.ope.wik)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.028557792Z 8270b8dd55a2 slapd[16]: conn=7096 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.028719167Z 8270b8dd55a2 slapd[16]: conn=7096 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000011 etime=0.000207 nentries=0 text=
+2026-12-23T23:30:01.029114251Z 8270b8dd55a2 slapd[16]: conn=7096 fd=17 closed (connection lost)
+2026-12-23T23:30:01.031558754Z 8270b8dd55a2 slapd[16]: conn=7097 fd=17 ACCEPT from IP=192.0.2.10:43666 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.031607629Z 8270b8dd55a2 slapd[16]: conn=7097 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.041039601Z 8270b8dd55a2 slapd[16]: conn=7097 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.041287559Z 8270b8dd55a2 slapd[16]: connection_input: conn=7097 deferring operation: binding
+2026-12-23T23:30:01.041325434Z 8270b8dd55a2 slapd[16]: conn=7097 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.009723 text=
+2026-12-23T23:30:01.041357351Z 8270b8dd55a2 slapd[16]: conn=7097 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p1.hed.ope)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.041371143Z 8270b8dd55a2 slapd[16]: conn=7097 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.041720435Z 8270b8dd55a2 slapd[16]: conn=7097 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000055 etime=0.000433 nentries=0 text=
+2026-12-23T23:30:01.041757185Z 8270b8dd55a2 slapd[16]: conn=7097 fd=17 closed (connection lost)
+2026-12-23T23:30:01.044482230Z 8270b8dd55a2 slapd[16]: conn=7098 fd=17 ACCEPT from IP=192.0.2.10:43680 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.044581647Z 8270b8dd55a2 slapd[16]: conn=7098 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.054248452Z 8270b8dd55a2 slapd[16]: conn=7098 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.054478244Z 8270b8dd55a2 slapd[16]: connection_input: conn=7098 deferring operation: binding
+2026-12-23T23:30:01.054500452Z 8270b8dd55a2 slapd[16]: conn=7098 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.009926 text=
+2026-12-23T23:30:01.054528327Z 8270b8dd55a2 slapd[16]: conn=7098 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p1.gra.ope)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.054538411Z 8270b8dd55a2 slapd[16]: conn=7098 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.056399747Z 8270b8dd55a2 slapd[16]: conn=7098 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000035 etime=0.001921 nentries=0 text=
+2026-12-23T23:30:01.056513705Z 8270b8dd55a2 slapd[16]: conn=7098 fd=17 closed (connection lost)
+2026-12-23T23:30:01.057274748Z 8270b8dd55a2 slapd[16]: conn=7099 fd=17 ACCEPT from IP=192.0.2.10:43686 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.057502623Z 8270b8dd55a2 slapd[16]: conn=7099 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.074828272Z 8270b8dd55a2 slapd[16]: conn=7099 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.074923189Z 8270b8dd55a2 slapd[16]: conn=7099 op=0 RESULT tag=97 err=0 qtime=0.000006 etime=0.017436 text=
+2026-12-23T23:30:01.075399273Z 8270b8dd55a2 slapd[16]: conn=7099 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p1.ope.hed)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.075426648Z 8270b8dd55a2 slapd[16]: conn=7099 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.075479564Z 8270b8dd55a2 slapd[16]: conn=7099 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000006 etime=0.000104 nentries=0 text=
+2026-12-23T23:30:01.075814565Z 8270b8dd55a2 slapd[16]: conn=7099 fd=17 closed (connection lost)
+2026-12-23T23:30:01.079408445Z 8270b8dd55a2 slapd[16]: conn=7100 fd=17 ACCEPT from IP=192.0.2.10:43690 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.079528778Z 8270b8dd55a2 slapd[16]: conn=7100 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.091371628Z 8270b8dd55a2 slapd[16]: conn=7100 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.091617712Z 8270b8dd55a2 slapd[16]: connection_input: conn=7100 deferring operation: binding
+2026-12-23T23:30:01.091642795Z 8270b8dd55a2 slapd[16]: conn=7100 op=0 RESULT tag=97 err=0 qtime=0.000001 etime=0.012122 text=
+2026-12-23T23:30:01.091683545Z 8270b8dd55a2 slapd[16]: conn=7100 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p1.ope.man)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.091709962Z 8270b8dd55a2 slapd[16]: conn=7100 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.095336883Z 8270b8dd55a2 slapd[16]: conn=7100 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000050 etime=0.003718 nentries=0 text=
+2026-12-23T23:30:01.095456384Z 8270b8dd55a2 slapd[16]: conn=7100 fd=17 closed (connection lost)
+2026-12-23T23:30:01.121148502Z 8270b8dd55a2 slapd[16]: conn=7101 fd=17 ACCEPT from IP=192.0.2.10:43694 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.121212127Z 8270b8dd55a2 slapd[16]: conn=7101 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.130555890Z 8270b8dd55a2 slapd[16]: conn=7101 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.131108224Z 8270b8dd55a2 slapd[16]: connection_input: conn=7101 deferring operation: binding
+2026-12-23T23:30:01.131150641Z 8270b8dd55a2 slapd[16]: conn=7101 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009949 text=
+2026-12-23T23:30:01.131182683Z 8270b8dd55a2 slapd[16]: conn=7101 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p1.ope.doc)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.131237433Z 8270b8dd55a2 slapd[16]: conn=7101 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.133460769Z 8270b8dd55a2 slapd[16]: conn=7101 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000058 etime=0.002352 nentries=0 text=
+2026-12-23T23:30:01.133515227Z 8270b8dd55a2 slapd[16]: conn=7101 fd=17 closed (connection lost)
+2026-12-23T23:30:01.134951813Z 8270b8dd55a2 slapd[16]: conn=7102 fd=17 ACCEPT from IP=192.0.2.10:43710 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.135073271Z 8270b8dd55a2 slapd[16]: conn=7102 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.146647579Z 8270b8dd55a2 slapd[16]: conn=7102 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.146940621Z 8270b8dd55a2 slapd[16]: conn=7102 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.011875 text=
+2026-12-23T23:30:01.146981496Z 8270b8dd55a2 slapd[16]: conn=7102 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p0.wik.ope)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.146992704Z 8270b8dd55a2 slapd[16]: conn=7102 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.149119291Z 8270b8dd55a2 slapd[16]: conn=7102 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000005 etime=0.002159 nentries=0 text=
+2026-12-23T23:30:01.149165332Z 8270b8dd55a2 slapd[16]: conn=7102 fd=17 closed (connection lost)
+2026-12-23T23:30:01.152859296Z 8270b8dd55a2 slapd[16]: conn=7103 fd=17 ACCEPT from IP=192.0.2.10:43714 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.152953087Z 8270b8dd55a2 slapd[16]: conn=7103 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.163679352Z 8270b8dd55a2 slapd[16]: conn=7103 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.163770727Z 8270b8dd55a2 slapd[16]: conn=7103 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.010826 text=
+2026-12-23T23:30:01.164346811Z 8270b8dd55a2 slapd[16]: conn=7103 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p0.ope.gra)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.164371312Z 8270b8dd55a2 slapd[16]: conn=7103 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.164432812Z 8270b8dd55a2 slapd[16]: conn=7103 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000005 etime=0.000109 nentries=0 text=
+2026-12-23T23:30:01.164678312Z 8270b8dd55a2 slapd[16]: conn=7103 fd=17 closed (connection lost)
+2026-12-23T23:30:01.170369361Z 8270b8dd55a2 slapd[16]: conn=7104 fd=17 ACCEPT from IP=192.0.2.10:43730 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.170469903Z 8270b8dd55a2 slapd[16]: conn=7104 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.179927625Z 8270b8dd55a2 slapd[16]: conn=7104 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.180615709Z 8270b8dd55a2 slapd[16]: conn=7104 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.010153 text=
+2026-12-23T23:30:01.180907334Z 8270b8dd55a2 slapd[16]: conn=7104 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p0.ope.wik)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.180947084Z 8270b8dd55a2 slapd[16]: conn=7104 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.181101751Z 8270b8dd55a2 slapd[16]: conn=7104 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000215 nentries=0 text=
+2026-12-23T23:30:01.181673502Z 8270b8dd55a2 slapd[16]: conn=7104 fd=17 closed (connection lost)
+2026-12-23T23:30:01.184823965Z 8270b8dd55a2 slapd[16]: conn=7105 fd=17 ACCEPT from IP=192.0.2.10:43736 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.185104590Z 8270b8dd55a2 slapd[16]: conn=7105 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.196665106Z 8270b8dd55a2 slapd[16]: conn=7105 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.196945356Z 8270b8dd55a2 slapd[16]: conn=7105 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.011851 text=
+2026-12-23T23:30:01.196968273Z 8270b8dd55a2 slapd[16]: connection_input: conn=7105 deferring operation: binding
+2026-12-23T23:30:01.197194565Z 8270b8dd55a2 slapd[16]: conn=7105 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p0.ope.nex)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.197208398Z 8270b8dd55a2 slapd[16]: conn=7105 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.199210484Z 8270b8dd55a2 slapd[16]: conn=7105 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000210 etime=0.002243 nentries=0 text=
+2026-12-23T23:30:01.199390568Z 8270b8dd55a2 slapd[16]: conn=7105 fd=17 closed (connection lost)
+2026-12-23T23:30:01.203507532Z 8270b8dd55a2 slapd[16]: conn=7106 fd=17 ACCEPT from IP=192.0.2.10:43746 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.204836992Z 8270b8dd55a2 slapd[16]: conn=7106 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.215062798Z 8270b8dd55a2 slapd[16]: conn=7106 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.215167465Z 8270b8dd55a2 slapd[16]: conn=7106 op=0 RESULT tag=97 err=0 qtime=0.000004 etime=0.010341 text=
+2026-12-23T23:30:01.215603007Z 8270b8dd55a2 slapd[16]: conn=7106 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p0.ope.git)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.216792008Z 8270b8dd55a2 slapd[16]: conn=7106 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.216842134Z 8270b8dd55a2 slapd[16]: conn=7106 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000008 etime=0.001286 nentries=0 text=
+2026-12-23T23:30:01.217924635Z 8270b8dd55a2 slapd[16]: conn=7106 fd=17 closed (connection lost)
+2026-12-23T23:30:01.222250391Z 8270b8dd55a2 slapd[16]: conn=7107 fd=17 ACCEPT from IP=192.0.2.10:43758 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.222373808Z 8270b8dd55a2 slapd[16]: conn=7107 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.231925321Z 8270b8dd55a2 slapd[16]: conn=7107 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.232203196Z 8270b8dd55a2 slapd[16]: connection_input: conn=7107 deferring operation: binding
+2026-12-23T23:30:01.232226613Z 8270b8dd55a2 slapd[16]: conn=7107 op=0 RESULT tag=97 err=0 qtime=0.000001 etime=0.009861 text=
+2026-12-23T23:30:01.232258113Z 8270b8dd55a2 slapd[16]: conn=7107 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p0.man.ope)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.232268071Z 8270b8dd55a2 slapd[16]: conn=7107 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.233363073Z 8270b8dd55a2 slapd[16]: conn=7107 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000039 etime=0.001160 nentries=0 text=
+2026-12-23T23:30:01.233494490Z 8270b8dd55a2 slapd[16]: conn=7107 fd=17 closed (connection lost)
+2026-12-23T23:30:01.235823201Z 8270b8dd55a2 slapd[16]: conn=7108 fd=17 ACCEPT from IP=192.0.2.10:43770 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.235912410Z 8270b8dd55a2 slapd[16]: conn=7108 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.245439423Z 8270b8dd55a2 slapd[16]: conn=7108 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.245712048Z 8270b8dd55a2 slapd[16]: connection_input: conn=7108 deferring operation: binding
+2026-12-23T23:30:01.245757882Z 8270b8dd55a2 slapd[16]: conn=7108 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009854 text=
+2026-12-23T23:30:01.245794090Z 8270b8dd55a2 slapd[16]: conn=7108 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p0.ope.man)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.245807507Z 8270b8dd55a2 slapd[16]: conn=7108 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.246545258Z 8270b8dd55a2 slapd[16]: conn=7108 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000065 etime=0.000833 nentries=0 text=
+2026-12-23T23:30:01.246582841Z 8270b8dd55a2 slapd[16]: conn=7108 fd=17 closed (connection lost)
+2026-12-23T23:30:01.251510514Z 8270b8dd55a2 slapd[16]: conn=7109 fd=17 ACCEPT from IP=192.0.2.10:43774 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.251771723Z 8270b8dd55a2 slapd[16]: conn=7109 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.263817031Z 8270b8dd55a2 slapd[16]: conn=7109 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.264098782Z 8270b8dd55a2 slapd[16]: connection_input: conn=7109 deferring operation: binding
+2026-12-23T23:30:01.264123823Z 8270b8dd55a2 slapd[16]: conn=7109 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.012503 text=
+2026-12-23T23:30:01.264164657Z 8270b8dd55a2 slapd[16]: conn=7109 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p0.git.ope)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.264175115Z 8270b8dd55a2 slapd[16]: conn=7109 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.265464409Z 8270b8dd55a2 slapd[16]: conn=7109 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000050 etime=0.001365 nentries=0 text=
+2026-12-23T23:30:01.265499784Z 8270b8dd55a2 slapd[16]: conn=7109 fd=17 closed (connection lost)
+2026-12-23T23:30:01.267967412Z 8270b8dd55a2 slapd[16]: conn=7110 fd=17 ACCEPT from IP=192.0.2.10:43788 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.268159079Z 8270b8dd55a2 slapd[16]: conn=7110 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.277580759Z 8270b8dd55a2 slapd[16]: conn=7110 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.277647925Z 8270b8dd55a2 slapd[16]: conn=7110 op=0 RESULT tag=97 err=0 qtime=0.000004 etime=0.009498 text=
+2026-12-23T23:30:01.278078176Z 8270b8dd55a2 slapd[16]: conn=7110 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p0.ope.hed)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.278172718Z 8270b8dd55a2 slapd[16]: conn=7110 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.278304010Z 8270b8dd55a2 slapd[16]: conn=7110 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000010 etime=0.000270 nentries=0 text=
+2026-12-23T23:30:01.279815845Z 8270b8dd55a2 slapd[16]: conn=7110 fd=17 closed (connection lost)
+2026-12-23T23:30:01.281727723Z 8270b8dd55a2 slapd[16]: conn=7111 fd=17 ACCEPT from IP=192.0.2.10:43796 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.282031223Z 8270b8dd55a2 slapd[16]: conn=7111 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.294949366Z 8270b8dd55a2 slapd[16]: conn=7111 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.295032533Z 8270b8dd55a2 slapd[16]: conn=7111 op=0 RESULT tag=97 err=0 qtime=0.000005 etime=0.013014 text=
+2026-12-23T23:30:01.296036117Z 8270b8dd55a2 slapd[16]: conn=7111 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p0.gra.ope)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.296080201Z 8270b8dd55a2 slapd[16]: conn=7111 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.296138451Z 8270b8dd55a2 slapd[16]: conn=7111 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000021 etime=0.000146 nentries=0 text=
+2026-12-23T23:30:01.296388618Z 8270b8dd55a2 slapd[16]: conn=7111 fd=17 closed (connection lost)
+2026-12-23T23:30:01.299380997Z 8270b8dd55a2 slapd[16]: conn=7112 fd=17 ACCEPT from IP=192.0.2.10:43802 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.299451830Z 8270b8dd55a2 slapd[16]: conn=7112 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.308833677Z 8270b8dd55a2 slapd[16]: conn=7112 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.308948593Z 8270b8dd55a2 slapd[16]: conn=7112 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009505 text=
+2026-12-23T23:30:01.309325386Z 8270b8dd55a2 slapd[16]: conn=7112 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p0.ope.doc)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.309345761Z 8270b8dd55a2 slapd[16]: conn=7112 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.309384261Z 8270b8dd55a2 slapd[16]: conn=7112 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000005 etime=0.000092 nentries=0 text=
+2026-12-23T23:30:01.310438179Z 8270b8dd55a2 slapd[16]: conn=7112 fd=17 closed (connection lost)
+2026-12-23T23:30:01.313120682Z 8270b8dd55a2 slapd[16]: conn=7113 fd=17 ACCEPT from IP=192.0.2.10:43814 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.313293558Z 8270b8dd55a2 slapd[16]: conn=7113 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.328711370Z 8270b8dd55a2 slapd[16]: conn=7113 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.328793537Z 8270b8dd55a2 slapd[16]: conn=7113 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.015509 text=
+2026-12-23T23:30:01.330014456Z 8270b8dd55a2 slapd[16]: conn=7113 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p0.hed.ope)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.330040289Z 8270b8dd55a2 slapd[16]: conn=7113 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.330094831Z 8270b8dd55a2 slapd[16]: conn=7113 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000104 nentries=0 text=
+2026-12-23T23:30:01.332875418Z 8270b8dd55a2 slapd[16]: conn=7113 fd=17 closed (connection lost)
+2026-12-23T23:30:01.340172636Z 8270b8dd55a2 slapd[16]: conn=7114 fd=17 ACCEPT from IP=192.0.2.10:43820 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.340297011Z 8270b8dd55a2 slapd[16]: conn=7114 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.352226569Z 8270b8dd55a2 slapd[16]: conn=7114 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.352348028Z 8270b8dd55a2 slapd[16]: conn=7114 op=0 RESULT tag=97 err=0 qtime=0.000026 etime=0.012092 text=
+2026-12-23T23:30:01.356674492Z 8270b8dd55a2 slapd[16]: conn=7114 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p0.nex.ope)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.356718992Z 8270b8dd55a2 slapd[16]: conn=7114 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.356768701Z 8270b8dd55a2 slapd[16]: conn=7114 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000718 etime=0.000835 nentries=0 text=
+2026-12-23T23:30:01.357093034Z 8270b8dd55a2 slapd[16]: conn=7114 fd=17 closed (connection lost)
+2026-12-23T23:30:01.360858748Z 8270b8dd55a2 slapd[16]: conn=7115 fd=17 ACCEPT from IP=192.0.2.10:43828 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.360924373Z 8270b8dd55a2 slapd[16]: conn=7115 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.370309844Z 8270b8dd55a2 slapd[16]: conn=7115 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.370432969Z 8270b8dd55a2 slapd[16]: conn=7115 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009517 text=
+2026-12-23T23:30:01.370724637Z 8270b8dd55a2 slapd[16]: conn=7115 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p0.doc.ope)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.370776762Z 8270b8dd55a2 slapd[16]: conn=7115 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.370947095Z 8270b8dd55a2 slapd[16]: conn=7115 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000242 nentries=0 text=
+2026-12-23T23:30:01.370987637Z 8270b8dd55a2 slapd[16]: conn=7115 fd=17 closed (connection lost)
+2026-12-23T23:30:01.373758266Z 8270b8dd55a2 slapd[16]: conn=7116 fd=17 ACCEPT from IP=192.0.2.10:43834 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.373806057Z 8270b8dd55a2 slapd[16]: conn=7116 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.383220362Z 8270b8dd55a2 slapd[16]: conn=7116 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.383323820Z 8270b8dd55a2 slapd[16]: conn=7116 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.009524 text=
+2026-12-23T23:30:01.383750613Z 8270b8dd55a2 slapd[16]: conn=7116 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p3.hed.ope)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.383781696Z 8270b8dd55a2 slapd[16]: conn=7116 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.383907405Z 8270b8dd55a2 slapd[16]: conn=7116 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000177 nentries=0 text=
+2026-12-23T23:30:01.384025988Z 8270b8dd55a2 slapd[16]: conn=7116 fd=17 closed (connection lost)
+2026-12-23T23:30:01.394572836Z 8270b8dd55a2 slapd[16]: conn=7117 fd=17 ACCEPT from IP=192.0.2.10:43842 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.394704128Z 8270b8dd55a2 slapd[16]: conn=7117 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.410382733Z 8270b8dd55a2 slapd[16]: conn=7117 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.410548191Z 8270b8dd55a2 slapd[16]: conn=7117 op=0 RESULT tag=97 err=0 qtime=0.000008 etime=0.015868 text=
+2026-12-23T23:30:01.411052817Z 8270b8dd55a2 slapd[16]: conn=7117 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p3.nex.ope)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.411077609Z 8270b8dd55a2 slapd[16]: conn=7117 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.411126984Z 8270b8dd55a2 slapd[16]: conn=7117 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000097 nentries=0 text=
+2026-12-23T23:30:01.412359860Z 8270b8dd55a2 slapd[16]: conn=7117 fd=17 closed (connection lost)
+2026-12-23T23:30:01.415465906Z 8270b8dd55a2 slapd[16]: conn=7118 fd=17 ACCEPT from IP=192.0.2.10:43854 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.415507656Z 8270b8dd55a2 slapd[16]: conn=7118 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.426241171Z 8270b8dd55a2 slapd[16]: conn=7118 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.426356130Z 8270b8dd55a2 slapd[16]: conn=7118 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.010857 text=
+2026-12-23T23:30:01.426705880Z 8270b8dd55a2 slapd[16]: conn=7118 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p3.git.ope)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.426723213Z 8270b8dd55a2 slapd[16]: conn=7118 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.426760588Z 8270b8dd55a2 slapd[16]: conn=7118 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000075 nentries=0 text=
+2026-12-23T23:30:01.428690174Z 8270b8dd55a2 slapd[16]: conn=7118 fd=17 closed (connection lost)
+2026-12-23T23:30:01.430914177Z 8270b8dd55a2 slapd[16]: conn=7119 fd=17 ACCEPT from IP=192.0.2.10:43858 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.431166136Z 8270b8dd55a2 slapd[16]: conn=7119 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.444530321Z 8270b8dd55a2 slapd[16]: conn=7119 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.444644405Z 8270b8dd55a2 slapd[16]: conn=7119 op=0 RESULT tag=97 err=0 qtime=0.000008 etime=0.013493 text=
+2026-12-23T23:30:01.444909072Z 8270b8dd55a2 slapd[16]: conn=7119 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p3.man.ope)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.444937530Z 8270b8dd55a2 slapd[16]: conn=7119 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.444989738Z 8270b8dd55a2 slapd[16]: conn=7119 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000006 etime=0.000105 nentries=0 text=
+2026-12-23T23:30:01.447402575Z 8270b8dd55a2 slapd[16]: conn=7119 fd=17 closed (connection lost)
+2026-12-23T23:30:01.448014076Z 8270b8dd55a2 slapd[16]: conn=7120 fd=17 ACCEPT from IP=192.0.2.10:43870 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.448060659Z 8270b8dd55a2 slapd[16]: conn=7120 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.460295634Z 8270b8dd55a2 slapd[16]: conn=7120 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.460433343Z 8270b8dd55a2 slapd[16]: conn=7120 op=0 RESULT tag=97 err=0 qtime=0.000005 etime=0.012383 text=
+2026-12-23T23:30:01.460699093Z 8270b8dd55a2 slapd[16]: conn=7120 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p3.doc.ope)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.460721635Z 8270b8dd55a2 slapd[16]: conn=7120 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.460902010Z 8270b8dd55a2 slapd[16]: conn=7120 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000222 nentries=0 text=
+2026-12-23T23:30:01.460940677Z 8270b8dd55a2 slapd[16]: conn=7120 fd=17 closed (connection lost)
+2026-12-23T23:30:01.464301140Z 8270b8dd55a2 slapd[16]: conn=7121 fd=17 ACCEPT from IP=192.0.2.10:43878 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.464441307Z 8270b8dd55a2 slapd[16]: conn=7121 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.474491446Z 8270b8dd55a2 slapd[16]: conn=7121 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.474581737Z 8270b8dd55a2 slapd[16]: conn=7121 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.010149 text=
+2026-12-23T23:30:01.474799446Z 8270b8dd55a2 slapd[16]: conn=7121 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p3.wik.ope)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.474819238Z 8270b8dd55a2 slapd[16]: conn=7121 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.474865238Z 8270b8dd55a2 slapd[16]: conn=7121 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000087 nentries=0 text=
+2026-12-23T23:30:01.475073321Z 8270b8dd55a2 slapd[16]: conn=7121 fd=17 closed (connection lost)
+2026-12-23T23:30:01.482017623Z 8270b8dd55a2 slapd[16]: conn=7122 fd=17 ACCEPT from IP=192.0.2.10:43884 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.482160915Z 8270b8dd55a2 slapd[16]: conn=7122 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.492202762Z 8270b8dd55a2 slapd[16]: conn=7122 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.492449137Z 8270b8dd55a2 slapd[16]: conn=7122 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.010300 text=
+2026-12-23T23:30:01.492488637Z 8270b8dd55a2 slapd[16]: conn=7122 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=p3.gra.ope)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.492501804Z 8270b8dd55a2 slapd[16]: conn=7122 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.494470181Z 8270b8dd55a2 slapd[16]: conn=7122 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000006 etime=0.002002 nentries=0 text=
+2026-12-23T23:30:01.494742015Z 8270b8dd55a2 slapd[16]: conn=7122 fd=17 closed (connection lost)
+2026-12-23T23:30:01.495721683Z 8270b8dd55a2 slapd[16]: conn=7123 fd=17 ACCEPT from IP=192.0.2.10:43886 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.495817558Z 8270b8dd55a2 slapd[16]: conn=7123 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.508851993Z 8270b8dd55a2 slapd[16]: conn=7123 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.509109993Z 8270b8dd55a2 slapd[16]: conn=7123 op=0 RESULT tag=97 err=0 qtime=0.000001 etime=0.013299 text=
+2026-12-23T23:30:01.509325785Z 8270b8dd55a2 slapd[16]: conn=7123 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=sy.gone)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.509358160Z 8270b8dd55a2 slapd[16]: conn=7123 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.509419160Z 8270b8dd55a2 slapd[16]: conn=7123 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000006 etime=0.000127 nentries=0 text=
+2026-12-23T23:30:01.509951494Z 8270b8dd55a2 slapd[16]: conn=7123 fd=17 closed (connection lost)
+2026-12-23T23:30:01.513915375Z 8270b8dd55a2 slapd[16]: conn=7124 fd=17 ACCEPT from IP=192.0.2.10:43890 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.513977292Z 8270b8dd55a2 slapd[16]: conn=7124 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.526182308Z 8270b8dd55a2 slapd[16]: conn=7124 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.526263892Z 8270b8dd55a2 slapd[16]: conn=7124 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.012298 text=
+2026-12-23T23:30:01.526662434Z 8270b8dd55a2 slapd[16]: conn=7124 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=sy.off)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.526683559Z 8270b8dd55a2 slapd[16]: conn=7124 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.528726312Z 8270b8dd55a2 slapd[16]: conn=7124 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.002083 nentries=0 text=
+2026-12-23T23:30:01.528767978Z 8270b8dd55a2 slapd[16]: conn=7124 fd=17 closed (connection lost)
+2026-12-23T23:30:01.529606146Z 8270b8dd55a2 slapd[16]: conn=7125 fd=17 ACCEPT from IP=192.0.2.10:43896 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.529647105Z 8270b8dd55a2 slapd[16]: conn=7125 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.539506118Z 8270b8dd55a2 slapd[16]: conn=7125 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.539813160Z 8270b8dd55a2 slapd[16]: conn=7125 op=0 RESULT tag=97 err=0 qtime=0.000001 etime=0.010172 text=
+2026-12-23T23:30:01.540193953Z 8270b8dd55a2 slapd[16]: conn=7125 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=l1.off.openproject)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.540225036Z 8270b8dd55a2 slapd[16]: conn=7125 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.540489870Z 8270b8dd55a2 slapd[16]: conn=7125 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000006 etime=0.000334 nentries=0 text=
+2026-12-23T23:30:01.540533953Z 8270b8dd55a2 slapd[16]: conn=7125 fd=17 closed (connection lost)
+2026-12-23T23:30:01.543299040Z 8270b8dd55a2 slapd[16]: conn=7126 fd=17 ACCEPT from IP=192.0.2.10:43910 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.543389957Z 8270b8dd55a2 slapd[16]: conn=7126 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.553307012Z 8270b8dd55a2 slapd[16]: conn=7126 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.553899971Z 8270b8dd55a2 slapd[16]: conn=7126 op=0 RESULT tag=97 err=0 qtime=0.000008 etime=0.010524 text=
+2026-12-23T23:30:01.554130555Z 8270b8dd55a2 slapd[16]: conn=7126 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=l1.rem.openproject)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.554172805Z 8270b8dd55a2 slapd[16]: conn=7126 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.554645847Z 8270b8dd55a2 slapd[16]: conn=7126 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000535 nentries=0 text=
+2026-12-23T23:30:01.554686431Z 8270b8dd55a2 slapd[16]: conn=7126 fd=17 closed (connection lost)
+2026-12-23T23:30:01.557732935Z 8270b8dd55a2 slapd[16]: conn=7127 fd=17 ACCEPT from IP=192.0.2.10:43912 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.557790393Z 8270b8dd55a2 slapd[16]: conn=7127 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.567401823Z 8270b8dd55a2 slapd[16]: conn=7127 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.567631865Z 8270b8dd55a2 slapd[16]: conn=7127 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009850 text=
+2026-12-23T23:30:01.568441783Z 8270b8dd55a2 slapd[16]: conn=7127 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=l1.pw.openproject)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.568471241Z 8270b8dd55a2 slapd[16]: conn=7127 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.569700493Z 8270b8dd55a2 slapd[16]: conn=7127 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000005 etime=0.001278 nentries=0 text=
+2026-12-23T23:30:01.570600036Z 8270b8dd55a2 slapd[16]: conn=7127 fd=17 closed (connection lost)
+2026-12-23T23:30:01.571709287Z 8270b8dd55a2 slapd[16]: conn=7128 fd=17 ACCEPT from IP=192.0.2.10:43914 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.571867204Z 8270b8dd55a2 slapd[16]: conn=7128 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.584786805Z 8270b8dd55a2 slapd[16]: conn=7128 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.585111348Z 8270b8dd55a2 slapd[16]: conn=7128 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.013253 text=
+2026-12-23T23:30:01.586334016Z 8270b8dd55a2 slapd[16]: conn=7128 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=r2.pw.openproject)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.586356058Z 8270b8dd55a2 slapd[16]: conn=7128 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.586913267Z 8270b8dd55a2 slapd[16]: conn=7128 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000609 nentries=0 text=
+2026-12-23T23:30:01.587120434Z 8270b8dd55a2 slapd[16]: conn=7128 fd=17 closed (connection lost)
+2026-12-23T23:30:01.591510523Z 8270b8dd55a2 slapd[16]: conn=7129 fd=17 ACCEPT from IP=192.0.2.10:43916 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.591571481Z 8270b8dd55a2 slapd[16]: conn=7129 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.610184340Z 8270b8dd55a2 slapd[16]: conn=7129 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.610273174Z 8270b8dd55a2 slapd[16]: conn=7129 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.018713 text=
+2026-12-23T23:30:01.610588674Z 8270b8dd55a2 slapd[16]: conn=7129 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=r2.add.openproject)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.610614799Z 8270b8dd55a2 slapd[16]: conn=7129 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.610659174Z 8270b8dd55a2 slapd[16]: conn=7129 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000090 nentries=0 text=
+2026-12-23T23:30:01.611117592Z 8270b8dd55a2 slapd[16]: conn=7129 fd=17 closed (connection lost)
+2026-12-23T23:30:01.613775262Z 8270b8dd55a2 slapd[16]: conn=7130 fd=17 ACCEPT from IP=192.0.2.10:43932 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.613944929Z 8270b8dd55a2 slapd[16]: conn=7130 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.625097402Z 8270b8dd55a2 slapd[16]: conn=7130 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.625229361Z 8270b8dd55a2 slapd[16]: conn=7130 op=0 RESULT tag=97 err=0 qtime=0.000008 etime=0.011299 text=
+2026-12-23T23:30:01.626201279Z 8270b8dd55a2 slapd[16]: conn=7130 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=g1.rem.openproject)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.626234362Z 8270b8dd55a2 slapd[16]: conn=7130 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.626292112Z 8270b8dd55a2 slapd[16]: conn=7130 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000112 nentries=0 text=
+2026-12-23T23:30:01.626582904Z 8270b8dd55a2 slapd[16]: conn=7130 fd=17 closed (connection lost)
+2026-12-23T23:30:01.631699703Z 8270b8dd55a2 slapd[16]: conn=7131 fd=17 ACCEPT from IP=192.0.2.10:43944 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.631835745Z 8270b8dd55a2 slapd[16]: conn=7131 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.642371718Z 8270b8dd55a2 slapd[16]: conn=7131 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.642804760Z 8270b8dd55a2 slapd[16]: connection_input: conn=7131 deferring operation: binding
+2026-12-23T23:30:01.642831135Z 8270b8dd55a2 slapd[16]: conn=7131 op=0 RESULT tag=97 err=0 qtime=0.000006 etime=0.011014 text=
+2026-12-23T23:30:01.642865843Z 8270b8dd55a2 slapd[16]: conn=7131 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=g1.off.openproject)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.642879844Z 8270b8dd55a2 slapd[16]: conn=7131 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.643047927Z 8270b8dd55a2 slapd[16]: conn=7131 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000042 etime=0.000243 nentries=0 text=
+2026-12-23T23:30:01.643076094Z 8270b8dd55a2 slapd[16]: conn=7131 fd=17 closed (connection lost)
+2026-12-23T23:30:01.646027431Z 8270b8dd55a2 slapd[16]: conn=7132 fd=17 ACCEPT from IP=192.0.2.10:43948 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.646091223Z 8270b8dd55a2 slapd[16]: conn=7132 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.656361487Z 8270b8dd55a2 slapd[16]: conn=7132 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.657143196Z 8270b8dd55a2 slapd[16]: conn=7132 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.011060 text=
+2026-12-23T23:30:01.657428613Z 8270b8dd55a2 slapd[16]: conn=7132 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=g1.pw.openproject)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.657470405Z 8270b8dd55a2 slapd[16]: conn=7132 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.657792531Z 8270b8dd55a2 slapd[16]: conn=7132 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000019 etime=0.000406 nentries=0 text=
+2026-12-23T23:30:01.658637032Z 8270b8dd55a2 slapd[16]: conn=7132 fd=17 closed (connection lost)
+2026-12-23T23:30:01.665422624Z 8270b8dd55a2 slapd[16]: conn=7133 fd=17 ACCEPT from IP=192.0.2.10:43958 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.665553291Z 8270b8dd55a2 slapd[16]: conn=7133 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.675844139Z 8270b8dd55a2 slapd[16]: conn=7133 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.679333852Z 8270b8dd55a2 slapd[16]: conn=7133 op=0 RESULT tag=97 err=0 qtime=0.000001 etime=0.013789 text=
+2026-12-23T23:30:01.682433648Z 8270b8dd55a2 slapd[16]: conn=7133 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=cap.one)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.682464440Z 8270b8dd55a2 slapd[16]: conn=7133 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.682890148Z 8270b8dd55a2 slapd[16]: conn=7133 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000007 etime=0.000483 nentries=1 text=
+2026-12-23T23:30:01.696383750Z 8270b8dd55a2 slapd[16]: conn=7133 fd=17 closed (connection lost)
+2026-12-23T23:30:01.735790013Z 8270b8dd55a2 slapd[16]: conn=7134 fd=17 ACCEPT from IP=192.0.2.10:43966 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.736032888Z 8270b8dd55a2 slapd[16]: conn=7134 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.751949077Z 8270b8dd55a2 slapd[16]: conn=7134 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.752216869Z 8270b8dd55a2 slapd[16]: conn=7134 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.016195 text=
+2026-12-23T23:30:01.761495548Z 8270b8dd55a2 slapd[16]: conn=7134 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=mv.two)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.761539340Z 8270b8dd55a2 slapd[16]: conn=7134 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.761835548Z 8270b8dd55a2 slapd[16]: conn=7134 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000005 etime=0.000364 nentries=1 text=
+2026-12-23T23:30:01.765401470Z 8270b8dd55a2 slapd[16]: conn=7134 fd=17 closed (connection lost)
+2026-12-23T23:30:01.807254944Z 8270b8dd55a2 slapd[16]: conn=7135 fd=17 ACCEPT from IP=192.0.2.10:43974 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.807632403Z 8270b8dd55a2 slapd[16]: conn=7135 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.824373676Z 8270b8dd55a2 slapd[16]: conn=7135 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.824493343Z 8270b8dd55a2 slapd[16]: conn=7135 op=0 RESULT tag=97 err=0 qtime=0.000006 etime=0.016880 text=
+2026-12-23T23:30:01.824930093Z 8270b8dd55a2 slapd[16]: conn=7135 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=lk1.36)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.824949135Z 8270b8dd55a2 slapd[16]: conn=7135 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.827984514Z 8270b8dd55a2 slapd[16]: conn=7135 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.003077 nentries=0 text=
+2026-12-23T23:30:01.828137848Z 8270b8dd55a2 slapd[16]: conn=7135 fd=17 closed (connection lost)
+2026-12-23T23:30:01.832227062Z 8270b8dd55a2 slapd[16]: conn=7136 fd=17 ACCEPT from IP=192.0.2.10:43982 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.832283645Z 8270b8dd55a2 slapd[16]: conn=7136 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.843152827Z 8270b8dd55a2 slapd[16]: conn=7136 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.846332290Z 8270b8dd55a2 slapd[16]: conn=7136 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.014056 text=
+2026-12-23T23:30:01.847975750Z 8270b8dd55a2 slapd[16]: conn=7136 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=lk2.48)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.847996542Z 8270b8dd55a2 slapd[16]: conn=7136 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.848043292Z 8270b8dd55a2 slapd[16]: conn=7136 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000091 nentries=0 text=
+2026-12-23T23:30:01.848196000Z 8270b8dd55a2 slapd[16]: conn=7136 fd=17 closed (connection lost)
+2026-12-23T23:30:01.860592226Z 8270b8dd55a2 slapd[16]: conn=7137 fd=17 ACCEPT from IP=192.0.2.10:43988 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.864870440Z 8270b8dd55a2 slapd[16]: conn=7137 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.877242999Z 8270b8dd55a2 slapd[16]: conn=7137 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.877728749Z 8270b8dd55a2 slapd[16]: conn=7137 op=0 RESULT tag=97 err=0 qtime=0.000005 etime=0.012879 text=
+2026-12-23T23:30:01.877776874Z 8270b8dd55a2 slapd[16]: conn=7137 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=lk3.36)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.877788208Z 8270b8dd55a2 slapd[16]: conn=7137 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.881335588Z 8270b8dd55a2 slapd[16]: conn=7137 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.003577 nentries=0 text=
+2026-12-23T23:30:01.881384713Z 8270b8dd55a2 slapd[16]: conn=7137 fd=17 closed (connection lost)
+2026-12-23T23:30:01.892125477Z 8270b8dd55a2 slapd[16]: conn=7138 fd=17 ACCEPT from IP=192.0.2.10:43992 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.892522395Z 8270b8dd55a2 slapd[16]: conn=7138 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.903250118Z 8270b8dd55a2 slapd[16]: conn=7138 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.903342993Z 8270b8dd55a2 slapd[16]: conn=7138 op=0 RESULT tag=97 err=0 qtime=0.000005 etime=0.010835 text=
+2026-12-23T23:30:01.909208876Z 8270b8dd55a2 slapd[16]: conn=7138 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=w2norm.openproject)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:01.909243251Z 8270b8dd55a2 slapd[16]: conn=7138 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:01.909495710Z 8270b8dd55a2 slapd[16]: conn=7138 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000313 nentries=1 text=
+2026-12-23T23:30:01.913667049Z 8270b8dd55a2 slapd[16]: conn=7138 fd=17 closed (connection lost)
+2026-12-23T23:30:01.977859887Z 8270b8dd55a2 slapd[16]: conn=7139 fd=17 ACCEPT from IP=192.0.2.10:44004 (IP=0.0.0.0:3899)
+2026-12-23T23:30:01.978016012Z 8270b8dd55a2 slapd[16]: conn=7139 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:01.992781074Z 8270b8dd55a2 slapd[16]: conn=7139 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:01.994132326Z 8270b8dd55a2 slapd[16]: conn=7139 op=0 RESULT tag=97 err=0 qtime=0.000016 etime=0.016147 text=
+2026-12-23T23:30:02.016048648Z 8270b8dd55a2 slapd[16]: conn=7139 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=w2caps.openproject)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:02.017893942Z 8270b8dd55a2 slapd[16]: conn=7139 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:02.018702943Z 8270b8dd55a2 slapd[16]: conn=7139 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000008 etime=0.002680 nentries=1 text=
+2026-12-23T23:30:02.023716866Z 8270b8dd55a2 slapd[16]: conn=7139 fd=17 closed (connection lost)
+2026-12-23T23:30:02.068391803Z 8270b8dd55a2 slapd[16]: conn=7140 fd=17 ACCEPT from IP=192.0.2.10:44014 (IP=0.0.0.0:3899)
+2026-12-23T23:30:02.068449094Z 8270b8dd55a2 slapd[16]: conn=7140 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:02.078414775Z 8270b8dd55a2 slapd[16]: conn=7140 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:02.078807359Z 8270b8dd55a2 slapd[16]: conn=7140 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.010368 text=
+2026-12-23T23:30:02.083612324Z 8270b8dd55a2 slapd[16]: conn=7140 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=w2add.openproject)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:02.083659282Z 8270b8dd55a2 slapd[16]: conn=7140 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:02.083918741Z 8270b8dd55a2 slapd[16]: conn=7140 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000005 etime=0.000334 nentries=1 text=
+2026-12-23T23:30:02.086078702Z 8270b8dd55a2 slapd[16]: conn=7140 fd=17 closed (connection lost)
+2026-12-23T23:30:02.134747686Z 8270b8dd55a2 slapd[16]: conn=7141 fd=17 ACCEPT from IP=192.0.2.10:44028 (IP=0.0.0.0:3899)
+2026-12-23T23:30:02.134872644Z 8270b8dd55a2 slapd[16]: conn=7141 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:02.144442824Z 8270b8dd55a2 slapd[16]: conn=7141 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:02.144540866Z 8270b8dd55a2 slapd[16]: conn=7141 op=0 RESULT tag=97 err=0 qtime=0.000001 etime=0.009677 text=
+2026-12-23T23:30:02.147833120Z 8270b8dd55a2 slapd[16]: conn=7141 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=w2rem.openproject)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:02.147865579Z 8270b8dd55a2 slapd[16]: conn=7141 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:02.147941454Z 8270b8dd55a2 slapd[16]: conn=7141 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000010 etime=0.000215 nentries=0 text=
+2026-12-23T23:30:02.148440913Z 8270b8dd55a2 slapd[16]: conn=7141 fd=17 closed (connection lost)
+2026-12-23T23:30:02.153107377Z 8270b8dd55a2 slapd[16]: conn=7142 fd=17 ACCEPT from IP=192.0.2.10:44042 (IP=0.0.0.0:3899)
+2026-12-23T23:30:02.153269836Z 8270b8dd55a2 slapd[16]: conn=7142 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:02.163708225Z 8270b8dd55a2 slapd[16]: conn=7142 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:02.163790225Z 8270b8dd55a2 slapd[16]: conn=7142 op=0 RESULT tag=97 err=0 qtime=0.000015 etime=0.010548 text=
+2026-12-23T23:30:02.165604645Z 8270b8dd55a2 slapd[16]: conn=7142 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=w2off.openproject)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:02.165638186Z 8270b8dd55a2 slapd[16]: conn=7142 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:02.165699270Z 8270b8dd55a2 slapd[16]: conn=7142 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000117 nentries=0 text=
+2026-12-23T23:30:02.166479396Z 8270b8dd55a2 slapd[16]: conn=7142 fd=17 closed (connection lost)
+2026-12-23T23:30:02.169499900Z 8270b8dd55a2 slapd[16]: conn=7143 fd=17 ACCEPT from IP=192.0.2.10:44050 (IP=0.0.0.0:3899)
+2026-12-23T23:30:02.169636192Z 8270b8dd55a2 slapd[16]: conn=7143 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:02.179092413Z 8270b8dd55a2 slapd[16]: conn=7143 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:02.179208872Z 8270b8dd55a2 slapd[16]: conn=7143 op=0 RESULT tag=97 err=0 qtime=0.000005 etime=0.009585 text=
+2026-12-23T23:30:02.180481457Z 8270b8dd55a2 slapd[16]: conn=7143 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=w2must.openproject)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:02.180510248Z 8270b8dd55a2 slapd[16]: conn=7143 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:02.180815249Z 8270b8dd55a2 slapd[16]: conn=7143 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000005 etime=0.000362 nentries=1 text=
+2026-12-23T23:30:02.183504294Z 8270b8dd55a2 slapd[16]: conn=7143 fd=17 closed (connection lost)
+2026-12-23T23:30:02.213403460Z 8270b8dd55a2 slapd[16]: conn=7144 fd=17 ACCEPT from IP=192.0.2.10:44056 (IP=0.0.0.0:3899)
+2026-12-23T23:30:02.214016794Z 8270b8dd55a2 slapd[16]: conn=7144 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:02.228686523Z 8270b8dd55a2 slapd[16]: conn=7144 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:02.228879398Z 8270b8dd55a2 slapd[16]: conn=7144 op=0 RESULT tag=97 err=0 qtime=0.000006 etime=0.014884 text=
+2026-12-23T23:30:02.230708609Z 8270b8dd55a2 slapd[16]: conn=7144 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=w2lock.openproject)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:02.230739192Z 8270b8dd55a2 slapd[16]: conn=7144 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:02.232792737Z 8270b8dd55a2 slapd[16]: conn=7144 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.002109 nentries=1 text=
+2026-12-23T23:30:02.232847320Z 8270b8dd55a2 slapd[16]: conn=7144 fd=17 closed (connection lost)
+2026-12-23T23:30:02.253143723Z 8270b8dd55a2 slapd[16]: conn=7145 fd=17 ACCEPT from IP=192.0.2.10:44066 (IP=0.0.0.0:3899)
+2026-12-23T23:30:02.253413515Z 8270b8dd55a2 slapd[16]: conn=7145 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:30:02.263131278Z 8270b8dd55a2 slapd[16]: conn=7145 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:30:02.267245076Z 8270b8dd55a2 slapd[16]: conn=7145 op=0 RESULT tag=97 err=0 qtime=0.000006 etime=0.013855 text=
+2026-12-23T23:30:02.267264742Z 8270b8dd55a2 slapd[16]: connection_input: conn=7145 deferring operation: binding
+2026-12-23T23:30:02.270822706Z 8270b8dd55a2 slapd[16]: conn=7145 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=ow21.openproject)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T23:30:02.270841956Z 8270b8dd55a2 slapd[16]: conn=7145 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T23:30:02.271115248Z 8270b8dd55a2 slapd[16]: conn=7145 op=1 SEARCH RESULT tag=101 err=0 qtime=0.003535 etime=0.003851 nentries=1 text=
+2026-12-23T23:30:02.271708540Z 8270b8dd55a2 slapd[16]: conn=7145 fd=17 closed (connection lost)

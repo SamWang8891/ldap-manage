@@ -1,0 +1,176 @@
+2026-12-23T20:38:07.463902731Z 8270b8dd55a2 slapd[16]: conn=3110 fd=14 ACCEPT from IP=192.0.2.10:56630 (IP=0.0.0.0:3899)
+2026-12-23T20:38:07.463996605Z 8270b8dd55a2 slapd[16]: conn=3110 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:38:07.473297753Z 8270b8dd55a2 slapd[16]: conn=3110 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:38:07.473387961Z 8270b8dd55a2 slapd[16]: connection_input: conn=3110 deferring operation: binding
+2026-12-23T20:38:07.473412544Z 8270b8dd55a2 slapd[16]: conn=3110 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009431 text=
+2026-12-23T20:38:07.473443252Z 8270b8dd55a2 slapd[16]: conn=3110 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(&(objectClass=inetOrgPerson)(memberOf=cn=app-mantis,ou=groups,dc=example,dc=org))(uid=administrator))"
+2026-12-23T20:38:07.473455794Z 8270b8dd55a2 slapd[16]: conn=3110 op=1 SRCH attr=uid dn
+2026-12-23T20:38:07.473954082Z 8270b8dd55a2 slapd[16]: conn=3110 op=2 UNBIND
+2026-12-23T20:38:07.473975832Z 8270b8dd55a2 slapd[16]: conn=3110 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000041 etime=0.000588 nentries=0 text=
+2026-12-23T20:38:07.474005915Z 8270b8dd55a2 slapd[16]: conn=3110 fd=14 closed
+2026-12-23T20:38:07.491653176Z 8270b8dd55a2 slapd[16]: conn=3111 fd=14 ACCEPT from IP=192.0.2.10:56644 (IP=0.0.0.0:3899)
+2026-12-23T20:38:07.491742134Z 8270b8dd55a2 slapd[16]: conn=3111 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:38:07.501122906Z 8270b8dd55a2 slapd[16]: conn=3111 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:38:07.501184531Z 8270b8dd55a2 slapd[16]: conn=3111 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.009453 text=
+2026-12-23T20:38:07.501269572Z 8270b8dd55a2 slapd[16]: conn=3111 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(&(objectClass=inetOrgPerson)(memberOf=cn=app-mantis,ou=groups,dc=example,dc=org))(uid=n1.rep))"
+2026-12-23T20:38:07.501303697Z 8270b8dd55a2 slapd[16]: conn=3111 op=1 SRCH attr=uid dn
+2026-12-23T20:38:07.501476362Z 8270b8dd55a2 slapd[16]: conn=3111 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000225 nentries=1 text=
+2026-12-23T20:38:07.501526737Z 8270b8dd55a2 slapd[16]: conn=3111 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T20:38:07.501542820Z 8270b8dd55a2 slapd[16]: conn=3111 op=2 BIND dn="uid=n1.rep,ou=hq,dc=example,dc=org" method=128
+2026-12-23T20:38:07.511837920Z 8270b8dd55a2 slapd[16]: conn=3111 op=2 BIND dn="uid=n1.rep,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:38:07.512056211Z 8270b8dd55a2 slapd[16]: conn=3111 op=2 RESULT tag=97 err=0 qtime=0.000002 etime=0.010531 text=
+2026-12-23T20:38:07.512094835Z 8270b8dd55a2 slapd[16]: conn=3111 op=3 UNBIND
+2026-12-23T20:38:07.512171293Z 8270b8dd55a2 slapd[16]: conn=3111 fd=14 closed
+2026-12-23T20:38:07.512725123Z 8270b8dd55a2 slapd[16]: conn=3112 fd=14 ACCEPT from IP=192.0.2.10:56648 (IP=0.0.0.0:3899)
+2026-12-23T20:38:07.512792122Z 8270b8dd55a2 slapd[16]: conn=3112 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:38:07.522966932Z 8270b8dd55a2 slapd[16]: conn=3112 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:38:07.523129306Z 8270b8dd55a2 slapd[16]: conn=3112 op=0 RESULT tag=97 err=0 qtime=0.000005 etime=0.010352 text=
+2026-12-23T20:38:07.523287888Z 8270b8dd55a2 slapd[16]: conn=3112 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(&(objectClass=inetOrgPerson)(memberOf=cn=app-mantis,ou=groups,dc=example,dc=org))(uid=n1.rep))"
+2026-12-23T20:38:07.523312638Z 8270b8dd55a2 slapd[16]: conn=3112 op=1 SRCH attr=mail displayName
+2026-12-23T20:38:07.523506261Z 8270b8dd55a2 slapd[16]: conn=3112 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000247 nentries=1 text=
+2026-12-23T20:38:07.523631802Z 8270b8dd55a2 slapd[16]: conn=3112 op=2 UNBIND
+2026-12-23T20:38:07.523667844Z 8270b8dd55a2 slapd[16]: conn=3112 fd=14 closed
+2026-12-23T20:38:07.530975588Z 8270b8dd55a2 slapd[16]: conn=3113 fd=14 ACCEPT from IP=192.0.2.10:56658 (IP=0.0.0.0:3899)
+2026-12-23T20:38:07.531084046Z 8270b8dd55a2 slapd[16]: conn=3113 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:38:07.541035523Z 8270b8dd55a2 slapd[16]: conn=3113 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:38:07.541159022Z 8270b8dd55a2 slapd[16]: conn=3113 op=0 RESULT tag=97 err=0 qtime=0.000005 etime=0.010089 text=
+2026-12-23T20:38:07.541277521Z 8270b8dd55a2 slapd[16]: connection_input: conn=3113 deferring operation: binding
+2026-12-23T20:38:07.541342271Z 8270b8dd55a2 slapd[16]: conn=3113 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(&(objectClass=inetOrgPerson)(memberOf=cn=app-mantis,ou=groups,dc=example,dc=org))(uid=n1.rep))"
+2026-12-23T20:38:07.541355562Z 8270b8dd55a2 slapd[16]: conn=3113 op=1 SRCH attr=uid dn
+2026-12-23T20:38:07.541527936Z 8270b8dd55a2 slapd[16]: conn=3113 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000049 etime=0.000251 nentries=1 text=
+2026-12-23T20:38:07.541548978Z 8270b8dd55a2 slapd[16]: conn=3113 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T20:38:07.541572144Z 8270b8dd55a2 slapd[16]: conn=3113 op=2 BIND dn="uid=n1.rep,ou=hq,dc=example,dc=org" method=128
+2026-12-23T20:38:07.550802793Z 8270b8dd55a2 slapd[16]: conn=3113 op=2 BIND dn="uid=n1.rep,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:38:07.550876167Z 8270b8dd55a2 slapd[16]: conn=3113 op=2 RESULT tag=97 err=0 qtime=0.000005 etime=0.009332 text=
+2026-12-23T20:38:07.551002042Z 8270b8dd55a2 slapd[16]: conn=3113 op=3 UNBIND
+2026-12-23T20:38:07.551034583Z 8270b8dd55a2 slapd[16]: conn=3113 fd=14 closed
+2026-12-23T20:38:07.585970023Z 8270b8dd55a2 slapd[16]: conn=3114 fd=14 ACCEPT from IP=192.0.2.10:56664 (IP=0.0.0.0:3899)
+2026-12-23T20:38:07.586075398Z 8270b8dd55a2 slapd[16]: conn=3114 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:38:07.595323171Z 8270b8dd55a2 slapd[16]: conn=3114 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:38:07.595438670Z 8270b8dd55a2 slapd[16]: connection_input: conn=3114 deferring operation: binding
+2026-12-23T20:38:07.595470795Z 8270b8dd55a2 slapd[16]: conn=3114 op=0 RESULT tag=97 err=0 qtime=0.000009 etime=0.009416 text=
+2026-12-23T20:38:07.595507337Z 8270b8dd55a2 slapd[16]: conn=3114 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(&(objectClass=inetOrgPerson)(memberOf=cn=app-mantis,ou=groups,dc=example,dc=org))(uid=n1.rep))"
+2026-12-23T20:38:07.595520336Z 8270b8dd55a2 slapd[16]: conn=3114 op=1 SRCH attr=mail displayName
+2026-12-23T20:38:07.595723835Z 8270b8dd55a2 slapd[16]: conn=3114 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000053 etime=0.000285 nentries=1 text=
+2026-12-23T20:38:07.595741543Z 8270b8dd55a2 slapd[16]: conn=3114 op=2 UNBIND
+2026-12-23T20:38:07.595901167Z 8270b8dd55a2 slapd[16]: conn=3114 fd=14 closed
+2026-12-23T20:38:07.613494428Z 8270b8dd55a2 slapd[16]: conn=3115 fd=14 ACCEPT from IP=192.0.2.10:56666 (IP=0.0.0.0:3899)
+2026-12-23T20:38:07.613581136Z 8270b8dd55a2 slapd[16]: conn=3115 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:38:07.622808326Z 8270b8dd55a2 slapd[16]: conn=3115 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:38:07.622880451Z 8270b8dd55a2 slapd[16]: conn=3115 op=0 RESULT tag=97 err=0 qtime=0.000006 etime=0.009314 text=
+2026-12-23T20:38:07.622972784Z 8270b8dd55a2 slapd[16]: conn=3115 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(&(objectClass=inetOrgPerson)(memberOf=cn=app-mantis,ou=groups,dc=example,dc=org))(uid=n1.rep))"
+2026-12-23T20:38:07.622993533Z 8270b8dd55a2 slapd[16]: conn=3115 op=1 SRCH attr=mail displayName
+2026-12-23T20:38:07.623165199Z 8270b8dd55a2 slapd[16]: conn=3115 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000002 etime=0.000210 nentries=1 text=
+2026-12-23T20:38:07.623345948Z 8270b8dd55a2 slapd[16]: conn=3115 op=2 UNBIND
+2026-12-23T20:38:07.623385573Z 8270b8dd55a2 slapd[16]: conn=3115 fd=14 closed
+2026-12-23T20:38:07.642391699Z 8270b8dd55a2 slapd[16]: conn=3116 fd=14 ACCEPT from IP=192.0.2.10:56674 (IP=0.0.0.0:3899)
+2026-12-23T20:38:07.642459824Z 8270b8dd55a2 slapd[16]: conn=3116 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:38:07.651898888Z 8270b8dd55a2 slapd[16]: conn=3116 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:38:07.651968054Z 8270b8dd55a2 slapd[16]: conn=3116 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009519 text=
+2026-12-23T20:38:07.652079012Z 8270b8dd55a2 slapd[16]: conn=3116 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(&(objectClass=inetOrgPerson)(memberOf=cn=app-mantis,ou=groups,dc=example,dc=org))(uid=n1.rep))"
+2026-12-23T20:38:07.652106595Z 8270b8dd55a2 slapd[16]: conn=3116 op=1 SRCH attr=mail displayName
+2026-12-23T20:38:07.652267635Z 8270b8dd55a2 slapd[16]: conn=3116 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000214 nentries=1 text=
+2026-12-23T20:38:07.652429051Z 8270b8dd55a2 slapd[16]: conn=3116 op=2 UNBIND
+2026-12-23T20:38:07.652458468Z 8270b8dd55a2 slapd[16]: conn=3116 fd=14 closed
+2026-12-23T20:38:07.697991631Z 8270b8dd55a2 slapd[16]: conn=3117 fd=14 ACCEPT from IP=192.0.2.10:56686 (IP=0.0.0.0:3899)
+2026-12-23T20:38:07.698083422Z 8270b8dd55a2 slapd[16]: conn=3117 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:38:07.707326029Z 8270b8dd55a2 slapd[16]: conn=3117 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:38:07.707414112Z 8270b8dd55a2 slapd[16]: conn=3117 op=0 RESULT tag=97 err=0 qtime=0.000004 etime=0.009346 text=
+2026-12-23T20:38:07.707426695Z 8270b8dd55a2 slapd[16]: connection_input: conn=3117 deferring operation: binding
+2026-12-23T20:38:07.707480069Z 8270b8dd55a2 slapd[16]: conn=3117 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(&(objectClass=inetOrgPerson)(memberOf=cn=app-mantis,ou=groups,dc=example,dc=org))(uid=n1.rep))"
+2026-12-23T20:38:07.707493903Z 8270b8dd55a2 slapd[16]: conn=3117 op=1 SRCH attr=mail displayName
+2026-12-23T20:38:07.707660652Z 8270b8dd55a2 slapd[16]: conn=3117 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000038 etime=0.000234 nentries=1 text=
+2026-12-23T20:38:07.707710193Z 8270b8dd55a2 slapd[16]: conn=3117 op=2 UNBIND
+2026-12-23T20:38:07.707739818Z 8270b8dd55a2 slapd[16]: conn=3117 fd=14 closed
+2026-12-23T20:38:08.263410634Z 8270b8dd55a2 slapd[16]: conn=3119 fd=14 ACCEPT from IP=192.0.2.10:56690 (IP=0.0.0.0:3899)
+2026-12-23T20:38:08.263472717Z 8270b8dd55a2 slapd[16]: conn=3119 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:38:08.272435701Z 8270b8dd55a2 slapd[16]: conn=3119 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:38:08.272525533Z 8270b8dd55a2 slapd[16]: connection_input: conn=3119 deferring operation: binding
+2026-12-23T20:38:08.272545992Z 8270b8dd55a2 slapd[16]: conn=3119 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.009081 text=
+2026-12-23T20:38:08.272573408Z 8270b8dd55a2 slapd[16]: conn=3119 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(&(objectClass=inetOrgPerson)(memberOf=cn=app-mantis,ou=groups,dc=example,dc=org))(uid=administrator))"
+2026-12-23T20:38:08.272584491Z 8270b8dd55a2 slapd[16]: conn=3119 op=1 SRCH attr=uid dn
+2026-12-23T20:38:08.272906823Z 8270b8dd55a2 slapd[16]: conn=3119 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000038 etime=0.000381 nentries=0 text=
+2026-12-23T20:38:08.273011489Z 8270b8dd55a2 slapd[16]: conn=3119 op=2 UNBIND
+2026-12-23T20:38:08.273078405Z 8270b8dd55a2 slapd[16]: conn=3119 fd=14 closed
+2026-12-23T20:38:08.290189836Z 8270b8dd55a2 slapd[16]: conn=3120 fd=14 ACCEPT from IP=192.0.2.10:56700 (IP=0.0.0.0:3899)
+2026-12-23T20:38:08.290272335Z 8270b8dd55a2 slapd[16]: conn=3120 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:38:08.299586566Z 8270b8dd55a2 slapd[16]: conn=3120 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:38:08.299661649Z 8270b8dd55a2 slapd[16]: conn=3120 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.009400 text=
+2026-12-23T20:38:08.299749440Z 8270b8dd55a2 slapd[16]: conn=3120 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(&(objectClass=inetOrgPerson)(memberOf=cn=app-mantis,ou=groups,dc=example,dc=org))(uid=n1.oth))"
+2026-12-23T20:38:08.299774607Z 8270b8dd55a2 slapd[16]: conn=3120 op=1 SRCH attr=uid dn
+2026-12-23T20:38:08.299914731Z 8270b8dd55a2 slapd[16]: conn=3120 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000183 nentries=1 text=
+2026-12-23T20:38:08.299951106Z 8270b8dd55a2 slapd[16]: conn=3120 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T20:38:08.299969689Z 8270b8dd55a2 slapd[16]: conn=3120 op=2 BIND dn="uid=n1.oth,ou=hq,dc=example,dc=org" method=128
+2026-12-23T20:38:08.309189713Z 8270b8dd55a2 slapd[16]: conn=3120 op=2 BIND dn="uid=n1.oth,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:38:08.309215296Z 8270b8dd55a2 slapd[16]: conn=3120 op=2 RESULT tag=97 err=0 qtime=0.000002 etime=0.009266 text=
+2026-12-23T20:38:08.309306295Z 8270b8dd55a2 slapd[16]: conn=3120 op=3 UNBIND
+2026-12-23T20:38:08.309355253Z 8270b8dd55a2 slapd[16]: conn=3120 fd=14 closed
+2026-12-23T20:38:08.309774250Z 8270b8dd55a2 slapd[16]: conn=3121 fd=14 ACCEPT from IP=192.0.2.10:56708 (IP=0.0.0.0:3899)
+2026-12-23T20:38:08.309815750Z 8270b8dd55a2 slapd[16]: conn=3121 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:38:08.319011274Z 8270b8dd55a2 slapd[16]: conn=3121 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:38:08.319122357Z 8270b8dd55a2 slapd[16]: conn=3121 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009312 text=
+2026-12-23T20:38:08.319137273Z 8270b8dd55a2 slapd[16]: connection_input: conn=3121 deferring operation: binding
+2026-12-23T20:38:08.319223231Z 8270b8dd55a2 slapd[16]: conn=3121 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(&(objectClass=inetOrgPerson)(memberOf=cn=app-mantis,ou=groups,dc=example,dc=org))(uid=n1.oth))"
+2026-12-23T20:38:08.319239023Z 8270b8dd55a2 slapd[16]: conn=3121 op=1 SRCH attr=mail displayName
+2026-12-23T20:38:08.319467896Z 8270b8dd55a2 slapd[16]: conn=3121 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000071 etime=0.000331 nentries=1 text=
+2026-12-23T20:38:08.319487771Z 8270b8dd55a2 slapd[16]: conn=3121 op=2 UNBIND
+2026-12-23T20:38:08.319597270Z 8270b8dd55a2 slapd[16]: conn=3121 fd=14 closed
+2026-12-23T20:38:08.325302483Z 8270b8dd55a2 slapd[16]: conn=3122 fd=14 ACCEPT from IP=192.0.2.10:56712 (IP=0.0.0.0:3899)
+2026-12-23T20:38:08.325367316Z 8270b8dd55a2 slapd[16]: conn=3122 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:38:08.334961087Z 8270b8dd55a2 slapd[16]: conn=3122 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:38:08.335065462Z 8270b8dd55a2 slapd[16]: conn=3122 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009709 text=
+2026-12-23T20:38:08.335184461Z 8270b8dd55a2 slapd[16]: conn=3122 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(&(objectClass=inetOrgPerson)(memberOf=cn=app-mantis,ou=groups,dc=example,dc=org))(uid=n1.oth))"
+2026-12-23T20:38:08.335209336Z 8270b8dd55a2 slapd[16]: conn=3122 op=1 SRCH attr=uid dn
+2026-12-23T20:38:08.335371710Z 8270b8dd55a2 slapd[16]: conn=3122 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000005 etime=0.000209 nentries=1 text=
+2026-12-23T20:38:08.335443793Z 8270b8dd55a2 slapd[16]: conn=3122 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T20:38:08.335482251Z 8270b8dd55a2 slapd[16]: conn=3122 op=2 BIND dn="uid=n1.oth,ou=hq,dc=example,dc=org" method=128
+2026-12-23T20:38:08.344624400Z 8270b8dd55a2 slapd[16]: conn=3122 op=2 BIND dn="uid=n1.oth,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:38:08.344696816Z 8270b8dd55a2 slapd[16]: conn=3122 op=2 RESULT tag=97 err=0 qtime=0.000006 etime=0.009260 text=
+2026-12-23T20:38:08.345221729Z 8270b8dd55a2 slapd[16]: conn=3122 op=3 UNBIND
+2026-12-23T20:38:08.345274437Z 8270b8dd55a2 slapd[16]: conn=3122 fd=14 closed
+2026-12-23T20:38:08.385516260Z 8270b8dd55a2 slapd[16]: conn=3123 fd=14 ACCEPT from IP=192.0.2.10:56716 (IP=0.0.0.0:3899)
+2026-12-23T20:38:08.385588426Z 8270b8dd55a2 slapd[16]: conn=3123 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:38:08.395218280Z 8270b8dd55a2 slapd[16]: conn=3123 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:38:08.395281738Z 8270b8dd55a2 slapd[16]: conn=3123 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009707 text=
+2026-12-23T20:38:08.395389571Z 8270b8dd55a2 slapd[16]: conn=3123 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(&(objectClass=inetOrgPerson)(memberOf=cn=app-mantis,ou=groups,dc=example,dc=org))(uid=n1.oth))"
+2026-12-23T20:38:08.395421737Z 8270b8dd55a2 slapd[16]: conn=3123 op=1 SRCH attr=mail displayName
+2026-12-23T20:38:08.395598403Z 8270b8dd55a2 slapd[16]: conn=3123 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000231 nentries=1 text=
+2026-12-23T20:38:08.395807776Z 8270b8dd55a2 slapd[16]: conn=3123 op=2 UNBIND
+2026-12-23T20:38:08.395889859Z 8270b8dd55a2 slapd[16]: conn=3123 fd=14 closed
+2026-12-23T20:38:08.412813875Z 8270b8dd55a2 slapd[16]: conn=3124 fd=14 ACCEPT from IP=192.0.2.10:56728 (IP=0.0.0.0:3899)
+2026-12-23T20:38:08.412895374Z 8270b8dd55a2 slapd[16]: conn=3124 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:38:08.422208147Z 8270b8dd55a2 slapd[16]: conn=3124 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:38:08.422332730Z 8270b8dd55a2 slapd[16]: conn=3124 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.009449 text=
+2026-12-23T20:38:08.422367438Z 8270b8dd55a2 slapd[16]: conn=3124 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(&(objectClass=inetOrgPerson)(memberOf=cn=app-mantis,ou=groups,dc=example,dc=org))(uid=n1.oth))"
+2026-12-23T20:38:08.422385938Z 8270b8dd55a2 slapd[16]: conn=3124 op=1 SRCH attr=mail displayName
+2026-12-23T20:38:08.422718685Z 8270b8dd55a2 slapd[16]: conn=3124 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000369 nentries=1 text=
+2026-12-23T20:38:08.422739560Z 8270b8dd55a2 slapd[16]: conn=3124 op=2 UNBIND
+2026-12-23T20:38:08.422765852Z 8270b8dd55a2 slapd[16]: conn=3124 fd=14 closed
+2026-12-23T20:38:08.440794860Z 8270b8dd55a2 slapd[16]: conn=3125 fd=14 ACCEPT from IP=192.0.2.10:56732 (IP=0.0.0.0:3899)
+2026-12-23T20:38:08.440867984Z 8270b8dd55a2 slapd[16]: conn=3125 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:38:08.450245257Z 8270b8dd55a2 slapd[16]: conn=3125 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:38:08.450304590Z 8270b8dd55a2 slapd[16]: conn=3125 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009446 text=
+2026-12-23T20:38:08.450360881Z 8270b8dd55a2 slapd[16]: connection_input: conn=3125 deferring operation: binding
+2026-12-23T20:38:08.450404631Z 8270b8dd55a2 slapd[16]: conn=3125 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(&(objectClass=inetOrgPerson)(memberOf=cn=app-mantis,ou=groups,dc=example,dc=org))(uid=n1.oth))"
+2026-12-23T20:38:08.450415673Z 8270b8dd55a2 slapd[16]: conn=3125 op=1 SRCH attr=mail displayName
+2026-12-23T20:38:08.450577255Z 8270b8dd55a2 slapd[16]: conn=3125 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000028 etime=0.000216 nentries=1 text=
+2026-12-23T20:38:08.450595463Z 8270b8dd55a2 slapd[16]: conn=3125 op=2 UNBIND
+2026-12-23T20:38:08.450648421Z 8270b8dd55a2 slapd[16]: conn=3125 fd=14 closed
+2026-12-23T20:38:08.471666493Z 8270b8dd55a2 slapd[16]: conn=3126 fd=14 ACCEPT from IP=192.0.2.10:56746 (IP=0.0.0.0:3899)
+2026-12-23T20:38:08.471730160Z 8270b8dd55a2 slapd[16]: conn=3126 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:38:08.480450020Z 8270b8dd55a2 slapd[16]: conn=3126 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:38:08.480491853Z 8270b8dd55a2 slapd[16]: conn=3126 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.008771 text=
+2026-12-23T20:38:08.480607727Z 8270b8dd55a2 slapd[16]: conn=3126 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(&(objectClass=inetOrgPerson)(memberOf=cn=app-mantis,ou=groups,dc=example,dc=org))(uid=n1.oth))"
+2026-12-23T20:38:08.480672185Z 8270b8dd55a2 slapd[16]: conn=3126 op=1 SRCH attr=mail displayName
+2026-12-23T20:38:08.481025058Z 8270b8dd55a2 slapd[16]: conn=3126 op=2 UNBIND
+2026-12-23T20:38:08.481045266Z 8270b8dd55a2 slapd[16]: conn=3126 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000009 etime=0.000468 nentries=1 text=
+2026-12-23T20:38:08.481074724Z 8270b8dd55a2 slapd[16]: conn=3126 fd=14 closed
+2026-12-23T20:38:08.481422888Z 8270b8dd55a2 slapd[16]: conn=3127 fd=14 ACCEPT from IP=192.0.2.10:56758 (IP=0.0.0.0:3899)
+2026-12-23T20:38:08.481453347Z 8270b8dd55a2 slapd[16]: conn=3127 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:38:08.490635162Z 8270b8dd55a2 slapd[16]: conn=3127 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:38:08.490713370Z 8270b8dd55a2 slapd[16]: conn=3127 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.009265 text=
+2026-12-23T20:38:08.490823911Z 8270b8dd55a2 slapd[16]: conn=3127 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(&(objectClass=inetOrgPerson)(memberOf=cn=app-mantis,ou=groups,dc=example,dc=org))(uid=n1.rep))"
+2026-12-23T20:38:08.490855244Z 8270b8dd55a2 slapd[16]: conn=3127 op=1 SRCH attr=mail displayName
+2026-12-23T20:38:08.490928327Z 8270b8dd55a2 slapd[16]: conn=3127 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000005 etime=0.000126 nentries=0 text=
+2026-12-23T20:38:08.491152034Z 8270b8dd55a2 slapd[16]: conn=3127 op=2 UNBIND
+2026-12-23T20:38:08.491195783Z 8270b8dd55a2 slapd[16]: conn=3127 fd=14 closed
