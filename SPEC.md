@@ -1345,7 +1345,7 @@ compose、Dockerfile 和上線步驟在 `deploy/`。三個常駐的容器加一�
 | `ldapdesk-collect` | 沒有 | 設定檔、`/data`、slapd 的 log 目錄（唯讀） |
 | `tui` | 連得到 LDAP 的 | 設定檔、`/data`、`link_key` |
 
-image 有兩個，`ldapdesk-portal` 用只有自助頁的 `ldapdesk-portal`，其他的用 `ldapdesk`。所有人都連得到的那個容器裡，就沒有管理網頁、寫入別人帳號的動作和資料庫的程式。都用 `scratch`，只有執行檔和 CA 憑證，時區資料編進執行檔。以 uid 65532 執行。
+image 有兩個，`ldapdesk-portal` 用只有自助頁的 `ldapdesk-portal`，其他的用 `ldapdesk`。所有人都連得到的那個容器裡，就沒有管理網頁、寫入別人帳號的動作和資料庫的程式。都用 `scratch`，只有執行檔和 CA 憑證，時區資料編進執行檔。以 uid 65532 執行。`compose.yaml` 預設用 `ghcr.io` 上做好的，版本只有 `LDAPDESK_VERSION` 一個地方寫，所以兩個一定是同一版。
 
 程式結構：
 

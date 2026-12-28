@@ -1,10 +1,10 @@
-# 三個一直開著的容器，加一個用的時候才跑的 tui。
+# 正式用的：三個一直開著的容器，加一個用的時候才跑的 tui。image 從 ghcr.io 下載，每個 release 都有。
 # 這個檔案不用改。每台不一樣的寫在旁邊的 .env，照 .env.example 填，少填了會說是哪一個。
 # 要多加東西的話 (例如自己的 CA)，寫在旁邊的 compose.override.yaml，會自動合起來。
 name: ldapdesk
 
 x-common: &common
-  image: ${LDAPDESK_IMAGE:?要跑哪一個 image，填在 .env}
+  image: ${LDAPDESK_IMAGE:-ghcr.io/samwang8891/ldapdesk}:${LDAPDESK_VERSION:?要跑哪一版，填在 .env}
   restart: unless-stopped
   read_only: true
   cap_drop: [ALL]
@@ -36,7 +36,7 @@ services:
   # 自助頁。所有人都連得到，所以不給它資料庫和 log，image 也是另一個，裡面沒有管理用的程式
   ldapdesk-portal:
     <<: *common
-    image: ${LDAPDESK_PORTAL_IMAGE:?自助頁要跑哪一個 image，填在 .env}
+    image: ${LDAPDESK_IMAGE:-ghcr.io/samwang8891/ldapdesk}-portal:${LDAPDESK_VERSION:?要跑哪一版，填在 .env}
     container_name: ldapdesk-portal
     command: portal
     networks: [proxy]

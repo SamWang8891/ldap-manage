@@ -15,9 +15,9 @@ import (
 	"testing"
 )
 
-// filled 是 .env 全部填好的樣子。
+// filled 是 .env 一定要填的都填好的樣子。
 var filled = map[string]string{
-	"LDAPDESK_IMAGE": "ldapdesk:test", "LDAPDESK_PORTAL_IMAGE": "ldapdesk-portal:test", "LDAPDESK_CONFIG_FILE": "/test/config.yaml", "LDAPDESK_LINK_KEY_FILE": "/test/link_key",
+	"LDAPDESK_VERSION": "v1.2.3", "LDAPDESK_CONFIG_FILE": "/test/config.yaml", "LDAPDESK_LINK_KEY_FILE": "/test/link_key",
 	"LDAPDESK_DATA_DIR": "/test/data", "LDAPDESK_LOG_DIR": "/test/logs", "LDAPDESK_LOG_GID": "101", "LDAPDESK_PROXY_NETWORK": "test-proxy",
 }
 
@@ -112,9 +112,9 @@ func TestCompose(t *testing.T) {
 		t.Fatalf("容器有 %q", names)
 	}
 	for name, w := range want {
-		w.Image, w.ReadOnly = "ldapdesk:test", true
+		w.Image, w.ReadOnly = "ghcr.io/samwang8891/ldapdesk:v1.2.3", true
 		if name == "ldapdesk-portal" {
-			w.Image = "ldapdesk-portal:test"
+			w.Image = "ghcr.io/samwang8891/ldapdesk-portal:v1.2.3"
 		}
 		w.CapDrop, w.SecurityOpt = []string{"ALL"}, []string{"no-new-privileges:true"}
 		if name == "tui" { // 用的時候才跑，用完就丟，可以同時開很多個
@@ -137,6 +137,31 @@ func TestCompose(t *testing.T) {
 		}
 		if !reflect.DeepEqual(g, w) {
 			t.Errorf("%s 是\n%+v\n要\n%+v", name, g, w)
+		}
+	}
+}
+
+// 用自己建的 image 只要換名稱，兩個都會跟著換。
+func TestOwnImage(t *testing.T) {
+	env := maps.Clone(filled)
+	env["LDAPDESK_IMAGE"] = "ldapdesk"
+	out, failed := compose(t, env)
+	if failed != "" {
+		t.Fatal(failed)
+	}
+	var got struct {
+		Services map[string]struct{ Image string }
+	}
+	if err := json.Unmarshal(out, &got); err != nil {
+		t.Fatal(err)
+	}
+	for name, s := range got.Services {
+		want := "ldapdesk:v1.2.3"
+		if name == "ldapdesk-portal" {
+			want = "ldapdesk-portal:v1.2.3"
+		}
+		if s.Image != want {
+			t.Errorf("%s 用 %s，要 %s", name, s.Image, want)
 		}
 	}
 }
@@ -190,5 +215,13 @@ func TestEnvExample(t *testing.T) {
 	}
 	if got := read("compose.yaml", `\$\{(\w+):\?`); !slices.Equal(got, want) {
 		t.Errorf("compose.yaml 用到 %q，要 %q", got, want)
+	}
+	// 下載某一版的 .env.example，裡面就要是那一版
+	v, err := os.ReadFile("../VERSION")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := read(".env.example", `(?m)^LDAPDESK_VERSION=(.*)$`), "v"+strings.TrimSpace(string(v)); !slices.Equal(got, []string{want}) {
+		t.Errorf(".env.example 的 LDAPDESK_VERSION 是 %q，VERSION 是 %s", got, want)
 	}
 }

@@ -14,49 +14,43 @@
 ## 要先有的
 
 - 裝在**跑 slapd 的那一台**，因為登入紀錄要讀它的 log 檔。LDAP 要有什麼寫在 `SPEC.md` 第 2 節，先確認 `ldaps://` 連得到、憑證是好的。
-- Docker，還要有 `docker compose` 和 `docker buildx`。Debian 13 自己的套件要裝 `docker.io`、`docker-compose`、`docker-buildx` 三個。試過 Docker 26.1（compose 2.26）和 29.10（compose 5.8）。
+- Docker，還要有 `docker compose`。Debian 13 自己的套件要裝 `docker.io` 和 `docker-compose` 兩個。試過 Docker 26.1（compose 2.26）和 29.10（compose 5.8）。
 - 一個處理 HTTPS 的 reverse proxy，和兩個網域名稱：管理網頁一個，自助頁一個。例子用 `ldap-admin.example.org` 和 `password.example.org`。
 - 下面的指令都用 root 在 bash 裡跑，`<…>` 的地方換成你的。
 
 ## 第一次裝
 
-### 1. 建 image
+### 1. 下載
 
-```bash
-git clone <這個專案的網址> /usr/local/src/ldapdesk
-cd /usr/local/src/ldapdesk
-VERSION=$(git rev-parse --short=12 HEAD)
-docker build -f deploy/Dockerfile --build-arg VERSION=$VERSION -t ldapdesk:$VERSION .
-docker build -f deploy/Dockerfile --build-arg VERSION=$VERSION --target portal -t ldapdesk-portal:$VERSION .
-docker image ls 'ldapdesk*'
-```
-
-`ldapdesk` 是管理網頁、讀 log 的和終端機介面。`ldapdesk-portal` 只有自助頁，所有人都連得到的那個容器裡就沒有管理用的程式。兩個的版本要一樣。
-
-不想在這台上編譯的話，第一行照樣在這台做，下一步會用到裡面的檔案；再到別台把上面這些做完，送過來。兩台的 CPU 不一樣時，`docker build` 要加 `--platform linux/amd64` 或 `--platform linux/arm64`：
-
-```bash
-docker save ldapdesk:$VERSION ldapdesk-portal:$VERSION | gzip | ssh root@<跑 slapd 的那台> docker load
-```
-
-**用已經做好的 image** 就不用編譯。照樣做前兩行，下一步會用到裡面的檔案，再拿 release 寫的那一版。第 4 步的 `.env` 也要寫完整的名稱：
-
-```bash
-docker pull ghcr.io/<帳號>/ldapdesk:<版本>
-docker pull ghcr.io/<帳號>/ldapdesk-portal:<版本>
-```
-
-### 2. 準備資料夾和金鑰
-
-全部放在 `/srv/ldapdesk`。容器裡的程式是 uid 65532，所以要寫的資料夾和金鑰都給它：
+全部放在 `/srv/ldapdesk`。`<版本>` 換成 [Releases](https://github.com/SamWang8891/ldap-manage/releases) 最上面的那一個，例如 `v0.1.0`：
 
 ```bash
 mkdir -p /srv/ldapdesk/data
 cd /srv/ldapdesk
+VERSION=<版本>
+curl -fsSLO https://raw.githubusercontent.com/SamWang8891/ldap-manage/$VERSION/deploy/compose.yaml
+curl -fsSLO https://raw.githubusercontent.com/SamWang8891/ldap-manage/$VERSION/deploy/.env.example
+curl -fsSLO https://raw.githubusercontent.com/SamWang8891/ldap-manage/$VERSION/config.example.yaml
+```
+
+`compose.yaml` 會用這兩個已經做好的 image，amd64 和 arm64 都有，第 4 步第一次用到的時候會自己下載：
+
+| image | 裡面是什麼 |
+|---|---|
+| `ghcr.io/samwang8891/ldapdesk` | 管理網頁、讀 log 的、終端機介面 |
+| `ghcr.io/samwang8891/ldapdesk-portal` | 只有自助頁。所有人都連得到的那個容器裡，就沒有管理用的程式 |
+
+改過程式，或這台連不到 `ghcr.io`，才要看〈自己建 image〉。
+
+### 2. 準備設定和金鑰
+
+容器裡的程式是 uid 65532，所以要寫的資料夾和金鑰都給它：
+
+```bash
+cd /srv/ldapdesk
 chown 65532:65532 data && chmod 700 data
-cp /usr/local/src/ldapdesk/deploy/compose.yaml .
-cp /usr/local/src/ldapdesk/deploy/.env.example .env
-install -m 644 /usr/local/src/ldapdesk/config.example.yaml config.yaml
+cp .env.example .env
+install -m 644 config.example.yaml config.yaml
 (umask 077; openssl rand -base64 32 > link_key); chown 65532:65532 link_key
 ```
 
@@ -76,7 +70,7 @@ install -m 644 /usr/local/src/ldapdesk/config.example.yaml config.yaml
 
 ### 4. 寫 `.env`
 
-這台的路徑和名稱，每一個在檔案裡都有說明。要查的有這些：
+這台的路徑和名稱，每一個在檔案裡都有說明。`LDAPDESK_VERSION` 已經是下載的那一版，不用改。要查的有這些：
 
 ```bash
 # LDAPDESK_PROXY_NETWORK，reverse proxy 在的網路。有好幾個就選一個
@@ -314,32 +308,29 @@ docker compose start
 tar -C /srv -xzpf <備份檔>
 ```
 
-然後照〈第一次裝〉第 1 步把 image 建回來，確認 `.env` 裡的版本、log 資料夾和群組編號。`data/` 裡還沒有資料庫，所以只要做上面 `cp` 和 `chown` 那兩行，再 `docker compose up -d`。
+image 會自己再下載，用自己建的才要照〈自己建 image〉建回來。確認 `.env` 裡的 log 資料夾和群組編號。`data/` 裡還沒有資料庫，所以只要做上面 `cp` 和 `chown` 那兩行，再 `docker compose up -d`。
 
 ## 升級和退回
 
-先建新的 image，這時候舊的還在跑：
+先看 [Releases](https://github.com/SamWang8891/ldap-manage/releases) 寫了什麼，再下載新的。這時候舊的還在跑：
 
 ```bash
-cd /usr/local/src/ldapdesk
-git pull
-VERSION=$(git rev-parse --short=12 HEAD)
-docker build -f deploy/Dockerfile --build-arg VERSION=$VERSION -t ldapdesk:$VERSION .
-docker build -f deploy/Dockerfile --build-arg VERSION=$VERSION --target portal -t ldapdesk-portal:$VERSION .
+cd /srv/ldapdesk
+VERSION=<新的版本>
+curl -fsSLO https://raw.githubusercontent.com/SamWang8891/ldap-manage/$VERSION/config.example.yaml &&
+curl -fsSL -o compose.new.yaml https://raw.githubusercontent.com/SamWang8891/ldap-manage/$VERSION/deploy/compose.yaml &&
+LDAPDESK_VERSION=$VERSION docker compose -f compose.new.yaml --profile tui pull
 ```
-
-在別台編譯的話，前兩行也要在這台做。用已經做好的 image 的話，`git pull` 換成 `git fetch --tags; git checkout <版本>`，`docker build` 換成 `docker pull`，上下兩塊的 `VERSION=` 都寫 release 的版本。
 
 停下來，把現在的全部留在 `before-<新的版本>`，再換成新的。停的時候使用者照樣登得進各個服務，只是兩個網站打不開；這段時間的登入紀錄之後會補上：
 
 ```bash
 cd /srv/ldapdesk
-VERSION=$(git -C /usr/local/src/ldapdesk rev-parse --short=12 HEAD)
+VERSION=<新的版本>
 docker compose stop
-grep -q "^LDAPDESK_IMAGE=.*:$VERSION$" .env || { rm -rf before-$VERSION; mkdir before-$VERSION; cp -a .env compose.yaml config.yaml data before-$VERSION/; } &&
-cp /usr/local/src/ldapdesk/deploy/compose.yaml . &&
-sed -i "s|^\(LDAPDESK_IMAGE=.*\):[^:]*$|\1:$VERSION|; /^LDAPDESK_PORTAL_IMAGE=/d" .env &&
-echo "$(sed -n 's|^LDAPDESK_IMAGE=\(.*\)ldapdesk:|LDAPDESK_PORTAL_IMAGE=\1ldapdesk-portal:|p' .env)" >> .env &&
+grep -q "^LDAPDESK_VERSION=$VERSION$" .env || { rm -rf before-$VERSION; mkdir before-$VERSION; cp -a .env compose.yaml config.yaml data before-$VERSION/; } &&
+sed -i "s|^LDAPDESK_VERSION=.*|LDAPDESK_VERSION=$VERSION|" .env &&
+cp compose.new.yaml compose.yaml &&
 docker compose run --rm tui check
 ```
 
@@ -376,7 +367,30 @@ mv data data.new; cp -a before-<新的版本>/data .
 docker compose up -d
 ```
 
-用了幾天沒問題，`before-<新的版本>` 和更舊的 image（`docker image rm ldapdesk:<版本> ldapdesk-portal:<版本>`）就可以刪掉。
+用了幾天沒問題，`before-<新的版本>` 和更舊的 image（`docker image ls` 看得到，用 `docker image rm` 刪）就可以刪掉。
+
+## 自己建 image
+
+改過程式，或跑 slapd 的那台連不到 `ghcr.io` 的時候才要。還要有 `git` 和 `docker buildx`，Debian 13 是 `docker-buildx` 這個套件：
+
+```bash
+git clone https://github.com/SamWang8891/ldap-manage.git /usr/local/src/ldapdesk
+cd /usr/local/src/ldapdesk
+VERSION=$(git rev-parse --short=12 HEAD)
+docker build -f deploy/Dockerfile --build-arg VERSION=$VERSION -t ldapdesk:$VERSION .
+docker build -f deploy/Dockerfile --build-arg VERSION=$VERSION --target portal -t ldapdesk-portal:$VERSION .
+docker image ls 'ldapdesk*'
+```
+
+在別台建的話，再送過來。兩台的 CPU 不一樣時，`docker build` 要加 `--platform linux/amd64` 或 `--platform linux/arm64`：
+
+```bash
+docker save ldapdesk:$VERSION ldapdesk-portal:$VERSION | gzip | ssh root@<跑 slapd 的那台> docker load
+```
+
+`.env` 要寫 `LDAPDESK_IMAGE=ldapdesk`，`LDAPDESK_VERSION` 寫上面印出來的 `TAG`。
+
+第一次裝的時候，三個檔案從這個資料夾複製，不用下載。升級的時候先 `git pull` 再建一次，把 `deploy/compose.yaml` 複製成 `/srv/ldapdesk/compose.new.yaml`，然後從〈升級和退回〉的第二塊開始做，`VERSION=` 寫新的 `TAG`。
 
 ## 出問題的時候
 
@@ -390,11 +404,13 @@ docker compose logs --tail 20
 
 | 看到的 | 怎麼做 |
 |---|---|
-| 建 image 時說 `failed to parse platform` | 少了 `docker buildx`，看〈要先有的〉 |
+| 建 image 時說 `failed to parse platform` | 少了 `docker buildx`，看〈自己建 image〉 |
 | `required variable LDAPDESK_… is missing a value` | `.env` 裡這一個還沒填 |
 | `bind source path does not exist: …` | `.env` 裡的路徑寫錯了，或那個檔案還沒有。是 `logs` 的話，先做 `server/README.md` 第 2 步 |
 | `network … not found` 或 `… could not be found` | `.env` 的 `LDAPDESK_PROXY_NETWORK` 寫錯了 |
-| `pull access denied for ldapdesk` | 這台沒有 `.env` 寫的那個版本，用 `docker image ls 'ldapdesk*'` 看有哪些 |
+| `manifest unknown` 或 `not found`，前面是 `ghcr.io/…` | `.env` 的 `LDAPDESK_VERSION` 沒有這一版。要和 Releases 上寫的一樣，前面有 `v` |
+| `denied` 或 `unauthorized`，前面是 `ghcr.io/…` | 這個 image 沒有公開，或這台登入過 `ghcr.io` 但是過期了。後面那種 `docker logout ghcr.io` 再試一次 |
+| `pull access denied for ldapdesk` | 用自己建的 image，但是這台沒有 `.env` 寫的那個版本，用 `docker image ls 'ldapdesk*'` 看有哪些 |
 | 「讀不到設定檔 /config.yaml：… permission denied」 | `chmod 644 config.yaml`，裡面沒有密碼，給別人看到沒關係 |
 | 「讀不到 secrets.link_key_file 寫的檔案：permission denied」 | `chown 65532:65532 link_key` |
 | 「打不開資料庫」 | `chown -R 65532:65532 data` |

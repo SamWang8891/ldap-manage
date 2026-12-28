@@ -97,7 +97,33 @@ rm -rf .lab ldapdesk
 
 ## 裝到 server 上
 
-照 [`deploy/README.md`](deploy/README.md) 從頭做到尾，備份、升級、出問題的時候怎麼辦也在裡面。
+正式用的是 [`deploy/compose.yaml`](deploy/compose.yaml)。它不用改，會從 `ghcr.io` 下載每個 [release](https://github.com/SamWang8891/ldap-manage/releases) 做好的兩個 image，amd64 和 arm64 都有：
+
+| image | 給哪個容器用 |
+|---|---|
+| `ghcr.io/samwang8891/ldapdesk` | `ldapdesk-admin` 管理網頁、`ldapdesk-collect` 讀 log、`tui` 終端機介面 |
+| `ghcr.io/samwang8891/ldapdesk-portal` | `ldapdesk-portal` 自助頁。裡面沒有管理用的程式 |
+
+每台不一樣的寫在旁邊的 `.env`，從 [`deploy/.env.example`](deploy/.env.example) 複製：
+
+| `.env` | 填什麼 |
+|---|---|
+| `LDAPDESK_VERSION` | 要跑哪一版，例如 `v0.1.0`。兩個 image 一起換 |
+| `LDAPDESK_CONFIG_FILE`、`LDAPDESK_LINK_KEY_FILE`、`LDAPDESK_DATA_DIR` | 設定檔、產生連結用的金鑰、放資料庫的資料夾。已經填好，就在 `compose.yaml` 旁邊 |
+| `LDAPDESK_LOG_DIR`、`LDAPDESK_LOG_GID` | 這台上放 `slapd.log` 的資料夾，和那個檔案的群組編號 |
+| `LDAPDESK_PROXY_NETWORK` | reverse proxy 在的 Docker 網路。兩個網站只開在這個網路裡，不會在這台開 port |
+| `LDAPDESK_IMAGE` | 用自己建的 image 才要寫 |
+
+LDAP 在哪裡、有哪些組織和服務，寫在下面說的設定檔。都填好之後：
+
+```bash
+cd /srv/ldapdesk
+docker compose run --rm tui config check   # 設定檔有沒有寫錯
+docker compose run --rm tui check          # LDAP 連不連得到，還有什麼要改
+docker compose up -d
+```
+
+**第一次裝不能只做這三行，** LDAP 要先改過才能啟動。照 [`deploy/README.md`](deploy/README.md) 從頭做到尾，備份、升級、出問題的時候怎麼辦也在裡面。
 
 LDAP 那邊要先改幾個地方，為什麼要改、怎麼退回去寫在 [`slapd/README.md`](slapd/README.md)。不用自己抄，`ldapdesk setup` 會照你的設定檔產生一份填好的，上面那份說明會帶你做到那一步。
 
@@ -130,7 +156,7 @@ done
 | 推到 `dev`，或對 `dev`、`main` 開 PR | 跑全部的測試。不會發任何東西 |
 | 合進 `main`（直接推也一樣） | 測試都過了，就照 `VERSION` 寫的版本把 `ldapdesk` 和 `ldapdesk-portal` 兩個 image 放到 `ghcr.io`，再加上 `v1.2.3` 這樣的 tag 和 release |
 
-**要發新的版本，就在同一個 PR 裡改 `VERSION`。** 那個版本已經發過的話，合進 `main` 只會測試，PR 上也會提醒。修錯誤加第三個數字，多了功能加第二個；升級的人要改設定檔、或要重新套用權限規則的，加第一個。
+**要發新的版本，就在同一個 PR 裡改 `VERSION`，和 `deploy/.env.example` 的 `LDAPDESK_VERSION`。** 兩個不一樣測試不會過。那個版本已經發過的話，合進 `main` 只會測試，PR 上也會提醒。修錯誤加第三個數字，多了功能加第二個；升級的人要改設定檔、或要重新套用權限規則的，加第一個。
 
 ## 資料夾
 

@@ -59,14 +59,14 @@ func TestEveryBlock(t *testing.T) {
 			if file == "README.md" && here != nil && !strings.Contains(b[:here[0]], "cd /srv/ldapdesk\n") {
 				t.Errorf("這一塊要在 /srv/ldapdesk 跑，但是沒有先換過去：\n%s", b)
 			}
-			if at := strings.Index(b, "$VERSION"); at >= 0 && !strings.Contains(b[:at], "VERSION=$(") && !strings.Contains(b, "docker save") {
+			if at := strings.Index(b, "$VERSION"); at >= 0 && !strings.Contains(b[:at], "VERSION=") && !strings.Contains(b, "docker save") {
 				t.Errorf("換一個終端機 $VERSION 就是空的：\n%s", b)
 			}
 		}
 	}
 }
 
-// server 是一台假的 server：兩個資料夾，加上什麼都不做的 docker 和 git。
+// server 是一台假的 server：一個資料夾，加上什麼都不做的 docker 和只會給新的 compose.yaml 的 curl。
 type server struct {
 	t         *testing.T
 	home, bin string
@@ -81,16 +81,15 @@ func newServer(t *testing.T) server {
 	}
 	for name, script := range map[string]string{
 		"docker": `case "$*" in *"acl print"*) echo 新的規則;; esac`,
-		"git":    `case "$*" in *rev-parse*) echo 222222222222;; esac`,
+		"curl":   `[ "$2" = -o ] || exit 0; case "$4" in */v2.0.0/deploy/compose.yaml) echo 新的 compose > "$3";; *) exit 22;; esac`,
 		"sed":    `[ "$1" = -i ] && { shift; set -- -i.bak "$@"; }; exec ` + sed + ` "$@"`, // macOS 的 -i 一定要接東西
 	} {
 		if err := os.WriteFile(filepath.Join(s.bin, name), []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	s.write("src/deploy/compose.yaml", "新的 compose")
 	for name, text := range map[string]string{
-		".env": "LDAPDESK_IMAGE=ldapdesk:111111111111\n", "compose.yaml": "舊的 compose", "config.yaml": "舊的設定", "data/ldapdesk.db": "舊的資料",
+		".env": "LDAPDESK_VERSION=v1.0.0\nLDAPDESK_IMAGE=registry.example.org:5000/x/ldapdesk\n", "compose.yaml": "舊的 compose", "config.yaml": "舊的設定", "data/ldapdesk.db": "舊的資料",
 		"server/acl-before.ldif": "裝 ldapdesk 之前的規則", "server/06-acl.ldif": "現在的規則",
 	} {
 		s.write("srv/"+name, text)
@@ -113,7 +112,7 @@ func (s server) write(name, text string) {
 // paste 開一個新的終端機，在 from 貼上一塊指令。
 func (s server) paste(from, block string) {
 	s.t.Helper()
-	block = strings.NewReplacer("/srv/ldapdesk", s.home+"/srv", "/usr/local/src/ldapdesk", s.home+"/src", "<新的版本>", "222222222222").Replace(block)
+	block = strings.NewReplacer("/srv/ldapdesk", s.home+"/srv", "<新的版本>", "v2.0.0").Replace(block)
 	c := exec.Command("bash")
 	c.Dir, c.Stdin = filepath.Join(s.home, from), strings.NewReader(block)
 	c.Env = append(os.Environ(), "PATH="+s.bin+":"+os.Getenv("PATH"), "VERSION=")
@@ -130,15 +129,17 @@ func (s server) want(name, text string) {
 }
 
 func TestUpgradeAndBack(t *testing.T) {
-	const old = "LDAPDESK_IMAGE=ldapdesk:111111111111" // 只有一個 image 的時候裝的，沒有第二行
-	const latest = "LDAPDESK_IMAGE=ldapdesk:222222222222\nLDAPDESK_PORTAL_IMAGE=ldapdesk-portal:222222222222"
+	const old = "LDAPDESK_VERSION=v1.0.0\nLDAPDESK_IMAGE=registry.example.org:5000/x/ldapdesk"
+	const latest = "LDAPDESK_VERSION=v2.0.0\nLDAPDESK_IMAGE=registry.example.org:5000/x/ldapdesk" // 只換版本，名稱不能變
 	s := newServer(t)
 	b := blocks(t, "README.md", "升級和退回", "bash")
 	if len(b) != 5 {
-		t.Fatalf("要有五塊：建、換、啟動、退回、換回資料庫，得到 %d 塊", len(b))
+		t.Fatalf("要有五塊：下載、換、啟動、退回、換回資料庫，得到 %d 塊", len(b))
 	}
-	build, change, back, backData := b[0], b[1], b[3], b[4]
-	s.paste("src", build)
+	download, change, back, backData := b[0], b[1], b[3], b[4]
+	s.paste("", download)
+	s.want(".env", old) // 舊的還在跑
+	s.want("compose.yaml", "舊的 compose")
 	s.paste("", change)
 	s.want(".env", latest)
 	s.want("compose.yaml", "新的 compose")
@@ -166,20 +167,18 @@ func TestUpgradeAndBack(t *testing.T) {
 	s.want("config.yaml", "後來改的設定")
 
 	// 上次複製到一半斷掉：要重新複製
-	s.write("srv/before-222222222222/data/ldapdesk.db", "只有一半")
+	s.write("srv/before-v2.0.0/data/ldapdesk.db", "只有一半")
 	s.paste("", change)
-	s.want("before-222222222222/data/ldapdesk.db", "舊的資料")
-}
+	s.want("before-v2.0.0/data/ldapdesk.db", "舊的資料")
 
-// 用 registry 的 image 的話，只換版本，名稱不能變。
-func TestUpgradeFromRegistry(t *testing.T) {
-	s := newServer(t)
-	s.write("srv/.env", "LDAPDESK_IMAGE=registry.example.org:5000/x/ldapdesk:v1.0.0\nLDAPDESK_PORTAL_IMAGE=registry.example.org:5000/x/ldapdesk-portal:v1.0.0\nLDAPDESK_DATA_DIR=./data\n")
-	change := blocks(t, "README.md", "升級和退回", "bash")[1]
-	for range 2 { // 中間斷掉會再貼一次
-		s.paste("", change)
-		s.want(".env", "LDAPDESK_IMAGE=registry.example.org:5000/x/ldapdesk:222222222222\nLDAPDESK_DATA_DIR=./data\nLDAPDESK_PORTAL_IMAGE=registry.example.org:5000/x/ldapdesk-portal:222222222222")
-	}
+	// 剛改完 .env 就斷掉：留著的還是舊的
+	s.paste("", back)
+	s.paste("", change)
+	s.write("srv/compose.yaml", "舊的 compose")
+	s.paste("", change)
+	s.want("compose.yaml", "新的 compose")
+	s.want("before-v2.0.0/.env", old)
+	s.want("before-v2.0.0/compose.yaml", "舊的 compose")
 }
 
 // 舊的留不下來，例如磁碟滿了，就不能換成新的。
@@ -188,8 +187,10 @@ func TestUpgradeWithoutCopy(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(s.bin, "cp"), []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	s.write("srv/compose.new.yaml", "新的 compose")
 	s.paste("", blocks(t, "README.md", "升級和退回", "bash")[1])
-	s.want(".env", "LDAPDESK_IMAGE=ldapdesk:111111111111")
+	s.want(".env", "LDAPDESK_VERSION=v1.0.0\nLDAPDESK_IMAGE=registry.example.org:5000/x/ldapdesk")
+	s.want("compose.yaml", "舊的 compose")
 }
 
 // 換規則之前要先存現在的。不然照 server/README.md 退回去，會變回裝 ldapdesk 之前的規則。
