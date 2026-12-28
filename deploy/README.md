@@ -23,17 +23,17 @@
 
 ### 1. 下載
 
-全部放在 `/srv/ldapdesk`。`<版本>` 換成 [Releases](https://github.com/SamWang8891/ldap-manage/releases) 最上面的那一個，例如 `v0.1.0`：
+全部放在 `/srv/ldapdesk`。`<版本>` 換成 [Releases](https://github.com/SamWang8891/ldapdesk/releases) 最上面的那一個，例如 `v0.1.0`：
 
 ```bash
 mkdir -p /srv/ldapdesk/data
 cd /srv/ldapdesk
 VERSION=<版本>
-curl -fsSLO https://github.com/SamWang8891/ldap-manage/releases/download/$VERSION/ldap-manage-$VERSION.zip
-unzip ldap-manage-$VERSION.zip
+curl -fsSLO https://github.com/SamWang8891/ldapdesk/releases/download/$VERSION/ldapdesk-$VERSION.zip
+unzip ldapdesk-$VERSION.zip
 ```
 
-也可以用瀏覽器在 Releases 下載 `ldap-manage-<版本>.zip`，再傳到這台解開。不要拿 GitHub 自己加的 Source code，那是全部的原始碼。裡面有：
+也可以用瀏覽器在 Releases 下載 `ldapdesk-<版本>.zip`，再傳到這台解開。不要拿 GitHub 自己加的 Source code，那是全部的原始碼。裡面有：
 
 | 檔案 | |
 |---|---|
@@ -323,13 +323,13 @@ image 會自己再下載，用自己建的才要照〈自己建 image〉建回�
 
 ## 升級和退回
 
-先看 [Releases](https://github.com/SamWang8891/ldap-manage/releases) 寫了什麼，再下載新的。這時候舊的還在跑：
+先看 [Releases](https://github.com/SamWang8891/ldapdesk/releases) 寫了什麼，再下載新的。這時候舊的還在跑：
 
 ```bash
 cd /srv/ldapdesk
 VERSION=<新的版本>
-curl -fsSLO https://github.com/SamWang8891/ldap-manage/releases/download/$VERSION/ldap-manage-$VERSION.zip &&
-unzip -o ldap-manage-$VERSION.zip -d new &&
+curl -fsSLO https://github.com/SamWang8891/ldapdesk/releases/download/$VERSION/ldapdesk-$VERSION.zip &&
+unzip -o ldapdesk-$VERSION.zip -d new &&
 LDAPDESK_VERSION=$VERSION docker compose --project-directory . -f new/compose.yaml --profile tui pull
 ```
 
@@ -385,7 +385,7 @@ docker compose up -d
 改過程式，或跑 slapd 的那台連不到 `ghcr.io` 的時候才要。還要有 `git` 和 `docker buildx`，Debian 13 是 `docker-buildx` 這個套件：
 
 ```bash
-git clone https://github.com/SamWang8891/ldap-manage.git /usr/local/src/ldapdesk
+git clone https://github.com/SamWang8891/ldapdesk.git /usr/local/src/ldapdesk
 cd /usr/local/src/ldapdesk
 VERSION=$(git rev-parse --short=12 HEAD)
 docker build -f deploy/Dockerfile --build-arg VERSION=$VERSION -t ldapdesk:$VERSION .

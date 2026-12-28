@@ -97,7 +97,7 @@ rm -rf .lab ldapdesk
 
 ## 裝到 server 上
 
-到 [Releases](https://github.com/SamWang8891/ldap-manage/releases/latest) 下載 **`ldap-manage-<版本>.zip`**，要用的檔案都在裡面，不用抓整個專案，也不用編譯：
+到 [Releases](https://github.com/SamWang8891/ldapdesk/releases/latest) 下載 **`ldapdesk-<版本>.zip`**，要用的檔案都在裡面，不用抓整個專案，也不用編譯：
 
 | zip 裡的檔案 | |
 |---|---|
@@ -138,7 +138,7 @@ LDAP 那邊要先改幾個地方，為什麼要改、怎麼退回去寫在 [`sla
 
 ## 只要終端機介面
 
-它就是一個檔案，不用 Docker，也不用裝別的東西。到 [Releases](https://github.com/SamWang8891/ldap-manage/releases/latest) 下載自己電腦的那一個：
+它就是一個檔案，不用 Docker，也不用裝別的東西。到 [Releases](https://github.com/SamWang8891/ldapdesk/releases/latest) 下載自己電腦的那一個：
 
 | 檔案 | 電腦 |
 |---|---|
@@ -149,7 +149,7 @@ LDAP 那邊要先改幾個地方，為什麼要改、怎麼退回去寫在 [`sla
 設定檔用和 server 上一樣的那一份，裡面沒有密碼。這台電腦要連得到 `ldap.url` 寫的 LDAP：
 
 ```bash
-curl -fsSL -o ldapdesk https://github.com/SamWang8891/ldap-manage/releases/latest/download/ldapdesk-macos-arm64
+curl -fsSL -o ldapdesk https://github.com/SamWang8891/ldapdesk/releases/latest/download/ldapdesk-macos-arm64
 chmod +x ldapdesk
 ./ldapdesk tui --config config.yaml --user <你的帳號>
 ```
@@ -185,7 +185,7 @@ done
 | | |
 |---|---|
 | 推到 `dev`，或對 `dev`、`main` 開 PR | 跑全部的測試。不會發任何東西 |
-| 合進 `main`（直接推也一樣） | 測試都過了，就照 `VERSION` 寫的版本把 `ldapdesk` 和 `ldapdesk-portal` 兩個 image 放到 `ghcr.io`，再加上 `v1.2.3` 這樣的 tag 和 release。release 裡有 `ldap-manage-v1.2.3.zip` 和終端機介面的執行檔 |
+| 合進 `main`（直接推也一樣） | 測試都過了，就照 `VERSION` 寫的版本把 `ldapdesk` 和 `ldapdesk-portal` 兩個 image 放到 `ghcr.io`，再加上 `v1.2.3` 這樣的 tag 和 release。release 裡有 `ldapdesk-v1.2.3.zip` 和終端機介面的執行檔 |
 
 **要發新的版本，就在同一個 PR 裡改 `VERSION`，和 `deploy/.env.example` 的 `LDAPDESK_VERSION`。** 兩個不一樣測試不會過。那個版本已經發過的話，合進 `main` 只會測試，PR 上也會提醒。修錯誤加第三個數字，多了功能加第二個；升級的人要改設定檔、或要重新套用權限規則的，加第一個。
 

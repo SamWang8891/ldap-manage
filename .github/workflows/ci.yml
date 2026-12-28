@@ -97,4 +97,4 @@ jobs:
           done
       # 最後才做這個，有 release 的版本就一定拿得到 image。中間斷掉的話，重跑一次就會接下去
       - name: tag 和 release
-        run: gh release create "$TAG" "$ZIP" ldapdesk-* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --generate-notes
+        run: gh release create "$TAG" "$ZIP" ldapdesk-linux-* ldapdesk-macos-* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --generate-notes

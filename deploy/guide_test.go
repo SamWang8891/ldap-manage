@@ -81,7 +81,7 @@ func newServer(t *testing.T) server {
 	}
 	for name, script := range map[string]string{
 		"docker": `case "$*" in *"acl print"*) echo 新的規則;; esac`,
-		"curl":   `case "$2" in */releases/download/v2.0.0/ldap-manage-v2.0.0.zip) : > "${2##*/}";; *) exit 22;; esac`,
+		"curl":   `case "$2" in */releases/download/v2.0.0/ldapdesk-v2.0.0.zip) : > "${2##*/}";; *) exit 22;; esac`,
 		"unzip":  `[ -e "$2" ] && [ "$3" = -d ] && mkdir -p "$4" && echo 新的 compose > "$4/compose.yaml"`,
 		"sed":    `[ "$1" = -i ] && { shift; set -- -i.bak "$@"; }; exec ` + sed + ` "$@"`, // macOS 的 -i 一定要接東西
 	} {
