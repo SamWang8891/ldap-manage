@@ -351,7 +351,8 @@ func TestHugePaste(t *testing.T) {
 	begin := time.Now()
 	u.send(tea.PasteMsg{Content: strings.Repeat("很長的字", 10_000) + "結尾"})
 	u.sees("結尾").press("left", "enter").sees("還沒寫入").press("w").sees("行，按 ↓ 往下看").press("down", "esc", "q", "2")
-	if took := time.Since(begin); took > 5*time.Second {
+	// 平常不到一秒。上限放寬，是因為小機器同時跑全部測試的時候會慢十幾倍；真的會卡住的寫法要好幾分鐘
+	if took := time.Since(begin); took > time.Minute {
 		t.Errorf("貼上四萬個字之後按幾個鍵花了 %v", took)
 	}
 }

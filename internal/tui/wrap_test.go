@@ -41,7 +41,7 @@ func TestWrapIsFast(t *testing.T) {
 	for _, one := range []string{"a", "字", "a ", "。"} {
 		begin := time.Now()
 		Wrap(strings.Repeat(one, 200_000), 80)
-		if took := time.Since(begin); took > 2*time.Second {
+		if took := time.Since(begin); took > 20*time.Second { // 平常 0.1 秒，小機器同時跑全部測試會慢十幾倍
 			t.Errorf("20 萬個 %q 折行花了 %v", one, took)
 		}
 	}

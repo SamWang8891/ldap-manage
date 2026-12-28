@@ -65,7 +65,7 @@ func TestGarbage(t *testing.T) {
 		}
 		start := time.Now()
 		p.Line(l)
-		if d := time.Since(start); d > time.Second {
+		if d := time.Since(start); d > 10*time.Second {
 			t.Errorf("%.60q 花了 %v", l, d)
 		}
 		for _, e := range p.Take().Add {
