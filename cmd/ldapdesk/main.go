@@ -2,11 +2,13 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/signal"
 	"runtime/debug"
@@ -31,6 +33,7 @@ const (
 
 // app 是一次執行。輸入輸出都從這裡拿，測試才能換掉。
 type app struct {
+	self     string // 他打的是哪一個執行檔，例如 ./ldapdesk
 	in       io.Reader
 	out, err io.Writer
 	env      func(string) string
@@ -47,7 +50,7 @@ type app struct {
 }
 
 func main() {
-	a := &app{in: os.Stdin, out: os.Stdout, err: os.Stderr, env: os.Getenv, now: time.Now}
+	a := &app{self: os.Args[0], in: os.Stdin, out: os.Stdout, err: os.Stderr, env: os.Getenv, now: time.Now}
 	a.ask, a.askPass = a.askTerminal, a.askTerminalPassword
 	os.Exit(a.run(context.Background(), os.Args[1:]))
 }
@@ -148,7 +151,7 @@ func (a *app) dispatch(ctx context.Context, args []string) (int, error) {
 	case "acl":
 		return a.acl(args)
 	case "config":
-		return a.checkConfig(args)
+		return a.config(args)
 	}
 	return a.setup(args)
 }
@@ -222,8 +225,34 @@ func (a *app) load(parts ...config.Part) (*config.Config, error) {
 		path = "/config.yaml"
 	}
 	c, err := config.Load(path, parts...)
+	if errors.Is(err, fs.ErrNotExist) {
+		err = a.noConfig(path)
+	}
 	a.cfg = c
 	return c, err
+}
+
+type noConfig string
+
+func (e noConfig) Error() string { return string(e) }
+
+// noConfig 說沒有設定檔的時候怎麼辦。只下載執行檔的人第一次跑都會看到，所以指令要能直接貼上去。
+func (a *app) noConfig(path string) error {
+	return noConfig(fmt.Sprintf(`讀不到設定檔 %s，沒有這個檔案
+
+已經有設定檔的話，加上 --config <檔案>，或把它的位置存進環境變數 LDAPDESK_CONFIG
+
+還沒有的話，產生一份範例，照裡面的註解改成你的，再檢查有沒有寫錯：
+  %[2]s config example > %[3]s
+  %[2]s config check --config %[3]s`, path, shellWord(cmp.Or(a.self, "ldapdesk")), shellWord(cmp.Or(a.configPath, "config.yaml"))))
+}
+
+// shellWord 讓一個檔名可以貼到 shell 裡，需要的時候才加引號。
+func shellWord(s string) string {
+	if strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/._-") == "" {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 // release 是第幾版，建 image 的時候用 -ldflags "-X main.release=…" 填。image 裡沒有 git 的資料。

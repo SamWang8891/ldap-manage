@@ -60,6 +60,7 @@
 | `ldapdesk check` | 檢查整台 server | 同上 |
 | `ldapdesk service add <代號>`、`service show <代號>`、`service passwd <代號>` | 建一個新服務要的群組和服務帳號、再看一次它的設定要填什麼、換服務帳號的密碼 | 同上 |
 | `ldapdesk service list`、`service scope <帳號>` | 每個服務帳號最近用過沒有、看得到什麼；看一個的細節，加上 `--who`、`--see`、`--change`、`--unlimited` 就是改 | 同上 |
+| `ldapdesk config example` | 印出設定檔的範例，就是包在執行檔裡的 `config.example.yaml` | 哪裡都可以，不用連線，也不用有設定檔 |
 | `ldapdesk config check` | 整份設定檔和 `link_key` 有沒有寫錯，一次全部列出來 | 哪裡都可以，不用連線 |
 | `ldapdesk setup <資料夾> --user <帳號>` | 從設定檔產生 server 那邊要的檔案（第 4 節）。`--user` 是第一個系統管理員 | 哪裡都可以，不用連線 |
 | `ldapdesk acl print`、`acl check < 檔案` | 只產生權限規則、比對線上的 | 同上 |
@@ -1099,7 +1100,7 @@ TUI 和 CLI 產生的也是同樣的連結。連結很長，TUI 要先離開全�
 - 80 欄寬要能用：不到 100 欄只顯示一邊，`Tab` 切換。中文是兩格寬，要對齊。
 - 連不到 LDAP 時照樣打開，寫「現在連不到 LDAP，只能看登入紀錄」，不用登入，按 `Enter` 再連一次。能在那台打開資料庫檔案的人本來就讀得到，而這正是最需要看紀錄的時候。
 - 從 LDAP 讀來的字印出來之前拿掉控制字元。
-- 要在自己的電腦上用，可以設別名：`alias ldapdesk='ssh -t <主機> docker compose -f <路徑>/compose.yaml run --rm tui'`。也可以用 release 裡的單一執行檔，只要有設定檔、連得到 LDAP 就能開；沒有資料庫就看不到登入紀錄、不記操作紀錄，沒有金鑰就不能產生連結，畫面上都會說。
+- 要在自己的電腦上用，可以設別名：`alias ldapdesk='ssh -t <主機> docker compose -f <路徑>/compose.yaml run --rm tui'`。也可以用 release 裡的單一執行檔，只要有設定檔、連得到 LDAP 就能開；沒有資料庫就看不到登入紀錄、不記操作紀錄、不能新增和刪除使用者，沒有金鑰就不能產生連結，畫面上都會說。
 
 `ldapdesk doctor <帳號>` 印出右半邊同樣的內容。結束碼：0 沒問題，1 有問題，2 查不到。
 
@@ -1240,6 +1241,8 @@ SSH key：
 `config.example.yaml`，每一項都有註解。每個地方自己的那一份不放進這個專案。
 
 - 不認得的欄位要報錯，不要默默忽略。寫錯的都要用中文說是第幾行、哪一項、要怎麼寫，一次列出全部。清單裡的從 1 開始數，並寫出代號：「services.list 第 4 個 (vpn) 的 account…」。
+- 沒有設定檔就停下來，結束碼 2，並說怎麼用 `config example` 產生一份、怎麼說它在哪裡。寫出來的指令要能直接貼上去跑，所以用他打的那個執行檔的名字。有檔案但是讀不了的不能這樣說，他會把原本的蓋掉。
+- `config check` 只差 `link_key` 不在的話要說其他的都沒有寫錯，因為自己的電腦上本來就沒有。結束碼還是 1，server 上一定要有。
 - `password_link.url` 的結尾一定是 `/start`。
 - DN 都要是完整的，而且結尾是 `ldap.base`。YAML 裡 `[cn=a,ou=b]` 會被切成兩個，要加引號。
 - `orgs` 每一段的 `contact` 是有事要找誰（分機、信箱、哪一間），自助頁叫他找人的時候會寫出來。沒寫就不寫。

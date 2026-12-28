@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -36,11 +37,12 @@ func TestMain(m *testing.M) {
 // host 是一台裝了 ldapdesk 的電腦，和坐在前面打指令的人。
 // 輸入輸出、環境變數、時間都是假的，不會碰到真的終端機。
 type host struct {
-	t   *testing.T
-	dir string // 設定檔、金鑰、資料庫都放這裡
-	env map[string]string
-	in  string // 標準輸入
-	now func() time.Time
+	t    *testing.T
+	dir  string // 設定檔、金鑰、資料庫都放這裡
+	env  map[string]string
+	self string // 他打的是哪一個執行檔
+	in   string // 標準輸入
+	now  func() time.Time
 
 	says   []string // 被問問題的時候依序回答什麼
 	types  []string // 被問密碼的時候依序打什麼
@@ -141,7 +143,7 @@ func (h *host) run(args ...string) result {
 	h.t.Helper()
 	var out, errs bytes.Buffer
 	h.asked = nil
-	a := &app{in: strings.NewReader(h.in), out: &out, err: &errs, env: func(k string) string { return h.env[k] }, now: h.now}
+	a := &app{self: h.self, in: strings.NewReader(h.in), out: &out, err: &errs, env: func(k string) string { return h.env[k] }, now: h.now}
 	a.ask = func(prompt string) (string, error) {
 		h.asked = append(h.asked, prompt)
 		if h.before != nil {
@@ -293,7 +295,7 @@ func TestHelp(t *testing.T) {
 	text := h.run("help").out
 	for _, x := range []string{"tui ", "admin ", "portal ", "collect ", "doctor <帳號>", "logins <帳號>", "unlock <帳號>", "link <帳號>", "expire <帳號>", "delete <帳號>", "check ",
 		"service list", "service scope <帳號>", "service add <代號>", "service show <代號>", "service passwd <代號>", "setup <資料夾>", "acl print", "acl check < 檔案",
-		"audit [帳號]", "config check", "version"} {
+		"audit [帳號]", "config example", "config check", "version"} {
 		if !strings.Contains(text, "  ldapdesk "+x) {
 			t.Errorf("說明裡沒有 %s", x)
 		}
@@ -361,8 +363,8 @@ func TestWrongArguments(t *testing.T) {
 		{"沒說要對服務做什麼", "service", "要用 service list、service scope、service add、service show 或 service passwd"},
 		{"service 沒有這種動作", "service remove grafana", "要用 service list、service scope、service add、service show 或 service passwd"},
 		{"沒說 acl 要做什麼", "acl", "要用 acl print 或 acl check"},
-		{"沒說 config 要做什麼", "config", "要用 config check"},
-		{"config 沒有這種動作", "config print", "要用 config check"},
+		{"沒說 config 要做什麼", "config", "要用 config example 或 config check"},
+		{"config 沒有這種動作", "config print", "要用 config example 或 config check"},
 		{"沒說放哪個資料夾", "setup", "少了資料夾，例如 ldapdesk setup server --user zh.xu --org hq"},
 		{"collect 不用給檔案", "collect slapd.log", "多了 slapd.log"},
 		{"網站不用給別的", "admin 8080", "多了 8080"},
@@ -443,6 +445,43 @@ func TestConfigCheck(t *testing.T) {
 	h.write("link_key", "太短")
 	h.run("config", "check").want(1, "secrets.link_key_file 的", "")
 	h.run("config", "check", "--config", h.path("nofile")).want(2, "", "讀不到設定檔")
+}
+
+// 只下載執行檔的人沒有設定檔，要自己產生得出來。
+func TestConfigExample(t *testing.T) {
+	h := newHost(t)
+	h.env = nil
+	file, err := os.ReadFile(filepath.Join(labtest.Root(), "config.example.yaml"))
+	h.ok(err)
+	h.run("config", "example").want(0, "ldap.example.org", "")
+	made := h.run("config", "example").out
+	if made != string(file) {
+		t.Error("印出來的和 config.example.yaml 不一樣")
+	}
+	// 自己的電腦上沒有金鑰，除了這個都要是對的
+	h.run("config", "check", "--config", h.write("made.yaml", made)).want(1, "其他的都沒有寫錯。只在這台開 tui 的話不用管金鑰", "")
+	h.write("bad.yaml", strings.Replace(made, "min_length: 10", "min_length: 0", 1))
+	if out := h.run("config", "check", "--config", h.path("bad.yaml")).out; strings.Contains(out, "沒有寫錯") || !strings.Contains(out, "password.min_length") {
+		t.Errorf("還有別的寫錯，得到 %q", out)
+	}
+}
+
+// 沒有設定檔還是錯誤，但是要說怎麼產生一份，寫出來的指令要能直接貼上去跑。
+func TestNoConfig(t *testing.T) {
+	h := newHost(t)
+	h.env = nil
+	const how = "讀不到設定檔 %s，沒有這個檔案\n\n已經有設定檔的話，加上 --config <檔案>，或把它的位置存進環境變數 LDAPDESK_CONFIG\n\n還沒有的話，產生一份範例，照裡面的註解改成你的，再檢查有沒有寫錯：\n" +
+		"  %[2]s config example > %[3]s\n  %[2]s config check --config %[3]s\n"
+	for _, args := range []string{"tui", "doctor zh.xu", "check", "config check", "acl print", "admin", "collect --once"} {
+		h.run(strings.Fields(args)...).want(2, "", fmt.Sprintf(how, "/config.yaml", "ldapdesk", "config.yaml"))
+	}
+	h.self = "./my tools/ldapdesk"
+	file := h.path("it's here.yaml")
+	h.run("tui", "--config", file).want(2, "", fmt.Sprintf(how, file, "'./my tools/ldapdesk'", "'"+strings.ReplaceAll(file, "'", `'\''`)+"'"))
+	// 有檔案但是讀不了，不能叫他再產生一份蓋過去
+	if says := h.run("tui", "--config", h.dir); says.code != 2 || strings.Contains(says.err, "config example") {
+		t.Errorf("得到 %d %q", says.code, says.err)
+	}
 }
 
 // process 真的開一個 ldapdesk 來跑：這個測試程式自己，用 asMain 讓它當 main。標準輸入不是終端機。

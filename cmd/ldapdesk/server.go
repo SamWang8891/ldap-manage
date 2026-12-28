@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"ldapdesk"
 	"ldapdesk/internal/acl"
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/desk"
@@ -177,21 +178,30 @@ func (a *app) note(text, indent string) {
 	}
 }
 
-// checkConfig 一次檢查整份設定檔，和這台的金鑰。不用連線。
-func (a *app) checkConfig(args []string) (int, error) {
+// config 印出設定檔的範例，或一次檢查整份設定檔和這台的金鑰。不用連線。
+func (a *app) config(args []string) (int, error) {
 	what, err := a.parse(args, 1)
 	if err != nil {
 		return exitError, err
 	}
-	if what[0] != "check" {
+	switch what[0] {
+	case "example":
+		_, err := a.out.Write(ldapdesk.ConfigExample)
+		return exitOK, err
+	case "check":
+	default:
 		return exitError, which("config")
 	}
 	cfg, err := a.load(config.ForRules, config.ForDesk, config.ForLink, config.ForLogins, config.ForAdmin, config.ForPortal)
-	if _, cannot := errors.AsType[*fs.PathError](err); cannot {
+	_, none := errors.AsType[noConfig](err)
+	if _, cannot := errors.AsType[*fs.PathError](err); cannot || none {
 		return exitError, err
 	}
 	if err == nil {
 		_, err = link.LoadKey(cfg.Secrets.LinkKeyFile)
+		if errors.Is(err, fs.ErrNotExist) {
+			err = fmt.Errorf("%w\n其他的都沒有寫錯。只在這台開 tui 的話不用管金鑰，但是不能產生設密碼連結", err)
+		}
 	}
 	if err != nil {
 		for l := range strings.SplitSeq(err.Error(), "\n") {

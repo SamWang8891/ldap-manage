@@ -146,21 +146,33 @@ LDAP 那邊要先改幾個地方，為什麼要改、怎麼退回去寫在 [`sla
 | `ldapdesk-macos-amd64` | Mac，Intel 的 |
 | `ldapdesk-linux-amd64`、`ldapdesk-linux-arm64` | Linux |
 
-設定檔用和 server 上一樣的那一份，裡面沒有密碼。這台電腦要連得到 `ldap.url` 寫的 LDAP：
-
 ```bash
 curl -fsSL -o ldapdesk https://github.com/SamWang8891/ldapdesk/releases/latest/download/ldapdesk-macos-arm64
 chmod +x ldapdesk
+```
+
+還要有設定檔。server 上已經有的話，把那一份複製過來，裡面沒有密碼。還沒有的話產生一份，照裡面的註解改成你的：
+
+```bash
+./ldapdesk config example > config.yaml
+```
+
+改好就可以開了。這台電腦要連得到 `ldap.url` 寫的 LDAP：
+
+```bash
+./ldapdesk config check --config config.yaml
 ./ldapdesk tui --config config.yaml --user <你的帳號>
 ```
 
+自己的電腦上沒有金鑰，`config check` 會說讀不到 `secrets.link_key_file`，只開終端機介面的話不用管它。
+
 用瀏覽器下載的話，macOS 會說不能打開，先做一次 `xattr -d com.apple.quarantine <下載的檔案>`。
 
-**登入紀錄和設密碼連結只有 server 上有，** 因為資料庫和金鑰都在那裡；在自己的電腦上做的事，也不會記進 ldapdesk 的操作紀錄。要查他為什麼一直被鎖住，用 server 上的 `docker compose run --rm tui`。Windows 也是用 server 上的，沒有單獨的檔案。
+**登入紀錄和設密碼連結只有 server 上有，** 因為資料庫和金鑰都在那裡；在自己的電腦上做的事，也不會記進 ldapdesk 的操作紀錄。同樣的原因，也不能新增和刪除使用者。要查他為什麼一直被鎖住，用 server 上的 `docker compose run --rm tui`。Windows 也是用 server 上的，沒有單獨的檔案。
 
 ## 設定檔
 
-從 [`config.example.yaml`](config.example.yaml) 複製一份來改，每一項都有註解。裡面沒有密碼，也不要放進這個專案。位置用 `--config` 或環境變數 `LDAPDESK_CONFIG` 指定，都沒有就是 `/config.yaml`。`ldapdesk config check` 會一次列出全部寫錯的地方，改好才會啟動。
+用 `ldapdesk config example > config.yaml` 產生一份來改，每一項都有註解。內容和 [`config.example.yaml`](config.example.yaml) 一樣，直接複製那個檔案也可以。裡面沒有密碼，也不要放進這個專案。位置用 `--config` 或環境變數 `LDAPDESK_CONFIG` 指定，都沒有就是 `/config.yaml`。`ldapdesk config check` 會一次列出全部寫錯的地方，改好才會啟動。
 
 ## 開發和測試
 

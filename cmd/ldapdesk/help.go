@@ -34,6 +34,7 @@ var commands = [][]command{{
 	{"portal", "", "自助頁", ""},
 	{"collect", "", "把 slapd 的 log 存成登入紀錄。--once 讀完現有的就結束", ""},
 }, {
+	{"config example", "", "印出設定檔的範例，存起來改成你的", "ldapdesk config example > config.yaml"},
 	{"config check", "", "設定檔有沒有寫錯", ""},
 	{"setup", "<資料夾>", "從設定檔產生要在 LDAP server 上跑的檔案。--user 是第一個管全部的人，--org 是他的組織", "ldapdesk setup server --user zh.xu --org hq"},
 	{"acl print", "", "只產生權限規則", ""},
