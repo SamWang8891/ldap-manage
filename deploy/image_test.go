@@ -61,11 +61,18 @@ func TestImage(t *testing.T) {
 	if _, failed := build(t, s.home, dockerfile); !strings.Contains(failed, "要說是哪一版") {
 		t.Errorf("沒有說是哪一版也建得起來，或是沒有說少了什麼：%s", failed)
 	}
+	files, failed := build(t, s.home, dockerfile, "--target", "file", "--platform", "darwin/arm64", "--build-arg", "VERSION=1")
+	if !slices.Equal(files, []string{"ldapdesk"}) {
+		t.Errorf("給人下載的只有一個執行檔，得到 %q\n%s", files, failed)
+	}
 	stages := strings.Split(dockerfile, "\nFROM scratch AS ")[1:]
-	if len(stages) != 2 {
-		t.Fatalf("要有兩個 image，得到 %d 個", len(stages))
+	if len(stages) != 3 {
+		t.Fatalf("要有兩個 image 和一個執行檔，得到 %d 個", len(stages))
 	}
 	for _, stage := range stages {
+		if strings.HasPrefix(stage, "file\n") {
+			continue
+		}
 		if users := regexp.MustCompile(`(?m)^USER (.*)$`).FindAllStringSubmatch(stage, -1); len(users) != 1 || users[0][1] != "65532:65532" {
 			t.Errorf("要用 65532 跑，得到 %q", users)
 		}

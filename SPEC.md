@@ -1099,7 +1099,7 @@ TUI 和 CLI 產生的也是同樣的連結。連結很長，TUI 要先離開全�
 - 80 欄寬要能用：不到 100 欄只顯示一邊，`Tab` 切換。中文是兩格寬，要對齊。
 - 連不到 LDAP 時照樣打開，寫「現在連不到 LDAP，只能看登入紀錄」，不用登入，按 `Enter` 再連一次。能在那台打開資料庫檔案的人本來就讀得到，而這正是最需要看紀錄的時候。
 - 從 LDAP 讀來的字印出來之前拿掉控制字元。
-- 要在自己的電腦上用，可以設別名：`alias ldapdesk='ssh -t <主機> docker compose -f <路徑>/compose.yaml run --rm tui'`。
+- 要在自己的電腦上用，可以設別名：`alias ldapdesk='ssh -t <主機> docker compose -f <路徑>/compose.yaml run --rm tui'`。也可以用 release 裡的單一執行檔，只要有設定檔、連得到 LDAP 就能開；沒有資料庫就看不到登入紀錄、不記操作紀錄，沒有金鑰就不能產生連結，畫面上都會說。
 
 `ldapdesk doctor <帳號>` 印出右半邊同樣的內容。結束碼：0 沒問題，1 有問題，2 查不到。
 
@@ -1409,7 +1409,7 @@ slapd/              server 那邊要的檔案，也用 embed 包進執行檔
 - 角色和服務換成別的稱呼，中文英文都試，畫面上的句子還是通順。
 - 第 12 節最後一條的測試通過。
 - image 做得出來，`deploy/` 的 compose 三個容器起得來。
-- 合進 `main` 而且 `VERSION` 是新的，才會發 image、tag 和 release。同一個版本不會發第二次，問不到有沒有發過就停下來。
+- 合進 `main` 而且 `VERSION` 是新的，才會發 image、tag 和 release，release 裡有裝到 server 上要用的檔案打包成的 `<專案名稱>-<版本>.zip`，和 Mac、Linux 用的單一執行檔。同一個版本不會發第二次，問不到有沒有發過就停下來。
 
 **上線**：由管 server 的人做，步驟在 `deploy/README.md`。
 

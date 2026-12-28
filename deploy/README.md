@@ -15,6 +15,7 @@
 
 - 裝在**跑 slapd 的那一台**，因為登入紀錄要讀它的 log 檔。LDAP 要有什麼寫在 `SPEC.md` 第 2 節，先確認 `ldaps://` 連得到、憑證是好的。
 - Docker，還要有 `docker compose`。Debian 13 自己的套件要裝 `docker.io` 和 `docker-compose` 兩個。試過 Docker 26.1（compose 2.26）和 29.10（compose 5.8）。
+- `curl` 和 `unzip`。
 - 一個處理 HTTPS 的 reverse proxy，和兩個網域名稱：管理網頁一個，自助頁一個。例子用 `ldap-admin.example.org` 和 `password.example.org`。
 - 下面的指令都用 root 在 bash 裡跑，`<…>` 的地方換成你的。
 
@@ -28,10 +29,18 @@
 mkdir -p /srv/ldapdesk/data
 cd /srv/ldapdesk
 VERSION=<版本>
-curl -fsSLO https://raw.githubusercontent.com/SamWang8891/ldap-manage/$VERSION/deploy/compose.yaml
-curl -fsSLO https://raw.githubusercontent.com/SamWang8891/ldap-manage/$VERSION/deploy/.env.example
-curl -fsSLO https://raw.githubusercontent.com/SamWang8891/ldap-manage/$VERSION/config.example.yaml
+curl -fsSLO https://github.com/SamWang8891/ldap-manage/releases/download/$VERSION/ldap-manage-$VERSION.zip
+unzip ldap-manage-$VERSION.zip
 ```
+
+也可以用瀏覽器在 Releases 下載 `ldap-manage-<版本>.zip`，再傳到這台解開。不要拿 GitHub 自己加的 Source code，那是全部的原始碼。裡面有：
+
+| 檔案 | |
+|---|---|
+| `compose.yaml` | 要開哪些容器，不用改 |
+| `.env.example` | 這台的路徑和名稱，第 4 步填。檔名開頭有點，用 `ls -A` 才看得到 |
+| `config.example.yaml` | 設定檔，第 3 步改 |
+| `nginx.example.conf`、`apisix.example.yaml` | reverse proxy 的例子，第 8 步用 |
 
 `compose.yaml` 會用這兩個已經做好的 image，amd64 和 arm64 都有，第 4 步第一次用到的時候會自己下載：
 
@@ -198,6 +207,8 @@ alias ldapdesk='ssh -t <這台> sudo docker compose --project-directory /srv/lda
 
 `ldapdesk` 打開畫面，`ldapdesk doctor zh.xu` 檢查一個人，`ldapdesk help` 看有哪些指令。已經在這台上的話，把 `ssh -t <這台>` 拿掉就好。
 
+不想連進這台的話，也可以下載單一個執行檔在自己的電腦上開，但是看不到登入紀錄，也不能產生設密碼連結，看 [`../README.md`](../README.md)〈只要終端機介面〉。
+
 放在腳本裡的話，密碼存在 `/root/ldapdesk.pw`，`chown 65532:65532` 和 `chmod 600`。結束碼 0 是沒有問題，1 是有找到，2 是沒有查成。一行一個問題：帳號、問題的代號、服務的代號：
 
 ```bash
@@ -317,9 +328,9 @@ image 會自己再下載，用自己建的才要照〈自己建 image〉建回�
 ```bash
 cd /srv/ldapdesk
 VERSION=<新的版本>
-curl -fsSLO https://raw.githubusercontent.com/SamWang8891/ldap-manage/$VERSION/config.example.yaml &&
-curl -fsSL -o compose.new.yaml https://raw.githubusercontent.com/SamWang8891/ldap-manage/$VERSION/deploy/compose.yaml &&
-LDAPDESK_VERSION=$VERSION docker compose -f compose.new.yaml --profile tui pull
+curl -fsSLO https://github.com/SamWang8891/ldap-manage/releases/download/$VERSION/ldap-manage-$VERSION.zip &&
+unzip -o ldap-manage-$VERSION.zip -d new &&
+LDAPDESK_VERSION=$VERSION docker compose --project-directory . -f new/compose.yaml --profile tui pull
 ```
 
 停下來，把現在的全部留在 `before-<新的版本>`，再換成新的。停的時候使用者照樣登得進各個服務，只是兩個網站打不開；這段時間的登入紀錄之後會補上：
@@ -330,13 +341,13 @@ VERSION=<新的版本>
 docker compose stop
 grep -q "^LDAPDESK_VERSION=$VERSION$" .env || { rm -rf before-$VERSION; mkdir before-$VERSION; cp -a .env compose.yaml config.yaml data before-$VERSION/; } &&
 sed -i "s|^LDAPDESK_VERSION=.*|LDAPDESK_VERSION=$VERSION|" .env &&
-cp compose.new.yaml compose.yaml &&
+cp new/compose.yaml compose.yaml &&
 docker compose run --rm tui check
 ```
 
 中間斷掉就從頭再貼一次。已經換成新的之後不會再留，所以留著的一定是升級前的。
 
-說設定檔少了什麼的話，看新的 `config.example.yaml` 怎麼寫。都好了就啟動：
+說設定檔少了什麼的話，看 `new/config.example.yaml` 怎麼寫。都好了就啟動：
 
 ```bash
 cd /srv/ldapdesk
@@ -390,7 +401,7 @@ docker save ldapdesk:$VERSION ldapdesk-portal:$VERSION | gzip | ssh root@<跑 sl
 
 `.env` 要寫 `LDAPDESK_IMAGE=ldapdesk`，`LDAPDESK_VERSION` 寫上面印出來的 `TAG`。
 
-第一次裝的時候，三個檔案從這個資料夾複製，不用下載。升級的時候先 `git pull` 再建一次，把 `deploy/compose.yaml` 複製成 `/srv/ldapdesk/compose.new.yaml`，然後從〈升級和退回〉的第二塊開始做，`VERSION=` 寫新的 `TAG`。
+第一次裝的時候，上面說的那些檔案從這個資料夾複製，不用下載。升級的時候先 `git pull` 再建一次，把 `deploy/compose.yaml` 和 `config.example.yaml` 複製到 `/srv/ldapdesk/new/`，然後從〈升級和退回〉的第二塊開始做，`VERSION=` 寫新的 `TAG`。
 
 ## 出問題的時候
 

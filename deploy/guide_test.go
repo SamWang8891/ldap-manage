@@ -66,7 +66,7 @@ func TestEveryBlock(t *testing.T) {
 	}
 }
 
-// server 是一台假的 server：一個資料夾，加上什麼都不做的 docker 和只會給新的 compose.yaml 的 curl。
+// server 是一台假的 server：一個資料夾，加上什麼都不做的 docker，和只有 v2.0.0 可以下載的 curl、unzip。
 type server struct {
 	t         *testing.T
 	home, bin string
@@ -81,7 +81,8 @@ func newServer(t *testing.T) server {
 	}
 	for name, script := range map[string]string{
 		"docker": `case "$*" in *"acl print"*) echo 新的規則;; esac`,
-		"curl":   `[ "$2" = -o ] || exit 0; case "$4" in */v2.0.0/deploy/compose.yaml) echo 新的 compose > "$3";; *) exit 22;; esac`,
+		"curl":   `case "$2" in */releases/download/v2.0.0/ldap-manage-v2.0.0.zip) : > "${2##*/}";; *) exit 22;; esac`,
+		"unzip":  `[ -e "$2" ] && [ "$3" = -d ] && mkdir -p "$4" && echo 新的 compose > "$4/compose.yaml"`,
 		"sed":    `[ "$1" = -i ] && { shift; set -- -i.bak "$@"; }; exec ` + sed + ` "$@"`, // macOS 的 -i 一定要接東西
 	} {
 		if err := os.WriteFile(filepath.Join(s.bin, name), []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
@@ -187,7 +188,7 @@ func TestUpgradeWithoutCopy(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(s.bin, "cp"), []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	s.write("srv/compose.new.yaml", "新的 compose")
+	s.write("srv/new/compose.yaml", "新的 compose")
 	s.paste("", blocks(t, "README.md", "升級和退回", "bash")[1])
 	s.want(".env", "LDAPDESK_VERSION=v1.0.0\nLDAPDESK_IMAGE=registry.example.org:5000/x/ldapdesk")
 	s.want("compose.yaml", "舊的 compose")

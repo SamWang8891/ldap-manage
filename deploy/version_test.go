@@ -1,9 +1,12 @@
 package deploy
 
 import (
+	"archive/zip"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -51,5 +54,55 @@ func TestVersion(t *testing.T) {
 	}
 	if out, ok := run(string(b), "true"); !ok || !strings.HasPrefix(out, "tag=v") {
 		t.Errorf("專案自己的 VERSION 寫錯了：%q", b)
+	}
+}
+
+// release 裡的 zip 要剛好是說明寫的那些檔案，而且解開就在同一層，compose.yaml 才找得到旁邊的 .env。
+func TestZip(t *testing.T) {
+	needBash(t)
+	if _, err := exec.LookPath("zip"); err != nil {
+		t.Skip("這台沒有 zip")
+	}
+	ci, err := os.ReadFile("../.github/workflows/ci.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`(?m)^ +run: (zip .*"\$ZIP".*)$`).FindSubmatch(ci)
+	if m == nil {
+		t.Fatal("ci.yml 沒有打包 zip")
+	}
+	file := filepath.Join(t.TempDir(), "x.zip")
+	c := exec.Command("bash", "-ec", string(m[1]))
+	c.Dir, c.Env = "..", append(os.Environ(), "ZIP="+file)
+	if out, err := c.CombinedOutput(); err != nil {
+		t.Fatalf("%s\n%s", m[1], out)
+	}
+	z, err := zip.OpenReader(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer z.Close()
+	var got []string
+	for _, f := range z.File {
+		got = append(got, f.Name)
+	}
+	slices.Sort(got)
+	for name, title := range map[string]string{"README.md": "1. 下載", "../README.md": "裝到 server 上"} {
+		b, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, after, _ := strings.Cut(string(b), "# "+title+"\n")
+		_, table, ok := strings.Cut(after, "|---|---|\n") // 這一段的第一個表格
+		table, _, _ = strings.Cut(table, "\n\n")
+		var want []string
+		for _, row := range strings.Split(table, "\n") {
+			for _, f := range regexp.MustCompile("`([^`]+)`").FindAllStringSubmatch(strings.Split(row+"||", "|")[1], -1) {
+				want = append(want, f[1])
+			}
+		}
+		if slices.Sort(want); !ok || !slices.Equal(got, want) {
+			t.Errorf("zip 裡有 %q，%s 寫的是 %q", got, name, want)
+		}
 	}
 }

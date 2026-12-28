@@ -22,6 +22,10 @@ LABEL org.opencontainers.image.version=$VERSION
 USER 65532:65532
 ENTRYPOINT ["/ldapdesk-portal"]
 
+# 不是 image：單一個執行檔，放在 release 給人下載，在自己的電腦上開終端機介面
+FROM scratch AS file
+COPY --from=build /out/ldapdesk /ldapdesk
+
 # 這個放最後，沒有寫 --target 就是它
 FROM scratch AS ldapdesk
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/

@@ -97,14 +97,23 @@ rm -rf .lab ldapdesk
 
 ## 裝到 server 上
 
-正式用的是 [`deploy/compose.yaml`](deploy/compose.yaml)。它不用改，會從 `ghcr.io` 下載每個 [release](https://github.com/SamWang8891/ldap-manage/releases) 做好的兩個 image，amd64 和 arm64 都有：
+到 [Releases](https://github.com/SamWang8891/ldap-manage/releases/latest) 下載 **`ldap-manage-<版本>.zip`**，要用的檔案都在裡面，不用抓整個專案，也不用編譯：
+
+| zip 裡的檔案 | |
+|---|---|
+| `compose.yaml` | 要開哪些容器，不用改 |
+| `.env.example` | 這台的路徑和名稱，複製成 `.env` 再填。檔名開頭有點，Finder 和 `ls` 平常看不到 |
+| `config.example.yaml` | 設定檔的例子，複製成 `config.yaml` 再改 |
+| `nginx.example.conf`、`apisix.example.yaml` | reverse proxy 的例子，看你用哪一種 |
+
+`compose.yaml` 會從 `ghcr.io` 下載同一版的兩個 image，amd64 和 arm64 都有：
 
 | image | 給哪個容器用 |
 |---|---|
 | `ghcr.io/samwang8891/ldapdesk` | `ldapdesk-admin` 管理網頁、`ldapdesk-collect` 讀 log、`tui` 終端機介面 |
 | `ghcr.io/samwang8891/ldapdesk-portal` | `ldapdesk-portal` 自助頁。裡面沒有管理用的程式 |
 
-每台不一樣的寫在旁邊的 `.env`，從 [`deploy/.env.example`](deploy/.env.example) 複製：
+`.env` 要填的：
 
 | `.env` | 填什麼 |
 |---|---|
@@ -126,6 +135,28 @@ docker compose up -d
 **第一次裝不能只做這三行，** LDAP 要先改過才能啟動。照 [`deploy/README.md`](deploy/README.md) 從頭做到尾，備份、升級、出問題的時候怎麼辦也在裡面。
 
 LDAP 那邊要先改幾個地方，為什麼要改、怎麼退回去寫在 [`slapd/README.md`](slapd/README.md)。不用自己抄，`ldapdesk setup` 會照你的設定檔產生一份填好的，上面那份說明會帶你做到那一步。
+
+## 只要終端機介面
+
+它就是一個檔案，不用 Docker，也不用裝別的東西。到 [Releases](https://github.com/SamWang8891/ldap-manage/releases/latest) 下載自己電腦的那一個：
+
+| 檔案 | 電腦 |
+|---|---|
+| `ldapdesk-macos-arm64` | Mac，M1 之後的 |
+| `ldapdesk-macos-amd64` | Mac，Intel 的 |
+| `ldapdesk-linux-amd64`、`ldapdesk-linux-arm64` | Linux |
+
+設定檔用和 server 上一樣的那一份，裡面沒有密碼。這台電腦要連得到 `ldap.url` 寫的 LDAP：
+
+```bash
+curl -fsSL -o ldapdesk https://github.com/SamWang8891/ldap-manage/releases/latest/download/ldapdesk-macos-arm64
+chmod +x ldapdesk
+./ldapdesk tui --config config.yaml --user <你的帳號>
+```
+
+用瀏覽器下載的話，macOS 會說不能打開，先做一次 `xattr -d com.apple.quarantine <下載的檔案>`。
+
+**登入紀錄和設密碼連結只有 server 上有，** 因為資料庫和金鑰都在那裡；在自己的電腦上做的事，也不會記進 ldapdesk 的操作紀錄。要查他為什麼一直被鎖住，用 server 上的 `docker compose run --rm tui`。Windows 也是用 server 上的，沒有單獨的檔案。
 
 ## 設定檔
 
@@ -154,7 +185,7 @@ done
 | | |
 |---|---|
 | 推到 `dev`，或對 `dev`、`main` 開 PR | 跑全部的測試。不會發任何東西 |
-| 合進 `main`（直接推也一樣） | 測試都過了，就照 `VERSION` 寫的版本把 `ldapdesk` 和 `ldapdesk-portal` 兩個 image 放到 `ghcr.io`，再加上 `v1.2.3` 這樣的 tag 和 release |
+| 合進 `main`（直接推也一樣） | 測試都過了，就照 `VERSION` 寫的版本把 `ldapdesk` 和 `ldapdesk-portal` 兩個 image 放到 `ghcr.io`，再加上 `v1.2.3` 這樣的 tag 和 release。release 裡有 `ldap-manage-v1.2.3.zip` 和終端機介面的執行檔 |
 
 **要發新的版本，就在同一個 PR 裡改 `VERSION`，和 `deploy/.env.example` 的 `LDAPDESK_VERSION`。** 兩個不一樣測試不會過。那個版本已經發過的話，合進 `main` 只會測試，PR 上也會提醒。修錯誤加第三個數字，多了功能加第二個；升級的人要改設定檔、或要重新套用權限規則的，加第一個。
 

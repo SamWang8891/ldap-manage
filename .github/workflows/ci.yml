@@ -1,5 +1,6 @@
 # dev 和 PR：只測試。
 # main：測試過了，VERSION 又是還沒發過的版本，就建兩個 image 放到 ghcr.io，再加上 tag 和 release。
+# release 裡有 <專案名稱>-<版本>.zip，裝到 server 上要用的檔案都在裡面；還有 ldapdesk-*，在自己的電腦上開終端機介面的單一執行檔。
 # 要發新的版本，就改 VERSION 再合進 main。沒有改的話，合進 main 不會發任何東西。
 name: ci
 on:
@@ -42,6 +43,8 @@ jobs:
         with: {go-version: "${{ steps.go.outputs.version }}"}
       - run: bad=$(gofmt -l .); echo "$bad"; test -z "$bad"
       - run: go vet ./...
+      - run: go build -o /dev/null ./cmd/ldapdesk # release 裡也有給 Mac 的
+        env: {GOOS: darwin}
       - run: go test ./...
 
   rules: # 在 LDAP 上實際跑一遍誰能做什麼
@@ -65,10 +68,13 @@ jobs:
       packages: write # ghcr.io
     env:
       TAG: ${{ needs.version.outputs.tag }}
+      ZIP: ${{ github.event.repository.name }}-${{ needs.version.outputs.tag }}.zip
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with: {persist-credentials: false}
+      - name: 裝到 server 上要用的檔案
+        run: zip -j "$ZIP" deploy/compose.yaml deploy/.env.example config.example.yaml deploy/nginx.example.conf deploy/apisix.example.yaml
       - run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
       - run: docker buildx create --use
       - name: 兩個 image
@@ -81,6 +87,14 @@ jobs:
               --label "org.opencontainers.image.revision=$GITHUB_SHA" \
               -t "$image:$TAG" -t "$image:latest" --push .
           done
+      - name: 單一執行檔
+        run: |
+          docker buildx build -f deploy/Dockerfile --target file --build-arg VERSION="$TAG" \
+            --platform linux/amd64,linux/arm64,darwin/amd64,darwin/arm64 --output bin .
+          for cpu in amd64 arm64; do
+            mv bin/linux_$cpu/ldapdesk ldapdesk-linux-$cpu
+            mv bin/darwin_$cpu/ldapdesk ldapdesk-macos-$cpu
+          done
       # 最後才做這個，有 release 的版本就一定拿得到 image。中間斷掉的話，重跑一次就會接下去
       - name: tag 和 release
-        run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --generate-notes
+        run: gh release create "$TAG" "$ZIP" ldapdesk-* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --generate-notes
