@@ -1,0 +1,40 @@
+# 用 ldapdesk setup 從設定檔產生的，不要手改。要改就改設定檔再產生一次
+# 角色群組
+# cn=admin 在這裡只是佔位: groupOfUniqueNames 至少要有一個成員
+# 總部的組織管理員
+dn: cn=ldap-managers-hq,ou=Groups,dc=example,dc=org
+changetype: add
+objectClass: groupOfUniqueNames
+cn: ldap-managers-hq
+description: ldapdesk: managers of ou=hq
+uniqueMember: cn=admin,dc=example,dc=org
+
+# 總部的 helpdesk
+dn: cn=ldap-helpdesk-hq,ou=Groups,dc=example,dc=org
+changetype: add
+objectClass: groupOfUniqueNames
+cn: ldap-helpdesk-hq
+description: ldapdesk: helpdesk of ou=hq
+uniqueMember: cn=admin,dc=example,dc=org
+
+# 不是系統管理員、但在某個服務裡是管理員的人放這裡，組織管理員和 helpdesk 就不能重設他的密碼
+dn: cn=ldap-protected,ou=Groups,dc=example,dc=org
+changetype: add
+objectClass: groupOfUniqueNames
+cn: ldap-protected
+description: ldapdesk: only admins can change these accounts
+uniqueMember: cn=admin,dc=example,dc=org
+
+# 系統管理員。通常已經有了，會跳過
+dn: cn=ldap-admins,ou=Groups,dc=example,dc=org
+changetype: add
+objectClass: groupOfUniqueNames
+cn: ldap-admins
+description: ldapdesk: administrators
+uniqueMember: cn=admin,dc=example,dc=org
+
+# 第一個系統管理員
+dn: cn=ldap-admins,ou=Groups,dc=example,dc=org
+changetype: modify
+add: uniqueMember
+uniqueMember: uid=admin.wang,ou=hq,dc=example,dc=org

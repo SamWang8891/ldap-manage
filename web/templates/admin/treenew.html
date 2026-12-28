@@ -1,0 +1,72 @@
+{{define "meta"}}<link rel="stylesheet" href="/static/tree.css">
+{{end}}
+
+{{define "main"}}<main class="page" id="main">
+<div class="name">
+<h1>{{.Title}}</h1>
+<span class="mono small muted">{{if .Kinds}}{{.Parent}}{{else}}在 {{.Parent}} 底下{{end}}</span>
+</div>
+{{- if .Kinds}}
+<section class="card slim" aria-labelledby="usual">
+<h2 id="usual">常用的</h2>
+<ul class="plain">
+{{- range .Kinds}}
+<li><a href="{{.URL}}">{{.Name}}</a></li>
+{{- end}}
+</ul>
+</section>
+<form class="card slim" method="get" action="/tree/new">
+<h2>其他種類</h2>
+<input type="hidden" name="dn" value="{{.Parent}}">
+<div class="field">
+<label for="class">object class</label>
+<select id="class" name="class" class="mono" aria-describedby="class-note">
+{{- range .Classes}}
+<option value="{{.}}">{{.}}</option>
+{{- end}}
+</select>
+<span class="hint" id="class-note">不知道是什麼的話，到<a href="/schema">欄位總表</a>查</span>
+</div>
+<div class="actions">
+<button class="button">選這一種</button>
+<a class="button back" href="{{.Back.URL}}">{{.Back.Name}}</a>
+</div>
+</form>
+{{- else}}
+{{- with .Error}}
+<p class="warning slim" role="alert">{{.}}</p>
+{{- end}}
+<form class="card slim" id="draft" method="post" action="{{.Action}}" novalidate>
+{{template "field" .Name}}
+{{- if .Named}}
+<div class="field">
+<label for="attr">名字放在哪個欄位</label>
+<select id="attr" name="attr">
+{{- range .Named}}
+<option value="{{.Value}}"{{if .On}} selected{{end}}>{{.Name}} ({{.Value}})</option>
+{{- end}}
+</select>
+</div>
+{{- end}}
+{{- range .Cells}}
+{{template "cell" .}}
+{{- end}}
+{{- if .From}}
+<p class="hint">會照抄的：{{.Kept}}。密碼不會跟過去。</p>
+{{- else}}
+<p class="hint">其他欄位建好之後再填。</p>
+{{- end}}
+<div class="actions">
+<button class="button primary">看看會做什麼</button>
+<a class="button back" href="{{.Back.URL}}">{{.Back.Name}}</a>
+</div>
+</form>
+{{- if .Editor.Friends}}
+<datalist id="people">
+{{- range .Editor.People}}
+<option value="{{.ID}}">{{.Text}}</option>
+{{- end}}
+</datalist>
+{{- end}}
+{{- end}}
+</main>{{end}}

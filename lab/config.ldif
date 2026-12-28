@@ -1,0 +1,123 @@
+# 線上現況的複製品: vegardit/openldap 的 overlay 組合和順序，加上 11 月底之後改過的地方
+dn: cn=config
+objectClass: olcGlobal
+cn: config
+olcLogLevel: stats
+olcPidFile: @RUN@/slapd.pid
+olcArgsFile: @RUN@/slapd.args
+
+dn: cn=module{0},cn=config
+objectClass: olcModuleList
+cn: module{0}
+olcModulePath: /usr/lib/ldap
+olcModuleLoad: back_mdb
+olcModuleLoad: argon2
+olcModuleLoad: memberof
+olcModuleLoad: refint
+olcModuleLoad: unique
+olcModuleLoad: ppolicy
+olcModuleLoad: accesslog
+
+dn: cn=schema,cn=config
+objectClass: olcSchemaConfig
+cn: schema
+
+include: file:///etc/ldap/schema/core.ldif
+include: file:///etc/ldap/schema/cosine.ldif
+include: file:///etc/ldap/schema/nis.ldif
+include: file:///etc/ldap/schema/inetorgperson.ldif
+include: file://@LAB@/schema-samba.ldif
+include: file://@LAB@/schema-openssh-lpk.ldif
+include: file://@LAB@/schema-sudo.ldif
+
+dn: olcDatabase={-1}frontend,cn=config
+objectClass: olcDatabaseConfig
+objectClass: olcFrontendConfig
+olcDatabase: {-1}frontend
+olcPasswordHash: {ARGON2}
+olcAccess: {0}to dn.base="" by * read
+olcAccess: {1}to dn.base="cn=subschema" by * read
+
+dn: olcDatabase={0}config,cn=config
+objectClass: olcDatabaseConfig
+olcDatabase: {0}config
+olcAccess: {0}to * by dn.exact=gidNumber=0+uidNumber=0,cn=peercred,cn=external,cn=auth manage by * none
+
+dn: olcDatabase={1}mdb,cn=config
+objectClass: olcDatabaseConfig
+objectClass: olcMdbConfig
+olcDatabase: {1}mdb
+olcDbDirectory: @RUN@/db
+# 測試用的：預設只有 10 MB，加了又刪很多次會滿；不用每次都等寫進硬碟，快很多
+olcDbMaxSize: 104857600
+olcDbNoSync: TRUE
+olcSuffix: dc=example,dc=org
+olcRootDN: cn=admin,dc=example,dc=org
+olcRootPW: adminpw
+olcDbIndex: objectClass pres,eq
+olcDbIndex: uid,mail pres,eq
+olcDbIndex: uidNumber,gidNumber,sambaSID eq
+olcDbIndex: cn,givenName,sn,ou pres,eq,approx,sub
+olcDbIndex: member,memberUid,memberOf,uniqueMember pres,eq
+olcAccess: {0}to dn.subtree="ou=hq,dc=example,dc=org" attrs=userPassword,sambaNTPassword,sambaLMPassword,sambaPwdLastSet,shadowLastChange by self =wx by anonymous auth by * break
+olcAccess: {1}to attrs=sambaNTPassword by dn.exact="cn=nas,ou=services,dc=example,dc=org" read by * break
+olcAccess: {2}to attrs=userPassword,sambaNTPassword,sambaLMPassword,sambaPasswordHistory,pwdHistory by dn.children="ou=services,dc=example,dc=org" none by * break
+olcAccess: {3}to dn.subtree="dc=example,dc=org" by dn.children="ou=services,dc=example,dc=org" read by * break
+olcAccess: {4}to attrs=shadowLastChange by self write by users read by * none
+olcAccess: {5}to attrs=userPassword by group/groupOfUniqueNames/uniqueMember="cn=ldap-admins,ou=Groups,dc=example,dc=org" write by self write by anonymous auth by * none
+olcAccess: {6}to attrs=sshPublicKey by group/groupOfUniqueNames/uniqueMember="cn=ldap-admins,ou=Groups,dc=example,dc=org" write by self write by users read by * none
+olcAccess: {7}to * by group/groupOfUniqueNames/uniqueMember="cn=ldap-admins,ou=Groups,dc=example,dc=org" write by users read by anonymous auth by * none
+
+dn: olcOverlay={0}memberof,olcDatabase={1}mdb,cn=config
+objectClass: olcOverlayConfig
+objectClass: olcMemberOf
+olcOverlay: {0}memberof
+olcMemberOfDangling: ignore
+olcMemberOfRefInt: TRUE
+olcMemberOfGroupOC: groupOfUniqueNames
+olcMemberOfMemberAD: uniqueMember
+olcMemberOfMemberOfAD: memberOf
+
+dn: olcOverlay={1}refint,olcDatabase={1}mdb,cn=config
+objectClass: olcOverlayConfig
+objectClass: olcRefintConfig
+olcOverlay: {1}refint
+olcRefintAttribute: owner
+olcRefintAttribute: manager
+olcRefintAttribute: member
+olcRefintAttribute: memberOf
+olcRefintAttribute: uniqueMember
+
+dn: olcOverlay={2}unique,olcDatabase={1}mdb,cn=config
+objectClass: olcOverlayConfig
+objectClass: olcUniqueConfig
+olcOverlay: {2}unique
+olcUniqueURI: ldap:///dc=example,dc=org?cn?sub
+olcUniqueURI: ldap:///dc=example,dc=org?uid?sub
+
+dn: olcOverlay={3}ppolicy,olcDatabase={1}mdb,cn=config
+objectClass: olcOverlayConfig
+objectClass: olcPPolicyConfig
+olcOverlay: {3}ppolicy
+olcPPolicyDefault: cn=default,ou=Policies,dc=example,dc=org
+olcPPolicyHashCleartext: TRUE
+olcPPolicyUseLockout: TRUE
+
+dn: olcOverlay={4}accesslog,olcDatabase={1}mdb,cn=config
+objectClass: olcOverlayConfig
+objectClass: olcAccessLogConfig
+olcOverlay: {4}accesslog
+olcAccessLogDB: cn=accesslog
+olcAccessLogOps: writes
+
+dn: olcDatabase={2}mdb,cn=config
+objectClass: olcDatabaseConfig
+objectClass: olcMdbConfig
+olcDatabase: {2}mdb
+olcDbDirectory: @RUN@/logdb
+olcDbMaxSize: 104857600
+olcDbNoSync: TRUE
+olcSuffix: cn=accesslog
+olcRootDN: cn=admin,dc=example,dc=org
+olcDbIndex: default eq
+olcDbIndex: objectClass,reqStart,reqDN,reqResult,reqType

@@ -1,0 +1,13 @@
+{{define "title"}}設定密碼{{end}}
+
+{{define "main"}}
+<h1>設定密碼</h1>
+<noscript><p class="warning">這個瀏覽器關掉了 JavaScript，所以打不開連結。請打開 JavaScript 再重新整理，或用別的瀏覽器打開同一個連結。</p></noscript>
+<p id="opening" role="status" hidden>正在打開連結…</p>
+<div class="stack" id="no-link">
+<p>請打開你收到的連結。如果是自己貼上的，要整段都貼，# 和後面那一長串也要。</p>
+<p>{{.Ask}}</p>
+{{template "contact" .Contact}}
+<p>已經設好密碼了：<a class="next" href="/login">登入我的帳號</a></p>
+</div>
+{{end}}

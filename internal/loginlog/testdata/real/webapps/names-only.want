@@ -1,0 +1,6 @@
+# MantisBT 顯示別人的姓名和 email 的時候也會查：n1.oth 登入，打開 n1.rep 以前寫的東西。n1.rep 已經移出去了，他沒有登入，
+# 不能記成 n1.rep 的「找不到」。登入前查的欄位是 uid dn，查名字的是 mail displayName。administrator 是它的登入頁每次都會查的。
+20:38:07.512 conn=3111 n1.rep ok app=mantis
+20:38:07.550 conn=3113 n1.rep ok app=mantis
+20:38:08.309 conn=3120 n1.oth ok app=mantis
+20:38:08.344 conn=3122 n1.oth ok app=mantis

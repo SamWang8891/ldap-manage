@@ -1,0 +1,82 @@
+2026-12-23T20:26:43.790032142Z 8270b8dd55a2 slapd[16]: conn=2494 fd=33 ACCEPT from IP=192.0.2.10:45242 (IP=0.0.0.0:3899)
+2026-12-23T20:26:43.790120809Z 8270b8dd55a2 slapd[16]: conn=2494 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:26:43.795819888Z 8270b8dd55a2 slapd[16]: conn=2495 fd=34 ACCEPT from IP=192.0.2.10:37510 (IP=0.0.0.0:3899)
+2026-12-23T20:26:43.796347304Z 8270b8dd55a2 slapd[16]: conn=2495 op=0 BIND dn="cn=wikijs,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:26:43.799387427Z 8270b8dd55a2 slapd[16]: conn=2496 fd=35 ACCEPT from IP=192.0.2.10:37518 (IP=0.0.0.0:3899)
+2026-12-23T20:26:43.806418589Z 8270b8dd55a2 slapd[16]: conn=2494 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:26:43.806538797Z 8270b8dd55a2 slapd[16]: conn=2494 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.016433 text=
+2026-12-23T20:26:43.806643422Z 8270b8dd55a2 slapd[16]: connection_input: conn=2494 deferring operation: binding
+2026-12-23T20:26:43.806702463Z 8270b8dd55a2 slapd[16]: conn=2494 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=p0.git.wik))"
+2026-12-23T20:26:43.807123046Z 8270b8dd55a2 slapd[16]: conn=2494 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000039 etime=0.000480 nentries=1 text=
+2026-12-23T20:26:43.807343755Z 8270b8dd55a2 slapd[16]: conn=2494 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T20:26:43.807391796Z 8270b8dd55a2 slapd[16]: conn=2494 op=2 BIND dn="uid=p0.git.wik,ou=hq,dc=example,dc=org" method=128
+2026-12-23T20:26:43.821793369Z 8270b8dd55a2 slapd[16]: conn=2495 op=0 BIND dn="cn=wikijs,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:26:43.821939494Z 8270b8dd55a2 slapd[16]: conn=2495 op=0 RESULT tag=97 err=0 qtime=0.000008 etime=0.025610 text=
+2026-12-23T20:26:43.822628577Z 8270b8dd55a2 slapd[16]: conn=2495 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-wikijs,ou=groups,dc=example,dc=org)(uid=p0.git.wik))"
+2026-12-23T20:26:43.825007117Z 8270b8dd55a2 slapd[16]: conn=2496 op=0 BIND dn="uid=p0.git.wik,ou=hq,dc=example,dc=org" method=128
+2026-12-23T20:26:43.826588032Z 8270b8dd55a2 slapd[16]: conn=2494 op=2 BIND dn="uid=p0.git.wik,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:26:43.826671991Z 8270b8dd55a2 slapd[16]: conn=2494 op=2 RESULT tag=97 err=0 qtime=0.000008 etime=0.019338 text=
+2026-12-23T20:26:43.826985490Z 8270b8dd55a2 slapd[16]: conn=2495 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000007 etime=0.004388 nentries=1 text=
+2026-12-23T20:26:43.827046949Z 8270b8dd55a2 slapd[16]: conn=2494 op=3 SRCH base="uid=p0.git.wik,ou=hq,dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=p0.git.wik))"
+2026-12-23T20:26:43.827070990Z 8270b8dd55a2 slapd[16]: conn=2494 op=3 SRCH attr=uid givenName sn mail
+2026-12-23T20:26:43.827301823Z 8270b8dd55a2 slapd[16]: conn=2494 op=3 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000275 nentries=1 text=
+2026-12-23T20:26:43.836686192Z 8270b8dd55a2 slapd[16]: conn=2494 fd=33 closed (connection lost)
+2026-12-23T20:26:43.840290189Z 8270b8dd55a2 slapd[16]: conn=2496 op=0 BIND dn="uid=p0.git.wik,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:26:43.840448022Z 8270b8dd55a2 slapd[16]: conn=2496 op=0 RESULT tag=97 err=0 qtime=0.000069 etime=0.015520 text=
+2026-12-23T20:26:43.840831647Z 8270b8dd55a2 slapd[16]: conn=2495 op=2 UNBIND
+2026-12-23T20:26:43.840919438Z 8270b8dd55a2 slapd[16]: conn=2495 fd=34 closed
+2026-12-23T20:26:43.842102771Z 8270b8dd55a2 slapd[16]: conn=2496 op=1 UNBIND
+2026-12-23T20:26:43.842168146Z 8270b8dd55a2 slapd[16]: conn=2496 fd=35 closed
+2026-12-23T22:14:11.721344163Z 8270b8dd55a2 slapd[16]: conn=5297 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:14:11.725411223Z 8270b8dd55a2 slapd[16]: conn=5295 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:14:11.725655685Z 8270b8dd55a2 slapd[16]: conn=5295 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.012213 text=
+2026-12-23T22:14:11.725715144Z 8270b8dd55a2 slapd[16]: conn=5299 fd=26 ACCEPT from IP=192.0.2.10:47266 (IP=0.0.0.0:3899)
+2026-12-23T22:14:11.726355362Z 8270b8dd55a2 slapd[16]: conn=5295 op=1 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:14:11.726375070Z 8270b8dd55a2 slapd[16]: conn=5295 op=1 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T22:14:11.726439488Z 8270b8dd55a2 slapd[16]: conn=5295 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000098 nentries=1 text=
+2026-12-23T22:14:11.726462863Z 8270b8dd55a2 slapd[16]: conn=5299 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:14:11.727351876Z 8270b8dd55a2 slapd[16]: conn=5295 fd=18 closed (connection lost)
+2026-12-23T22:14:11.727390419Z 8270b8dd55a2 slapd[16]: conn=5301 fd=18 ACCEPT from IP=192.0.2.10:58756 (IP=0.0.0.0:3899)
+2026-12-23T22:14:11.727415044Z 8270b8dd55a2 slapd[16]: conn=5301 op=0 BIND dn="cn=wikijs,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:14:11.727491504Z 8270b8dd55a2 slapd[16]: conn=5302 fd=28 ACCEPT from IP=192.0.2.10:58760 (IP=0.0.0.0:3899)
+2026-12-23T22:14:11.728345308Z 8270b8dd55a2 slapd[16]: conn=5303 fd=29 ACCEPT from IP=192.0.2.10:37710 (IP=0.0.0.0:3899)
+2026-12-23T22:14:11.728448184Z 8270b8dd55a2 slapd[16]: conn=5303 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:14:11.730262461Z 8270b8dd55a2 slapd[16]: conn=5296 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:14:11.732138072Z 8270b8dd55a2 slapd[16]: conn=5297 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:14:11.735644248Z 8270b8dd55a2 slapd[16]: conn=5296 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.017304 text=
+2026-12-23T22:14:11.735943794Z 8270b8dd55a2 slapd[16]: conn=5297 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.014605 text=
+2026-12-23T22:14:11.736359717Z 8270b8dd55a2 slapd[16]: conn=5296 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=lk2.23)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T22:14:11.736383551Z 8270b8dd55a2 slapd[16]: conn=5296 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T22:14:11.736587846Z 8270b8dd55a2 slapd[16]: conn=5296 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000254 nentries=1 text=
+2026-12-23T22:14:11.736609679Z 8270b8dd55a2 slapd[16]: conn=5297 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=lk2.25))"
+2026-12-23T22:14:11.737184229Z 8270b8dd55a2 slapd[16]: conn=5297 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T22:14:11.737196605Z 8270b8dd55a2 slapd[16]: conn=5297 op=2 BIND dn="uid=lk2.25,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:14:11.738395539Z 8270b8dd55a2 slapd[16]: conn=5296 fd=19 closed (connection lost)
+2026-12-23T22:14:11.738833754Z 8270b8dd55a2 slapd[16]: conn=5297 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.002230 nentries=1 text=
+2026-12-23T22:14:11.741631711Z 8270b8dd55a2 slapd[16]: conn=5304 fd=14 ACCEPT from IP=192.0.2.10:37714 (IP=0.0.0.0:3899)
+2026-12-23T22:14:11.743337986Z 8270b8dd55a2 slapd[16]: conn=5304 op=0 BIND dn="uid=lk2.23,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:14:11.743811118Z 8270b8dd55a2 slapd[16]: conn=5299 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:14:11.743917745Z 8270b8dd55a2 slapd[16]: conn=5299 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.017464 text=
+2026-12-23T22:14:11.744333918Z 8270b8dd55a2 slapd[16]: conn=5301 op=0 BIND dn="cn=wikijs,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:14:11.744413961Z 8270b8dd55a2 slapd[16]: conn=5301 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.017004 text=
+2026-12-23T22:14:11.745679438Z 8270b8dd55a2 slapd[16]: conn=5303 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:14:11.746018818Z 8270b8dd55a2 slapd[16]: conn=5303 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.017579 text=
+2026-12-23T22:14:11.746378948Z 8270b8dd55a2 slapd[16]: conn=5299 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(&(objectClass=inetOrgPerson)(memberOf=cn=app-mantis,ou=groups,dc=example,dc=org))(uid=administrator))"
+2026-12-23T22:14:11.746385948Z 8270b8dd55a2 slapd[16]: conn=5301 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-wikijs,ou=groups,dc=example,dc=org)(uid=lk2.45))"
+2026-12-23T22:14:11.746417615Z 8270b8dd55a2 slapd[16]: conn=5299 op=1 SRCH attr=uid dn
+2026-12-23T22:14:11.746428407Z 8270b8dd55a2 slapd[16]: conn=5303 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=lk2.27)(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org))"
+2026-12-23T22:14:11.747511214Z 8270b8dd55a2 slapd[16]: conn=5302 op=0 BIND dn="uid=lk2.45,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:14:11.747580590Z 8270b8dd55a2 slapd[16]: conn=5302 op=0 RESULT tag=97 err=49 qtime=0.000009 etime=0.000084 text=
+2026-12-23T22:14:11.747605258Z 8270b8dd55a2 slapd[16]: conn=5299 op=2 UNBIND
+2026-12-23T22:14:11.746823496Z 8270b8dd55a2 slapd[16]: conn=5299 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000002 etime=0.000464 nentries=0 text=
+2026-12-23T22:14:11.747653758Z 8270b8dd55a2 slapd[16]: conn=5299 fd=26 closed
+2026-12-23T22:14:11.746837413Z 8270b8dd55a2 slapd[16]: conn=5301 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000471 nentries=1 text=
+2026-12-23T22:14:11.747681675Z 8270b8dd55a2 slapd[16]: conn=5303 op=1 SRCH attr=dn uid givenName sn mail
+2026-12-23T22:14:11.747850594Z 8270b8dd55a2 slapd[16]: conn=5303 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.001435 nentries=1 text=
+2026-12-23T22:14:11.748610689Z 8270b8dd55a2 slapd[16]: conn=5301 op=2 UNBIND
+2026-12-23T22:14:11.748671357Z 8270b8dd55a2 slapd[16]: conn=5301 fd=18 closed
+2026-12-23T22:14:11.748687732Z 8270b8dd55a2 slapd[16]: conn=5302 op=1 UNBIND
+2026-12-23T22:14:11.748707357Z 8270b8dd55a2 slapd[16]: conn=5302 fd=28 closed
+2026-12-23T22:14:11.749164322Z 8270b8dd55a2 slapd[16]: conn=5303 fd=29 closed (connection lost)
+2026-12-23T22:14:11.749553953Z 8270b8dd55a2 slapd[16]: conn=5305 fd=16 ACCEPT from IP=192.0.2.10:37728 (IP=0.0.0.0:3899)
+2026-12-23T22:14:11.749599162Z 8270b8dd55a2 slapd[16]: conn=5305 op=0 BIND dn="uid=lk2.27,ou=hq,dc=example,dc=org" method=128

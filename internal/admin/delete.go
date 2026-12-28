@@ -1,0 +1,26 @@
+package admin
+
+import "ldapdesk/internal/desk"
+
+// deletePerson 刪掉一個停用的人，要打一次他的帳號。
+func (c *call) deletePerson() error {
+	uid, d := c.uid(), c.d
+	return c.act(&ask{target: uid, danger: true, build: func() (*desk.Plan, error) { return d.Delete(uid) }})
+}
+
+// mistyped 檢查要先打一次的字。打錯的話回傳同一頁，在那一格說哪裡不對；不用打，或打對了，是 nil。
+func (c *call) mistyped(a *ask) *confirmView {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.report != nil || a.shown == nil || a.shown.Type == "" {
+		return nil
+	}
+	typed := c.form("typed")
+	err := a.shown.Typed(typed)
+	if err == nil {
+		return nil
+	}
+	v := c.confirmView(a, a.shown)
+	v.Type.Value, v.Type.Error = typed, err.Error()
+	return v
+}

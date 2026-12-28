@@ -1,0 +1,113 @@
+package store
+
+import (
+	"database/sql"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+)
+
+// PasswordKind 是一筆資料的密碼是怎麼存的，例如 ARGON2。沒有密碼，也沒有 hash。
+type PasswordKind struct {
+	DN      string
+	Kinds   []string
+	Changed time.Time // 看的時候的 pwdChangedTime。後來改過密碼的話，這一筆就不算了
+}
+
+// SavePasswordKinds 換成這次看到的，之前的全部不要：不在裡面的已經沒有密碼，或那一筆不在了。
+func (s *Store) SavePasswordKinds(list []PasswordKind) error {
+	if err := s.replaceKinds(list); err != nil {
+		return fmt.Errorf("密碼的存法記不進資料庫：%w", err)
+	}
+	return nil
+}
+
+func (s *Store) replaceKinds(list []PasswordKind) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`DELETE FROM password_kind`); err != nil {
+		return err
+	}
+	for _, k := range list {
+		if _, err := tx.Exec(`INSERT OR REPLACE INTO password_kind (dn, kinds, changed_at) VALUES (?, ?, ?)`,
+			k.DN, strings.Join(k.Kinds, "\n"), k.Changed.UnixMicro()); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// PasswordKinds 是上次看到的，照 DN 排。
+func (s *Store) PasswordKinds() ([]PasswordKind, error) {
+	out, err := all(s.db, `SELECT dn, kinds, changed_at FROM password_kind ORDER BY dn`, func(r *sql.Rows) (k PasswordKind, err error) {
+		var kinds string
+		var at int64
+		err = r.Scan(&k.DN, &kinds, &at)
+		k.Kinds, k.Changed = split(kinds), fromMicro(at)
+		return k, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("讀不到密碼的存法：%w", err)
+	}
+	return out, nil
+}
+
+// Deleted 是一個刪掉的人。LDAP 裡已經沒有他了，只剩這裡查得到他用過哪個編號。
+type Deleted struct {
+	At        time.Time
+	By        string // 誰刪的
+	DN        string
+	UID       string // 小寫
+	Name      string
+	Mail      string // 小寫
+	UIDNumber int
+	Org       string   // 組織代號
+	Groups    []string // 他原本在哪些群組和 sudo 規則裡
+}
+
+// WriteDeleted 記下一個要刪掉的人。刪到一半再做一次的話是同一筆，之前記過的群組會留著，因為那時候可能已經移出了。
+func (s *Store) WriteDeleted(p Deleted) error {
+	var had string
+	err := s.db.QueryRow(`SELECT groups FROM deleted_person WHERE dn = ? AND uid_number = ?`, p.DN, p.UIDNumber).Scan(&had)
+	if err == nil || errors.Is(err, sql.ErrNoRows) {
+		groups := split(had)
+		for _, g := range p.Groups {
+			if !slices.Contains(groups, g) {
+				groups = append(groups, g)
+			}
+		}
+		_, err = s.db.Exec(`INSERT OR REPLACE INTO deleted_person (dn, uid_number, at, by, uid, name, mail, org, groups) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			p.DN, p.UIDNumber, p.At.UnixMicro(), p.By, p.UID, p.Name, p.Mail, p.Org, strings.Join(groups, "\n"))
+	}
+	if err != nil {
+		return fmt.Errorf("刪掉的人記不進資料庫：%w", err)
+	}
+	return nil
+}
+
+// DeletedPeople 是刪掉的人，新的在前。這些不會過期。
+func (s *Store) DeletedPeople() ([]Deleted, error) {
+	out, err := all(s.db, `SELECT at, by, dn, uid, name, mail, uid_number, org, groups FROM deleted_person ORDER BY at DESC, dn`, func(r *sql.Rows) (p Deleted, err error) {
+		var groups string
+		var at int64
+		err = r.Scan(&at, &p.By, &p.DN, &p.UID, &p.Name, &p.Mail, &p.UIDNumber, &p.Org, &groups)
+		p.At, p.Groups = fromMicro(at), split(groups)
+		return p, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("讀不到刪掉的人：%w", err)
+	}
+	return out, nil
+}
+
+func split(s string) []string {
+	if s == "" {
+		return nil
+	}
+	return strings.Split(s, "\n")
+}

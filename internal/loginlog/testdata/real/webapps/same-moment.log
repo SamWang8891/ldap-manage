@@ -1,0 +1,28 @@
+2026-12-23T20:26:44.193065973Z 8270b8dd55a2 slapd[16]: conn=2497 fd=33 ACCEPT from IP=192.0.2.10:41982 (IP=0.0.0.0:3899)
+2026-12-23T20:26:44.193508889Z 8270b8dd55a2 slapd[16]: conn=2498 fd=34 ACCEPT from IP=192.0.2.10:37526 (IP=0.0.0.0:3899)
+2026-12-23T20:26:44.193597723Z 8270b8dd55a2 slapd[16]: conn=2498 op=0 BIND dn="cn=wikijs,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:26:44.196498179Z 8270b8dd55a2 slapd[16]: conn=2499 fd=35 ACCEPT from IP=192.0.2.10:37528 (IP=0.0.0.0:3899)
+2026-12-23T20:26:44.196599595Z 8270b8dd55a2 slapd[16]: conn=2500 fd=36 ACCEPT from IP=192.0.2.10:41990 (IP=0.0.0.0:3899)
+2026-12-23T20:26:44.196629637Z 8270b8dd55a2 slapd[16]: conn=2500 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:26:44.217208497Z 8270b8dd55a2 slapd[16]: conn=2498 op=0 BIND dn="cn=wikijs,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:26:44.217343747Z 8270b8dd55a2 slapd[16]: conn=2498 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.023760 text=
+2026-12-23T20:26:44.218312080Z 8270b8dd55a2 slapd[16]: conn=2498 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-wikijs,ou=groups,dc=example,dc=org)(uid=p0.hed.wik))"
+2026-12-23T20:26:44.218932912Z 8270b8dd55a2 slapd[16]: conn=2498 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000010 etime=0.000650 nentries=1 text=
+2026-12-23T20:26:44.219411037Z 8270b8dd55a2 slapd[16]: conn=2499 op=0 BIND dn="uid=p0.hed.wik,ou=hq,dc=example,dc=org" method=128
+2026-12-23T20:26:44.219666704Z 8270b8dd55a2 slapd[16]: conn=2500 op=0 BIND dn="cn=hedgedoc,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:26:44.220012328Z 8270b8dd55a2 slapd[16]: conn=2500 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.023392 text=
+2026-12-23T20:26:44.222442160Z 8270b8dd55a2 slapd[16]: conn=2500 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-hedgedoc,ou=groups,dc=example,dc=org)(uid=p0.hed.wik))"
+2026-12-23T20:26:44.222840493Z 8270b8dd55a2 slapd[16]: conn=2500 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000421 nentries=1 text=
+2026-12-23T20:26:44.223350868Z 8270b8dd55a2 slapd[16]: conn=2497 op=0 BIND dn="uid=p0.hed.wik,ou=hq,dc=example,dc=org" method=128
+2026-12-23T20:26:44.239265981Z 8270b8dd55a2 slapd[16]: conn=2499 op=0 BIND dn="uid=p0.hed.wik,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:26:44.242655145Z 8270b8dd55a2 slapd[16]: conn=2499 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.023252 text=
+2026-12-23T20:26:44.243090686Z 8270b8dd55a2 slapd[16]: conn=2498 op=2 UNBIND
+2026-12-23T20:26:44.243144186Z 8270b8dd55a2 slapd[16]: conn=2498 fd=34 closed
+2026-12-23T20:26:44.243157436Z 8270b8dd55a2 slapd[16]: conn=2499 op=1 UNBIND
+2026-12-23T20:26:44.243214478Z 8270b8dd55a2 slapd[16]: conn=2499 fd=35 closed
+2026-12-23T20:26:44.245305893Z 8270b8dd55a2 slapd[16]: conn=2497 op=0 BIND dn="uid=p0.hed.wik,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:26:44.245402560Z 8270b8dd55a2 slapd[16]: conn=2497 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.022058 text=
+2026-12-23T20:26:44.246310642Z 8270b8dd55a2 slapd[16]: conn=2500 op=2 UNBIND
+2026-12-23T20:26:44.246371142Z 8270b8dd55a2 slapd[16]: conn=2500 fd=36 closed
+2026-12-23T20:26:44.246606809Z 8270b8dd55a2 slapd[16]: conn=2497 op=1 UNBIND
+2026-12-23T20:26:44.246634601Z 8270b8dd55a2 slapd[16]: conn=2497 fd=33 closed

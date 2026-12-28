@@ -1,0 +1,307 @@
+{{define "main"}}<div class="people{{if .Person}} one{{end}}">
+{{- if .Person}}
+<section class="list" id="list" aria-label="名單">
+{{template "list" .List}}
+</section>
+<main class="person" id="main">
+{{template "someone" .Person}}
+</main>
+{{- else}}
+<main class="list" id="main">
+<h1 class="visually-hidden">使用者</h1>
+{{template "list" .List}}
+</main>
+<div class="person nobody">
+<p class="muted">從名單選一個人，看他的狀況和可以用的服務。</p>
+</div>
+{{- end}}
+</div>{{end}}
+
+{{define "someone"}}<p class="to-list"><a href="{{.BackURL}}">回名單</a></p>
+{{template "result" .Result}}
+<div class="head">
+<div class="name">
+<h1>{{.Name}}</h1>
+{{- if ne .Name .UID}}
+<span class="mono">{{.UID}}</span>
+{{- end}}
+<span class="muted">{{.Place}}</span>
+</div>
+{{- if .Buttons}}
+<div class="actions">
+{{- range .Buttons}}
+<a class="button" href="{{.URL}}">{{.Name}}</a>
+{{- end}}
+</div>
+{{- end}}
+</div>
+{{- if .Twins}}
+<p class="info">還有{{if eq (len .Twins) 1}}一位{{else}} {{len .Twins}} 位{{end}}{{.Name}}：{{range $i, $x := .Twins}}{{if $i}}、{{end}}<a class="mono" href="{{$x.URL}}">{{$x.Name}}</a>{{end}}。先問他的帳號是哪一個。</p>
+{{- end}}
+{{- range .Notes}}
+<p class="info">{{template "text" .}}</p>
+{{- end}}
+{{template "problems" .}}
+{{template "rest" .After}}
+{{template "rhythm" .}}
+<div class="sides">
+<section class="part" aria-labelledby="checks">
+<h2 id="checks">{{.RowsTitle}}</h2>
+<table class="table">
+<tbody>
+{{- range .Rows}}
+<tr><th scope="row">{{.Label}}</th><td{{if not .OK}} class="bad"{{end}}>{{.Text}}</td></tr>
+{{- end}}
+{{- with .Stored}}
+<tr class="small muted"><th scope="row">密碼的存法</th><td>{{.}}</td></tr>
+{{- end}}
+</tbody>
+</table>
+</section>
+{{template "services" .}}
+{{- if .Admin}}
+{{template "duties" .}}
+{{- end}}
+</div>
+{{template "recent" .}}{{end}}
+
+{{/* 剛剛做完的結果。連到這裡，螢幕報讀才會從這裡開始念，手機也不用往下找 */}}
+{{define "result"}}{{with .}}<section class="info result" id="did" tabindex="-1" aria-labelledby="did-title">
+<h2 id="did-title">{{.Title}}</h2>
+{{- with .Did}}
+<p>{{.}}</p>
+{{- end}}
+{{template "notes" .Notes}}
+{{template "copy" .Copy}}
+</section>{{end}}{{end}}
+
+{{/* 停用之後還要做的事。剛停用的先打開，過了幾天就收起來 */}}
+{{define "rest"}}{{with .}}<details class="info rest"{{if .Open}} open{{end}}>
+<summary><h2>停用之後還要做的事</h2></summary>
+{{template "notes" .Lines}}
+{{template "copy" .Copy}}
+</details>{{end}}{{end}}
+
+{{define "list"}}<div class="find">
+<form method="get" action="{{.Action}}" role="search">
+<label class="visually-hidden" for="find">找人</label>
+<input type="search" id="find" name="q" value="{{.Q}}" placeholder="姓名、帳號或 email" autocomplete="off" autocapitalize="none" spellcheck="false">
+{{- with .Org}}
+<input type="hidden" name="org" value="{{.}}">
+{{- end}}
+<button class="button" id="go">找</button>
+</form>
+{{- if .CanCreate}}
+<a class="button primary" href="/people/new">新增</a>
+{{- end}}
+</div>
+<p class="found" role="status" id="found" data-before="{{.Before}}" data-after="{{.After}}">{{.Found}}</p>
+{{- with .NoCreate}}
+<p class="hint">不能新增使用者：{{.}}</p>
+{{- end}}
+{{- if .Orgs}}
+<nav class="orgs" aria-label="只看哪個組織">
+{{- range .Orgs}}
+<a href="{{.URL}}"{{if .On}} aria-current="true"{{end}}>{{.Name}}</a>
+{{- end}}
+</nav>
+{{- end}}
+{{- range .Parts}}
+<div class="part" data-part{{if .Hide}} hidden{{end}}>
+<h2{{if .Bad}} class="bad"{{end}}>{{.Title}}</h2>
+{{- with .Server}}
+<a class="item finding" href="/server" data-find=""{{if $.Q}} hidden{{end}}>{{.}}</a>
+{{- end}}
+{{- range .Items}}
+{{template "item" .}}
+{{- end}}
+</div>
+{{- else}}
+<p class="hint">還沒有人。</p>
+{{- end}}{{end}}
+
+{{define "item"}}<a class="item{{if .Off}} off{{end}}" href="{{.URL}}" data-find="{{.Find}}"{{if .Hidden}} hidden{{end}}{{if .On}} aria-current="true"{{end}}><span class="who"><span class="full">{{.Name}}</span> <span class="mono">{{.UID}}</span></span>{{with .Side}} <span class="status {{if $.Bad}}bad{{else}}muted{{end}}">{{.}}</span>{{end}}</a>{{end}}
+
+{{define "problems"}}{{with .Fine}}<p class="info calm">{{template "text" .}}</p>{{end}}{{with .Head}}<section class="{{if .Calm}}info calm{{else}}warning{{end}}" aria-labelledby="why">
+<h2 id="why">{{.Title}}</h2>
+{{- with .Detail}}
+<p>{{template "text" .}}</p>
+{{- end}}
+{{template "fixes" .}}
+{{- if $.More}}
+<ul>
+{{- range $.More}}
+<li>
+<h3>{{.Title}}</h3>
+{{- with .Detail}}
+<p>{{template "text" .}}</p>
+{{- end}}
+{{template "fixes" .}}
+</li>
+{{- end}}
+</ul>
+{{- end}}
+</section>{{end}}{{end}}
+
+{{define "fixes"}}{{if .Buttons}}<div class="actions">
+{{- range .Buttons}}
+{{- if .Copy}}
+<button class="button{{if .Main}} primary{{end}}" type="button" data-copy="{{.Copy}}" hidden>{{.Name}}</button>
+{{- else if .Post}}
+<form method="post" action="{{.URL}}"><button class="button{{if .Main}} primary{{end}}">{{.Name}}</button></form>
+{{- else}}
+<a class="button{{if .Main}} primary{{end}}" href="{{.URL}}">{{.Name}}</a>
+{{- end}}
+{{- end}}
+</div>{{end}}
+{{- with .Steps}}
+<details class="send">
+<summary>給他的處理步驟</summary>
+<p class="text" id="{{.ID}}">{{template "text" .Text}}</p>
+</details>
+{{- end}}{{end}}
+
+{{define "rhythm"}}{{if .Admin}}<section class="part" aria-labelledby="rhythm">
+<div class="head">
+<h2 id="rhythm">過去 2 小時的登入</h2>
+{{- if .Chart}}
+<ul class="legend" aria-hidden="true">
+<li><span class="key fail"></span>失敗</li>
+<li><span class="key ok"></span>成功</li>
+<li><span class="key locked"></span>帳號鎖住的時間</li>
+</ul>
+{{- end}}
+</div>
+{{- with .LogNote}}
+<p class="bad">{{.}}</p>
+{{- end}}
+{{- if .Chart}}
+{{template "chart" .Chart}}
+{{- else if not .LogNote}}
+<p class="muted">這 2 小時沒有登入。{{.Failures}}。</p>
+{{- end}}
+</section>{{else}}<section class="part" aria-labelledby="rhythm">
+<h2 id="rhythm">最近的登入</h2>
+{{- with .LogNote}}
+<p class="bad">{{.}}</p>
+{{- end}}
+{{- with .Failures}}
+<p>{{.}}</p>
+{{- end}}
+{{- with .Unseen}}
+<p class="hint">{{.}}。</p>
+{{- end}}
+</section>{{end}}{{end}}
+
+{{define "chart"}}<div class="chart" role="img" aria-label="{{.Text}}">
+{{- range .Rows}}
+<div class="service"><span>{{.Name}}</span>{{with .Often}}<span class="often">{{.}}</span>{{end}}</div>
+<div class="marks"><svg>
+{{- range $.Locked}}
+<rect class="locked" x="{{.X}}" width="{{.Width}}" height="100%"><title>{{.Tip}}</title></rect>
+<rect class="edge" x="{{.X}}" width="{{.Width}}" height="3"></rect>
+{{- end}}
+{{- range .Fails}}
+<rect class="fail" x="{{.X}}" y="50%" width="4" height="24"><title>{{.Tip}}</title></rect>
+{{- end}}
+{{- range .OKs}}
+<circle class="ok" cx="{{.X}}" cy="50%" r="5"><title>{{.Tip}}</title></circle>
+{{- end}}
+</svg></div>
+{{- end}}
+<svg class="ticks">
+{{- range .Ticks}}
+<text{{if .Half}} class="half"{{end}} x="{{.X}}" y="16" text-anchor="{{.Anchor}}">{{.Text}}</text>
+{{- end}}
+</svg>
+</div>{{end}}
+
+{{define "services"}}{{if .CanServices}}<form class="part" id="services" method="post" action="{{.ServicesURL}}">
+<h2 id="can-use">可以用的服務</h2>
+{{- if .Roles}}
+<fieldset>
+<legend class="visually-hidden">角色</legend>
+<input type="hidden" name="had_role" value="{{.Role}}">
+<div class="choices">
+{{- range .Roles}}
+<label class="choice"><input type="radio" name="role" value="{{.Name}}" data-services="{{.Codes}}"{{if .On}} checked{{end}}>{{.Name}}</label>
+{{- end}}
+<label class="choice"><input type="radio" name="role" value=""{{if not .Role}} checked{{end}}>自己選</label>
+</div>
+</fieldset>
+{{- end}}
+<fieldset aria-labelledby="can-use">
+<div class="checks">
+{{- range .Services}}
+<label class="check{{if .Locked}} wide{{end}}"><input type="checkbox" name="now" value="{{.Code}}"{{if .Has}} checked{{end}}{{if .Locked}} disabled{{end}}><span>{{.Name}}{{if .Broken}} <span class="status bad">沒生效</span>{{end}}{{if .Locked}} <span class="small muted">{{$.AdminOnly}}</span>{{end}}</span></label>
+{{- if and .Has (not .Locked)}}<input type="hidden" name="had" value="{{.Code}}">{{end}}
+{{- end}}
+</div>
+</fieldset>
+<div class="actions"><button class="button outline">更新服務</button> <span class="small" role="status" id="unsaved">{{if .Same}}還沒有改任何東西{{end}}</span></div>
+</form>{{else}}<section class="part" id="services" aria-labelledby="can-use">
+<h2 id="can-use">可以用的服務</h2>
+{{- if .Services}}
+<ul class="plain">
+{{- range .Services}}
+<li>{{.Name}}{{if .Broken}} <span class="status bad">沒生效</span>{{end}}</li>
+{{- end}}
+</ul>
+{{- else}}
+<p class="muted">沒有</p>
+{{- end}}
+{{- with .AskFor}}
+<p class="hint">{{.}}</p>
+{{- end}}
+</section>{{end}}{{end}}
+
+{{define "duties"}}<section class="part" aria-labelledby="duties">
+<h2 id="duties">管理權限</h2>
+{{- if or .Duties .Sudo}}
+<ul class="plain">
+{{- range .Duties}}
+<li>{{.}}</li>
+{{- end}}
+{{- range .Sudo}}
+<li>sudo 規則 <span class="mono">{{.}}</span></li>
+{{- end}}
+</ul>
+{{- else}}
+<p class="muted">沒有</p>
+{{- end}}
+{{- with .DutyURL}}
+<div class="actions"><a class="button" href="{{.}}">改管理權限</a></div>
+{{- end}}
+</section>{{end}}
+
+{{define "recent"}}{{if or .Logins .Admin}}<section class="part" aria-labelledby="recent">
+<div class="head">
+<h2 id="recent">{{if .Admin}}最近 24 小時的登入{{else}}最近 24 小時的失敗{{end}}</h2>
+{{- if or .LogsURL .AuditURL}}
+<p class="links">{{with .LogsURL}}<a href="{{.}}">看他全部的登入紀錄</a>{{end}} {{with .AuditURL}}<a href="{{.}}">看誰改過他</a>{{end}}</p>
+{{- end}}
+</div>
+{{- if .Logins}}
+<div class="table-scroll">
+<table class="table few records">
+<thead><tr><th scope="col">時間</th><th scope="col">服務</th><th scope="col">結果</th>{{if .Admin}}<th scope="col">IP</th>{{end}}</tr></thead>
+<tbody>
+{{- range .Logins}}
+<tr><td class="one-line">{{.At}}</td><td>{{.Where}}</td><td class="result{{if .Bad}} bad{{end}}">{{.Text}}{{if .Locks}}，從這次開始鎖住{{end}}</td>{{if $.Admin}}<td class="mono small">{{.IP}}</td>{{end}}</tr>
+{{- end}}
+</tbody>
+</table>
+</div>
+{{- if .MoreLogs}}
+<p class="hint">還有 {{.MoreLogs}} 筆更早的。</p>
+{{- end}}
+{{- if .Admin}}
+<p class="hint">IP 是服務所在的機器，不是他的電腦。</p>
+{{- end}}
+{{- else if not .LogNote}}
+<p class="muted">沒有登入。</p>
+{{- end}}
+{{- if .Admin}}{{with .Unseen}}
+<p class="hint">{{.}}。</p>
+{{- end}}{{end}}
+</section>{{end}}{{end}}

@@ -1,0 +1,255 @@
+2026-12-23T15:59:55.106893850Z ldap slapd[7334]: conn=1009 fd=14 ACCEPT from IP=127.0.0.1:48569 (IP=127.0.0.1:3899)
+2026-12-23T15:59:55.108371014Z ldap slapd[7334]: conn=1009 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" method=128
+2026-12-23T15:59:55.136646631Z ldap slapd[7334]: conn=1009 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T15:59:55.137016423Z ldap slapd[7334]: conn=1009 op=0 RESULT tag=97 err=0 qtime=0.000037 etime=0.028715 text=
+2026-12-23T15:59:55.138225285Z ldap slapd[7334]: conn=1009 op=1 SRCH base="dc=example,dc=org" scope=2 deref=3 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-mantis,ou=groups,dc=example,dc=org)(uid=ming.wang))"
+2026-12-23T15:59:55.138275535Z ldap slapd[7334]: conn=1009 op=1 SRCH attr=mail
+2026-12-23T15:59:55.139591267Z ldap slapd[7334]: conn=1009 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000021 etime=0.001442 nentries=1 text=
+2026-12-23T15:59:55.141800848Z ldap slapd[7334]: conn=1009 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T15:59:55.141905865Z ldap slapd[7334]: conn=1009 op=2 BIND dn="uid=ming.wang,ou=hq,dc=example,dc=org" method=128
+2026-12-23T15:59:55.163940527Z ldap slapd[7334]: conn=1009 op=2 BIND dn="uid=ming.wang,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T15:59:55.164160173Z ldap slapd[7334]: conn=1009 op=2 RESULT tag=97 err=0 qtime=0.000026 etime=0.022388 text=
+2026-12-23T15:59:55.165513131Z ldap slapd[7334]: conn=1009 op=3 UNBIND
+2026-12-23T15:59:55.165605956Z ldap slapd[7334]: conn=1009 fd=14 closed
+2026-12-23T15:59:55.165711897Z ldap slapd[7334]: conn=1010 fd=14 ACCEPT from IP=127.0.0.1:47239 (IP=127.0.0.1:3899)
+2026-12-23T15:59:55.165823636Z ldap slapd[7334]: conn=1010 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" method=128
+2026-12-23T15:59:55.195923110Z ldap slapd[7334]: conn=1010 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T15:59:55.196154542Z ldap slapd[7334]: conn=1010 op=0 RESULT tag=97 err=0 qtime=0.000014 etime=0.030390 text=
+2026-12-23T15:59:55.197653407Z ldap slapd[7334]: conn=1010 op=1 SRCH base="dc=example,dc=org" scope=2 deref=3 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-mantis,ou=groups,dc=example,dc=org)(uid=ming.wang))"
+2026-12-23T15:59:55.197722731Z ldap slapd[7334]: conn=1010 op=1 SRCH attr=mail
+2026-12-23T15:59:55.198655390Z ldap slapd[7334]: conn=1010 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000034 etime=0.001093 nentries=1 text=
+2026-12-23T15:59:55.199684888Z ldap slapd[7334]: conn=1010 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T15:59:55.199740364Z ldap slapd[7334]: conn=1010 op=2 BIND dn="uid=ming.wang,ou=hq,dc=example,dc=org" method=128
+2026-12-23T15:59:55.229734356Z ldap slapd[7334]: conn=1010 op=2 RESULT tag=97 err=49 qtime=0.000024 etime=0.030072 text=
+2026-12-23T15:59:55.230738087Z ldap slapd[7334]: conn=1010 op=3 UNBIND
+2026-12-23T15:59:55.230904458Z ldap slapd[7334]: conn=1010 fd=14 closed
+2026-12-23T15:59:55.230992446Z ldap slapd[7334]: conn=1011 fd=14 ACCEPT from IP=127.0.0.1:36909 (IP=127.0.0.1:3899)
+2026-12-23T15:59:55.231141451Z ldap slapd[7334]: conn=1011 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T15:59:55.253870916Z ldap slapd[7334]: conn=1011 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T15:59:55.254083219Z ldap slapd[7334]: conn=1011 op=0 RESULT tag=97 err=0 qtime=0.000004 etime=0.022966 text=
+2026-12-23T15:59:55.255477918Z ldap slapd[7334]: conn=1011 op=1 SRCH base="dc=example,dc=org" scope=2 deref=3 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org)(uid=ming.wang))"
+2026-12-23T15:59:55.255541825Z ldap slapd[7334]: conn=1011 op=1 SRCH attr=mail
+2026-12-23T15:59:55.256231994Z ldap slapd[7334]: conn=1011 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000036 etime=0.000835 nentries=1 text=
+2026-12-23T15:59:55.257616813Z ldap slapd[7334]: conn=1012 fd=16 ACCEPT from IP=127.0.0.1:49917 (IP=127.0.0.1:3899)
+2026-12-23T15:59:55.257681459Z ldap slapd[7334]: conn=1012 op=0 BIND dn="uid=ming.wang,ou=hq,dc=example,dc=org" method=128
+2026-12-23T15:59:55.286285498Z ldap slapd[7334]: conn=1012 op=0 BIND dn="uid=ming.wang,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T15:59:55.288533255Z ldap slapd[7334]: conn=1012 op=0 RESULT tag=97 err=0 qtime=0.000011 etime=0.030879 text=
+2026-12-23T15:59:55.289447769Z ldap slapd[7334]: conn=1012 op=1 SRCH base="uid=ming.wang,ou=hq,dc=example,dc=org" scope=0 deref=3 filter="(objectClass=*)"
+2026-12-23T15:59:55.289504174Z ldap slapd[7334]: conn=1012 op=1 SRCH attr=mail
+2026-12-23T15:59:55.290201692Z ldap slapd[7334]: conn=1012 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000026 etime=0.000806 nentries=1 text=
+2026-12-23T15:59:55.291752751Z ldap slapd[7334]: conn=1012 op=2 UNBIND
+2026-12-23T15:59:55.291871574Z ldap slapd[7334]: conn=1012 fd=16 closed
+2026-12-23T15:59:55.291901366Z ldap slapd[7334]: conn=1011 op=2 UNBIND
+2026-12-23T15:59:55.292009674Z ldap slapd[7334]: conn=1011 fd=14 closed
+2026-12-23T15:59:55.292027918Z ldap slapd[7334]: conn=1013 fd=16 ACCEPT from IP=127.0.0.1:41153 (IP=127.0.0.1:3899)
+2026-12-23T15:59:55.292108839Z ldap slapd[7334]: conn=1013 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" method=128
+2026-12-23T15:59:55.313728903Z ldap slapd[7334]: conn=1013 op=0 BIND dn="cn=mantis,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T15:59:55.314023852Z ldap slapd[7334]: conn=1013 op=0 RESULT tag=97 err=0 qtime=0.000014 etime=0.021943 text=
+2026-12-23T15:59:55.315413340Z ldap slapd[7334]: conn=1013 op=1 SRCH base="dc=example,dc=org" scope=2 deref=3 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-mantis,ou=groups,dc=example,dc=org)(uid=jh.lin))"
+2026-12-23T15:59:55.315493295Z ldap slapd[7334]: conn=1013 op=1 SRCH attr=mail
+2026-12-23T15:59:55.315693799Z ldap slapd[7334]: conn=1013 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000029 etime=0.000358 nentries=0 text=
+2026-12-23T15:59:55.316229650Z ldap slapd[7334]: conn=1013 op=2 UNBIND
+2026-12-23T15:59:55.316303896Z ldap slapd[7334]: conn=1013 fd=16 closed
+2026-12-23T15:59:55.316781193Z ldap slapd[7334]: conn=1014 fd=14 ACCEPT from IP=127.0.0.1:56125 (IP=127.0.0.1:3899)
+2026-12-23T15:59:55.316840276Z ldap slapd[7334]: conn=1014 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T15:59:55.349307946Z ldap slapd[7334]: conn=1014 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T15:59:55.349562075Z ldap slapd[7334]: conn=1014 op=0 RESULT tag=97 err=0 qtime=0.000026 etime=0.032763 text=
+2026-12-23T15:59:55.350845739Z ldap slapd[7334]: conn=1014 op=1 SRCH base="dc=example,dc=org" scope=2 deref=3 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org)(uid=ghost))"
+2026-12-23T15:59:55.350908950Z ldap slapd[7334]: conn=1014 op=1 SRCH attr=mail
+2026-12-23T15:59:55.351039440Z ldap slapd[7334]: conn=1014 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000032 etime=0.000304 nentries=0 text=
+2026-12-23T15:59:55.351493695Z ldap slapd[7334]: conn=1014 op=2 UNBIND
+2026-12-23T15:59:55.351560793Z ldap slapd[7334]: conn=1014 fd=14 closed
+2026-12-23T15:59:55.352157137Z ldap slapd[7334]: conn=1015 fd=14 ACCEPT from IP=127.0.0.1:53823 (IP=127.0.0.1:3899)
+2026-12-23T15:59:55.352215908Z ldap slapd[7334]: conn=1015 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T15:59:55.377187676Z ldap slapd[7334]: conn=1015 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T15:59:55.377418002Z ldap slapd[7334]: conn=1015 op=0 RESULT tag=97 err=0 qtime=0.000010 etime=0.025226 text=
+2026-12-23T15:59:55.378896941Z ldap slapd[7334]: conn=1015 op=1 SRCH base="dc=example,dc=org" scope=2 deref=3 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org)(uid=ming.wang))"
+2026-12-23T15:59:55.378951334Z ldap slapd[7334]: conn=1015 op=1 SRCH attr=mail
+2026-12-23T15:59:55.379832498Z ldap slapd[7334]: conn=1015 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000065 etime=0.001029 nentries=1 text=
+2026-12-23T15:59:55.380719936Z ldap slapd[7334]: conn=1016 fd=16 ACCEPT from IP=127.0.0.1:47523 (IP=127.0.0.1:3899)
+2026-12-23T15:59:55.381127396Z ldap slapd[7334]: conn=1016 op=0 BIND dn="uid=ming.wang,ou=hq,dc=example,dc=org" method=128
+2026-12-23T15:59:55.408273516Z ldap slapd[7334]: conn=1016 op=0 RESULT tag=97 err=49 qtime=0.000026 etime=0.027195 text=
+2026-12-23T15:59:55.409332294Z ldap slapd[7334]: conn=1016 op=1 UNBIND
+2026-12-23T15:59:55.409443262Z ldap slapd[7334]: conn=1016 fd=16 closed
+2026-12-23T15:59:55.409474333Z ldap slapd[7334]: conn=1015 op=2 UNBIND
+2026-12-23T15:59:55.409500576Z ldap slapd[7334]: conn=1015 fd=14 closed
+2026-12-23T15:59:55.409570145Z ldap slapd[7334]: conn=1017 fd=16 ACCEPT from IP=127.0.0.1:36969 (IP=127.0.0.1:3899)
+2026-12-23T15:59:55.409672154Z ldap slapd[7334]: conn=1017 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T15:59:55.433340770Z ldap slapd[7334]: conn=1017 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T15:59:55.433600327Z ldap slapd[7334]: conn=1017 op=0 RESULT tag=97 err=0 qtime=0.000006 etime=0.023954 text=
+2026-12-23T15:59:55.434794558Z ldap slapd[7334]: conn=1017 op=1 SRCH base="dc=example,dc=org" scope=2 deref=3 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org)(uid=ming.wang))"
+2026-12-23T15:59:55.434870092Z ldap slapd[7334]: conn=1017 op=1 SRCH attr=mail
+2026-12-23T15:59:55.435612409Z ldap slapd[7334]: conn=1017 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000033 etime=0.000901 nentries=1 text=
+2026-12-23T15:59:55.436445029Z ldap slapd[7334]: conn=1018 fd=14 ACCEPT from IP=127.0.0.1:59465 (IP=127.0.0.1:3899)
+2026-12-23T15:59:55.436834463Z ldap slapd[7334]: conn=1018 op=0 BIND dn="uid=ming.wang,ou=hq,dc=example,dc=org" method=128
+2026-12-23T15:59:55.461615531Z ldap slapd[7334]: conn=1018 op=0 RESULT tag=97 err=49 qtime=0.000041 etime=0.024860 text=
+2026-12-23T15:59:55.462656331Z ldap slapd[7334]: conn=1018 op=1 UNBIND
+2026-12-23T15:59:55.462752055Z ldap slapd[7334]: conn=1018 fd=14 closed
+2026-12-23T15:59:55.462784871Z ldap slapd[7334]: conn=1017 op=2 UNBIND
+2026-12-23T15:59:55.462848829Z ldap slapd[7334]: conn=1017 fd=16 closed
+2026-12-23T15:59:55.462996436Z ldap slapd[7334]: conn=1019 fd=14 ACCEPT from IP=127.0.0.1:37035 (IP=127.0.0.1:3899)
+2026-12-23T15:59:55.463151417Z ldap slapd[7334]: conn=1019 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T15:59:55.488881563Z ldap slapd[7334]: conn=1019 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T15:59:55.489136533Z ldap slapd[7334]: conn=1019 op=0 RESULT tag=97 err=0 qtime=0.000015 etime=0.026019 text=
+2026-12-23T15:59:55.490565678Z ldap slapd[7334]: conn=1019 op=1 SRCH base="dc=example,dc=org" scope=2 deref=3 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org)(uid=ming.wang))"
+2026-12-23T15:59:55.490667951Z ldap slapd[7334]: conn=1019 op=1 SRCH attr=mail
+2026-12-23T15:59:55.491462599Z ldap slapd[7334]: conn=1019 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000022 etime=0.000964 nentries=1 text=
+2026-12-23T15:59:55.492616057Z ldap slapd[7334]: conn=1020 fd=16 ACCEPT from IP=127.0.0.1:51905 (IP=127.0.0.1:3899)
+2026-12-23T15:59:55.492676139Z ldap slapd[7334]: conn=1020 op=0 BIND dn="uid=ming.wang,ou=hq,dc=example,dc=org" method=128
+2026-12-23T15:59:55.515976941Z ldap slapd[7334]: conn=1020 op=0 RESULT tag=97 err=49 qtime=0.000012 etime=0.023324 text=
+2026-12-23T15:59:55.516779541Z ldap slapd[7334]: conn=1020 op=1 UNBIND
+2026-12-23T15:59:55.516921467Z ldap slapd[7334]: conn=1020 fd=16 closed
+2026-12-23T15:59:55.517215005Z ldap slapd[7334]: conn=1019 op=2 UNBIND
+2026-12-23T15:59:55.517260871Z ldap slapd[7334]: conn=1019 fd=14 closed
+2026-12-23T15:59:55.517359899Z ldap slapd[7334]: conn=1021 fd=14 ACCEPT from IP=127.0.0.1:48395 (IP=127.0.0.1:3899)
+2026-12-23T15:59:55.517560041Z ldap slapd[7334]: conn=1021 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T15:59:55.543231518Z ldap slapd[7334]: conn=1021 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T15:59:55.543502971Z ldap slapd[7334]: conn=1021 op=0 RESULT tag=97 err=0 qtime=0.000004 etime=0.025967 text=
+2026-12-23T15:59:55.544920836Z ldap slapd[7334]: conn=1021 op=1 SRCH base="dc=example,dc=org" scope=2 deref=3 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org)(uid=ming.wang))"
+2026-12-23T15:59:55.544978448Z ldap slapd[7334]: conn=1021 op=1 SRCH attr=mail
+2026-12-23T15:59:55.545762926Z ldap slapd[7334]: conn=1021 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000035 etime=0.000927 nentries=1 text=
+2026-12-23T15:59:55.546702882Z ldap slapd[7334]: conn=1022 fd=16 ACCEPT from IP=127.0.0.1:48815 (IP=127.0.0.1:3899)
+2026-12-23T15:59:55.546916256Z ldap slapd[7334]: conn=1022 op=0 BIND dn="uid=ming.wang,ou=hq,dc=example,dc=org" method=128
+2026-12-23T15:59:55.571747949Z ldap slapd[7334]: conn=1022 op=0 RESULT tag=97 err=49 qtime=0.000022 etime=0.024871 text=
+2026-12-23T15:59:55.572565131Z ldap slapd[7334]: conn=1022 op=1 UNBIND
+2026-12-23T15:59:55.572676815Z ldap slapd[7334]: conn=1022 fd=16 closed
+2026-12-23T15:59:55.572735379Z ldap slapd[7334]: conn=1021 op=2 UNBIND
+2026-12-23T15:59:55.572771026Z ldap slapd[7334]: conn=1021 fd=14 closed
+2026-12-23T15:59:55.573300319Z ldap slapd[7334]: conn=1023 fd=14 ACCEPT from IP=127.0.0.1:44495 (IP=127.0.0.1:3899)
+2026-12-23T15:59:55.573474241Z ldap slapd[7334]: conn=1023 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T15:59:55.599295869Z ldap slapd[7334]: conn=1023 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T15:59:55.599547740Z ldap slapd[7334]: conn=1023 op=0 RESULT tag=97 err=0 qtime=0.000017 etime=0.026113 text=
+2026-12-23T15:59:55.600928325Z ldap slapd[7334]: conn=1023 op=1 SRCH base="dc=example,dc=org" scope=2 deref=3 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org)(uid=ming.wang))"
+2026-12-23T15:59:55.600979946Z ldap slapd[7334]: conn=1023 op=1 SRCH attr=mail
+2026-12-23T15:59:55.601495702Z ldap slapd[7334]: conn=1023 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000012 etime=0.000635 nentries=1 text=
+2026-12-23T15:59:55.602777137Z ldap slapd[7334]: conn=1024 fd=16 ACCEPT from IP=127.0.0.1:42329 (IP=127.0.0.1:3899)
+2026-12-23T15:59:55.602881391Z ldap slapd[7334]: conn=1024 op=0 BIND dn="uid=ming.wang,ou=hq,dc=example,dc=org" method=128
+2026-12-23T15:59:55.630246561Z ldap slapd[7334]: conn=1024 op=0 RESULT tag=97 err=49 qtime=0.000016 etime=0.027394 text=
+2026-12-23T15:59:55.631633974Z ldap slapd[7334]: conn=1024 op=1 UNBIND
+2026-12-23T15:59:55.631671961Z ldap slapd[7334]: conn=1023 op=2 UNBIND
+2026-12-23T15:59:55.631703718Z ldap slapd[7334]: conn=1024 fd=16 closed
+2026-12-23T15:59:55.631788103Z ldap slapd[7334]: conn=1023 fd=14 closed
+2026-12-23T15:59:55.631883868Z ldap slapd[7334]: conn=1025 fd=16 ACCEPT from IP=127.0.0.1:50675 (IP=127.0.0.1:3899)
+2026-12-23T15:59:55.632012995Z ldap slapd[7334]: conn=1025 op=0 BIND dn="cn=harbor,ou=services,dc=example,dc=org" method=128
+2026-12-23T15:59:55.658563999Z ldap slapd[7334]: conn=1025 op=0 BIND dn="cn=harbor,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T15:59:55.658877310Z ldap slapd[7334]: conn=1025 op=0 RESULT tag=97 err=0 qtime=0.000016 etime=0.026901 text=
+2026-12-23T15:59:55.660561927Z ldap slapd[7334]: conn=1025 op=1 SRCH base="dc=example,dc=org" scope=2 deref=3 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-harbor,ou=groups,dc=example,dc=org)(uid=ming.wang))"
+2026-12-23T15:59:55.660627142Z ldap slapd[7334]: conn=1025 op=1 SRCH attr=mail
+2026-12-23T15:59:55.661458807Z ldap slapd[7334]: conn=1025 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000032 etime=0.000984 nentries=1 text=
+2026-12-23T15:59:55.662356222Z ldap slapd[7334]: conn=1026 fd=14 ACCEPT from IP=127.0.0.1:53353 (IP=127.0.0.1:3899)
+2026-12-23T15:59:55.662642645Z ldap slapd[7334]: conn=1026 op=0 BIND dn="uid=ming.wang,ou=hq,dc=example,dc=org" method=128
+2026-12-23T15:59:55.662745960Z ldap slapd[7334]: conn=1026 op=0 RESULT tag=97 err=49 qtime=0.000022 etime=0.000145 text=
+2026-12-23T15:59:55.663910856Z ldap slapd[7334]: conn=1026 op=1 UNBIND
+2026-12-23T15:59:55.663914543Z ldap slapd[7334]: conn=1025 op=2 UNBIND
+2026-12-23T15:59:55.663998021Z ldap slapd[7334]: conn=1026 fd=14 closed
+2026-12-23T15:59:55.664070283Z ldap slapd[7334]: conn=1025 fd=16 closed
+2026-12-23T15:59:55.664148239Z ldap slapd[7334]: conn=1027 fd=14 ACCEPT from IP=127.0.0.1:39189 (IP=127.0.0.1:3899)
+2026-12-23T15:59:55.664191408Z ldap slapd[7334]: conn=1027 op=0 BIND dn="uid=desk.lee,ou=hq,dc=example,dc=org" method=128
+2026-12-23T15:59:55.684777667Z ldap slapd[7334]: conn=1027 op=0 BIND dn="uid=desk.lee,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T15:59:55.685017969Z ldap slapd[7334]: conn=1027 op=0 RESULT tag=97 err=0 qtime=0.000007 etime=0.020850 text=
+2026-12-23T15:59:55.685951135Z ldap slapd[7334]: conn=1027 op=1 MOD dn="uid=ming.wang,ou=hq,dc=example,dc=org"
+2026-12-23T15:59:55.686008434Z ldap slapd[7334]: conn=1027 op=1 MOD attr=pwdAccountLockedTime
+2026-12-23T15:59:55.688028143Z ldap slapd[7334]: conn=1027 op=1 RESULT tag=103 err=0 qtime=0.000027 etime=0.002134 text=
+2026-12-23T15:59:55.688613650Z ldap slapd[7334]: conn=1027 op=2 UNBIND
+2026-12-23T15:59:55.688789730Z ldap slapd[7334]: conn=1027 fd=14 closed
+2026-12-23T15:59:55.688920419Z ldap slapd[7334]: conn=1028 fd=14 ACCEPT from IP=127.0.0.1:42861 (IP=127.0.0.1:3899)
+2026-12-23T15:59:55.689159417Z ldap slapd[7334]: conn=1028 op=0 BIND dn="cn=harbor,ou=services,dc=example,dc=org" method=128
+2026-12-23T15:59:55.717275489Z ldap slapd[7334]: conn=1028 op=0 BIND dn="cn=harbor,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T15:59:55.717516075Z ldap slapd[7334]: conn=1028 op=0 RESULT tag=97 err=0 qtime=0.000019 etime=0.028396 text=
+2026-12-23T15:59:55.718746736Z ldap slapd[7334]: conn=1028 op=1 SRCH base="dc=example,dc=org" scope=2 deref=3 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-harbor,ou=groups,dc=example,dc=org)(uid=ming.wang))"
+2026-12-23T15:59:55.718831162Z ldap slapd[7334]: conn=1028 op=1 SRCH attr=mail
+2026-12-23T15:59:55.719458995Z ldap slapd[7334]: conn=1028 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000032 etime=0.000795 nentries=1 text=
+2026-12-23T15:59:55.720295297Z ldap slapd[7334]: conn=1029 fd=16 ACCEPT from IP=127.0.0.1:43937 (IP=127.0.0.1:3899)
+2026-12-23T15:59:55.720609002Z ldap slapd[7334]: conn=1029 op=0 BIND dn="uid=ming.wang,ou=hq,dc=example,dc=org" method=128
+2026-12-23T15:59:55.748504699Z ldap slapd[7334]: conn=1029 op=0 BIND dn="uid=ming.wang,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T15:59:55.748801968Z ldap slapd[7334]: conn=1029 op=0 RESULT tag=97 err=0 qtime=0.000021 etime=0.028236 text=
+2026-12-23T15:59:55.749868300Z ldap slapd[7334]: conn=1029 op=1 UNBIND
+2026-12-23T15:59:55.749982542Z ldap slapd[7334]: conn=1029 fd=16 closed
+2026-12-23T15:59:55.750025271Z ldap slapd[7334]: conn=1028 op=2 UNBIND
+2026-12-23T15:59:55.750109225Z ldap slapd[7334]: conn=1028 fd=14 closed
+2026-12-23T15:59:55.750136161Z ldap slapd[7334]: conn=1030 fd=16 ACCEPT from IP=127.0.0.1:47305 (IP=127.0.0.1:3899)
+2026-12-23T15:59:55.750178020Z ldap slapd[7334]: conn=1030 op=0 BIND dn="uid=yiting.chen,ou=hq,dc=example,dc=org" method=128
+2026-12-23T15:59:55.780431340Z ldap slapd[7334]: conn=1030 op=0 RESULT tag=97 err=49 qtime=0.000003 etime=0.030279 text=
+2026-12-23T15:59:55.781196168Z ldap slapd[7334]: conn=1030 op=1 UNBIND
+2026-12-23T15:59:55.781305457Z ldap slapd[7334]: conn=1030 fd=16 closed
+2026-12-23T15:59:55.781869474Z ldap slapd[7334]: conn=1031 fd=14 ACCEPT from IP=127.0.0.1:47043 (IP=127.0.0.1:3899)
+2026-12-23T15:59:55.781958745Z ldap slapd[7334]: conn=1031 op=0 BIND dn="uid=admin.wang,ou=hq,dc=example,dc=org" method=128
+2026-12-23T15:59:55.804629163Z ldap slapd[7334]: conn=1031 op=0 BIND dn="uid=admin.wang,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T15:59:55.804936639Z ldap slapd[7334]: conn=1031 op=0 RESULT tag=97 err=0 qtime=0.000020 etime=0.023019 text=
+2026-12-23T15:59:55.805889241Z ldap slapd[7334]: conn=1031 op=1 EXT oid=1.3.6.1.4.1.4203.1.11.1
+2026-12-23T15:59:55.805954447Z ldap slapd[7334]: conn=1031 op=1 PASSMOD id="uid=jh.lin,ou=hq,dc=example,dc=org" new
+2026-12-23T15:59:55.833603329Z ldap slapd[7334]: conn=1031 op=1 RESULT oid= err=0 qtime=0.000028 etime=0.027746 text=
+2026-12-23T15:59:55.834569091Z ldap slapd[7334]: conn=1031 op=2 MOD dn="uid=jh.lin,ou=hq,dc=example,dc=org"
+2026-12-23T15:59:55.834620637Z ldap slapd[7334]: conn=1031 op=2 MOD attr=pwdReset
+2026-12-23T15:59:55.837177778Z ldap slapd[7334]: conn=1031 op=2 RESULT tag=103 err=0 qtime=0.000029 etime=0.002661 text=
+2026-12-23T15:59:55.837707464Z ldap slapd[7334]: conn=1031 op=3 UNBIND
+2026-12-23T15:59:55.837828599Z ldap slapd[7334]: conn=1031 fd=14 closed
+2026-12-23T15:59:55.838582625Z ldap slapd[7334]: conn=1032 fd=14 ACCEPT from IP=127.0.0.1:60215 (IP=127.0.0.1:3899)
+2026-12-23T15:59:55.838676188Z ldap slapd[7334]: conn=1032 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T15:59:55.863127395Z ldap slapd[7334]: conn=1032 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T15:59:55.863368216Z ldap slapd[7334]: conn=1032 op=0 RESULT tag=97 err=0 qtime=0.000007 etime=0.024715 text=
+2026-12-23T15:59:55.864936935Z ldap slapd[7334]: conn=1032 op=1 SRCH base="dc=example,dc=org" scope=2 deref=3 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org)(uid=jh.lin))"
+2026-12-23T15:59:55.865000838Z ldap slapd[7334]: conn=1032 op=1 SRCH attr=mail
+2026-12-23T15:59:55.865775614Z ldap slapd[7334]: conn=1032 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000036 etime=0.000929 nentries=1 text=
+2026-12-23T15:59:55.866710957Z ldap slapd[7334]: conn=1033 fd=16 ACCEPT from IP=127.0.0.1:37061 (IP=127.0.0.1:3899)
+2026-12-23T15:59:55.867081977Z ldap slapd[7334]: conn=1033 op=0 BIND dn="uid=jh.lin,ou=hq,dc=example,dc=org" method=128
+2026-12-23T15:59:55.890617718Z ldap slapd[7334]: conn=1033 op=0 BIND dn="uid=jh.lin,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T15:59:55.890882958Z ldap slapd[7334]: conn=1033 op=0 RESULT tag=97 err=0 qtime=0.000023 etime=0.023842 text=
+2026-12-23T15:59:55.892125380Z ldap slapd[7334]: conn=1033 op=1 SRCH base="uid=jh.lin,ou=hq,dc=example,dc=org" scope=0 deref=3 filter="(objectClass=*)"
+2026-12-23T15:59:55.892173836Z ldap slapd[7334]: conn=1033 op=1 SRCH attr=mail
+2026-12-23T15:59:55.892236626Z ldap slapd[7334]: conn=1033 op=1 SEARCH RESULT tag=101 err=50 qtime=0.000031 etime=0.000175 nentries=0 text=Operations are restricted to bind/unbind/abandon/StartTLS/modify password
+2026-12-23T15:59:55.892753763Z ldap slapd[7334]: conn=1033 op=2 UNBIND
+2026-12-23T15:59:55.892907122Z ldap slapd[7334]: conn=1033 fd=16 closed
+2026-12-23T15:59:55.892938214Z ldap slapd[7334]: conn=1032 op=2 UNBIND
+2026-12-23T15:59:55.892962450Z ldap slapd[7334]: conn=1032 fd=14 closed
+2026-12-23T15:59:55.893125794Z ldap slapd[7334]: conn=1034 fd=14 ACCEPT from IP=127.0.0.1:36575 (IP=127.0.0.1:3899)
+2026-12-23T15:59:55.893401045Z ldap slapd[7334]: conn=1034 op=0 BIND dn="cn=wikijs,ou=services,dc=example,dc=org" method=128
+2026-12-23T15:59:55.916862965Z ldap slapd[7334]: conn=1034 op=0 BIND dn="cn=wikijs,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T15:59:55.917107414Z ldap slapd[7334]: conn=1034 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.023722 text=
+2026-12-23T15:59:55.918402276Z ldap slapd[7334]: conn=1034 op=1 SRCH base="dc=example,dc=org" scope=2 deref=3 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-wikijs,ou=groups,dc=example,dc=org)(mail=admin.wang@example.org))"
+2026-12-23T15:59:55.918476381Z ldap slapd[7334]: conn=1034 op=1 SRCH attr=uid
+2026-12-23T15:59:55.918772742Z ldap slapd[7334]: conn=1034 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000032 etime=0.000462 nentries=1 text=
+2026-12-23T15:59:55.919429487Z ldap slapd[7334]: conn=1035 fd=16 ACCEPT from IP=127.0.0.1:34713 (IP=127.0.0.1:3899)
+2026-12-23T15:59:55.919847461Z ldap slapd[7334]: conn=1035 op=0 BIND dn="uid=admin.wang,ou=hq,dc=example,dc=org" method=128
+2026-12-23T15:59:55.946869222Z ldap slapd[7334]: conn=1035 op=0 BIND dn="uid=admin.wang,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T15:59:55.947114001Z ldap slapd[7334]: conn=1035 op=0 RESULT tag=97 err=0 qtime=0.000045 etime=0.027330 text=
+2026-12-23T15:59:55.948424240Z ldap slapd[7334]: conn=1035 op=1 UNBIND
+2026-12-23T15:59:55.948487892Z ldap slapd[7334]: conn=1034 op=2 UNBIND
+2026-12-23T15:59:55.948523600Z ldap slapd[7334]: conn=1035 fd=16 closed
+2026-12-23T15:59:55.948594715Z ldap slapd[7334]: conn=1034 fd=14 closed
+2026-12-23T15:59:55.948688272Z ldap slapd[7334]: conn=1036 fd=16 ACCEPT from IP=127.0.0.1:37831 (IP=127.0.0.1:3899)
+2026-12-23T15:59:55.948798463Z ldap slapd[7334]: conn=1036 op=0 BIND dn="cn=harbor,ou=services,dc=example,dc=org" method=128
+2026-12-23T15:59:55.980196680Z ldap slapd[7334]: conn=1036 op=0 RESULT tag=97 err=49 qtime=0.000013 etime=0.031434 text=
+2026-12-23T15:59:55.984930006Z ldap slapd[7334]: conn=1036 op=1 UNBIND
+2026-12-23T15:59:55.985071017Z ldap slapd[7334]: conn=1036 fd=16 closed
+2026-12-23T15:59:56.322492197Z ldap slapd[7334]: daemon: shutdown requested and initiated.
+2026-12-23T15:59:56.323991701Z ldap slapd[7334]: slapd shutdown: waiting for 0 operations/tasks to finish
+2026-12-23T15:59:56.326138207Z ldap slapd[7334]: slapd stopped.
+2026-12-23T15:59:57.345208694Z ldap slapd[7361]: slapd starting
+2026-12-23T15:59:58.435529302Z ldap slapd[7361]: conn=1000 fd=15 ACCEPT from IP=127.0.0.1:43793 (IP=127.0.0.1:3899)
+2026-12-23T15:59:58.436142648Z ldap slapd[7361]: conn=1000 op=0 BIND dn="uid=jh.lin,ou=hq,dc=example,dc=org" method=128
+2026-12-23T15:59:58.463280399Z ldap slapd[7361]: conn=1000 op=0 BIND dn="uid=jh.lin,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T15:59:58.463515322Z ldap slapd[7361]: conn=1000 op=0 RESULT tag=97 err=0 qtime=0.000020 etime=0.027421 text=
+2026-12-23T15:59:58.464776091Z ldap slapd[7361]: conn=1000 op=1 EXT oid=1.3.6.1.4.1.4203.1.11.1
+2026-12-23T15:59:58.464848596Z ldap slapd[7361]: conn=1000 op=1 PASSMOD id="uid=jh.lin,ou=hq,dc=example,dc=org" old new
+2026-12-23T15:59:58.520113397Z ldap slapd[7361]: conn=1000 op=1 RESULT oid= err=0 qtime=0.000031 etime=0.055369 text=
+2026-12-23T15:59:58.521059457Z ldap slapd[7361]: conn=1000 op=2 UNBIND
+2026-12-23T15:59:58.521174575Z ldap slapd[7361]: conn=1000 fd=15 closed
+2026-12-23T15:59:58.521668012Z ldap slapd[7361]: conn=1001 fd=15 ACCEPT from IP=127.0.0.1:45721 (IP=127.0.0.1:3899)
+2026-12-23T15:59:58.522492187Z ldap slapd[7361]: conn=1001 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" method=128
+2026-12-23T15:59:58.547063030Z ldap slapd[7361]: conn=1001 op=0 BIND dn="cn=openproject,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T15:59:58.547345494Z ldap slapd[7361]: conn=1001 op=0 RESULT tag=97 err=0 qtime=0.000011 etime=0.024889 text=
+2026-12-23T15:59:58.549061112Z ldap slapd[7361]: conn=1001 op=1 SRCH base="dc=example,dc=org" scope=2 deref=3 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-openproject,ou=groups,dc=example,dc=org)(uid=jh.lin))"
+2026-12-23T15:59:58.549111989Z ldap slapd[7361]: conn=1001 op=1 SRCH attr=mail
+2026-12-23T15:59:58.550879519Z ldap slapd[7361]: conn=1001 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000017 etime=0.001882 nentries=1 text=
+2026-12-23T15:59:58.552120629Z ldap slapd[7361]: conn=1002 fd=16 ACCEPT from IP=127.0.0.1:45627 (IP=127.0.0.1:3899)
+2026-12-23T15:59:58.552490938Z ldap slapd[7361]: conn=1002 op=0 BIND dn="uid=jh.lin,ou=hq,dc=example,dc=org" method=128
+2026-12-23T15:59:58.581967309Z ldap slapd[7361]: conn=1002 op=0 BIND dn="uid=jh.lin,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T15:59:58.583897638Z ldap slapd[7361]: conn=1002 op=0 RESULT tag=97 err=0 qtime=0.000008 etime=0.031439 text=
+2026-12-23T15:59:58.585343758Z ldap slapd[7361]: conn=1002 op=1 SRCH base="uid=jh.lin,ou=hq,dc=example,dc=org" scope=0 deref=3 filter="(objectClass=*)"
+2026-12-23T15:59:58.585401089Z ldap slapd[7361]: conn=1002 op=1 SRCH attr=mail
+2026-12-23T15:59:58.586083931Z ldap slapd[7361]: conn=1002 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000013 etime=0.000788 nentries=1 text=
+2026-12-23T15:59:58.586679283Z ldap slapd[7361]: conn=1002 op=2 UNBIND
+2026-12-23T15:59:58.586897026Z ldap slapd[7361]: conn=1002 fd=16 closed
+2026-12-23T15:59:58.587490554Z ldap slapd[7361]: conn=1001 op=2 UNBIND
+2026-12-23T15:59:58.587608321Z ldap slapd[7361]: conn=1001 fd=15 closed

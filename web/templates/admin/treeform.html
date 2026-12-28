@@ -1,0 +1,54 @@
+{{define "main"}}<main class="page" id="main">
+<div class="name">
+<h1>{{.Title}}</h1>
+<span class="mono small muted">{{.DN}}</span>
+</div>
+{{- with .Alert}}
+<p class="warning slim" role="alert">{{.}}。</p>
+{{- end}}
+<form class="card slim" method="post" action="{{.Action}}">
+{{- range .Saw}}
+<input type="hidden" name="saw" value="{{.}}">
+{{- end}}
+{{- if .Will}}
+<div class="part">
+<h2>還沒做。按下去會：</h2>
+<ol class="will">
+{{- range .Will}}
+<li>{{.}}</li>
+{{- end}}
+</ol>
+</div>
+{{- end}}
+{{- if .Warn}}
+<div class="warning">
+<h3>按之前先看</h3>
+<ul>
+{{- range .Warn}}
+<li>{{template "text" .}}</li>
+{{- end}}
+</ul>
+</div>
+{{- end}}
+{{- with .Name}}
+{{template "field" .}}
+{{- end}}
+{{- if .Places}}
+<div class="field">
+<label for="to">搬到</label>
+<select id="to" name="to" class="mono"{{if .Error}} aria-invalid="true" aria-describedby="to-note"{{end}}>
+{{- range .Places}}
+<option value="{{.Value}}"{{if .On}} selected{{end}}>{{.Name}}{{if .On}} (現在在這裡){{end}}</option>
+{{- end}}
+</select>
+{{- with .Error}}
+<span class="error" id="to-note">{{.}}</span>
+{{- end}}
+</div>
+{{- end}}
+<div class="actions">
+<button class="button {{if .Danger}}danger{{else}}primary{{end}}">{{.Button}}</button>
+<a class="button back" href="{{.Back.URL}}">{{.Back.Name}}</a>
+</div>
+</form>
+</main>{{end}}

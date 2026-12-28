@@ -1,0 +1,425 @@
+package web
+
+import (
+	"errors"
+	"fmt"
+	"math/rand/v2"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"ldapdesk/internal/config"
+	"ldapdesk/internal/secret"
+)
+
+// 和 slapd/04-policy.ldif 一樣：15 分鐘內錯 5 次會鎖。所以我們 20 分鐘內最多放 3 次。
+var lockout = config.Lockout{MaxFailure: 5, CountInterval: 900, Duration: 900}
+
+// tries 試 n 次，回傳放行了幾次。
+func tries(l *Limiter, account, ip string, n int) int {
+	passed := 0
+	for range n {
+		if _, ok := l.Try(account, ip); ok {
+			passed++
+		}
+	}
+	return passed
+}
+
+func TestLimitAccount(t *testing.T) {
+	clk := newClock()
+	l := NewLimiter(lockout, clk.now)
+	for i := range 3 {
+		if wait, ok := l.Try("ming.wang", "10.0.0.1"); !ok || wait != 0 {
+			t.Fatalf("第 %d 次應該放行，得到 %v %v", i+1, wait, ok)
+		}
+	}
+	if wait, ok := l.Try("ming.wang", "10.0.0.2"); ok || wait != 20*time.Minute {
+		t.Errorf("第 4 次換了 IP 也要擋，而且要等 20 分鐘，得到 %v %v", wait, ok)
+	}
+	if tries(l, "jh.lin", "10.0.0.1", 1) != 1 {
+		t.Error("別人不受影響")
+	}
+
+	// 擋住的時候一直試，不能越等越久
+	clk.pass(19 * time.Minute)
+	if tries(l, "ming.wang", "10.0.0.2", 100) != 0 {
+		t.Error("還沒 20 分鐘")
+	}
+	clk.pass(time.Minute - time.Nanosecond)
+	if wait, ok := l.Try("ming.wang", "10.0.0.2"); ok || wait != time.Nanosecond {
+		t.Errorf("差一點點也還沒到，得到 %v %v", wait, ok)
+	}
+	clk.pass(time.Nanosecond)
+	if got := tries(l, "ming.wang", "10.0.0.2", 10); got != 3 {
+		t.Errorf("剛好 20 分鐘就可以再試 3 次，得到 %d", got)
+	}
+}
+
+// 時間是一次一次算的，不是 20 分鐘到了就全部歸零。不然在交界的前後各試 3 次，LDAP 就看到 6 次。
+func TestLimitSlides(t *testing.T) {
+	clk := newClock()
+	l := NewLimiter(lockout, clk.now)
+	for range 3 { // 0、9、18 分
+		if tries(l, "ming.wang", "ip", 1) != 1 {
+			t.Fatal("前 3 次都要放行")
+		}
+		clk.pass(9 * time.Minute)
+	}
+	if wait, ok := l.Try("ming.wang", "ip"); !ok || wait != 0 { // 27 分，第一次的已經不算了
+		t.Fatalf("得到 %v %v", wait, ok)
+	}
+	if wait, ok := l.Try("ming.wang", "ip"); ok || wait != 2*time.Minute { // 要等到 9 分的那次滿 20 分鐘
+		t.Errorf("得到 %v %v", wait, ok)
+	}
+}
+
+// 不管外人怎麼挑時間、換 IP，真的送到 LDAP 的錯誤在任何 20 分鐘裡都不會超過 3 次。
+func TestNeverEnoughToLock(t *testing.T) {
+	clk := newClock()
+	l := NewLimiter(lockout, clk.now)
+	rnd := rand.New(rand.NewPCG(1, 2))
+	var sent []time.Time
+	for i := range 5000 {
+		wait, ok := l.Try("ming.wang", fmt.Sprint(i))
+		if ok {
+			sent = append(sent, clk.now())
+			if n := len(sent); n > 3 && sent[n-1].Sub(sent[n-4]) < 20*time.Minute {
+				t.Fatalf("%v 裡面送了 4 次", sent[n-1].Sub(sent[n-4]))
+			}
+		}
+		if wait > 0 && rnd.IntN(2) == 0 {
+			clk.pass(wait) // 照著說的時間剛好再來
+		} else {
+			clk.pass(time.Duration(rnd.Int64N(int64(8 * time.Minute))))
+		}
+	}
+	if len(sent) < 1000 {
+		t.Errorf("只放行 %d 次，擋太多了", len(sent))
+	}
+}
+
+func TestSucceed(t *testing.T) {
+	l := NewLimiter(lockout, newClock().now)
+	for i := range 10 { // 每次都打錯兩次才打對，不會被擋
+		ip := fmt.Sprint(i)
+		if tries(l, "ming.wang", ip, 3) != 3 {
+			t.Fatal("登入成功之後要重新算")
+		}
+		l.Succeed("ming.wang", ip)
+	}
+}
+
+// 本人登入成功的時候 LDAP 會歸零，但是外人剛送出去的兩次可能還在路上，歸零之後才到。
+// 忘掉那兩次的話，外人就能再送 3 次，LDAP 看到 5 次錯誤，把人鎖住。
+func TestSucceedKeepsTriesOnTheWay(t *testing.T) {
+	for _, x := range []struct {
+		name string
+		ago  time.Duration
+		left int
+	}{
+		{"剛剛才送的還要算", time.Second, 1},
+		{"差一點點也還要算", 30*time.Second - time.Nanosecond, 1},
+		{"早就到了的跟著歸零", 30 * time.Second, 3},
+	} {
+		t.Run(x.name, func(t *testing.T) {
+			clk := newClock()
+			l := NewLimiter(lockout, clk.now)
+			if tries(l, "ming.wang", "外人的 IP", 2) != 2 {
+				t.Fatal("前 2 次要放行")
+			}
+			clk.pass(x.ago)
+			if tries(l, "ming.wang", "本人的 IP", 1) != 1 {
+				t.Fatal("本人還有一次")
+			}
+			l.Succeed("ming.wang", "本人的 IP")
+			if got := tries(l, "ming.wang", "外人換一個 IP", 10); got != x.left {
+				t.Errorf("本人登入之後，外人又送了 %d 次，應該是 %d 次", got, x.left)
+			}
+		})
+	}
+}
+
+// 有帳號的人每猜幾次就登入一下自己的，不能因此一直猜別人的。
+func TestSucceedKeepsOthersOnSameIP(t *testing.T) {
+	l := NewLimiter(lockout, newClock().now)
+	guessed := 0
+	for i := range 100 {
+		if tries(l, fmt.Sprintf("user%d", i), "ip", 1) == 1 {
+			guessed++
+		}
+		if tries(l, "me", "ip", 1) == 1 {
+			l.Succeed("me", "ip")
+		}
+	}
+	if guessed != 20 {
+		t.Errorf("同一個 IP 猜了 %d 次，應該到 20 次就擋", guessed)
+	}
+}
+
+// 別人幫他換了密碼，LDAP 就歸零了，在那之前的不用再算。剛送出去的可能歸零之後才到，要留著。
+func TestReset(t *testing.T) {
+	clk := newClock()
+	l := NewLimiter(lockout, clk.now)
+	start := clk.now()
+	tries(l, "ming.wang", "10.0.0.1", 2)
+	clk.pass(29 * time.Second)
+	tries(l, "ming.wang", "10.0.0.2", 1)
+	clk.pass(time.Minute)
+	l.Reset("ming.wang", start.Add(29*time.Second))
+	if tries(l, "ming.wang", "10.0.0.1", 1) != 0 {
+		t.Error("都還可能在路上，一次都不能忘")
+	}
+	l.Reset("MING.wang ", start.Add(31*time.Second))
+	if got := tries(l, "ming.wang", "10.0.0.1", 10); got != 2 {
+		t.Errorf("前兩次不算、第三次要算，所以還能試 2 次，得到 %d", got)
+	}
+}
+
+func TestUndo(t *testing.T) {
+	l := NewLimiter(lockout, newClock().now)
+	if tries(l, "ming.wang", "ip", 2) != 2 {
+		t.Fatal("前 2 次要放行")
+	}
+	for range 50 { // LDAP 連不到的時候一直試，不能算他錯
+		if tries(l, "ming.wang", "ip", 1) != 1 {
+			t.Fatal("連不到 LDAP 的不能算")
+		}
+		l.Undo("ming.wang", "ip")
+	}
+	if got := tries(l, "ming.wang", "ip", 5); got != 1 {
+		t.Errorf("本來錯的 2 次還要算，應該只剩 1 次，得到 %d", got)
+	}
+	l.Undo("沒試過的人", "沒看過的 IP") // 多叫一次也不能壞掉
+	if got := tries(l, "沒試過的人", "沒看過的 IP", 5); got != 3 {
+		t.Errorf("不能多出次數，得到 %d", got)
+	}
+}
+
+// 一次 Undo 只能還一次，而且只還給自己。
+func TestUndoOnlyOwn(t *testing.T) {
+	l := NewLimiter(lockout, newClock().now) // 時鐘不走，三次的時間一模一樣
+	if tries(l, "ming.wang", "本人的 IP", 1) != 1 || tries(l, "ming.wang", "外人的 IP", 2) != 2 {
+		t.Fatal("前 3 次都要放行")
+	}
+	l.Undo("ming.wang", "沒送過的 IP")
+	if got := tries(l, "ming.wang", "外人的 IP", 5); got != 0 {
+		t.Errorf("沒有東西可以還，得到 %d", got)
+	}
+	l.Undo("ming.wang", "外人的 IP")
+	if got := tries(l, "ming.wang", "外人的 IP", 5); got != 1 {
+		t.Errorf("還一次就只能再試一次，得到 %d", got)
+	}
+}
+
+// 拿掉的要是最近的那一次。拿成最早的，本來快要可以再試的人會被多擋好幾分鐘。
+func TestUndoNewest(t *testing.T) {
+	clk := newClock()
+	l := NewLimiter(lockout, clk.now)
+	for range 3 { // 0、5、10 分
+		if tries(l, "ming.wang", "ip", 1) != 1 {
+			t.Fatal("前 3 次都要放行")
+		}
+		clk.pass(5 * time.Minute)
+	}
+	l.Undo("ming.wang", "ip") // 10 分的那次沒有送出去
+	if tries(l, "ming.wang", "ip", 1) != 1 {
+		t.Fatal("空出來的這次要能用")
+	}
+	if wait, ok := l.Try("ming.wang", "ip"); ok || wait != 5*time.Minute { // 現在 15 分，0 分的那次滿 20 分鐘就好
+		t.Errorf("應該再等 5 分鐘，得到 %v %v", wait, ok)
+	}
+}
+
+func TestLimitTogether(t *testing.T) {
+	l := NewLimiter(lockout, newClock().now)
+	var (
+		wg     sync.WaitGroup
+		passed atomic.Int32
+	)
+	for i := range 100 {
+		wg.Go(func() {
+			if _, ok := l.Try("ming.wang", fmt.Sprint(i)); ok {
+				passed.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if passed.Load() != 3 {
+		t.Errorf("同時送 100 個放行了 %d 個，應該是 3 個", passed.Load())
+	}
+}
+
+func TestLimitIP(t *testing.T) {
+	clk := newClock()
+	l := NewLimiter(lockout, clk.now)
+	for i := range 20 {
+		if tries(l, fmt.Sprintf("user%d", i), "ip", 1) != 1 {
+			t.Fatalf("第 %d 個帳號就擋了", i+1)
+		}
+	}
+	if wait, ok := l.Try("ming.wang", "ip"); ok || wait != 15*time.Minute {
+		t.Errorf("第 21 次要擋，而且要等 15 分鐘，得到 %v %v", wait, ok)
+	}
+	tries(l, "ming.wang", "ip", 10)
+	if got := tries(l, "ming.wang", "本人的 IP", 5); got != 3 {
+		t.Errorf("因為 IP 擋掉的不能算在帳號上，本人還有 3 次，得到 %d", got)
+	}
+	clk.pass(15 * time.Minute)
+	if tries(l, "jh.lin", "ip", 1) != 1 {
+		t.Error("15 分鐘之後可以再試")
+	}
+}
+
+// 就算呼叫的人忘了先整理，換個寫法也不能多試。desk.Open 會自己整理，下面這些送到 LDAP 都是 ming.wang。
+func TestLimitSamePerson(t *testing.T) {
+	l := NewLimiter(lockout, newClock().now)
+	passed := 0
+	for _, account := range []string{"ming.wang", " Ming.Wang", "MING.WANG\n", "ｍｉｎｇ．ｗａｎｇ", "　ming.wang", "ⓜing.wang", "𝐦𝐢𝐧𝐠.wang", "ming․wang"} {
+		if uid, ok := config.CleanUID(account); !ok || uid != "ming.wang" {
+			t.Fatalf("%q 不是同一個人，得到 %q", account, uid)
+		}
+		passed += tries(l, account, "ip", 1)
+	}
+	if passed != 3 {
+		t.Errorf("換寫法試了 %d 次，應該只有 3 次", passed)
+	}
+	l.Succeed("Ming.Wang ", "ip")
+	if got := tries(l, "ming.wang", "ip", 5); got != 3 {
+		t.Errorf("登入成功要算在同一個人身上，得到 %d", got)
+	}
+	l.Undo("MING.wang", "ip")
+	if got := tries(l, "ming.wang", "ip", 5); got != 1 {
+		t.Errorf("Undo 要算在同一個人身上，得到 %d", got)
+	}
+}
+
+func TestLimitFromConfig(t *testing.T) {
+	for _, x := range []struct {
+		name   string
+		l      config.Lockout
+		tries  int
+		window time.Duration
+	}{
+		{"線上的設定", lockout, 3, 20 * time.Minute},
+		{"比較寬", config.Lockout{MaxFailure: 10, CountInterval: 600, Duration: 900}, 8, 15 * time.Minute},
+		{"最少的 3 次也要留一次", config.Lockout{MaxFailure: 3, CountInterval: 900, Duration: 900}, 1, 20 * time.Minute},
+		{"不會自己解開的，一樣看多久不算", config.Lockout{MaxFailure: 5, CountInterval: 1800, Duration: 0}, 3, 35 * time.Minute},
+	} {
+		t.Run(x.name, func(t *testing.T) {
+			l := NewLimiter(x.l, newClock().now)
+			if got := tries(l, "ming.wang", "ip", 15); got != x.tries {
+				t.Errorf("放行 %d 次，應該是 %d 次", got, x.tries)
+			}
+			if wait, _ := l.Try("ming.wang", "ip"); wait != x.window {
+				t.Errorf("要等 %v，應該是 %v", wait, x.window)
+			}
+		})
+	}
+}
+
+// 有人用一堆 IP 和亂編的帳號灌進來，記憶體不能一直長，也不能把別人已經錯的次數擠掉。
+func TestLimitMemory(t *testing.T) {
+	clk := newClock()
+	l := NewLimiter(lockout, clk.now)
+	if tries(l, "ming.wang", "ip", 3) != 3 {
+		t.Fatal("前 3 次要放行")
+	}
+	for i := range maxKeys + 1000 {
+		l.Try(fmt.Sprintf("fake%d", i), fmt.Sprintf("ip%d", i))
+	}
+	if a, b := len(l.accounts.at), len(l.ips.at); a > maxKeys || b > maxKeys {
+		t.Errorf("記了 %d 個帳號、%d 個 IP，最多只能 %d", a, b, maxKeys)
+	}
+	if wait, ok := l.Try("沒看過的人", "沒看過的 IP"); ok || wait <= 0 || wait > time.Minute {
+		t.Errorf("滿了要先擋，等下一次清理，得到 %v %v", wait, ok)
+	}
+	clk.pass(2 * time.Minute)
+	if tries(l, "ming.wang", "ip", 1) != 0 {
+		t.Error("本來被擋的人不能因為這樣又能試")
+	}
+	clk.pass(18 * time.Minute)
+	if tries(l, "ming.wang", "ip", 1) != 1 {
+		t.Error("時間到了要能再試")
+	}
+	if a, b := len(l.accounts.at), len(l.ips.at); a != 1 || b != 1 {
+		t.Errorf("過期的要清掉，還剩 %d 個帳號、%d 個 IP", a, b)
+	}
+}
+
+// 帳號和 IP 都用完了的話，要說等比較久的那個，不然他照著等完還是被擋。
+func TestRefusedSaysLonger(t *testing.T) {
+	clk := newClock()
+	l := NewLimiter(lockout, clk.now)
+	try := func(account, ip string) {
+		t.Helper()
+		if _, ok := l.Try(account, ip); !ok {
+			t.Fatalf("%s 還沒用完就擋了", account)
+		}
+	}
+	try("ming.wang", "home")
+	clk.pass(l.accounts.window - l.ips.window/2) // 帳號的快過期了，IP 的才剛開始
+	for i := range l.ips.limit - l.accounts.limit + 1 {
+		try(fmt.Sprint("other", i), "ip")
+	}
+	for range l.accounts.limit - 1 {
+		try("ming.wang", "ip")
+	}
+	said := l.Refused(errors.New("不對"), "ming.wang", "ip", secret.New("x"))
+	if wait, ok := l.Try("ming.wang", "ip"); ok || !strings.HasSuffix(said, Blocked(wait)) {
+		t.Errorf("說的是「%s」，其實是「%s」", said, Blocked(wait))
+	}
+}
+
+// 只剩一次、已經用完、多打了空白，都要在他再試之前說。
+func TestRefused(t *testing.T) {
+	clk := newClock()
+	l := NewLimiter(lockout, clk.now)
+	no := errors.New("不對")
+	good := secret.New("no-space")
+	miss := func(account, ip string, pw secret.String) string {
+		t.Helper()
+		if _, ok := l.Try(account, ip); !ok {
+			t.Fatal("還沒用完就擋了")
+		}
+		return l.Refused(no, account, ip, pw)
+	}
+	for i, want := range []string{"不對", "不對。再錯一次，就要等 19 分鐘才能再試", "不對。錯太多次了，請等 18 分鐘再試"} {
+		if got := miss("ming.wang", fmt.Sprint(i), good); got != want {
+			t.Errorf("第 %d 次說「%s」，應該是「%s」", i+1, got, want)
+		}
+		clk.pass(61 * time.Second)
+	}
+	if wait, ok := l.Try("ming.wang", "ip"); ok || Blocked(wait) != "錯太多次了，請等 17 分鐘再試" {
+		t.Errorf("擋住的時候說「%s」", Blocked(wait))
+	}
+	clk.pass(17 * time.Minute) // 第一次的已經不算了
+	if got := miss("Ming.Wang ", "ip", good); got != "不對。錯太多次了，請等 1 分鐘再試" {
+		t.Errorf("換個寫法還是同一個人，得到「%s」", got)
+	}
+	clk.pass(time.Hour)
+	if got := miss("ming.wang", "ip", good); got != "不對" {
+		t.Errorf("都過期了，得到「%s」", got)
+	}
+
+	for _, pw := range []string{" x", "x ", "x\u3000", "x\n"} {
+		clk.pass(time.Hour)
+		if got := miss("ming.wang", "ip", secret.New(pw)); got != "不對。密碼的前面或後面多了空白，拿掉再試一次" {
+			t.Errorf("%q：得到「%s」", pw, got)
+		}
+	}
+	clk.pass(time.Hour)
+	if got := miss("ming.wang", "ip", secret.New("a b")); got != "不對" {
+		t.Errorf("中間的空白不用說，得到「%s」", got)
+	}
+
+	clk.pass(time.Hour)
+	for i := range 18 { // 同一個 IP 換帳號試，快滿了也要說
+		miss(fmt.Sprintf("user%d", i), "office", good)
+	}
+	if got := miss("one.more", "office", good); got != "不對。再錯一次，就要等 15 分鐘才能再試" {
+		t.Errorf("這個 IP 只剩一次，得到「%s」", got)
+	}
+}

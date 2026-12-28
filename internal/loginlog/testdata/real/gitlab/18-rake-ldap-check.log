@@ -1,0 +1,15 @@
+2026-12-23T23:00:06.685079362Z 47a19aff415a slapd[16]: conn=2035 fd=14 ACCEPT from IP=192.0.2.10:44400 (IP=0.0.0.0:3899)
+2026-12-23T23:00:06.685788446Z 47a19aff415a slapd[16]: conn=2035 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:00:06.698241171Z 47a19aff415a slapd[16]: conn=2035 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:00:06.698419713Z 47a19aff415a slapd[16]: conn=2035 op=0 RESULT tag=97 err=0 qtime=0.000019 etime=0.012677 text=
+2026-12-23T23:00:06.698727713Z 47a19aff415a slapd[16]: conn=2035 op=1 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T23:00:06.698824755Z 47a19aff415a slapd[16]: conn=2035 op=1 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128
+2026-12-23T23:00:06.709579727Z 47a19aff415a slapd[16]: conn=2035 op=1 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T23:00:06.709713477Z 47a19aff415a slapd[16]: conn=2035 op=1 RESULT tag=97 err=0 qtime=0.000006 etime=0.010997 text=
+2026-12-23T23:00:06.710441978Z 47a19aff415a slapd[16]: conn=2035 op=2 SRCH base="" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T23:00:06.710506270Z 47a19aff415a slapd[16]: conn=2035 op=2 SRCH attr=altServer namingContexts supportedCapabilities supportedControl supportedExtension supportedFeatures supportedLdapVersion supportedSASLMechanisms
+2026-12-23T23:00:06.710590145Z 47a19aff415a slapd[16]: conn=2035 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000007 etime=0.000193 nentries=1 text=
+2026-12-23T23:00:06.710812104Z 47a19aff415a slapd[16]: conn=2035 op=3 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(uid=*)(memberOf=cn=app-gitlab,ou=groups,dc=example,dc=org))"
+2026-12-23T23:00:06.710837104Z 47a19aff415a slapd[16]: conn=2035 op=3 SRCH attr=dn uid cn mail email userPrincipalName sAMAccountName userid
+2026-12-23T23:00:06.712103606Z 47a19aff415a slapd[16]: conn=2035 op=3 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.001318 nentries=15 text=
+2026-12-23T23:00:06.713639233Z 47a19aff415a slapd[16]: conn=2035 fd=14 closed (connection lost)

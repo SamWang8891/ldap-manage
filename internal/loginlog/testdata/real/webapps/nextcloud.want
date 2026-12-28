@@ -1,0 +1,53 @@
+# Nextcloud 35 (PHP)。每一行是一次登入：時間、情況、打的帳號、進去了沒有
+# 22:35:36 正常，w2norm.nextcloud：進去了
+# 22:35:44 密碼錯，w2bad.nextcloud：進不去
+# 22:35:44 沒有這個人，w2ghost.nextcloud：進不去
+# 22:35:44 大寫，W2CAPS.NEXTCLOUD：進去了
+# 22:35:50 用 email，w2mail.nextcloud@example.org：進去了
+# 22:35:53 不在群組，w2out.nextcloud：進不去
+# 22:35:53 剛加入，w2add.nextcloud：進去了
+# 22:35:56 移除前，w2rem.nextcloud：進去了
+# 22:36:01 剛移除，w2rem.nextcloud：進去了
+# 22:36:02 停用前，w2off.nextcloud：進去了
+# 22:36:05 停用後，w2off.nextcloud：進不去
+# 22:36:06 要先改密碼，w2must.nextcloud：進去了
+# 22:36:14 空白密碼，w2blank.nextcloud：進不去
+# 22:36:14 連錯 1，w2lock.nextcloud：進不去
+# 22:36:15 連錯 2，w2lock.nextcloud：進不去
+# 22:36:15 連錯 3，w2lock.nextcloud：進不去
+# 22:36:16 連錯 4，w2lock.nextcloud：進不去
+# 22:36:16 連錯 5，w2lock.nextcloud：進不去
+# 22:36:16 連錯 6，w2lock.nextcloud：進不去
+# 22:36:16 鎖住後打對，w2lock.nextcloud：進不去
+# 22:36:17 解鎖後打對，w2lock.nextcloud：進去了
+22:35:36.915 conn=6555 w2norm.nextcloud ok app=nextcloud
+22:35:44.493 conn=6558 w2bad.nextcloud denied app=nextcloud
+22:35:44.520 conn=6559 w2bad.nextcloud denied app=nextcloud
+22:35:44.777 conn=6560 w2ghost.nextcloud not_found app=nextcloud
+22:35:45.417 conn=6562 w2caps.nextcloud ok app=nextcloud
+22:35:51.011 conn=6565 w2mail.nextcloud ok app=nextcloud
+22:35:53.641 conn=6567 w2out.nextcloud not_found app=nextcloud
+22:35:54.177 conn=6569 w2add.nextcloud ok app=nextcloud
+22:35:55.805 conn=6570 rt.sync denied
+22:35:55.806 conn=6571 rt.sync denied
+22:35:56.848 conn=6574 w2rem.nextcloud ok app=nextcloud
+22:36:01.284 conn=6576 w2rem.nextcloud ok app=nextcloud
+22:36:02.435 conn=6579 w2off.nextcloud ok app=nextcloud
+22:36:05.987 conn=6581 w2off.nextcloud denied app=nextcloud
+22:36:05.992 conn=6582 w2off.nextcloud denied app=nextcloud
+22:36:06.551 conn=6584 w2must.nextcloud ok app=nextcloud
+22:36:15.338 conn=6588 w2lock.nextcloud denied app=nextcloud
+22:36:15.372 conn=6589 w2lock.nextcloud denied app=nextcloud
+22:36:15.649 conn=6590 w2lock.nextcloud denied app=nextcloud
+22:36:15.682 conn=6591 w2lock.nextcloud denied app=nextcloud
+22:36:15.930 conn=6592 w2lock.nextcloud denied app=nextcloud locks
+22:36:15.932 conn=6593 w2lock.nextcloud locked app=nextcloud
+22:36:16.157 conn=6594 w2lock.nextcloud locked app=nextcloud
+22:36:16.158 conn=6595 w2lock.nextcloud locked app=nextcloud
+22:36:16.370 conn=6596 w2lock.nextcloud locked app=nextcloud
+22:36:16.371 conn=6597 w2lock.nextcloud locked app=nextcloud
+22:36:16.579 conn=6598 w2lock.nextcloud locked app=nextcloud
+22:36:16.581 conn=6599 w2lock.nextcloud locked app=nextcloud
+22:36:16.785 conn=6600 w2lock.nextcloud locked app=nextcloud
+22:36:16.788 conn=6601 w2lock.nextcloud locked app=nextcloud
+22:36:17.184 conn=6602 w2lock.nextcloud ok app=nextcloud

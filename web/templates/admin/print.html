@@ -1,0 +1,27 @@
+{{define "main"}}<main class="page papers" id="main">
+<div class="on-screen">
+<h1>{{.Title}}</h1>
+<p>要存成 PDF 的話，列印的時候印表機選「另存為 PDF」。密碼不會印出來。</p>
+<div class="actions"><button class="button primary" type="button" data-print hidden>列印</button> <a class="button" href="{{.Back.URL}}">{{.Back.Name}}</a></div>
+<noscript><p class="hint">按 Ctrl+P 列印，Mac 是 ⌘P。</p></noscript>
+</div>
+{{- range .Papers}}
+<article class="card paper">
+<h2>{{.Name}}{{if .Off}} <span class="status muted">停用中</span>{{end}}</h2>
+<p class="mono small muted">{{.DN}}</p>
+{{- range .Parts}}
+<section>
+<h3>{{.Title}}</h3>
+<table class="table few">
+<tbody>
+{{- range .Lines}}
+<tr><th scope="row">{{.Label}}</th><td{{if gt (len .Say) 10}} class="many"{{end}}>{{range .Say}}<p>{{.}}</p>{{end}}</td></tr>
+{{- end}}
+</tbody>
+</table>
+</section>
+{{- end}}
+<p class="small muted">{{$.At}}，{{$.Who}} 從 ldapdesk 印的</p>
+</article>
+{{- end}}
+</main>{{end}}

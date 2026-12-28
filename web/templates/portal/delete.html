@@ -1,0 +1,18 @@
+{{define "title"}}刪除 SSH key - 我的帳號{{end}}
+
+{{define "main"}}
+<section class="stack">
+<h1>要刪除這把 SSH key 嗎？</h1>
+{{with .Problem}}<p class="error" role="alert">{{.}}</p>{{end}}
+<div class="info">{{template "key" .Key}}</div>
+{{if .Twin}}<p class="warning">清單裡還有一把也叫 {{.Key.Name}}，請比對 SHA256 那一串，不要刪錯。</p>{{end}}
+<p>還在用這把 key 的電腦，之後就連不進去了。</p>
+<p>電腦掉了的話，密碼也要改，並且馬上告訴{{.Admin}}。</p>
+<form class="actions" method="post" action="/keys/delete">
+<input type="hidden" name="for" value="{{.UID}}">
+<input type="hidden" name="id" value="{{.Key.ID}}">
+<button class="button danger">刪除這把 key</button>
+<a class="button link" href="/keys">不刪，回清單</a>
+</form>
+</section>
+{{end}}

@@ -1,0 +1,21 @@
+# 不要進 git 的東西
+/secrets/
+/data/
+*.db
+*.db-*
+slapd/acl-before.ldif
+slapd/config.ldif
+slapd/data.ldif
+slapd/disable.ldif
+slapd/size.ldif
+__pycache__/
+.lab/
+/ldapdesk
+/ldapdesk-portal
+# 每台自己的設定，照 deploy/README.md 會放在別的資料夾
+/config.yaml
+/link_key
+/server/
+/server-*/
+/dist/
+.DS_Store

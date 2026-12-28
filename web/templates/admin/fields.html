@@ -1,0 +1,19 @@
+{{define "main"}}<main class="page" id="main">
+<div class="head">
+<div class="name">
+<h1>{{.Title}}</h1>
+<span class="mono small muted">{{.DN}}</span>
+</div>
+{{- if .Links}}
+<div class="actions">
+{{- range .Links}}
+<a class="button" href="{{.URL}}">{{.Name}}</a>
+{{- end}}
+</div>
+{{- end}}
+</div>
+{{template "editor" .Editor}}
+{{- with .Kept}}
+<p class="muted">現在不能刪：{{.}}</p>
+{{- end}}
+</main>{{end}}

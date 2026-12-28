@@ -1,0 +1,117 @@
+2026-12-23T20:27:43.353963058Z 8270b8dd55a2 slapd[16]: conn=2635 fd=16 ACCEPT from IP=192.0.2.10:55062 (IP=0.0.0.0:3899)
+2026-12-23T20:27:43.354047599Z 8270b8dd55a2 slapd[16]: conn=2635 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" method=128
+2026-12-23T20:27:43.363369972Z 8270b8dd55a2 slapd[16]: conn=2635 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T20:27:43.363431514Z 8270b8dd55a2 slapd[16]: conn=2635 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009395 text=
+2026-12-23T20:27:43.363728597Z 8270b8dd55a2 slapd[16]: conn=2635 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-nextcloud,ou=groups,dc=example,dc=org)(|(uid=p3.nex.man)(mail=p3.nex.man)))"
+2026-12-23T20:27:43.363842805Z 8270b8dd55a2 slapd[16]: conn=2635 op=1 SRCH attr=entryuuid nsuniqueid objectguid guid ipauniqueid dn uid samaccountname memberof mail displayname jpegphoto thumbnailphoto
+2026-12-23T20:27:43.364113305Z 8270b8dd55a2 slapd[16]: conn=2635 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000015 etime=0.000448 nentries=1 text=
+2026-12-23T20:27:43.369425513Z 8270b8dd55a2 slapd[16]: conn=2635 op=2 SRCH base="uid=p3.nex.man,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T20:27:43.369492513Z 8270b8dd55a2 slapd[16]: conn=2635 op=2 SRCH attr=displayname
+2026-12-23T20:27:43.369640804Z 8270b8dd55a2 slapd[16]: conn=2635 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000021 etime=0.000288 nentries=1 text=
+2026-12-23T20:27:43.586822048Z 8270b8dd55a2 slapd[16]: conn=2636 fd=18 ACCEPT from IP=192.0.2.10:55066 (IP=0.0.0.0:3899)
+2026-12-23T20:27:43.586914340Z 8270b8dd55a2 slapd[16]: conn=2636 op=0 BIND dn="uid=p3.nex.man,ou=hq,dc=example,dc=org" method=128
+2026-12-23T20:27:43.600796920Z 8270b8dd55a2 slapd[16]: conn=2636 op=0 RESULT tag=97 err=49 qtime=0.000007 etime=0.013897 text=
+2026-12-23T20:27:43.600814795Z 8270b8dd55a2 slapd[16]: conn=2636 op=1 UNBIND
+2026-12-23T20:27:43.600918545Z 8270b8dd55a2 slapd[16]: conn=2636 fd=18 closed
+2026-12-23T20:27:43.601269670Z 8270b8dd55a2 slapd[16]: conn=2637 fd=18 ACCEPT from IP=192.0.2.10:55072 (IP=0.0.0.0:3899)
+2026-12-23T20:27:43.601312879Z 8270b8dd55a2 slapd[16]: conn=2637 op=0 BIND dn="uid=p3.nex.man,ou=hq,dc=example,dc=org" method=128
+2026-12-23T20:27:43.615442709Z 8270b8dd55a2 slapd[16]: conn=2637 op=0 RESULT tag=97 err=49 qtime=0.000003 etime=0.014139 text=
+2026-12-23T20:27:43.617165792Z 8270b8dd55a2 slapd[16]: conn=2637 op=1 UNBIND
+2026-12-23T20:27:43.617224500Z 8270b8dd55a2 slapd[16]: conn=2637 fd=18 closed
+2026-12-23T20:27:43.617249417Z 8270b8dd55a2 slapd[16]: conn=2635 op=3 UNBIND
+2026-12-23T20:27:43.617272417Z 8270b8dd55a2 slapd[16]: conn=2635 fd=16 closed
+2026-12-23T22:28:20.659790286Z 8270b8dd55a2 slapd[16]: conn=6203 fd=14 ACCEPT from IP=192.0.2.10:47870 (IP=0.0.0.0:3899)
+2026-12-23T22:28:20.659892745Z 8270b8dd55a2 slapd[16]: conn=6203 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:28:20.670526425Z 8270b8dd55a2 slapd[16]: conn=6203 op=0 BIND dn="cn=nextcloud,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:28:20.670716675Z 8270b8dd55a2 slapd[16]: connection_input: conn=6203 deferring operation: binding
+2026-12-23T22:28:20.670741342Z 8270b8dd55a2 slapd[16]: conn=6203 op=0 RESULT tag=97 err=0 qtime=0.000004 etime=0.010863 text=
+2026-12-23T22:28:20.670781009Z 8270b8dd55a2 slapd[16]: conn=6203 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-nextcloud,ou=groups,dc=example,dc=org)(|(uid=rt.sync)(mail=rt.sync)))"
+2026-12-23T22:28:20.670791926Z 8270b8dd55a2 slapd[16]: conn=6203 op=1 SRCH attr=entryuuid nsuniqueid objectguid guid ipauniqueid dn uid samaccountname memberof mail displayname jpegphoto thumbnailphoto
+2026-12-23T22:28:20.671743177Z 8270b8dd55a2 slapd[16]: conn=6203 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000043 etime=0.001027 nentries=1 text=
+2026-12-23T22:28:20.677799101Z 8270b8dd55a2 slapd[16]: conn=6203 op=2 SRCH base="uid=rt.sync,ou=hq,dc=example,dc=org" scope=0 deref=0 filter="(objectClass=*)"
+2026-12-23T22:28:20.677840685Z 8270b8dd55a2 slapd[16]: conn=6203 op=2 SRCH attr=displayname
+2026-12-23T22:28:20.679907937Z 8270b8dd55a2 slapd[16]: conn=6203 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.002116 nentries=1 text=
+2026-12-23T22:28:20.921051538Z 8270b8dd55a2 slapd[16]: conn=6204 fd=16 ACCEPT from IP=192.0.2.10:47872 (IP=0.0.0.0:3899)
+2026-12-23T22:28:20.921135788Z 8270b8dd55a2 slapd[16]: conn=6204 op=0 BIND dn="uid=rt.sync,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:28:20.930378675Z 8270b8dd55a2 slapd[16]: conn=6204 op=0 BIND dn="uid=rt.sync,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:28:20.930511258Z 8270b8dd55a2 slapd[16]: conn=6204 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009390 text=
+2026-12-23T22:28:22.519891668Z 8270b8dd55a2 slapd[16]: conn=6204 op=1 UNBIND
+2026-12-23T22:28:22.519964751Z 8270b8dd55a2 slapd[16]: conn=6204 fd=16 closed
+2026-12-23T22:28:22.519980709Z 8270b8dd55a2 slapd[16]: conn=6203 op=3 UNBIND
+2026-12-23T22:28:22.520000584Z 8270b8dd55a2 slapd[16]: conn=6203 fd=14 closed
+2026-12-23T22:28:23.589417162Z 8270b8dd55a2 slapd[16]: conn=6205 fd=14 ACCEPT from IP=192.0.2.10:47886 (IP=0.0.0.0:3899)
+2026-12-23T22:28:23.589520037Z 8270b8dd55a2 slapd[16]: conn=6205 op=0 BIND dn="uid=rt.sync,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:28:23.598983216Z 8270b8dd55a2 slapd[16]: conn=6205 op=0 BIND dn="uid=rt.sync,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:28:23.599031174Z 8270b8dd55a2 slapd[16]: conn=6205 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009524 text=
+2026-12-23T22:28:23.614566444Z 8270b8dd55a2 slapd[16]: conn=6205 op=1 UNBIND
+2026-12-23T22:28:23.614679027Z 8270b8dd55a2 slapd[16]: conn=6205 fd=14 closed
+2026-12-23T22:28:24.753323068Z 8270b8dd55a2 slapd[16]: conn=6207 fd=14 ACCEPT from IP=192.0.2.10:47890 (IP=0.0.0.0:3899)
+2026-12-23T22:28:24.753470652Z 8270b8dd55a2 slapd[16]: conn=6207 op=0 BIND dn="uid=rt.sync,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:28:24.772094217Z 8270b8dd55a2 slapd[16]: conn=6207 op=0 RESULT tag=97 err=49 qtime=0.000007 etime=0.018642 text=
+2026-12-23T22:28:24.772594010Z 8270b8dd55a2 slapd[16]: conn=6207 op=1 UNBIND
+2026-12-23T22:28:24.772641468Z 8270b8dd55a2 slapd[16]: conn=6207 fd=14 closed
+2026-12-23T22:28:24.772982094Z 8270b8dd55a2 slapd[16]: conn=6208 fd=14 ACCEPT from IP=192.0.2.10:47906 (IP=0.0.0.0:3899)
+2026-12-23T22:28:24.773046594Z 8270b8dd55a2 slapd[16]: conn=6208 op=0 BIND dn="uid=rt.sync,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:28:24.791569992Z 8270b8dd55a2 slapd[16]: conn=6208 op=0 RESULT tag=97 err=49 qtime=0.000013 etime=0.018541 text=
+2026-12-23T22:28:24.792883827Z 8270b8dd55a2 slapd[16]: conn=6208 op=1 UNBIND
+2026-12-23T22:28:24.792924077Z 8270b8dd55a2 slapd[16]: conn=6208 fd=14 closed
+2026-12-23T22:28:54.849748413Z 8270b8dd55a2 slapd[16]: conn=6216 fd=14 ACCEPT from IP=192.0.2.10:41996 (IP=0.0.0.0:3899)
+2026-12-23T22:28:54.849871247Z 8270b8dd55a2 slapd[16]: conn=6216 op=0 BIND dn="uid=rt.sync,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:28:54.867500728Z 8270b8dd55a2 slapd[16]: conn=6216 op=0 RESULT tag=97 err=49 qtime=0.000003 etime=0.017642 text=
+2026-12-23T22:28:54.867629270Z 8270b8dd55a2 slapd[16]: conn=6216 op=1 UNBIND
+2026-12-23T22:28:54.867676686Z 8270b8dd55a2 slapd[16]: conn=6216 fd=14 closed
+2026-12-23T22:28:54.867749895Z 8270b8dd55a2 slapd[16]: conn=6217 fd=14 ACCEPT from IP=192.0.2.10:42000 (IP=0.0.0.0:3899)
+2026-12-23T22:28:54.867782895Z 8270b8dd55a2 slapd[16]: conn=6217 op=0 BIND dn="uid=rt.sync,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:28:54.884200666Z 8270b8dd55a2 slapd[16]: conn=6217 op=0 RESULT tag=97 err=49 qtime=0.000001 etime=0.016426 text=
+2026-12-23T22:28:54.885157542Z 8270b8dd55a2 slapd[16]: conn=6217 op=1 UNBIND
+2026-12-23T22:28:54.885207375Z 8270b8dd55a2 slapd[16]: conn=6217 fd=14 closed
+2026-12-23T22:29:24.938589112Z 8270b8dd55a2 slapd[16]: conn=6218 fd=14 ACCEPT from IP=192.0.2.10:45834 (IP=0.0.0.0:3899)
+2026-12-23T22:29:24.938711571Z 8270b8dd55a2 slapd[16]: conn=6218 op=0 BIND dn="uid=rt.sync,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:29:24.956885053Z 8270b8dd55a2 slapd[16]: conn=6218 op=0 RESULT tag=97 err=49 qtime=0.000003 etime=0.018189 text=
+2026-12-23T22:29:24.957388845Z 8270b8dd55a2 slapd[16]: conn=6218 op=1 UNBIND
+2026-12-23T22:29:24.957458053Z 8270b8dd55a2 slapd[16]: conn=6218 fd=14 closed
+2026-12-23T22:29:24.957704470Z 8270b8dd55a2 slapd[16]: conn=6219 fd=14 ACCEPT from IP=192.0.2.10:45836 (IP=0.0.0.0:3899)
+2026-12-23T22:29:24.957763887Z 8270b8dd55a2 slapd[16]: conn=6219 op=0 BIND dn="uid=rt.sync,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:29:24.975345285Z 8270b8dd55a2 slapd[16]: conn=6219 op=0 RESULT tag=97 err=49 qtime=0.000002 etime=0.017590 text=
+2026-12-23T22:29:24.976200869Z 8270b8dd55a2 slapd[16]: conn=6219 op=1 UNBIND
+2026-12-23T22:29:24.976272952Z 8270b8dd55a2 slapd[16]: conn=6219 fd=14 closed
+2026-12-23T22:29:55.026524102Z 8270b8dd55a2 slapd[16]: conn=6220 fd=14 ACCEPT from IP=192.0.2.10:38446 (IP=0.0.0.0:3899)
+2026-12-23T22:29:55.026631435Z 8270b8dd55a2 slapd[16]: conn=6220 op=0 BIND dn="uid=rt.sync,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:29:55.044518000Z 8270b8dd55a2 slapd[16]: conn=6220 op=0 RESULT tag=97 err=49 qtime=0.000003 etime=0.017902 text=
+2026-12-23T22:29:55.044927334Z 8270b8dd55a2 slapd[16]: conn=6220 op=1 UNBIND
+2026-12-23T22:29:55.044982251Z 8270b8dd55a2 slapd[16]: conn=6220 fd=14 closed
+2026-12-23T22:29:55.045346335Z 8270b8dd55a2 slapd[16]: conn=6221 fd=14 ACCEPT from IP=192.0.2.10:38460 (IP=0.0.0.0:3899)
+2026-12-23T22:29:55.045402335Z 8270b8dd55a2 slapd[16]: conn=6221 op=0 BIND dn="uid=rt.sync,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:29:55.045460626Z 8270b8dd55a2 slapd[16]: conn=6221 op=0 RESULT tag=97 err=49 qtime=0.000003 etime=0.000070 text=
+2026-12-23T22:29:55.046836086Z 8270b8dd55a2 slapd[16]: conn=6221 op=1 UNBIND
+2026-12-23T22:29:55.046871336Z 8270b8dd55a2 slapd[16]: conn=6221 fd=14 closed
+2026-12-23T22:30:25.102146201Z 8270b8dd55a2 slapd[16]: conn=6222 fd=14 ACCEPT from IP=192.0.2.10:44032 (IP=0.0.0.0:3899)
+2026-12-23T22:30:25.102333576Z 8270b8dd55a2 slapd[16]: conn=6222 op=0 BIND dn="uid=rt.sync,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:30:25.102419784Z 8270b8dd55a2 slapd[16]: conn=6222 op=0 RESULT tag=97 err=49 qtime=0.000013 etime=0.000109 text=
+2026-12-23T22:30:25.102708785Z 8270b8dd55a2 slapd[16]: conn=6222 op=1 UNBIND
+2026-12-23T22:30:25.102769285Z 8270b8dd55a2 slapd[16]: conn=6222 fd=14 closed
+2026-12-23T22:30:25.102953869Z 8270b8dd55a2 slapd[16]: conn=6223 fd=14 ACCEPT from IP=192.0.2.10:44036 (IP=0.0.0.0:3899)
+2026-12-23T22:30:25.103015327Z 8270b8dd55a2 slapd[16]: conn=6223 op=0 BIND dn="uid=rt.sync,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:30:25.104083662Z 8270b8dd55a2 slapd[16]: conn=6223 op=0 RESULT tag=97 err=49 qtime=0.000011 etime=0.001085 text=
+2026-12-23T22:30:25.104164870Z 8270b8dd55a2 slapd[16]: conn=6223 op=1 UNBIND
+2026-12-23T22:30:25.104189495Z 8270b8dd55a2 slapd[16]: conn=6223 fd=14 closed
+2026-12-23T22:30:55.161278059Z 8270b8dd55a2 slapd[16]: conn=6224 fd=14 ACCEPT from IP=192.0.2.10:48974 (IP=0.0.0.0:3899)
+2026-12-23T22:30:55.161418476Z 8270b8dd55a2 slapd[16]: conn=6224 op=0 BIND dn="uid=rt.sync,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:30:55.161485934Z 8270b8dd55a2 slapd[16]: conn=6224 op=0 RESULT tag=97 err=49 qtime=0.000005 etime=0.000085 text=
+2026-12-23T22:30:55.161865184Z 8270b8dd55a2 slapd[16]: conn=6224 op=1 UNBIND
+2026-12-23T22:30:55.161891893Z 8270b8dd55a2 slapd[16]: conn=6224 fd=14 closed
+2026-12-23T22:30:55.161976643Z 8270b8dd55a2 slapd[16]: conn=6225 fd=14 ACCEPT from IP=192.0.2.10:48982 (IP=0.0.0.0:3899)
+2026-12-23T22:30:55.162060643Z 8270b8dd55a2 slapd[16]: conn=6225 op=0 BIND dn="uid=rt.sync,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:30:55.162193060Z 8270b8dd55a2 slapd[16]: conn=6225 op=0 RESULT tag=97 err=49 qtime=0.000009 etime=0.000151 text=
+2026-12-23T22:30:55.162742936Z 8270b8dd55a2 slapd[16]: conn=6225 op=1 UNBIND
+2026-12-23T22:30:55.162807186Z 8270b8dd55a2 slapd[16]: conn=6225 fd=14 closed
+2026-12-23T22:31:25.219182662Z 8270b8dd55a2 slapd[16]: conn=6226 fd=14 ACCEPT from IP=192.0.2.10:49306 (IP=0.0.0.0:3899)
+2026-12-23T22:31:25.219348579Z 8270b8dd55a2 slapd[16]: conn=6226 op=0 BIND dn="uid=rt.sync,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:31:25.219440371Z 8270b8dd55a2 slapd[16]: conn=6226 op=0 RESULT tag=97 err=49 qtime=0.000004 etime=0.000112 text=
+2026-12-23T22:31:25.219834663Z 8270b8dd55a2 slapd[16]: conn=6226 op=1 UNBIND
+2026-12-23T22:31:25.219917997Z 8270b8dd55a2 slapd[16]: conn=6226 fd=14 closed
+2026-12-23T22:31:25.219998580Z 8270b8dd55a2 slapd[16]: conn=6227 fd=14 ACCEPT from IP=192.0.2.10:49318 (IP=0.0.0.0:3899)
+2026-12-23T22:31:25.220029372Z 8270b8dd55a2 slapd[16]: conn=6227 op=0 BIND dn="uid=rt.sync,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:31:25.220088955Z 8270b8dd55a2 slapd[16]: conn=6227 op=0 RESULT tag=97 err=49 qtime=0.000007 etime=0.000072 text=
+2026-12-23T22:31:25.220675789Z 8270b8dd55a2 slapd[16]: conn=6227 op=1 UNBIND
+2026-12-23T22:31:25.220731623Z 8270b8dd55a2 slapd[16]: conn=6227 fd=14 closed

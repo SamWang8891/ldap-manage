@@ -1,0 +1,9 @@
+# 瀏覽器記著舊密碼、每個檔案都送一次的網站（Apache）：快取過期之後打開一頁，八個檔案一起錯，馬上鎖住。
+23:31:31.907 conn=7157 st1.basic denied app=docs
+23:31:31.912 conn=7160 st1.basic denied app=docs
+23:31:31.914 conn=7156 st1.basic denied app=docs
+23:31:31.917 conn=7155 st1.basic denied app=docs
+23:31:31.920 conn=7162 st1.basic denied app=docs locks
+23:31:31.926 conn=7159 st1.basic denied app=docs
+23:31:31.928 conn=7158 st1.basic denied app=docs
+23:31:31.932 conn=7161 st1.basic denied app=docs

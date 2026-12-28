@@ -1,0 +1,182 @@
+2026-12-23T22:35:24.985832129Z 8270b8dd55a2 slapd[16]: conn=6504 fd=16 ACCEPT from IP=192.0.2.10:38526 (IP=0.0.0.0:3899)
+2026-12-23T22:35:24.985952171Z 8270b8dd55a2 slapd[16]: conn=6504 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:24.996082483Z 8270b8dd55a2 slapd[16]: conn=6504 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:24.996234442Z 8270b8dd55a2 slapd[16]: conn=6504 op=0 RESULT tag=97 err=0 qtime=0.000126 etime=0.010418 text=
+2026-12-23T22:35:24.996525402Z 8270b8dd55a2 slapd[16]: conn=6504 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(|(&(objectClass=inetOrgPerson)(memberOf=cn=app-grafana,ou=groups,dc=example,dc=org)(uid=w2norm.grafana)))"
+2026-12-23T22:35:24.996541819Z 8270b8dd55a2 slapd[16]: conn=6504 op=1 SRCH attr=uid sn mail givenName memberOf
+2026-12-23T22:35:24.996892780Z 8270b8dd55a2 slapd[16]: conn=6504 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000392 nentries=1 text=
+2026-12-23T22:35:24.996961780Z 8270b8dd55a2 slapd[16]: conn=6504 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T22:35:24.996983197Z 8270b8dd55a2 slapd[16]: conn=6504 op=2 BIND dn="uid=w2norm.grafana,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:25.006742006Z 8270b8dd55a2 slapd[16]: conn=6504 op=2 BIND dn="uid=w2norm.grafana,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:25.006857924Z 8270b8dd55a2 slapd[16]: conn=6504 op=2 RESULT tag=97 err=0 qtime=0.000001 etime=0.009898 text=
+2026-12-23T22:35:25.008352100Z 8270b8dd55a2 slapd[16]: conn=6504 fd=16 closed (connection lost)
+2026-12-23T22:35:25.207635731Z 8270b8dd55a2 slapd[16]: conn=6505 fd=16 ACCEPT from IP=192.0.2.10:38534 (IP=0.0.0.0:3899)
+2026-12-23T22:35:25.207737523Z 8270b8dd55a2 slapd[16]: conn=6505 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:25.217070747Z 8270b8dd55a2 slapd[16]: conn=6505 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:25.217116622Z 8270b8dd55a2 slapd[16]: conn=6505 op=0 RESULT tag=97 err=0 qtime=0.000004 etime=0.009394 text=
+2026-12-23T22:35:25.217302082Z 8270b8dd55a2 slapd[16]: conn=6505 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(|(&(objectClass=inetOrgPerson)(memberOf=cn=app-grafana,ou=groups,dc=example,dc=org)(uid=w2bad.grafana)))"
+2026-12-23T22:35:25.217357165Z 8270b8dd55a2 slapd[16]: conn=6505 op=1 SRCH attr=uid sn mail givenName memberOf
+2026-12-23T22:35:25.217635584Z 8270b8dd55a2 slapd[16]: conn=6505 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000005 etime=0.000355 nentries=1 text=
+2026-12-23T22:35:25.217699542Z 8270b8dd55a2 slapd[16]: conn=6505 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T22:35:25.217715167Z 8270b8dd55a2 slapd[16]: conn=6505 op=2 BIND dn="uid=w2bad.grafana,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:25.231768753Z 8270b8dd55a2 slapd[16]: conn=6505 op=2 RESULT tag=97 err=49 qtime=0.000001 etime=0.014071 text=
+2026-12-23T22:35:25.231932921Z 8270b8dd55a2 slapd[16]: conn=6505 fd=16 closed (connection lost)
+2026-12-23T22:35:25.391379226Z 8270b8dd55a2 slapd[16]: conn=6506 fd=16 ACCEPT from IP=192.0.2.10:38542 (IP=0.0.0.0:3899)
+2026-12-23T22:35:25.391479727Z 8270b8dd55a2 slapd[16]: conn=6506 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:25.400820034Z 8270b8dd55a2 slapd[16]: conn=6506 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:25.400867951Z 8270b8dd55a2 slapd[16]: conn=6506 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009403 text=
+2026-12-23T22:35:25.400964576Z 8270b8dd55a2 slapd[16]: conn=6506 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(|(&(objectClass=inetOrgPerson)(memberOf=cn=app-grafana,ou=groups,dc=example,dc=org)(uid=w2ghost.grafana)))"
+2026-12-23T22:35:25.400978118Z 8270b8dd55a2 slapd[16]: conn=6506 op=1 SRCH attr=uid sn mail givenName memberOf
+2026-12-23T22:35:25.401017827Z 8270b8dd55a2 slapd[16]: conn=6506 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000002 etime=0.000071 nentries=0 text=
+2026-12-23T22:35:25.401436204Z 8270b8dd55a2 slapd[16]: conn=6506 fd=16 closed (connection lost)
+2026-12-23T22:35:25.563068439Z 8270b8dd55a2 slapd[16]: conn=6507 fd=16 ACCEPT from IP=192.0.2.10:38550 (IP=0.0.0.0:3899)
+2026-12-23T22:35:25.563235399Z 8270b8dd55a2 slapd[16]: conn=6507 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:25.573168001Z 8270b8dd55a2 slapd[16]: conn=6507 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:25.573393169Z 8270b8dd55a2 slapd[16]: conn=6507 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.010169 text=
+2026-12-23T22:35:25.573419294Z 8270b8dd55a2 slapd[16]: connection_input: conn=6507 deferring operation: binding
+2026-12-23T22:35:25.573590962Z 8270b8dd55a2 slapd[16]: conn=6507 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(|(&(objectClass=inetOrgPerson)(memberOf=cn=app-grafana,ou=groups,dc=example,dc=org)(uid=w2caps.grafana)))"
+2026-12-23T22:35:25.573606795Z 8270b8dd55a2 slapd[16]: conn=6507 op=1 SRCH attr=uid sn mail givenName memberOf
+2026-12-23T22:35:25.573850880Z 8270b8dd55a2 slapd[16]: conn=6507 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000151 etime=0.000433 nentries=1 text=
+2026-12-23T22:35:25.574163715Z 8270b8dd55a2 slapd[16]: conn=6507 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T22:35:25.574236716Z 8270b8dd55a2 slapd[16]: conn=6507 op=2 BIND dn="uid=w2caps.grafana,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:25.583887400Z 8270b8dd55a2 slapd[16]: conn=6507 op=2 BIND dn="uid=w2caps.grafana,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:25.587738131Z 8270b8dd55a2 slapd[16]: conn=6507 op=2 RESULT tag=97 err=0 qtime=0.000009 etime=0.013583 text=
+2026-12-23T22:35:25.587898716Z 8270b8dd55a2 slapd[16]: conn=6507 fd=16 closed (connection lost)
+2026-12-23T22:35:25.794320974Z 8270b8dd55a2 slapd[16]: conn=6510 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:25.794231682Z 8270b8dd55a2 slapd[16]: conn=6510 fd=16 ACCEPT from IP=192.0.2.10:38564 (IP=0.0.0.0:3899)
+2026-12-23T22:35:25.804055283Z 8270b8dd55a2 slapd[16]: conn=6510 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:25.804452327Z 8270b8dd55a2 slapd[16]: connection_input: conn=6510 deferring operation: binding
+2026-12-23T22:35:25.804731412Z 8270b8dd55a2 slapd[16]: conn=6510 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.010427 text=
+2026-12-23T22:35:25.805005581Z 8270b8dd55a2 slapd[16]: conn=6510 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(|(&(objectClass=inetOrgPerson)(memberOf=cn=app-grafana,ou=groups,dc=example,dc=org)(uid=w2mail.grafana@example.org)))"
+2026-12-23T22:35:25.805035331Z 8270b8dd55a2 slapd[16]: conn=6510 op=1 SRCH attr=uid sn mail givenName memberOf
+2026-12-23T22:35:25.806483798Z 8270b8dd55a2 slapd[16]: conn=6510 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000533 etime=0.002031 nentries=0 text=
+2026-12-23T22:35:25.806536840Z 8270b8dd55a2 slapd[16]: conn=6510 fd=16 closed (connection lost)
+2026-12-23T22:35:25.969566501Z 8270b8dd55a2 slapd[16]: conn=6511 fd=16 ACCEPT from IP=192.0.2.10:38568 (IP=0.0.0.0:3899)
+2026-12-23T22:35:25.969639959Z 8270b8dd55a2 slapd[16]: conn=6511 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:25.979491978Z 8270b8dd55a2 slapd[16]: conn=6511 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:25.979560853Z 8270b8dd55a2 slapd[16]: conn=6511 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.009931 text=
+2026-12-23T22:35:25.979706562Z 8270b8dd55a2 slapd[16]: conn=6511 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(|(&(objectClass=inetOrgPerson)(memberOf=cn=app-grafana,ou=groups,dc=example,dc=org)(uid=w2out.grafana)))"
+2026-12-23T22:35:25.979740563Z 8270b8dd55a2 slapd[16]: conn=6511 op=1 SRCH attr=uid sn mail givenName memberOf
+2026-12-23T22:35:25.979795230Z 8270b8dd55a2 slapd[16]: conn=6511 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000109 nentries=0 text=
+2026-12-23T22:35:25.980373817Z 8270b8dd55a2 slapd[16]: conn=6511 fd=16 closed (connection lost)
+2026-12-23T22:35:26.228984874Z 8270b8dd55a2 slapd[16]: conn=6512 fd=16 ACCEPT from IP=192.0.2.10:38578 (IP=0.0.0.0:3899)
+2026-12-23T22:35:26.229063832Z 8270b8dd55a2 slapd[16]: conn=6512 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:26.238484265Z 8270b8dd55a2 slapd[16]: conn=6512 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:26.238707391Z 8270b8dd55a2 slapd[16]: conn=6512 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.009649 text=
+2026-12-23T22:35:26.238760600Z 8270b8dd55a2 slapd[16]: conn=6512 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(|(&(objectClass=inetOrgPerson)(memberOf=cn=app-grafana,ou=groups,dc=example,dc=org)(uid=w2add.grafana)))"
+2026-12-23T22:35:26.238773350Z 8270b8dd55a2 slapd[16]: conn=6512 op=1 SRCH attr=uid sn mail givenName memberOf
+2026-12-23T22:35:26.239073269Z 8270b8dd55a2 slapd[16]: conn=6512 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T22:35:26.239097269Z 8270b8dd55a2 slapd[16]: conn=6512 op=2 BIND dn="uid=w2add.grafana,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:26.242325288Z 8270b8dd55a2 slapd[16]: conn=6512 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000015 etime=0.003593 nentries=1 text=
+2026-12-23T22:35:26.248920204Z 8270b8dd55a2 slapd[16]: conn=6512 op=2 BIND dn="uid=w2add.grafana,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:26.249797584Z 8270b8dd55a2 slapd[16]: conn=6512 op=2 RESULT tag=97 err=0 qtime=0.000002 etime=0.010726 text=
+2026-12-23T22:35:26.249842584Z 8270b8dd55a2 slapd[16]: conn=6512 fd=16 closed (connection lost)
+2026-12-23T22:35:26.451772440Z 8270b8dd55a2 slapd[16]: conn=6513 fd=16 ACCEPT from IP=192.0.2.10:38590 (IP=0.0.0.0:3899)
+2026-12-23T22:35:26.578735506Z 8270b8dd55a2 slapd[16]: conn=6513 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:26.696137680Z 8270b8dd55a2 slapd[16]: conn=6513 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:26.696337098Z 8270b8dd55a2 slapd[16]: conn=6513 op=0 RESULT tag=97 err=0 qtime=0.000004 etime=0.117617 text=
+2026-12-23T22:35:26.696376764Z 8270b8dd55a2 slapd[16]: conn=6513 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(|(&(objectClass=inetOrgPerson)(memberOf=cn=app-grafana,ou=groups,dc=example,dc=org)(uid=w2rem.grafana)))"
+2026-12-23T22:35:26.696392598Z 8270b8dd55a2 slapd[16]: conn=6513 op=1 SRCH attr=uid sn mail givenName memberOf
+2026-12-23T22:35:26.696660183Z 8270b8dd55a2 slapd[16]: conn=6513 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000304 nentries=1 text=
+2026-12-23T22:35:26.696683058Z 8270b8dd55a2 slapd[16]: conn=6513 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T22:35:26.696698391Z 8270b8dd55a2 slapd[16]: conn=6513 op=2 BIND dn="uid=w2rem.grafana,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:26.706077240Z 8270b8dd55a2 slapd[16]: conn=6513 op=2 BIND dn="uid=w2rem.grafana,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:26.706843078Z 8270b8dd55a2 slapd[16]: conn=6513 op=2 RESULT tag=97 err=0 qtime=0.000026 etime=0.010186 text=
+2026-12-23T22:35:26.706923912Z 8270b8dd55a2 slapd[16]: conn=6513 fd=16 closed (connection lost)
+2026-12-23T22:35:27.060365525Z 8270b8dd55a2 slapd[16]: conn=6514 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:27.065323389Z 8270b8dd55a2 slapd[16]: conn=6514 fd=16 ACCEPT from IP=192.0.2.10:38592 (IP=0.0.0.0:3899)
+2026-12-23T22:35:27.082642286Z 8270b8dd55a2 slapd[16]: conn=6514 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:27.086339767Z 8270b8dd55a2 slapd[16]: conn=6514 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.025981 text=
+2026-12-23T22:35:27.086405642Z 8270b8dd55a2 slapd[16]: conn=6514 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(|(&(objectClass=inetOrgPerson)(memberOf=cn=app-grafana,ou=groups,dc=example,dc=org)(uid=w2rem.grafana)))"
+2026-12-23T22:35:27.086422267Z 8270b8dd55a2 slapd[16]: conn=6514 op=1 SRCH attr=uid sn mail givenName memberOf
+2026-12-23T22:35:27.086483184Z 8270b8dd55a2 slapd[16]: conn=6514 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000005 etime=0.000098 nentries=0 text=
+2026-12-23T22:35:27.088039694Z 8270b8dd55a2 slapd[16]: conn=6514 fd=16 closed (connection lost)
+2026-12-23T22:35:27.294639870Z 8270b8dd55a2 slapd[16]: conn=6515 fd=16 ACCEPT from IP=192.0.2.10:38606 (IP=0.0.0.0:3899)
+2026-12-23T22:35:27.294796746Z 8270b8dd55a2 slapd[16]: conn=6515 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:27.307667574Z 8270b8dd55a2 slapd[16]: conn=6515 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:27.307770700Z 8270b8dd55a2 slapd[16]: conn=6515 op=0 RESULT tag=97 err=0 qtime=0.000006 etime=0.012995 text=
+2026-12-23T22:35:27.307923617Z 8270b8dd55a2 slapd[16]: conn=6515 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(|(&(objectClass=inetOrgPerson)(memberOf=cn=app-grafana,ou=groups,dc=example,dc=org)(uid=w2off.grafana)))"
+2026-12-23T22:35:27.307942159Z 8270b8dd55a2 slapd[16]: conn=6515 op=1 SRCH attr=uid sn mail givenName memberOf
+2026-12-23T22:35:27.308153577Z 8270b8dd55a2 slapd[16]: conn=6515 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000252 nentries=1 text=
+2026-12-23T22:35:27.308220619Z 8270b8dd55a2 slapd[16]: conn=6515 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T22:35:27.308235328Z 8270b8dd55a2 slapd[16]: conn=6515 op=2 BIND dn="uid=w2off.grafana,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:27.317788678Z 8270b8dd55a2 slapd[16]: conn=6515 op=2 BIND dn="uid=w2off.grafana,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:27.321772952Z 8270b8dd55a2 slapd[16]: conn=6515 op=2 RESULT tag=97 err=0 qtime=0.000003 etime=0.013553 text=
+2026-12-23T22:35:27.322144329Z 8270b8dd55a2 slapd[16]: conn=6515 fd=16 closed (connection lost)
+2026-12-23T22:35:27.655101484Z 8270b8dd55a2 slapd[16]: conn=6516 fd=16 ACCEPT from IP=192.0.2.10:38616 (IP=0.0.0.0:3899)
+2026-12-23T22:35:27.655242110Z 8270b8dd55a2 slapd[16]: conn=6516 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:27.668516107Z 8270b8dd55a2 slapd[16]: conn=6516 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:27.668749317Z 8270b8dd55a2 slapd[16]: connection_input: conn=6516 deferring operation: binding
+2026-12-23T22:35:27.668775109Z 8270b8dd55a2 slapd[16]: conn=6516 op=0 RESULT tag=97 err=0 qtime=0.000004 etime=0.013542 text=
+2026-12-23T22:35:27.668802317Z 8270b8dd55a2 slapd[16]: conn=6516 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(|(&(objectClass=inetOrgPerson)(memberOf=cn=app-grafana,ou=groups,dc=example,dc=org)(uid=w2off.grafana)))"
+2026-12-23T22:35:27.668814567Z 8270b8dd55a2 slapd[16]: conn=6516 op=1 SRCH attr=uid sn mail givenName memberOf
+2026-12-23T22:35:27.668869151Z 8270b8dd55a2 slapd[16]: conn=6516 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000040 etime=0.000120 nentries=0 text=
+2026-12-23T22:35:27.668988402Z 8270b8dd55a2 slapd[16]: conn=6516 fd=16 closed (connection lost)
+2026-12-23T22:35:27.890945463Z 8270b8dd55a2 slapd[16]: conn=6517 fd=16 ACCEPT from IP=192.0.2.10:38628 (IP=0.0.0.0:3899)
+2026-12-23T22:35:27.891056255Z 8270b8dd55a2 slapd[16]: conn=6517 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:27.900525146Z 8270b8dd55a2 slapd[16]: conn=6517 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:27.900625397Z 8270b8dd55a2 slapd[16]: conn=6517 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.009578 text=
+2026-12-23T22:35:27.900725773Z 8270b8dd55a2 slapd[16]: conn=6517 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(|(&(objectClass=inetOrgPerson)(memberOf=cn=app-grafana,ou=groups,dc=example,dc=org)(uid=w2must.grafana)))"
+2026-12-23T22:35:27.900738231Z 8270b8dd55a2 slapd[16]: conn=6517 op=1 SRCH attr=uid sn mail givenName memberOf
+2026-12-23T22:35:27.901016066Z 8270b8dd55a2 slapd[16]: conn=6517 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T22:35:27.901034483Z 8270b8dd55a2 slapd[16]: conn=6517 op=2 BIND dn="uid=w2must.grafana,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:27.901051816Z 8270b8dd55a2 slapd[16]: conn=6517 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.000342 nentries=1 text=
+2026-12-23T22:35:27.910437290Z 8270b8dd55a2 slapd[16]: conn=6517 op=2 BIND dn="uid=w2must.grafana,ou=hq,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:27.911207128Z 8270b8dd55a2 slapd[16]: conn=6517 op=2 RESULT tag=97 err=0 qtime=0.000002 etime=0.010193 text=
+2026-12-23T22:35:27.911247879Z 8270b8dd55a2 slapd[16]: conn=6517 fd=16 closed (connection lost)
+2026-12-23T22:35:28.287787007Z 8270b8dd55a2 slapd[16]: conn=6518 fd=16 ACCEPT from IP=192.0.2.10:38642 (IP=0.0.0.0:3899)
+2026-12-23T22:35:28.287998633Z 8270b8dd55a2 slapd[16]: conn=6518 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:28.297734609Z 8270b8dd55a2 slapd[16]: conn=6518 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:28.297821443Z 8270b8dd55a2 slapd[16]: conn=6518 op=0 RESULT tag=97 err=0 qtime=0.000109 etime=0.009940 text=
+2026-12-23T22:35:28.298303238Z 8270b8dd55a2 slapd[16]: conn=6518 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(|(&(objectClass=inetOrgPerson)(memberOf=cn=app-grafana,ou=groups,dc=example,dc=org)(uid=w2lock.grafana)))"
+2026-12-23T22:35:28.298410155Z 8270b8dd55a2 slapd[16]: conn=6518 op=1 SRCH attr=uid sn mail givenName memberOf
+2026-12-23T22:35:28.299127285Z 8270b8dd55a2 slapd[16]: conn=6518 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T22:35:28.299159951Z 8270b8dd55a2 slapd[16]: conn=6518 op=2 BIND dn="uid=w2lock.grafana,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:28.299477287Z 8270b8dd55a2 slapd[16]: conn=6518 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000013 etime=0.001219 nentries=1 text=
+2026-12-23T22:35:28.316822809Z 8270b8dd55a2 slapd[16]: conn=6518 op=2 RESULT tag=97 err=49 qtime=0.000004 etime=0.017700 text=
+2026-12-23T22:35:28.317218353Z 8270b8dd55a2 slapd[16]: conn=6518 fd=16 closed (connection lost)
+2026-12-23T22:35:28.491515582Z 8270b8dd55a2 slapd[16]: conn=6519 fd=16 ACCEPT from IP=192.0.2.10:38648 (IP=0.0.0.0:3899)
+2026-12-23T22:35:28.491650917Z 8270b8dd55a2 slapd[16]: conn=6519 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:28.501978896Z 8270b8dd55a2 slapd[16]: conn=6519 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:28.502137230Z 8270b8dd55a2 slapd[16]: conn=6519 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.010496 text=
+2026-12-23T22:35:28.502191439Z 8270b8dd55a2 slapd[16]: conn=6519 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(|(&(objectClass=inetOrgPerson)(memberOf=cn=app-grafana,ou=groups,dc=example,dc=org)(uid=w2lock.grafana)))"
+2026-12-23T22:35:28.502202439Z 8270b8dd55a2 slapd[16]: conn=6519 op=1 SRCH attr=uid sn mail givenName memberOf
+2026-12-23T22:35:28.502505191Z 8270b8dd55a2 slapd[16]: conn=6519 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000004 etime=0.000331 nentries=1 text=
+2026-12-23T22:35:28.502537608Z 8270b8dd55a2 slapd[16]: conn=6519 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T22:35:28.502571400Z 8270b8dd55a2 slapd[16]: conn=6519 op=2 BIND dn="uid=w2lock.grafana,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:28.521461682Z 8270b8dd55a2 slapd[16]: conn=6519 op=2 RESULT tag=97 err=49 qtime=0.000009 etime=0.018933 text=
+2026-12-23T22:35:28.521606599Z 8270b8dd55a2 slapd[16]: conn=6519 fd=16 closed (connection lost)
+2026-12-23T22:35:28.706380142Z 8270b8dd55a2 slapd[16]: conn=6520 fd=16 ACCEPT from IP=192.0.2.10:38658 (IP=0.0.0.0:3899)
+2026-12-23T22:35:28.706437059Z 8270b8dd55a2 slapd[16]: conn=6520 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:28.721497651Z 8270b8dd55a2 slapd[16]: conn=6520 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:28.721725944Z 8270b8dd55a2 slapd[16]: conn=6520 op=0 RESULT tag=97 err=0 qtime=0.000003 etime=0.015298 text=
+2026-12-23T22:35:28.722062154Z 8270b8dd55a2 slapd[16]: conn=6520 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(|(&(objectClass=inetOrgPerson)(memberOf=cn=app-grafana,ou=groups,dc=example,dc=org)(uid=w2lock.grafana)))"
+2026-12-23T22:35:28.722128530Z 8270b8dd55a2 slapd[16]: conn=6520 op=1 SRCH attr=uid sn mail givenName memberOf
+2026-12-23T22:35:28.722602699Z 8270b8dd55a2 slapd[16]: conn=6520 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000006 etime=0.000578 nentries=1 text=
+2026-12-23T22:35:28.723931999Z 8270b8dd55a2 slapd[16]: conn=6520 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T22:35:28.723965083Z 8270b8dd55a2 slapd[16]: conn=6520 op=2 BIND dn="uid=w2lock.grafana,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:28.742305611Z 8270b8dd55a2 slapd[16]: conn=6520 op=2 RESULT tag=97 err=49 qtime=0.000002 etime=0.018376 text=
+2026-12-23T22:35:28.742605780Z 8270b8dd55a2 slapd[16]: conn=6520 fd=16 closed (connection lost)
+2026-12-23T22:35:28.910680763Z 8270b8dd55a2 slapd[16]: conn=6521 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:28.910636221Z 8270b8dd55a2 slapd[16]: conn=6521 fd=16 ACCEPT from IP=192.0.2.10:38662 (IP=0.0.0.0:3899)
+2026-12-23T22:35:28.924889974Z 8270b8dd55a2 slapd[16]: conn=6521 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:28.925133851Z 8270b8dd55a2 slapd[16]: connection_input: conn=6521 deferring operation: binding
+2026-12-23T22:35:28.925157476Z 8270b8dd55a2 slapd[16]: conn=6521 op=0 RESULT tag=97 err=0 qtime=0.000002 etime=0.014489 text=
+2026-12-23T22:35:28.925190184Z 8270b8dd55a2 slapd[16]: conn=6521 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(|(&(objectClass=inetOrgPerson)(memberOf=cn=app-grafana,ou=groups,dc=example,dc=org)(uid=w2lock.grafana)))"
+2026-12-23T22:35:28.925213184Z 8270b8dd55a2 slapd[16]: conn=6521 op=1 SRCH attr=uid sn mail givenName memberOf
+2026-12-23T22:35:28.925431727Z 8270b8dd55a2 slapd[16]: conn=6521 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000041 etime=0.000298 nentries=1 text=
+2026-12-23T22:35:28.925513811Z 8270b8dd55a2 slapd[16]: conn=6521 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T22:35:28.925552062Z 8270b8dd55a2 slapd[16]: conn=6521 op=2 BIND dn="uid=w2lock.grafana,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:28.943459129Z 8270b8dd55a2 slapd[16]: conn=6521 op=2 RESULT tag=97 err=49 qtime=0.000003 etime=0.017947 text=
+2026-12-23T22:35:28.943651130Z 8270b8dd55a2 slapd[16]: conn=6521 fd=16 closed (connection lost)
+2026-12-23T22:35:29.121554006Z 8270b8dd55a2 slapd[16]: conn=6522 fd=16 ACCEPT from IP=192.0.2.10:38670 (IP=0.0.0.0:3899)
+2026-12-23T22:35:29.123230892Z 8270b8dd55a2 slapd[16]: conn=6522 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" method=128
+2026-12-23T22:35:29.134707170Z 8270b8dd55a2 slapd[16]: conn=6522 op=0 BIND dn="cn=grafana,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T22:35:29.134795754Z 8270b8dd55a2 slapd[16]: conn=6522 op=0 RESULT tag=97 err=0 qtime=0.000008 etime=0.011582 text=
+2026-12-23T22:35:29.134984547Z 8270b8dd55a2 slapd[16]: conn=6522 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(|(&(objectClass=inetOrgPerson)(memberOf=cn=app-grafana,ou=groups,dc=example,dc=org)(uid=w2lock.grafana)))"
+2026-12-23T22:35:29.135007047Z 8270b8dd55a2 slapd[16]: conn=6522 op=1 SRCH attr=uid sn mail givenName memberOf
+2026-12-23T22:35:29.135378382Z 8270b8dd55a2 slapd[16]: conn=6522 op=2 BIND anonymous mech=implicit bind_ssf=0 ssf=0
+2026-12-23T22:35:29.135398174Z 8270b8dd55a2 slapd[16]: conn=6522 op=2 BIND dn="uid=w2lock.grafana,ou=hq,dc=example,dc=org" method=128
+2026-12-23T22:35:29.138325775Z 8270b8dd55a2 slapd[16]: conn=6522 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000005 etime=0.003363 nentries=1 text=
+2026-12-23T22:35:29.161753960Z 8270b8dd55a2 slapd[16]: conn=6522 op=2 RESULT tag=97 err=49 qtime=0.000003 etime=0.026379 text=
+2026-12-23T22:35:29.164002890Z 8270b8dd55a2 slapd[16]: conn=6522 fd=16 closed (connection lost)

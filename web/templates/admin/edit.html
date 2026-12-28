@@ -1,0 +1,51 @@
+{{define "main"}}<main class="page" id="main">
+<h1>{{.Title}}</h1>
+<form class="card slim" method="post">
+<input type="hidden" name="form" value="names">
+{{- range .Names}}
+<input type="hidden" name="had_{{.Name}}" value="{{.Had}}">
+{{- end}}
+<h2>{{if eq (len .Names) 3}}姓名和 email{{else}}姓名{{end}}</h2>
+{{- range .Names}}
+{{template "field" .}}
+{{- end}}
+<div class="actions"><button class="button primary">儲存</button> <a class="button" href="{{.Back.URL}}">{{.Back.Name}}</a>{{if eq .Same "names"}} {{template "same"}}{{end}}</div>
+<p class="hint">{{with .Rename}}帳號打錯的話，<a href="{{.}}">改帳號名稱</a>。{{else}}{{.UIDNote}}{{end}}{{with .Services}}<br>要換角色或服務，<a href="{{.}}">到他的頁面勾選</a>。{{end}}</p>
+</form>
+{{- if .Move}}
+<form class="card slim" id="move" method="post">
+<input type="hidden" name="form" value="move">
+<h2>{{if .Lost}}搬到組織底下{{else}}搬組織{{end}}</h2>
+<p class="muted">{{if .Lost}}他現在不在任何組織底下，服務找不到他。{{else}}換一個組織的人管他。{{end}}可以用的服務不變。</p>
+<div class="actions">
+{{- range .Move}}
+<button class="button" name="org" value="{{.Value}}">{{.Name}}</button>
+{{- end}}
+</div>
+</form>
+{{- end}}
+{{- if .CanDuties}}
+<form class="card slim" id="duties" method="post">
+<input type="hidden" name="form" value="duties">
+<fieldset>
+<legend class="h2">{{.DutyTitle}}</legend>
+<div class="duties">
+{{- range .Duties}}
+<label class="check"><input type="checkbox" name="now" value="{{.ID}}"{{if .Has}} checked{{end}}><span>{{.Name}}{{with .Note}} <span class="hint">{{.}}</span>{{end}}</span></label>
+{{- if .Has}}<input type="hidden" name="had" value="{{.ID}}">{{end}}
+{{- end}}
+</div>
+</fieldset>
+<div class="actions"><button class="button outline">改管理權限</button>{{if eq .Same "duties"}} {{template "same"}}{{end}}</div>
+</form>
+{{- end}}
+{{- with .NoDuties}}
+<section class="card slim" id="duties">
+<h2>{{$.DutyTitle}}</h2>
+<p>{{template "text" .}}</p>
+<p><a href="{{$.Back.URL}}">{{$.Back.Name}}</a></p>
+</section>
+{{- end}}
+</main>{{end}}
+
+{{define "same"}}<span class="small" role="status">還沒有改任何東西</span>{{end}}

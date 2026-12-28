@@ -1,0 +1,44 @@
+# OpenProject 17 (Ruby)。每一行是一次登入：時間、情況、打的帳號、進去了沒有
+# 22:36:22 正常，w2norm.openproject：進去了
+# 22:36:22 密碼錯，w2bad.openproject：進不去
+# 22:36:23 沒有這個人，w2ghost.openproject：進不去
+# 22:36:23 大寫，W2CAPS.OPENPROJECT：進去了
+# 22:36:23 用 email，w2mail.openproject@example.org：進不去
+# 22:36:24 不在群組，w2out.openproject：進不去
+# 22:36:24 剛加入，w2add.openproject：進去了
+# 22:36:24 移除前，w2rem.openproject：進去了
+# 22:36:25 剛移除，w2rem.openproject：進不去
+# 22:36:25 停用前，w2off.openproject：進去了
+# 22:36:26 停用後，w2off.openproject：進不去
+# 22:36:26 要先改密碼，w2must.openproject：進去了
+# 22:36:26 空白密碼，w2blank.openproject：進不去
+# 22:36:26 連錯 1，w2lock.openproject：進不去
+# 22:36:27 連錯 2，w2lock.openproject：進不去
+# 22:36:27 連錯 3，w2lock.openproject：進不去
+# 22:36:27 連錯 4，w2lock.openproject：進不去
+# 22:36:27 連錯 5，w2lock.openproject：進不去
+# 22:36:28 連錯 6，w2lock.openproject：進不去
+# 22:36:28 鎖住後打對，w2lock.openproject：進不去
+# 22:36:28 解鎖後打對，w2lock.openproject：進去了
+22:36:22.198 conn=6617 w2norm.openproject ok app=openproject
+22:36:22.953 conn=6620 w2bad.openproject denied app=openproject
+22:36:23.201 conn=6622 w2ghost.openproject not_found app=openproject
+22:36:23.458 conn=6625 w2caps.openproject ok app=openproject
+22:36:23.807 conn=6627 w2mail.openproject@example.org not_found app=openproject
+22:36:24.057 conn=6629 w2out.openproject not_found app=openproject
+22:36:24.445 conn=6632 w2add.openproject ok app=openproject
+22:36:24.868 conn=6635 w2rem.openproject ok app=openproject
+22:36:25.336 conn=6637 w2rem.openproject not_found app=openproject
+22:36:25.362 conn=6639 w2rem.openproject not_found app=openproject
+22:36:25.624 conn=6642 w2off.openproject ok app=openproject
+22:36:26.066 conn=6646 w2off.openproject not_found app=openproject
+22:36:26.131 conn=6648 w2off.openproject not_found app=openproject
+22:36:26.401 conn=6651 w2must.openproject ok app=openproject
+22:36:26.993 conn=6654 w2lock.openproject denied app=openproject
+22:36:27.257 conn=6657 w2lock.openproject denied app=openproject
+22:36:27.518 conn=6660 w2lock.openproject denied app=openproject
+22:36:27.779 conn=6663 w2lock.openproject denied app=openproject
+22:36:28.051 conn=6666 w2lock.openproject denied app=openproject locks
+22:36:28.289 conn=6669 w2lock.openproject locked app=openproject
+22:36:28.544 conn=6672 w2lock.openproject locked app=openproject
+22:36:28.962 conn=6675 w2lock.openproject ok app=openproject

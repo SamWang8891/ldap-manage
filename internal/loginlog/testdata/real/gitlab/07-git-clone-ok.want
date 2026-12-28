@@ -1,0 +1,4 @@
+# git clone 一次，密碼對，三個 HTTP 請求。
+20:09:00.699 conn=1132 jh.lin ok app=gitlab
+20:09:00.777 conn=1135 jh.lin ok app=gitlab
+20:09:00.858 conn=1138 jh.lin ok app=gitlab

@@ -1,0 +1,50 @@
+# MantisBT 2 (PHP)。每一行是一次登入：時間、情況、打的帳號、進去了沒有
+# 22:35:01 正常，w2norm.mantis：進去了
+# 22:35:01 密碼錯，w2bad.mantis：進不去
+# 22:35:02 沒有這個人，w2ghost.mantis：進不去
+# 22:35:02 大寫，W2CAPS.MANTIS：進去了
+# 22:35:02 用 email，w2mail.mantis@example.org：進不去
+# 22:35:03 不在群組，w2out.mantis：進不去
+# 22:35:03 剛加入，w2add.mantis：進去了
+# 22:35:03 移除前，w2rem.mantis：進去了
+# 22:35:04 剛移除，w2rem.mantis：進不去
+# 22:35:04 停用前，w2off.mantis：進去了
+# 22:35:05 停用後，w2off.mantis：進不去
+# 22:35:05 要先改密碼，w2must.mantis：進去了
+# 22:35:06 空白密碼，w2blank.mantis：進不去
+# 22:35:06 連錯 1，w2lock.mantis：進不去
+# 22:35:07 連錯 2，w2lock.mantis：進不去
+# 22:35:07 連錯 3，w2lock.mantis：進不去
+# 22:35:07 連錯 4，w2lock.mantis：進不去
+# 22:35:07 連錯 5，w2lock.mantis：進不去
+# 22:35:08 連錯 6，w2lock.mantis：進不去
+# 22:35:08 鎖住後打對，w2lock.mantis：進不去
+# 22:35:09 解鎖後打對，w2lock.mantis：進去了
+22:35:01.536 conn=6259 w2norm.mantis ok app=mantis
+22:35:01.579 conn=6261 w2norm.mantis ok app=mantis
+22:35:01.907 conn=6265 w2bad.mantis denied app=mantis
+22:35:02.167 conn=6269 w2ghost.mantis not_found app=mantis
+22:35:02.443 conn=6273 w2caps.mantis ok app=mantis
+22:35:02.488 conn=6275 w2caps.mantis ok app=mantis
+22:35:02.837 conn=6279 w2mail.mantis@example.org not_found app=mantis
+22:35:03.113 conn=6283 w2out.mantis not_found app=mantis
+22:35:03.515 conn=6287 w2add.mantis ok app=mantis
+22:35:03.593 conn=6289 w2add.mantis ok app=mantis
+22:35:03.988 conn=6293 w2rem.mantis ok app=mantis
+22:35:04.075 conn=6295 w2rem.mantis ok app=mantis
+22:35:04.728 conn=6301 w2rem.mantis not_found app=mantis
+22:35:05.012 conn=6305 w2off.mantis ok app=mantis
+22:35:05.082 conn=6307 w2off.mantis ok app=mantis
+22:35:05.642 conn=6313 w2off.mantis not_found app=mantis
+22:35:05.965 conn=6317 w2must.mantis ok app=mantis
+22:35:06.030 conn=6319 w2must.mantis ok app=mantis
+22:35:06.480 conn=6323 w2blank.mantis refused app=mantis
+22:35:06.802 conn=6327 w2lock.mantis denied app=mantis
+22:35:07.107 conn=6331 w2lock.mantis denied app=mantis
+22:35:07.436 conn=6335 w2lock.mantis denied app=mantis
+22:35:07.751 conn=6339 w2lock.mantis denied app=mantis
+22:35:08.050 conn=6343 w2lock.mantis denied app=mantis locks
+22:35:08.405 conn=6347 w2lock.mantis locked app=mantis
+22:35:08.732 conn=6351 w2lock.mantis locked app=mantis
+22:35:09.161 conn=6355 w2lock.mantis ok app=mantis
+22:35:09.205 conn=6357 w2lock.mantis ok app=mantis

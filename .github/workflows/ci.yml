@@ -1,0 +1,84 @@
+# dev 和 PR：只測試。
+# main：測試過了，VERSION 又是還沒發過的版本，就建兩個 image 放到 ghcr.io，再加上 tag 和 release。
+# 要發新的版本，就改 VERSION 再合進 main。沒有改的話，合進 main 不會發任何東西。
+name: ci
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+permissions:
+  contents: read
+concurrency: # 同一個分支有新的就不用測舊的。main 一次一個，做到一半不能停
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      new: ${{ steps.version.outputs.new }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: {persist-credentials: false}
+      - id: version
+        run: deploy/version.sh >> "$GITHUB_OUTPUT"
+        env: {GH_TOKEN: "${{ github.token }}"}
+      - if: github.base_ref == 'main' && steps.version.outputs.new == 'false'
+        run: echo "::warning file=VERSION::$TAG 已經發過了。沒有改 VERSION 的話，合進 main 不會發新的版本"
+        env: {TAG: "${{ steps.version.outputs.tag }}"}
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: {persist-credentials: false}
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with: {go-version-file: go.mod}
+      - run: bad=$(gofmt -l .); echo "$bad"; test -z "$bad"
+      - run: go vet ./...
+      - run: go test ./...
+
+  rules: # 在 LDAP 上實際跑一遍誰能做什麼
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix: {mode: [--changed, --orgs]}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: {persist-credentials: false}
+      - run: docker run --rm -v "$PWD":/w:ro -w /w/lab --entrypoint bash vegardit/openldap:2.6.10 -c "./up.sh $MODE && ./test-roles.sh"
+        env: {MODE: "${{ matrix.mode }}"}
+
+  release:
+    needs: [version, test, rules]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.version.outputs.new == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # tag 和 release
+      packages: write # ghcr.io
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: {persist-credentials: false}
+      - run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - run: docker buildx create --use
+      - name: 兩個 image
+        run: |
+          for name in ldapdesk ldapdesk-portal; do
+            image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/$name
+            docker buildx build -f deploy/Dockerfile --target "${name#ldapdesk-}" \
+              --platform linux/amd64,linux/arm64 --build-arg VERSION="$TAG" \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              -t "$image:$TAG" -t "$image:latest" --push .
+          done
+      # 最後才做這個，有 release 的版本就一定拿得到 image。中間斷掉的話，重跑一次就會接下去
+      - name: tag 和 release
+        run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --generate-notes

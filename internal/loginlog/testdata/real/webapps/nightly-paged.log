@@ -1,0 +1,15 @@
+2026-12-23T21:09:20.120695185Z 8270b8dd55a2 slapd[16]: conn=3502 fd=17 ACCEPT from IP=192.0.2.10:58168 (IP=0.0.0.0:3899)
+2026-12-23T21:09:20.120795102Z 8270b8dd55a2 slapd[16]: conn=3502 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" method=128
+2026-12-23T21:09:20.130141222Z 8270b8dd55a2 slapd[16]: conn=3502 op=0 BIND dn="cn=gitea,ou=services,dc=example,dc=org" mech=SIMPLE bind_ssf=0 ssf=0
+2026-12-23T21:09:20.130242222Z 8270b8dd55a2 slapd[16]: connection_input: conn=3502 deferring operation: binding
+2026-12-23T21:09:20.130261972Z 8270b8dd55a2 slapd[16]: conn=3502 op=0 RESULT tag=97 err=0 qtime=0.000005 etime=0.009483 text=
+2026-12-23T21:09:20.130290972Z 8270b8dd55a2 slapd[16]: conn=3502 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=*))"
+2026-12-23T21:09:20.130300889Z 8270b8dd55a2 slapd[16]: conn=3502 op=1 SRCH attr=uid givenName sn mail 1.1
+2026-12-23T21:09:20.138257969Z 8270b8dd55a2 slapd[16]: conn=3502 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000034 etime=0.008016 nentries=100 text=
+2026-12-23T21:09:20.138389260Z 8270b8dd55a2 slapd[16]: conn=3502 op=2 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=*))"
+2026-12-23T21:09:20.138403760Z 8270b8dd55a2 slapd[16]: conn=3502 op=2 SRCH attr=uid givenName sn mail 1.1
+2026-12-23T21:09:20.147145214Z 8270b8dd55a2 slapd[16]: conn=3502 op=3 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(objectClass=inetOrgPerson)(memberOf=cn=app-gitea,ou=groups,dc=example,dc=org)(uid=*))"
+2026-12-23T21:09:20.147165506Z 8270b8dd55a2 slapd[16]: conn=3502 op=3 SRCH attr=uid givenName sn mail 1.1
+2026-12-23T21:09:20.147273173Z 8270b8dd55a2 slapd[16]: conn=3502 op=2 SEARCH RESULT tag=101 err=0 qtime=0.000002 etime=0.008893 nentries=100 text=
+2026-12-23T21:09:20.150909796Z 8270b8dd55a2 slapd[16]: conn=3502 op=3 SEARCH RESULT tag=101 err=0 qtime=0.000003 etime=0.003777 nentries=28 text=
+2026-12-23T21:09:20.150948421Z 8270b8dd55a2 slapd[16]: conn=3502 fd=17 closed (connection lost)

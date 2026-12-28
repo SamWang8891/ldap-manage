@@ -1,0 +1,199 @@
+package main
+
+import (
+	"cmp"
+	"flag"
+	"fmt"
+	"slices"
+	"strings"
+
+	"ldapdesk/internal/config"
+	"ldapdesk/internal/desk"
+	"ldapdesk/internal/dn"
+	"ldapdesk/internal/scope"
+	"ldapdesk/internal/tui"
+)
+
+// serviceList 是每一個服務帳號一行：最近用過、看得到什麼。
+func (a *app) serviceList(s *session) (int, error) {
+	list, err := s.desk.ServiceAccounts()
+	if err != nil {
+		return exitError, err
+	}
+	name, used := 0, 0
+	for _, x := range list {
+		name, used = max(name, tui.Width(x.Label())), max(used, tui.Width(x.UsedAt))
+	}
+	for _, x := range list {
+		words := x.Words
+		if x.Off {
+			words = "停用中。" + words
+		}
+		a.print(tui.Fit(x.Label(), name) + "  " + tui.Fit(x.UsedAt, used) + "  " + words)
+	}
+	if len(list) == 0 {
+		a.tell("還沒有服務帳號")
+	} else if list[0].LogNote != "" {
+		a.tell(list[0].LogNote)
+	}
+	return exitOK, nil
+}
+
+// scopeFlags 是 service scope 改的東西。沒有給的那幾個不會動，還沒限制過的照建議的。
+type scopeFlags struct {
+	who, see, change string
+	unlimited        bool
+}
+
+func (a *app) scopeFlags() *scopeFlags {
+	f := &scopeFlags{}
+	a.fs.StringVar(&f.who, "who", "", "")
+	a.fs.StringVar(&f.see, "see", "", "")
+	a.fs.StringVar(&f.change, "change", "", "")
+	a.fs.BoolVar(&f.unlimited, "unlimited", false, "")
+	return f
+}
+
+// serviceScope 沒有給參數就是看，有給就是改。
+func (a *app) serviceScope(s *session, name string, f *scopeFlags) (int, error) {
+	p, err := s.desk.ServicePage(name)
+	if err != nil {
+		return exitError, err
+	}
+	who, see, change := a.given("who"), a.given("see"), a.given("change")
+	switch {
+	case f.unlimited && (who || see || change):
+		return exitError, errUsage("--unlimited 是全部都看得到，不能和 --who、--see、--change 一起用")
+	case !f.unlimited && !who && !see && !change:
+		a.showScope(s.cfg, p)
+		return exitOK, nil
+	}
+	var want scope.Scope
+	if !f.unlimited {
+		want = p.Suggested // 還沒限制過的，沒給的那幾個照建議的
+		want.Limited = true
+		if who {
+			want.Within, want.Everyone = within(s.cfg, f.who), f.who == "all"
+		}
+		if see {
+			want.See = listOf(f.see)
+		}
+		if change {
+			want.Change = listOf(f.change)
+		}
+	}
+	build := func() (*desk.Plan, error) { return s.desk.SetScope(p.DN, want) }
+	plan, err := build()
+	if err != nil {
+		return exitError, err
+	}
+	exit, err := a.perform(s.cfg, plan, build)
+	if exit == exitOK {
+		a.tell("要改回去：ldapdesk service scope " + p.Name + " " + flagsOf(s.cfg, p.Scope))
+	}
+	return exit, err
+}
+
+// flagsOf 是要打什麼才會變成這個範圍。
+func flagsOf(cfg *config.Config, s scope.Scope) string {
+	if !s.Limited {
+		return "--unlimited"
+	}
+	var who []string
+	for _, x := range s.Within {
+		if i := slices.IndexFunc(cfg.Orgs, func(o config.Org) bool { return dn.Key(o.OU) == x }); i >= 0 {
+			who = append(who, cfg.Orgs[i].ID)
+		} else {
+			who = append(who, cfg.ServiceCode(x))
+		}
+	}
+	if s.Everyone {
+		who = []string{"all"}
+	}
+	list := func(l []string) string { return cmp.Or(strings.Join(l, ","), "none") }
+	return "--who " + list(who) + " --see " + list(s.See) + " --change " + list(s.Change)
+}
+
+// listOf 切開用逗號分的代號。none 是一個都不要。
+func listOf(s string) []string {
+	return slices.DeleteFunc(strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' }), func(x string) bool { return x == "none" })
+}
+
+// within 把組織和服務的代號換成範圍裡寫的 DN。
+func within(cfg *config.Config, who string) (out []string) {
+	if who == "all" {
+		return nil
+	}
+	for _, x := range listOf(who) {
+		if o := cfg.Org(x); o != nil {
+			out = append(out, dn.Key(o.OU))
+		} else {
+			out = append(out, dn.Key(cfg.ServiceGroupDN(x)))
+		}
+	}
+	return out
+}
+
+func (a *app) showScope(cfg *config.Config, p *desk.ServicePage) {
+	a.print(p.Label())
+	a.print(fmt.Sprintf("看得到：%s (%d 個人裡的 %d 個)", p.Words, p.People, p.Sees))
+	if p.Off {
+		a.print("停用中")
+	}
+	a.print("最近用過：" + p.UsedAt)
+	if asked := p.Asked; len(asked) > 0 || p.AsksAll {
+		if p.AsksAll {
+			asked = append(slices.Clone(asked), "有時候一次拿全部的欄位")
+		}
+		a.print(fmt.Sprintf("最近 %d 天查過：%s", desk.AskedDays, strings.Join(asked, "、")))
+	}
+	if len(p.Blind) > 0 {
+		a.print("查了但是看不到：" + strings.Join(p.Blind, "、"))
+	}
+	var orgs, see, change []string
+	for _, o := range cfg.Orgs {
+		orgs = append(orgs, o.ID+" "+o.Name)
+	}
+	for _, f := range p.Fields {
+		if f.MaySee {
+			see = append(see, f.ID+" "+f.Name)
+		}
+		if f.MayChange {
+			change = append(change, f.ID+" "+f.Name)
+		}
+	}
+	rest := "沒寫的不會動"
+	if !p.Scope.Limited {
+		rest = "沒寫的那幾個先用建議的，做之前會列出來"
+	}
+	a.tell("\n要改的話加上這些，好幾個用逗號分，" + rest + "：")
+	a.tell("  --who     all 全部的人、" + strings.Join(orgs, "、") + "，或服務的代號 (能用它的人)")
+	a.tell("  --see     " + strings.Join(append(see, "none 都不要"), "、"))
+	a.tell("  --change  " + strings.Join(append(change, "none 都不要"), "、"))
+	a.tell("  --unlimited  不限制")
+}
+
+// given 說有沒有給這個參數，給了空的也算。
+func (a *app) given(name string) (yes bool) {
+	a.fs.Visit(func(f *flag.Flag) { yes = yes || f.Name == name })
+	return yes
+}
+
+// checkScopes 比每個限制了範圍的服務帳號，實際看到的和寫的一不一樣。
+func (a *app) checkScopes(d *desk.Desk, ids bool) (found bool, err error) {
+	problems, _, err := d.CheckScopes()
+	if err != nil {
+		return false, err
+	}
+	for _, p := range problems {
+		if ids {
+			a.print("service_scope " + p.Account.Name + " -")
+			continue
+		}
+		a.print("✗ " + p.Account.Label() + " 看得到的和範圍寫的不一樣")
+		for _, l := range tui.Wrap(tui.Clean(p.Err.Error()), a.width()-2) {
+			fmt.Fprintln(a.out, "  "+l)
+		}
+	}
+	return len(problems) > 0, nil
+}

@@ -1,0 +1,12 @@
+# 用 ldapdesk setup 從設定檔產生的，不要手改。要改就改設定檔再產生一次
+# 整棵樹裡不能重複的欄位。cn 和 uid 通常本來就有，這裡多加三個
+# serialize: 兩個人同時建帳號時排隊檢查，不會漏
+# 已經重複的資料不會擋住套用，那些人的其他欄位也還能改，只有重複的那個欄位要改成不重複才寫得進去
+dn: olcOverlay={2}unique,olcDatabase={1}mdb,cn=config
+changetype: modify
+replace: olcUniqueURI
+olcUniqueURI: ldap:///dc=example,dc=org?cn?sub
+olcUniqueURI: serialize ldap:///dc=example,dc=org?uid?sub
+olcUniqueURI: serialize ldap:///dc=example,dc=org?uidNumber?sub
+olcUniqueURI: serialize ldap:///dc=example,dc=org?mail?sub
+olcUniqueURI: serialize ldap:///dc=example,dc=org?sambaSID?sub

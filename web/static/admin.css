@@ -1,0 +1,740 @@
+/* 只有管理網頁用到的樣子。共用的和全部的顏色在 base.css，這裡不寫顏色 */
+
+.slim { max-width: 640px; }
+
+.actions > [role="status"] { order: 1; } /* 「複製好了」還沒有字的時候，不要在兩個按鈕中間留一個空位 */
+
+.card > h2 { font-size: 19px; line-height: 1.4; }
+
+.part { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+
+/* 標題在左，旁邊的東西在右，擠不下就換行 */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+/* 看起來是一行字的連結，手指按得到的範圍要有 44px。行內的 padding 不會把上下撐開 */
+.links a, .whom { padding: 11px 0; }
+
+.links { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+
+.findings a { padding: 11px 6px; }
+
+.topbar .brand { margin: -9px 0; padding: 9px 0; }
+
+.whom { text-decoration: none; }
+
+.whom > :first-child { text-decoration: underline; }
+
+.whom .mono { color: var(--ink-soft); }
+
+.plain { padding: 0; list-style: none; }
+
+.plain li { padding: 11px 0; border-bottom: 1px solid var(--line); }
+
+.plain li:last-child { border-bottom: 0; }
+
+/* 左邊名單，右邊一個人 */
+
+.people { display: flex; flex: 1 1 auto; align-items: flex-start; }
+
+.list {
+  position: sticky; /* 右邊往下看的時候，名單留在旁邊自己捲 */
+  top: 0;
+  display: flex;
+  flex: 1 1 300px;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  max-height: 100vh;
+  padding: 0 0 24px var(--gutter);
+  overflow-y: auto;
+  scroll-padding: 84px 0 8px; /* 用 Tab 走的時候，焦點不要停在搜尋框底下 */
+}
+
+.find {
+  position: sticky; /* 名單很長的時候，不用捲回去也能找別人 */
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  gap: 10px;
+  padding: 24px 20px 8px 0;
+  background: var(--page);
+}
+
+.find form { display: flex; flex: 1 1 auto; gap: 10px; min-width: 0; }
+
+.find input[type="search"] {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.find .button.primary { padding: 6px 16px; font-weight: 500; }
+
+.list > .hint, .found { padding: 0 20px 0 14px; }
+
+.found { font-size: 14px; }
+
+.found:empty { display: none; }
+
+.orgs { display: flex; flex-wrap: wrap; padding-right: 20px; }
+
+.orgs a { display: flex; align-items: center; min-height: 44px; padding: 0 14px; }
+
+.orgs a:not([aria-current]) { text-decoration: none; }
+
+.orgs a[aria-current] { color: inherit; font-weight: 700; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+
+.list .part { gap: 4px; }
+
+.list h2 { padding: 4px 14px; color: var(--ink-weak); font-size: 13px; }
+
+.list h2.bad { color: var(--warn); }
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 20px 8px 14px;
+  border-radius: var(--radius-big) 0 0 var(--radius-big);
+  color: inherit;
+  text-decoration: none;
+}
+
+.finding { min-height: 44px; font-size: 14px; line-height: 1.5; }
+
+.item:hover .full, .finding:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+.item:focus-visible { outline-offset: -2px; } /* 名單自己會捲，框畫在外面會被切掉 */
+
+.item .who { display: flex; flex: 1 0 55%; flex-direction: column; min-width: 0; line-height: 1.4; }
+
+.item .status { flex: 0 1 auto; text-align: right; } /* 組織的名稱很長的時候，姓名至少有一半的位置，不會一行只剩一個字 */
+
+.full { font-weight: 500; }
+
+.item .mono { color: var(--ink-weak); font-size: 13px; }
+
+.item.off { color: var(--ink-weak); }
+
+.item[aria-current] { padding-left: 10px; border-left: 4px solid var(--main); background: var(--surface); }
+
+.item[aria-current] .full { font-weight: 700; }
+
+.person {
+  display: flex;
+  flex: 999 1 640px;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 28px;
+  min-width: 0;
+  min-height: 100vh; /* 名單比較長的時候，白底要跟著到底 */
+  padding: 28px 36px 36px;
+  background: var(--surface);
+}
+
+.nobody { align-items: center; justify-content: center; }
+
+.to-list { display: none; }
+
+.name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; min-width: 0; }
+
+.name .mono { font-size: 16px; }
+
+.calm { display: flex; flex-direction: column; gap: 10px; padding: 24px 28px; }
+
+.calm h2 { font-size: 23px; line-height: 1.4; }
+
+.warning li .actions { padding-top: 8px; }
+
+.result { display: flex; flex-direction: column; gap: 8px; scroll-margin-top: 120px; } /* 標題列也要看得到 */
+
+.result:focus { outline: none; } /* 是帶他過來的，不是他按 Tab 來的 */
+
+.result h2, .rest h2 { display: inline; font-size: 19px; line-height: 1.4; }
+
+.rest > :not(summary) { margin-top: 8px; }
+
+.rest summary, .did summary { min-height: 44px; padding: 8px 0; cursor: pointer; }
+
+.warning ul { margin-top: 10px; }
+
+.send summary { min-height: 44px; padding: 10px 0; cursor: pointer; }
+
+.text { white-space: pre-line; }
+
+.sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+  align-items: start;
+  gap: 28px 44px;
+}
+
+.sides fieldset > legend { padding-bottom: 8px; }
+
+.sides .choice { flex: 0 1 auto; min-height: 44px; padding: 4px 16px 4px 12px; }
+
+.sides .checks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.sides form { gap: 16px; }
+
+.sides .plain { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
+
+.sides .plain li:last-child { border-bottom: 1px solid var(--line); }
+
+/* 過去 2 小時的登入 */
+
+.legend { display: flex; flex-wrap: wrap; gap: 4px 20px; padding: 0; color: var(--ink-soft); font-size: 13px; list-style: none; }
+
+.legend li { display: flex; align-items: center; gap: 8px; }
+
+.key.fail { width: 0; height: 16px; border-left: 4px solid var(--warn-mark); } /* 用框線畫，Windows 的高對比模式才看得到 */
+
+.key.ok { width: 13px; height: 13px; border: 3px solid var(--main); border-radius: 50%; }
+
+.key.locked { width: 22px; height: 16px; border-top: 3px solid var(--warn-mark); background: var(--warn-back); }
+
+.chart { display: grid; grid-template-columns: 124px minmax(0, 1fr); column-gap: 12px; }
+
+.service { display: flex; flex-direction: column; justify-content: center; min-height: 36px; padding: 5px 0; line-height: 1.3; }
+
+.often { color: var(--warn); font-size: 13px; font-weight: 500; }
+
+.service:has(.often) { min-height: 44px; font-weight: 500; }
+
+.marks { position: relative; background: var(--chart-back); }
+
+.marks svg { /* 自己不佔高度，名字有幾行，這一列就多高 */
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible; /* 剛剛才登入的在最右邊，不要切掉一半 */
+}
+
+.marks rect { shape-rendering: crispEdges; }
+
+.marks .locked { fill: var(--warn-back); }
+
+.marks .edge { fill: var(--warn-mark); }
+
+.marks .fail {
+  fill: var(--warn-mark);
+  stroke: transparent; /* 線很細，讓滑鼠在旁邊一點也看得到時間 */
+  stroke-width: 10px;
+  pointer-events: all;
+  transform: translate(-2px, -12px); /* 中間對準時間 */
+}
+
+.marks .ok { fill: var(--surface); stroke: var(--main); stroke-width: 3; }
+
+.ticks { grid-column: 2; width: 100%; height: 24px; overflow: visible; fill: var(--ink-weak); font: 13px var(--mono); }
+
+/* 先看會發生什麼事，再按 */
+
+.will { display: flex; flex-direction: column; gap: 14px; padding-left: 22px; }
+
+.will li { padding-left: 6px; }
+
+.card .warning { gap: 4px; padding: 16px 20px; }
+
+.card .warning ul { margin-top: 0; }
+
+.card .warning li { padding: 8px 0; }
+
+.card .warning li:first-child { border-top: 0; }
+
+.steps { padding: 0; list-style: none; }
+
+.steps li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 20px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.steps li:last-child { border-bottom: 0; }
+
+.what { display: flex; flex-direction: column; min-width: 0; }
+
+.next { display: flex; flex-direction: column; gap: 8px; padding: 20px 28px; }
+
+.next h2 { font-size: 19px; line-height: 1.4; }
+
+.send-this { gap: 16px; }
+
+.field textarea { height: auto; padding: 12px 14px; line-height: 1.6; resize: vertical; }
+
+.duties .hint { display: block; }
+
+.duties .check { align-items: flex-start; }
+
+.duties input { margin-top: 3px; }
+
+/* 新增使用者 */
+
+.form-side { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 28px; }
+
+.form-side > form { flex: 999 1 520px; }
+
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 20px; }
+
+.roles { border: 1px solid var(--edge); border-radius: var(--radius); }
+
+.role { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 16px; cursor: pointer; }
+
+.role + .role { border-top: 1px solid var(--line); }
+
+.role > span { display: flex; flex-direction: column; min-width: 0; line-height: 1.5; }
+
+.after { flex: 1 1 340px; min-width: 0; padding-top: 32px; }
+
+.after h2 { font-size: 19px; line-height: 1.4; }
+
+#plan { display: flex; flex-direction: column; gap: 20px; }
+
+.after .button { flex: 1; min-height: 48px; }
+
+.old { opacity: .55; } /* 表單又改了，這一份還沒跟上 */
+
+/* 群組、紀錄、整台檢查 */
+
+#results { gap: 12px; }
+
+#results:focus { outline: none; } /* 是帶他過來的，不是他按 Tab 來的 */
+
+.table td.bad { color: var(--warn); }
+
+.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); align-items: start; gap: 20px; }
+
+.filters .actions { grid-column: 1 / -1; }
+
+.group { display: flex; align-items: flex-start; gap: 12px; padding: 4px 0; }
+
+.group + .group { border-top: 1px solid var(--line); }
+
+.group > :first-child { flex: 1 1 auto; min-width: 0; }
+
+.card:has(> .group) { gap: 8px; }
+
+.group summary, .group .title { min-height: 44px; padding: 10px 0; }
+
+.group summary { cursor: pointer; }
+
+.group details > .hint, .group details > p > .button { margin-bottom: 12px; }
+
+.jump, .periods { display: flex; flex-wrap: wrap; gap: 0 20px; }
+
+.jump a, .periods a { padding: 11px 0; }
+
+.periods { grid-column: 1 / -1; margin-bottom: -12px; }
+
+.periods a[aria-current] { color: inherit; font-weight: 700; }
+
+.members { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 0 24px; padding: 0 0 12px; list-style: none; }
+
+.members li { padding: 10px 0; }
+
+.members .status { white-space: nowrap; }
+
+.one-line { white-space: nowrap; }
+
+/* 右邊或左邊還有欄位沒看到，邊邊就有一道陰影。不然手機剛好切在兩欄中間的時候，看不出來後面還有。
+   前兩層跟著內容捲，捲到底就會把陰影蓋住。陰影短一點，不然上下會露出一條細線 */
+.table-scroll {
+  background:
+    linear-gradient(to right, var(--surface) 50%, transparent) left / 40px 100% no-repeat local,
+    linear-gradient(to left, var(--surface) 50%, transparent) right / 40px 100% no-repeat local,
+    linear-gradient(to right, var(--line), transparent) left / 16px calc(100% - 4px) no-repeat,
+    linear-gradient(to left, var(--line), transparent) right / 16px calc(100% - 4px) no-repeat;
+}
+
+.table-scroll .few { min-width: 0; } /* 只有三四欄，手機放得下，不要為了滑動留寬 */
+
+.records .wrap { min-width: 9em; overflow-wrap: anywhere; word-break: normal; }
+
+.records .detail { min-width: 20em; } /* 手機上不要擠成又窄又高的一條 */
+
+.about { padding-left: 1.3em; }
+
+.about li { padding: 4px 0; }
+
+.info .actions { padding-top: 12px; }
+
+.show { display: flex; align-items: center; gap: 10px; width: fit-content; min-height: 44px; margin: -12px 0; cursor: pointer; }
+
+.findings { display: flex; flex-direction: column; gap: 12px; }
+
+.findings ul { display: flex; flex-direction: column; gap: 16px; padding: 0; list-style: none; }
+
+.findings .card { gap: 8px; }
+
+.findings h3 { font-size: 19px; line-height: 1.4; }
+
+.small-only { display: none; } /* 只有手機才要的 */
+
+@media (max-width: 900px) {
+  /* 名單和一個人是兩頁 */
+  .people { display: block; }
+
+  .list { position: static; max-height: none; padding: 0 var(--gutter) 32px; }
+
+  .find { padding: 16px 0 8px; }
+
+  .orgs { margin-left: -14px; padding-right: 0; }
+
+  .item { margin: 0 -8px; padding: 8px; border-radius: var(--radius-big); }
+
+  .list h2, .list > .hint, .found { padding-left: 0; }
+
+  .one .list, .nobody { display: none; }
+
+  .person { min-height: 0; padding: 12px var(--gutter) 36px; }
+
+  .to-list { display: block; margin-bottom: -20px; }
+
+  .to-list a { display: inline-flex; align-items: center; min-height: 44px; }
+}
+
+@media (max-width: 600px) {
+  /* 標題列兩行：誰登入的和登出、選單。選單放不下就左右滑，亮暗的按鈕搬到最下面。字放大到 400% 的人，一頁才看得到內容 */
+  .topbar { gap: 0; padding: 0 var(--gutter); }
+
+  .topbar .brand, .topbar .theme { display: none; }
+
+  .topbar .who { flex: 1 1 100%; flex-wrap: nowrap; margin: 0; }
+
+  .topbar .who > .mono { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .topbar .who > .badge { flex: 0 1 auto; min-width: 3em; overflow: hidden; text-overflow: ellipsis; }
+
+  .topbar .who > form { flex: none; margin: 0 -13px 0 auto; }
+
+  .topbar nav { flex: 1 1 100%; flex-wrap: nowrap; order: 1; margin: 0 calc(-1 * var(--gutter)); padding: 0 calc(var(--gutter) - 10px); overflow-x: auto; scrollbar-width: none; }
+
+  .topbar nav a { flex: none; padding: 0 10px; }
+
+  .topbar nav a:focus-visible { outline-offset: -3px; } /* 這一行自己會捲，框畫在外面會被切掉 */
+
+  .small-only { display: flex; }
+
+  .chart { grid-template-columns: 88px minmax(0, 1fr); }
+
+  .half { display: none; }
+
+  .calm, .next { padding: 20px; }
+
+  .find input[type="search"] { font-size: 16px; } /* 和 base.css 一樣的原因：小於 16px，iPhone 會把整頁放大 */
+
+  /* 紀錄一筆一塊，不用左右捲。時間和結果在第一行 */
+  .table-scroll .records { display: block; min-width: 0; }
+
+  .records thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  .records tbody { display: block; }
+
+  .records tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+
+  .records tr:last-child { border-bottom: 0; }
+
+  .records tbody td { display: block; min-width: 0; padding: 0; border: 0; }
+
+  .records td:first-child { flex: 0 0 8.5em; order: -2; }
+
+  .records .result { flex: 1 1 calc(100% - 10em); min-width: 0; order: -1; text-align: right; }
+
+  .records .line, .records td.whole { flex: 1 1 100%; min-width: 0; }
+
+  .records tbody .extra, .records tbody td:empty { display: none; }
+}
+
+/* 全部欄位 */
+
+.editor { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+.editor form { display: flex; flex-direction: column; gap: 12px; }
+
+.look { max-width: 480px; }
+
+.look input { background: var(--surface); }
+
+.fold { border-radius: var(--radius-big); background: var(--surface); }
+
+.fold > :not(summary) { margin: 0 24px; }
+
+.fold > :last-child { margin-bottom: 16px; }
+
+.fold > summary { display: list-item; padding: 12px 24px; cursor: pointer; }
+
+.fold-title { font-size: 17px; font-weight: 700; }
+
+.fold-title .status { font-weight: 400; }
+
+.fold-names { /* 只要一行，知道裡面有什麼就好 */
+  display: block;
+  overflow: hidden;
+  color: var(--ink-weak);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fold[open] > summary > .fold-names { display: none; }
+
+.cell { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 560px); gap: 4px 28px; padding: 14px 0; border-top: 1px solid var(--line); }
+
+.cell-name { display: flex; flex-direction: column; padding-top: 10px; line-height: 1.4; }
+
+.cell-name label { font-weight: var(--label); }
+
+.key-name { color: var(--ink-weak); font-size: 13px; }
+
+.cell-value { min-width: 0; }
+
+.cell-value > p:first-child { padding-top: 10px; }
+
+.cell-value textarea { height: auto; padding: 10px 14px; line-height: 1.5; }
+
+.cell-value input[type="checkbox"] { width: 18px; height: 18px; padding: 0; }
+
+.cell-value .check { min-height: 44px; border-bottom: 0; }
+
+.cell-value .button { align-self: flex-start; margin-left: -13px; }
+
+.cell-value > .beside { font-size: 13px; }
+
+.save { /* 欄位很長，按鈕一直看得到 */
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 0;
+  background: var(--page);
+}
+
+.kinds { padding: 0; list-style: none; }
+
+.kinds li { display: flex; align-items: center; justify-content: space-between; gap: 4px 20px; min-height: 56px; padding: 6px 0; border-top: 1px solid var(--line); }
+
+.add-kind { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; padding-top: 16px; }
+
+.add-kind .field { flex: 0 1 360px; }
+
+.week summary { min-height: 44px; padding: 10px 0; cursor: pointer; }
+
+.hours { border-collapse: collapse; }
+
+.hours th { padding: 0 6px 0 0; font-size: 13px; font-weight: 500; text-align: right; white-space: nowrap; }
+
+.hours thead th { padding: 0; text-align: center; }
+
+.hours td { padding: 0; }
+
+.hours label { display: grid; place-items: center; width: 36px; height: 30px; }
+
+.hours button { width: 100%; min-height: 30px; padding: 0 2px; border: 0; background: none; color: var(--main); cursor: pointer; text-decoration: underline; }
+
+.field input[type="file"] { height: auto; padding: 9px 14px; }
+
+.photo { max-width: 100%; max-height: 320px; align-self: flex-start; border-radius: var(--radius); }
+
+.change a { display: inline-block; padding: 10px 0; }
+
+/* 用 LDAP 管理帳號登入的時候，每一頁都提醒 */
+.as-root { padding: 8px var(--gutter); background: var(--warn-back); font-size: 14px; }
+
+@media (max-width: 700px) {
+  .cell { grid-template-columns: minmax(0, 1fr); }
+
+  .cell-name, .cell-value > p:first-child { padding-top: 0; }
+
+  .fold > :not(summary) { margin-inline: 16px; }
+
+  .fold > summary { padding-inline: 16px; }
+
+  .hours label { width: 32px; }
+}
+
+/* 「進階」裡面的幾頁 */
+
+.advanced.orgs { margin-left: 0; padding-right: 0; }
+
+.advanced.orgs a { padding: 0 12px 0 0; }
+
+/* 服務帳號 */
+
+.accounts li { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 3fr); align-items: baseline; gap: 0 24px; padding: 10px 0; }
+
+.scope fieldset { display: flex; flex-direction: column; gap: 12px; }
+
+.scope legend { padding-bottom: 8px; font-weight: var(--label); }
+
+/* 選了用不到的先收起來。瀏覽器不會的話就都看得到，也不會怎麼樣 */
+.scope:has([value="open"]:checked) .limits { display: none; }
+.scope:has([name="who"]:not([value="some"]):checked) .some { display: none; }
+
+.ticks-table th[scope="row"] { width: auto; }
+
+.ticks-table .hint { display: block; font-weight: 400; overflow-wrap: anywhere; }
+
+.ticks-table td, .ticks-table thead th:not(:first-child) { width: 52px; padding-right: 0; text-align: center; }
+
+.ticks-table .tick { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: -11px 0; cursor: pointer; }
+
+.fill li { display: grid; grid-template-columns: 116px minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; }
+
+.fill .mono { overflow-wrap: anywhere; }
+
+@media (max-width: 600px) {
+  .accounts li { grid-template-columns: minmax(0, 1fr); }
+
+  .fill li { grid-template-columns: minmax(0, 1fr) auto; }
+  .fill li > :first-child { grid-column: 1 / -1; }
+}
+
+/* 表格 */
+
+.page.wide { max-width: none; } /* 欄位多，畫面有多寬就用多寬 */
+
+.tabs { display: flex; flex-direction: column; margin: -12px 0; }
+
+.tabs .orgs { margin-left: -14px; padding: 0; }
+
+.found-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-bottom: -12px; }
+
+#picked { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+.grid-card { padding: 12px 20px; }
+
+.table-scroll .grid { width: auto; min-width: 100%; font-size: 14px; }
+
+.grid :is(th, td) { width: auto; max-width: 26em; padding: 8px 16px 8px 0; overflow-wrap: break-word; } /* 不能用 anywhere：每一欄會擠成一個字寬 */
+
+.grid th[scope="row"] { width: auto; }
+
+.grid thead :is(th, td) { padding: 0 12px 0 0; border-bottom: 0; white-space: nowrap; }
+
+.grid thead tr:last-child > td { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+
+.grid thead a { display: block; padding: 11px 0; color: inherit; }
+
+.grid thead th:not([aria-sort]) a { text-decoration: none; }
+
+.grid thead a:hover { text-decoration: underline; }
+
+.grid thead input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 7em;
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.grid .many { min-width: 14em; } /* 好幾個值的可以斷行，但是不要斷成很高的一條 */
+
+.grid .tick { width: 44px; padding: 0; }
+
+.grid .tick label { display: grid; place-items: center; width: 36px; height: 44px; margin-left: -9px; cursor: pointer; }
+
+.grid tbody :is(th, td):not(.tick) { padding-top: 11px; }
+
+.grid .whom { color: var(--main); text-decoration: underline; }
+
+.grid tbody tr:hover > * { background: var(--info-back); }
+
+.grid .off > * { color: var(--ink-weak); }
+
+.bulk { /* 表格很長，勾到哪裡都按得到 */
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: 8px 0 12px;
+  background: var(--page);
+}
+
+html:has(.save, .bulk) { scroll-padding-bottom: 90px; } /* 按 Tab 往下走的時候，不要停在那一排的後面。寫在每一格的 scroll-margin 沒有用：瀏覽器覺得已經看得到，就不捲 */
+
+.bulk legend { float: left; padding: 10px 20px 10px 0; }
+
+.bulk-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
+
+.bulk .field { flex: 0 1 280px; }
+
+.bulk .field select { height: 44px; }
+
+.counts li { display: flex; justify-content: space-between; gap: 20px; padding: 6px 0; }
+
+@media (max-width: 700px) {
+  .bulk { position: static; }
+
+  .bulk legend { float: none; padding: 0; }
+
+  .bulk .field { flex-basis: 100%; }
+
+  .grid-card { padding: 8px 14px; }
+
+  .grid thead input:not([type="checkbox"]) { font-size: 16px; }
+}
+
+/* 用檔案新增很多人 */
+
+.not-made li { padding: 6px 0; }
+
+.send-each li { padding: 12px 0; border-top: 1px solid var(--line); }
+
+.send-each .actions strong { flex: 1 1 10em; }
+
+.send-each summary { padding: 6px 0; }
+
+.send-each textarea { width: 100%; }
+
+/* 給印表機的一頁。一筆從新的一張開始，不然裁不開 */
+
+.papers { max-width: 860px; }
+
+.on-screen { display: flex; flex-direction: column; gap: 12px; }
+
+.paper { gap: 16px; }
+
+.paper h3 { padding-bottom: 4px; border-bottom: 2px solid var(--line); }
+
+.paper .table :is(th, td) { padding: 6px 12px 6px 0; }
+
+.paper .many { columns: 14em; } /* 很多成員的不要印成好幾張 */
+
+@media print {
+  .topbar, .foot, .as-root, .on-screen { display: none; }
+
+  body { background: none; }
+
+  .page { max-width: none; padding: 0; }
+
+  .paper { display: block; padding: 0; }
+
+  .paper + .paper { break-before: page; }
+
+  .paper section { padding-top: 14px; }
+
+  .paper > p:last-child { padding-top: 14px; }
+
+  .paper h3 { break-after: avoid; }
+}

@@ -1,0 +1,33 @@
+{{define "main"}}<main class="page" id="main">
+<h1>{{.Title}}</h1>
+{{- range .Files}}
+<section class="card slim">
+{{- if .Image}}
+<img class="photo" src="{{.URL}}" alt="現在的{{$.Cell.Label}}">
+{{- end}}
+<p>{{.About}}</p>
+<form class="actions" method="post" action="{{$.Action}}">
+<a class="button" href="{{.URL}}" download>下載</a>
+<button class="button" name="remove" value="{{.ID}}">拿掉</button>
+</form>
+</section>
+{{- else}}
+<p class="muted">現在沒有。</p>
+{{- end}}
+<form class="card slim" method="post" action="{{.Action}}" enctype="multipart/form-data">
+<div class="field">
+<label for="file">放一個新的</label>
+<input type="file" id="file" name="file"{{if .Error}} aria-invalid="true" aria-describedby="file-note"{{end}}>
+{{- with .Error}}
+<span class="error" id="file-note">{{.}}</span>
+{{- end}}
+{{- with .Cell.Note}}
+<span class="hint">{{.}}</span>
+{{- end}}
+</div>
+<div class="actions">
+<button class="button primary">看看會改什麼</button>
+<a class="button" href="{{.Back.URL}}">{{.Back.Name}}</a>
+</div>
+</form>
+</main>{{end}}

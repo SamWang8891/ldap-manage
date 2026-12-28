@@ -1,0 +1,42 @@
+{{define "main"}}<main class="page" id="main">
+{{template "advanced" .}}
+<div class="head">
+<h1>服務帳號</h1>
+<div class="actions"><a class="button" href="/services/new">建服務</a></div>
+</div>
+{{- if .Wrong}}
+<section class="warning" role="alert">
+<h2>這幾個實際看到的和寫的不一樣</h2>
+<ul>
+{{- range .Wrong}}
+<li><a class="whom" href="{{.URL}}">{{.Label}}</a><p>{{.Wrong}}</p></li>
+{{- end}}
+</ul>
+</section>
+{{- else if .Checked}}
+<p class="info" role="status">{{.Checked}}</p>
+{{- end}}
+{{- with .LogNote}}
+<p class="info">{{.}}，最近用過的時間可能不對。</p>
+{{- end}}
+<section class="card">
+<ul class="plain accounts">
+{{- range .Rows}}
+<li>
+<p><a class="whom" href="{{.URL}}"><span>{{.Title}}</span>{{if ne .Title .Name}} <span class="mono small">{{.Name}}</span>{{end}}</a>
+{{- if .Reader}} <span class="status muted">寫在 not_people</span>{{end}}
+{{- if .Off}} <span class="status bad">停用中</span>{{end}}
+{{- if .Half}} <span class="status bad">建到一半</span>{{end}}</p>
+<p>{{.Words}}</p>
+<p class="small muted">{{.UsedAt}}{{with .Stored}}<br>密碼是 {{.}}{{end}}</p>
+</li>
+{{- end}}
+</ul>
+</section>
+{{- if .Limited}}
+<form class="actions" method="post">
+<button class="button" aria-describedby="check-note">檢查看到的對不對</button>
+<span class="hint" id="check-note">用臨時帳號真的查一次</span>
+</form>
+{{- end}}
+</main>{{end}}

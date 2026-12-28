@@ -1,0 +1,8 @@
+# 用 ldapdesk setup 從設定檔產生的，不要手改。要改就改設定檔再產生一次
+# 主機用這種帳號來查使用者和 SSH key。用一般人的密碼政策的話，任何人對它打錯幾次密碼它就會被鎖，
+# 鎖住的時候主機查不到新的人和新的 key。改用服務帳號那一份，不會鎖
+# 這裡當作它們放在第一個組織的 OU 底下，不是的話要改 dn
+dn: uid=sssd-reader,ou=hq,dc=example,dc=org
+changetype: modify
+replace: pwdPolicySubentry
+pwdPolicySubentry: cn=services,ou=Policies,dc=example,dc=org

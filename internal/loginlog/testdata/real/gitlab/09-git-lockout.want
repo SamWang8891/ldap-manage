@@ -1,0 +1,10 @@
+# git fetch 八次都用舊密碼，再用網頁登入一次，密碼是對的。第五次開始鎖，之後連對的密碼也進不去。
+20:09:06.676 conn=1177 jh.lin denied app=gitlab
+20:09:15.265 conn=1181 jh.lin denied app=gitlab
+20:09:16.431 conn=1184 jh.lin denied app=gitlab
+20:09:17.598 conn=1187 jh.lin denied app=gitlab
+20:09:18.810 conn=1190 jh.lin denied app=gitlab locks
+20:09:20.012 conn=1193 jh.lin locked app=gitlab
+20:09:21.167 conn=1196 jh.lin locked app=gitlab
+20:09:22.314 conn=1199 jh.lin locked app=gitlab
+20:10:07.279 conn=1203 jh.lin locked app=gitlab

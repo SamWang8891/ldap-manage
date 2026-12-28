@@ -1,0 +1,42 @@
+# HedgeDoc 1.12 (Node，passport-ldapauth)。每一行是一次登入：時間、情況、打的帳號、進去了沒有
+# 22:35:10 正常，w2norm.hedgedoc：進去了
+# 22:35:10 密碼錯，w2bad.hedgedoc：進不去
+# 22:35:11 沒有這個人，w2ghost.hedgedoc：進不去
+# 22:35:11 大寫，W2CAPS.HEDGEDOC：進去了
+# 22:35:11 用 email，w2mail.hedgedoc@example.org：進不去
+# 22:35:11 不在群組，w2out.hedgedoc：進不去
+# 22:35:11 剛加入，w2add.hedgedoc：進去了
+# 22:35:12 移除前，w2rem.hedgedoc：進去了
+# 22:35:12 剛移除，w2rem.hedgedoc：進不去
+# 22:35:12 停用前，w2off.hedgedoc：進去了
+# 22:35:12 停用後，w2off.hedgedoc：進不去
+# 22:35:13 要先改密碼，w2must.hedgedoc：進去了
+# 22:35:13 空白密碼，w2blank.hedgedoc：進不去
+# 22:35:13 連錯 1，w2lock.hedgedoc：進不去
+# 22:35:13 連錯 2，w2lock.hedgedoc：進不去
+# 22:35:13 連錯 3，w2lock.hedgedoc：進不去
+# 22:35:14 連錯 4，w2lock.hedgedoc：進不去
+# 22:35:14 連錯 5，w2lock.hedgedoc：進不去
+# 22:35:14 連錯 6，w2lock.hedgedoc：進不去
+# 22:35:14 鎖住後打對，w2lock.hedgedoc：進不去
+# 22:35:15 解鎖後打對，w2lock.hedgedoc：進去了
+22:35:10.559 conn=6372 w2norm.hedgedoc ok app=hedgedoc
+22:35:10.821 conn=6374 w2bad.hedgedoc denied app=hedgedoc
+22:35:11.023 conn=6375 w2ghost.hedgedoc not_found app=hedgedoc
+22:35:11.257 conn=6377 w2caps.hedgedoc ok app=hedgedoc
+22:35:11.477 conn=6380 w2mail.hedgedoc@example.org not_found app=hedgedoc
+22:35:11.702 conn=6381 w2out.hedgedoc not_found app=hedgedoc
+22:35:11.996 conn=6383 w2add.hedgedoc ok app=hedgedoc
+22:35:12.208 conn=6385 w2rem.hedgedoc ok app=hedgedoc
+22:35:12.477 conn=6387 w2rem.hedgedoc not_found app=hedgedoc
+22:35:12.688 conn=6390 w2off.hedgedoc ok app=hedgedoc
+22:35:12.962 conn=6391 w2off.hedgedoc not_found app=hedgedoc
+22:35:13.151 conn=6393 w2must.hedgedoc ok app=hedgedoc
+22:35:13.513 conn=6396 w2lock.hedgedoc denied app=hedgedoc
+22:35:13.826 conn=6397 w2lock.hedgedoc denied app=hedgedoc
+22:35:14.049 conn=6399 w2lock.hedgedoc denied app=hedgedoc
+22:35:14.279 conn=6401 w2lock.hedgedoc denied app=hedgedoc
+22:35:14.484 conn=6403 w2lock.hedgedoc denied app=hedgedoc locks
+22:35:14.662 conn=6406 w2lock.hedgedoc locked app=hedgedoc
+22:35:14.849 conn=6408 w2lock.hedgedoc locked app=hedgedoc
+22:35:15.201 conn=6409 w2lock.hedgedoc ok app=hedgedoc

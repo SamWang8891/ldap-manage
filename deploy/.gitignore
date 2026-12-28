@@ -1,0 +1,3 @@
+# 每台自己的，不放進這個專案
+.env
+compose.override.yaml

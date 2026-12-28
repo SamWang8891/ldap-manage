@@ -1,0 +1,15 @@
+{{define "main"}}<main class="page" id="main">
+<h1>{{.Title}}</h1>
+<form class="card slim" method="post" action="{{.Action}}">
+{{- with .Say}}
+<p>{{.}}</p>
+{{- end}}
+{{- range .Fields}}
+{{template "field" .}}
+{{- end}}
+<div class="actions">
+<button class="button primary">{{.Button}}</button>
+<a class="button" href="{{.Back.URL}}">{{.Back.Name}}</a>
+</div>
+</form>
+</main>{{end}}

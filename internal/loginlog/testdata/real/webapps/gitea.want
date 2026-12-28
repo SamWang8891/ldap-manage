@@ -1,0 +1,42 @@
+# Gitea 1.27 (Go)。每一行是一次登入：時間、情況、打的帳號、進去了沒有
+# 22:35:20 正常，w2norm.gitea：進去了
+# 22:35:20 密碼錯，w2bad.gitea：進不去
+# 22:35:20 沒有這個人，w2ghost.gitea：進不去
+# 22:35:21 大寫，W2CAPS.GITEA：進去了
+# 22:35:21 用 email，w2mail.gitea@example.org：進不去
+# 22:35:21 不在群組，w2out.gitea：進不去
+# 22:35:21 剛加入，w2add.gitea：進去了
+# 22:35:21 移除前，w2rem.gitea：進去了
+# 22:35:22 剛移除，w2rem.gitea：進不去
+# 22:35:22 停用前，w2off.gitea：進去了
+# 22:35:22 停用後，w2off.gitea：進不去
+# 22:35:22 要先改密碼，w2must.gitea：進不去
+# 22:35:22 空白密碼，w2blank.gitea：進不去
+# 22:35:23 連錯 1，w2lock.gitea：進不去
+# 22:35:23 連錯 2，w2lock.gitea：進不去
+# 22:35:23 連錯 3，w2lock.gitea：進不去
+# 22:35:23 連錯 4，w2lock.gitea：進不去
+# 22:35:23 連錯 5，w2lock.gitea：進不去
+# 22:35:24 連錯 6，w2lock.gitea：進不去
+# 22:35:24 鎖住後打對，w2lock.gitea：進不去
+# 22:35:24 解鎖後打對，w2lock.gitea：進去了
+22:35:20.580 conn=6473 w2norm.gitea ok app=gitea
+22:35:20.795 conn=6474 w2bad.gitea denied app=gitea
+22:35:20.961 conn=6475 w2ghost.gitea not_found app=gitea
+22:35:21.137 conn=6476 w2caps.gitea ok app=gitea
+22:35:21.331 conn=6477 w2mail.gitea@example.org not_found app=gitea
+22:35:21.496 conn=6478 w2out.gitea not_found app=gitea
+22:35:21.733 conn=6479 w2add.gitea ok app=gitea
+22:35:21.944 conn=6480 w2rem.gitea ok app=gitea
+22:35:22.194 conn=6481 w2rem.gitea not_found app=gitea
+22:35:22.370 conn=6482 w2off.gitea ok app=gitea
+22:35:22.625 conn=6483 w2off.gitea not_found app=gitea
+22:35:22.800 conn=6484 w2must.gitea must_change app=gitea
+22:35:23.139 conn=6485 w2lock.gitea denied app=gitea
+22:35:23.326 conn=6486 w2lock.gitea denied app=gitea
+22:35:23.504 conn=6487 w2lock.gitea denied app=gitea
+22:35:23.683 conn=6488 w2lock.gitea denied app=gitea
+22:35:23.864 conn=6489 w2lock.gitea denied app=gitea locks
+22:35:24.031 conn=6490 w2lock.gitea locked app=gitea
+22:35:24.207 conn=6491 w2lock.gitea locked app=gitea
+22:35:24.455 conn=6492 w2lock.gitea ok app=gitea

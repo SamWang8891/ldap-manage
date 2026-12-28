@@ -1,0 +1,30 @@
+{{define "main"}}<main class="page" id="main">
+<h1>{{.Title}}</h1>
+<form class="card slim" method="post" action="/samba/host">
+{{template "field" .Name}}
+{{template "field" .About}}
+{{template "choose" .Place}}
+{{template "choose" .Group}}
+{{template "field" .Home}}
+<div class="actions">
+<button class="button primary">看看會做什麼</button>
+<a class="button" href="{{.Back.URL}}">{{.Back.Name}}</a>
+</div>
+</form>
+</main>{{end}}
+
+{{define "choose"}}<div class="field">
+<label for="{{.Name}}">{{.Label}}</label>
+<select id="{{.Name}}" name="{{.Name}}" required
+{{- if .Error}} aria-invalid="true" autofocus aria-describedby="{{.Name}}-note"{{end}}>
+{{- if not .Value}}
+<option value="">選一個</option>
+{{- end}}
+{{- range .Options}}
+<option value="{{.Value}}"{{if .On}} selected{{end}}>{{.Name}}</option>
+{{- end}}
+</select>
+{{- with .Error}}
+<span class="error" id="{{$.Name}}-note">{{.}}</span>
+{{- end}}
+</div>{{end}}

@@ -1,0 +1,63 @@
+{{define "main"}}<main class="page" id="main">
+<div class="head">
+<h1>新增使用者</h1>
+<div class="actions"><a class="button link" href="/import">用檔案新增很多人</a></div>
+</div>
+{{- with .Error}}
+<div class="warning" role="alert"><p>{{.}}</p></div>
+{{- end}}
+<div class="form-side">
+<form class="card" method="post" action="/people/new" id="new">
+{{- if eq (len .Orgs) 1}}
+{{- range .Orgs}}
+<input type="hidden" name="org" value="{{.Value}}">
+{{- end}}
+{{- else}}
+<fieldset>
+<legend>組織</legend>
+<div class="choices">
+{{- range .Orgs}}
+<label class="choice"><input type="radio" name="org" value="{{.Value}}"{{if .On}} checked{{end}}>{{.Name}}</label>
+{{- end}}
+</div>
+</fieldset>
+{{- end}}
+<div class="pair">
+{{- range .Names}}
+{{template "field" .}}
+{{- end}}
+</div>
+<div id="uid-field" data-hint="{{.Hint}}" data-ok="{{.OK}}">
+{{template "field" .UID}}
+</div>
+{{- if .Roles}}
+<fieldset>
+<legend>角色</legend>
+<div class="roles">
+{{- range .Roles}}
+<label class="role"><input type="radio" name="role" value="{{.Name}}" data-services="{{.Codes}}"{{if .On}} checked{{end}}><span><span class="full">{{.Name}}</span> <span class="hint">{{.Services}}</span></span></label>
+{{- end}}
+<label class="role"><input type="radio" name="role" value=""{{if .NoRole}} checked{{end}}><span><span class="full">不用角色</span> <span class="hint">只給下面勾的</span></span></label>
+</div>
+</fieldset>
+{{- end}}
+<fieldset>
+<legend>{{if .Roles}}另外加{{else}}可以用的服務{{end}}</legend>
+<div class="checks loose" id="extra">
+{{- range .Extra}}
+<label class="check"><input type="checkbox" name="service" value="{{.Value}}"{{if .On}} checked{{end}}>{{.Name}}</label>
+{{- end}}
+</div>
+</fieldset>
+<div class="actions" id="look"><button class="button primary">看按下建立後會做什麼</button></div>
+</form>
+<aside class="after" id="after-side" aria-labelledby="after" hidden>
+<p class="visually-hidden" role="status" id="say"></p>
+<div id="plan">
+<h2 id="after">按下建立後</h2>
+<p id="wait">填好姓、名和帳號，這裡就會列出會做什麼。</p>
+<div class="actions"><button class="button primary" type="button" disabled>建立帳號</button></div>
+</div>
+</aside>
+</div>
+</main>{{end}}

@@ -1,0 +1,39 @@
+# APISIX 放在 ldapdesk 前面的設定。網域、憑證、網段換成你的。
+# 這是 standalone 的寫法 (conf/apisix.yaml)。用 Admin API 或 Dashboard 的話，欄位的名稱和內容都一樣。
+# APISIX 自己也是容器，而且和 ldapdesk 在同一個 Docker 網路 (.env 的 LDAPDESK_PROXY_NETWORK)。
+# Host 和 X-Forwarded-For 不用設，APISIX 本來就會照原來的送、把訪客的 IP 加在最後面。
+
+routes:
+  - id: ldapdesk-portal                         # 自助頁
+    host: password.example.org
+    uri: /*
+    plugins:
+      redirect: {http_to_https: true}           # 轉過去的網址多了 :9443 的話，在 config.yaml 寫 plugin_attr.redirect.https_port: 443
+    upstream:
+      type: roundrobin
+      nodes: {"ldapdesk-portal:8081": 1}
+
+  - id: ldapdesk-admin                          # 管理網頁
+    host: ldap-admin.example.org
+    uri: /*
+    timeout: {connect: 6, send: 120, read: 120} # 新增使用者有十幾步，LDAP 慢的時候會超過預設的 60 秒
+    plugins:
+      redirect: {http_to_https: true}
+      ip-restriction:
+        whitelist: [192.0.2.0/24]               # 管理的人在的網段
+    upstream:
+      type: roundrobin
+      nodes: {"ldapdesk-admin:8080": 1}
+
+ssls:
+  - id: ldapdesk
+    snis: [password.example.org, ldap-admin.example.org]
+    cert: |
+      -----BEGIN CERTIFICATE-----
+      憑證，中間的也要放進來
+      -----END CERTIFICATE-----
+    key: |
+      -----BEGIN PRIVATE KEY-----
+      私鑰
+      -----END PRIVATE KEY-----
+#END

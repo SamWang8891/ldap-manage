@@ -1,0 +1,81 @@
+{{define "main"}}<main class="page" id="main">
+<h1>{{.Title}}</h1>
+<form class="card filters" method="get" action="/logins#results" role="search">
+<div class="field">
+<label for="who">誰 (姓名、帳號或 email)</label>
+<input id="who" name="who" class="mono" value="{{.Name}}" autocomplete="off" autocapitalize="none" spellcheck="false">
+</div>
+<div class="field">
+<label for="app">服務</label>
+<select id="app" name="app">
+{{- range .Apps}}
+<option value="{{.Value}}"{{if .On}} selected{{end}}>{{.Name}}</option>
+{{- end}}
+</select>
+</div>
+<div class="field">
+<label for="what">結果</label>
+<select id="what" name="what">
+{{- range .Whats}}
+<option value="{{.Value}}"{{if .On}} selected{{end}}>{{.Name}}</option>
+{{- end}}
+</select>
+</div>
+<div class="field">
+<label for="ip">IP</label>
+<input id="ip" name="ip" class="mono" value="{{.IP}}" autocomplete="off" inputmode="decimal">
+</div>
+{{template "period" .Period}}
+{{- if .ByPeople}}
+<input type="hidden" name="by" value="people">
+{{- end}}
+<div class="actions"><button class="button primary">找</button> <a class="button" href="/logins">清掉條件</a></div>
+</form>
+{{- with .Note}}
+<p class="bad">{{.}}</p>
+{{- end}}
+<section class="card" id="results" tabindex="-1" aria-labelledby="found">
+<h2 id="found">{{.Found}}</h2>
+{{- with .Whom}}
+<p>{{.}}</p>
+{{- end}}
+{{- if .Visitors}}
+<p class="hint">最近登入的在前。點筆數看每一筆。 <a href="{{.Switch}}">一筆一筆看</a></p>
+<div class="table-scroll">
+<table class="table records">
+<thead><tr><th scope="col">誰</th><th scope="col">幾筆</th><th scope="col">服務</th><th scope="col">最近一次</th></tr></thead>
+<tbody>
+{{- range .Visitors}}
+<tr><td class="wrap whole">{{template "person" .Who}}</td><td class="one-line"><a href="{{.URL}}">{{.Times}}</a>{{with .Failed}} <span class="small bad">{{.}}</span>{{end}}</td><td class="wrap line">{{.Apps}}</td><td class="one-line">{{.Last}}</td></tr>
+{{- end}}
+</tbody>
+</table>
+</div>
+{{- if .More}}
+<p>還有 {{.More}} 個沒有列，用上面的條件找少一點。</p>
+{{- end}}
+{{- end}}
+{{- if .Rows}}
+<p class="hint">新的在前。IP 是服務所在的機器，<strong>不是使用者的電腦</strong>。 <a href="{{.Switch}}">照人看</a></p>
+<div class="table-scroll">
+<table class="table records">
+<thead><tr><th scope="col">時間</th><th scope="col">誰</th><th scope="col">服務</th><th scope="col">結果</th><th scope="col">IP</th><th scope="col">slapd log 編號</th></tr></thead>
+<tbody>
+{{- range .Rows}}
+<tr><td class="one-line">{{.At}}</td><td class="wrap line">{{template "person" .Who}}</td><td>{{.Where}}</td><td class="result{{if .Bad}} bad{{end}}">{{.Text}}{{if .Locks}}，從這次開始鎖住{{end}}</td><td class="mono small">{{.IP}}</td><td class="mono small extra">{{.Conn}}</td></tr>
+{{- end}}
+</tbody>
+</table>
+</div>
+{{- end}}
+{{template "pages" .}}
+</section>
+<section class="part" aria-labelledby="about">
+<h2 id="about">看之前要知道</h2>
+<ul class="about">
+<li>這裡看不到使用者自己的電腦，只看得到是哪個服務。要查他的電腦，去看那個服務自己的紀錄。</li>
+<li>{{.Unseen}}。</li>
+<li>這裡是拿來查問題的，不是證據：連得到 LDAP 的人可以造假。要確認是誰用 ldapdesk 改了什麼，看<a href="/audit">操作紀錄</a>。</li>
+</ul>
+</section>
+</main>{{end}}

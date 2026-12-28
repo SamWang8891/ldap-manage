@@ -1,0 +1,92 @@
+{{/* 目錄樹的小塊。整頁是 admin/tree.html；admin/treelevel.html 和 admin/treeentry.html 只有其中一塊，給 tree.js 換 */}}
+
+{{define "icons"}}<svg class="icons" aria-hidden="true">
+<symbol id="i-unit" viewBox="0 0 20 20"><path d="M2.5 5.5v10h15v-8h-8l-2-2z"/></symbol>
+<symbol id="i-person" viewBox="0 0 20 20"><circle cx="10" cy="6.5" r="3.5"/><path d="M3.5 17c.5-4 3-6 6.5-6s6 2 6.5 6z"/></symbol>
+<symbol id="i-group" viewBox="0 0 20 20"><circle cx="7.5" cy="7" r="3"/><path d="M2 16.5c.4-3.5 2.5-5 5.5-5s5.1 1.5 5.5 5z"/><path d="M12.5 4.2a3 3 0 0 1 0 5.6M15 11.9c1.8.7 2.8 2.2 3 4.6"/></symbol>
+<symbol id="i-hosts" viewBox="0 0 20 20"><rect x="3" y="3" width="14" height="6" rx="1"/><rect x="3" y="11" width="14" height="6" rx="1"/><path d="M6 6h1M6 14h1M10 6h4M10 14h4"/></symbol>
+<symbol id="i-service" viewBox="0 0 20 20"><circle cx="6.5" cy="10" r="3.5"/><path d="M10 10h7.5v3.5M14 10v2.5"/></symbol>
+<symbol id="i-sudo" viewBox="0 0 20 20"><rect x="2.5" y="4" width="15" height="12" rx="1"/><path d="M5.5 7.5l2.5 2.5-2.5 2.5M10.5 12.5h4"/></symbol>
+<symbol id="i-policy" viewBox="0 0 20 20"><path d="M10 2.5l6.5 2.5v4.5c0 4-2.7 6.7-6.5 8-3.8-1.3-6.5-4-6.5-8V5z"/><path d="M7.2 10l2 2 3.6-4"/></symbol>
+<symbol id="i-samba" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><path d="M2.5 10h15M10 2.5c-5 5-5 10 0 15M10 2.5c5 5 5 10 0 15"/></symbol>
+<symbol id="i-host" viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="10" rx="1"/><path d="M7 17h6M10 13.5V17"/></symbol>
+<symbol id="i-other" viewBox="0 0 20 20"><path d="M5 2.5h6.5L15.5 6.5v11H5zM11.5 2.5v4h4"/></symbol>
+<symbol id="i-more" viewBox="0 0 20 20"><path d="M7 4.5l6 5.5-6 5.5"/></symbol>
+</svg>{{end}}
+
+{{define "icon"}}<svg class="icon" role="img" aria-label="{{.Kind.Name}}"><use href="#{{.Icon}}"/></svg>{{end}}
+
+{{define "tree-node"}}<div class="node{{if .On}} on{{end}}">
+{{- if .Toggle}}<a class="fork" href="{{.Toggle}}" aria-expanded="{{if .Level}}true{{else}}false{{end}}"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg><span class="visually-hidden">{{if .Level}}收起{{else}}打開{{end}} {{.Name}}</span></a>{{else}}<span class="fork"></span>{{end -}}
+<a class="leaf" href="{{.URL}}" title="{{.DN}}"{{if .On}} aria-current="true"{{end}}>{{template "icon" .}}<span class="leaf-name">{{if .Label}}{{.Label}} <span class="mono small">{{.Name}}</span>{{else}}{{.Name}}{{end}}{{if .Where}} <span class="leaf-where small">{{.Where}}</span>{{end}}</span></a>
+</div>{{end}}
+
+{{define "tree-level"}}<ul class="twigs">
+{{- if .Find}}
+<li class="twig-find"><p class="small">{{.Note}}</p>
+<form method="get" action="/tree" role="search" aria-label="在 {{.Name}} 底下找"><input type="hidden" name="in" value="{{.DN}}"><input type="search" name="q" aria-label="在 {{.Name}} 底下找" placeholder="在 {{.Name}} 底下找" autocomplete="off" autocapitalize="none" spellcheck="false"><button class="button">找</button></form></li>
+{{- end}}
+{{- range .Nodes}}
+<li data-dn="{{.DN}}"{{if .Full}} data-full{{end}}>{{template "tree-node" .}}{{with .Level}}{{template "tree-level" .}}{{end}}</li>
+{{- end}}
+</ul>{{end}}
+
+{{define "tree-entry"}}<p class="to-list"><a href="{{.BackURL}}">回到樹</a></p>
+<div class="head">
+<div class="name">
+<h1 id="entry-title" tabindex="-1">{{.Title}}</h1>
+<span class="kind">{{template "icon" .}} {{.Kind.Name}}</span>
+</div>
+{{- if not .Editor}}
+<div class="actions">
+<a class="button outline" href="{{.Edit}}">改</a>
+{{- range .Actions}}
+<a class="button" href="{{.URL}}">{{.Name}}</a>
+{{- end}}
+</div>
+{{- end}}
+</div>
+<p class="mono small path">{{range $i, $x := .Path}}{{if $i}},{{end}}{{if $x.On}}<span>{{$x.Name}}</span>{{else}}<a href="{{$x.URL}}">{{$x.Name}}</a>{{end}}{{end}}</p>
+{{- if .Person.URL}}
+<p class="info">服務、停用和密碼在他的頁面做，相關的地方會一起改。<a href="{{.Person.URL}}">{{.Person.Name}}</a></p>
+{{- end}}
+{{- if .Editor}}
+{{template "editor" .Editor}}
+{{- else}}
+{{- with .Below}}
+<p class="below">底下有 {{.Total}} 筆：{{range $i, $x := .Kinds}}{{if $i}}、{{end}}{{$x}}{{end}}</p>
+{{- end}}
+{{- template "look" .}}
+{{- end}}{{end}}
+
+{{define "look"}}{{range .Parts}}
+<section class="facts" aria-label="{{.Title}}">
+<h2>{{.Title}}</h2>
+{{template "look-rows" .Rows}}
+</section>
+{{- end}}
+{{- if .Own}}
+<details class="facts">
+<summary>LDAP 自己記的 ({{len .Own}})</summary>
+{{template "look-rows" .Own}}
+</details>
+{{- end}}
+<p class="small muted">object class：{{range $i, $x := .Kinds}}{{if $i}}、{{end}}{{if .URL}}<a class="mono" href="{{.URL}}">{{.Name}}</a>{{else}}<span class="mono">{{.Name}}</span>{{end}}{{end}}</p>{{end}}
+
+{{define "look-rows"}}<dl>
+{{- range .}}
+<div><dt>{{if not .Schema}}{{.Label}}{{with .Show}} <span class="mono small">{{.}}</span>{{end}}{{else if .Show}}{{.Label}} <a class="mono small" href="{{.Schema}}">{{.Show}}</a>{{else}}<a href="{{.Schema}}">{{.Label}}</a>{{end}}</dt>
+<dd>
+{{- template "look-values" .}}
+</dd></div>
+{{- end}}
+</dl>{{end}}
+
+{{define "look-values"}}{{range .First}}{{template "look-value" .}}{{end}}
+{{- if .Rest}}
+<details><summary>還有 {{len .Rest}} 個</summary>{{range .Rest}}{{template "look-value" .}}{{end}}</details>
+{{- end}}
+{{- with .Note}}<p class="muted">{{.}}</p>{{end}}
+{{- with .Files}}<p><a href="{{.}}">看檔案</a></p>{{end}}{{end}}
+
+{{define "look-value"}}<p>{{if .URL}}<a href="{{.URL}}">{{.Text}}</a>{{else}}{{.Text}}{{end}}</p>{{end}}

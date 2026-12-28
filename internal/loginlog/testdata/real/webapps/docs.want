@@ -1,0 +1,40 @@
+# Apache httpd 2.4 的 mod_authnz_ldap。每一行是一次登入：時間、情況、打的帳號、進去了沒有
+# 22:35:30 正常，w2norm.docs：進去了
+# 22:35:30 密碼錯，w2bad.docs：進不去
+# 22:35:30 沒有這個人，w2ghost.docs：進不去
+# 22:35:30 大寫，W2CAPS.DOCS：進去了
+# 22:35:31 用 email，w2mail.docs@example.org：進不去
+# 22:35:31 不在群組，w2out.docs：進不去
+# 22:35:31 剛加入，w2add.docs：進去了
+# 22:35:31 移除前，w2rem.docs：進去了
+# 22:35:31 剛移除，w2rem.docs：進去了
+# 22:35:32 停用前，w2off.docs：進去了
+# 22:35:32 停用後，w2off.docs：進去了
+# 22:35:32 要先改密碼，w2must.docs：進去了
+# 22:35:32 空白密碼，w2blank.docs：進不去
+# 22:35:32 連錯 1，w2lock.docs：進不去
+# 22:35:33 連錯 2，w2lock.docs：進不去
+# 22:35:33 連錯 3，w2lock.docs：進不去
+# 22:35:33 連錯 4，w2lock.docs：進不去
+# 22:35:33 連錯 5，w2lock.docs：進不去
+# 22:35:33 連錯 6，w2lock.docs：進不去
+# 22:35:33 鎖住後打對，w2lock.docs：進不去
+# 22:35:34 解鎖後打對，w2lock.docs：進去了
+22:35:30.433 conn=6534 w2norm.docs ok app=docs
+22:35:30.612 conn=6534 w2bad.docs denied app=docs
+22:35:30.780 conn=6535 w2ghost.docs not_found app=docs
+22:35:30.942 conn=6535 w2caps.docs ok app=docs
+22:35:31.104 conn=6535 w2mail.docs@example.org not_found app=docs
+22:35:31.255 conn=6535 w2out.docs not_found app=docs
+22:35:31.509 conn=6535 w2add.docs ok app=docs
+22:35:31.682 conn=6535 w2rem.docs ok app=docs
+22:35:32.104 conn=6535 w2off.docs ok app=docs
+22:35:32.543 conn=6535 w2must.docs ok app=docs
+22:35:32.873 conn=6535 w2lock.docs denied app=docs
+22:35:33.056 conn=6536 w2lock.docs denied app=docs
+22:35:33.251 conn=6537 w2lock.docs denied app=docs
+22:35:33.453 conn=6538 w2lock.docs denied app=docs
+22:35:33.657 conn=6539 w2lock.docs denied app=docs locks
+22:35:33.820 conn=6540 w2lock.docs locked app=docs
+22:35:33.995 conn=6541 w2lock.docs locked app=docs
+22:35:34.347 conn=6542 w2lock.docs ok app=docs

@@ -1,0 +1,11 @@
+# 會記住人的網站：第一次查他，打錯會自己馬上再試一次；之後十分鐘內不查就直接登入。
+# 順序是：Nextcloud 打錯、Nextcloud 對、Gitea 對、Nextcloud 對、Gitea 對、Nextcloud 打錯。
+# Gitea 讓他登入之後會用他自己的身分再查一次，那次查詢會被別人配走。
+01:30:25.829 conn=7409 sp.mem denied app=nextcloud
+01:30:25.842 conn=7410 sp.mem denied app=nextcloud
+01:30:25.940 conn=7411 sp.mem ok app=nextcloud
+01:30:27.809 conn=7413 sp.mem ok app=gitea
+01:30:27.903 conn=7414 sp.mem ok app=nextcloud
+01:30:28.411 conn=7416 sp.mem ok app=gitea
+01:30:28.479 conn=7417 sp.mem denied app=nextcloud
+01:30:28.494 conn=7418 sp.mem denied app=nextcloud

@@ -1,0 +1,116 @@
+{{/* 外框，和好幾頁都會用到的小塊。樣子在 base.css 和 admin.css */}}
+
+{{define "layout"}}<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{{block "meta" .}}{{end -}}
+<title>{{.Title}}｜ldapdesk</title>
+{{template "head" .Theme}}
+<link rel="stylesheet" href="/static/admin.css">
+<script src="/static/admin.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">跳到內容</a>
+{{- if .Who}}
+<header class="topbar">
+<a class="brand" href="/people">ldapdesk</a>
+<nav aria-label="主選單">
+{{- range .Menu}}
+<a href="{{.URL}}"{{if .On}} aria-current="page"{{end}}>{{.Name}}</a>
+{{- end}}
+</nav>
+<div class="who">
+{{template "theme" .Theme}}
+<span class="mono">{{.Who}}</span>
+<span class="badge">{{.Role}}</span>
+<form method="post" action="/logout"><button class="button link">登出</button></form>
+</div>
+</header>
+{{- end}}
+{{- if .Root}}
+<p class="as-root">你用的是 LDAP 管理帳號。操作紀錄只會寫 admin，看不出來是誰做的</p>
+{{- end}}
+{{template "main" .}}
+<footer class="foot{{if .Who}} small-only{{end}}">{{template "theme" .Theme}}</footer>
+</body>
+</html>
+{{end}}
+
+{{/* 「進階」裡面的幾頁 */}}
+{{define "advanced"}}{{with .More}}<nav class="orgs advanced" aria-label="進階">
+{{- range .}}
+<a href="{{.URL}}"{{if .On}} aria-current="page"{{end}}>{{.Name}}</a>
+{{- end}}
+</nav>{{end}}{{end}}
+
+{{define "text"}}{{range .}}{{if .Link}}<a href="{{.Link}}">{{.Text}}</a>{{else if .Code}}<code>{{.Text}}</code>{{else}}{{.Text}}{{end}}{{end}}{{end}}
+
+{{define "notes"}}{{if eq (len .) 1}}<p>{{template "text" (index . 0)}}</p>{{else if .}}<ul class="about">
+{{- range .}}
+<li>{{template "text" .}}</li>
+{{- end}}
+</ul>{{end}}{{end}}
+
+{{/* 可以整段複製給別人的文字。沒有 JavaScript 的話，打開來自己選 */}}
+{{define "copy"}}{{with .}}<div class="actions"><button class="button" type="button" data-copy="{{.ID}}" hidden>{{.Button}}</button></div>
+<details class="send">
+<summary>看要複製的文字</summary>
+<p class="text" id="{{.ID}}">{{template "text" .Text}}</p>
+</details>{{end}}{{end}}
+
+{{define "field"}}<div class="field">
+<label for="{{.Name}}">{{.Label}}</label>
+<input id="{{.Name}}" name="{{.Name}}" value="{{.Value}}" autocomplete="off"
+{{- with .Type}} type="{{.}}"{{end}}
+{{- if .Mono}} class="mono" autocapitalize="none" spellcheck="false"{{end}}
+{{- if .Need}} required{{end}}
+{{- if .Error}} aria-invalid="true"{{end}}
+{{- if or .Error .Focus}} autofocus{{end}}
+{{- if or .Error .Hint}} aria-describedby="{{.Name}}-note"{{end}}>
+{{- if .Error}}
+<span class="error" id="{{.Name}}-note">{{.Error}}</span>
+{{- else if .Hint}}
+<span class="hint" id="{{.Name}}-note">{{.Hint}}</span>
+{{- end}}
+</div>{{end}}
+
+{{define "period"}}<nav class="periods" aria-label="常看的時間">
+{{- range .Links}}
+<a href="{{.URL}}"{{if .On}} aria-current="true"{{end}}>{{.Name}}</a>
+{{- end}}
+</nav>
+<div class="field">
+<label for="since">從</label>
+<input type="datetime-local" id="since" name="since" value="{{.Since}}"{{if .Wrong}} aria-invalid="true" aria-describedby="period-note"{{end}}>
+</div>
+<div class="field">
+<label for="until">到</label>
+<input type="datetime-local" id="until" name="until" value="{{.Until}}"{{if .Wrong}} aria-invalid="true" aria-describedby="period-note"{{end}}>
+{{- with .Wrong}}
+<span class="error" id="period-note">{{.}}</span>
+{{- end}}
+</div>{{end}}
+
+{{/* bdi：帳號可能是別人在哪個服務亂打的，裡面有讓文字反過來的字元，不能影響後面的字 */}}
+{{define "person"}}{{if .URL}}<a class="whom" href="{{.URL}}"><bdi>{{.Name}}</bdi> <bdi class="mono small">{{.UID}}</bdi></a>{{else}}<bdi class="mono small">{{.UID}}</bdi>{{end}}{{if .Stranger}} <span class="status muted">不是我們的帳號</span>{{end}}{{end}}
+
+{{define "members"}}{{if .}}<ul class="members">
+{{- range .}}
+<li>{{if .Group}}{{if .Who.URL}}<a class="whom" href="{{.Who.URL}}"><span class="mono small">{{.Who.UID}}</span> 群組裡的每個人</a>{{else}}<span class="mono small">{{.Who.UID}}</span> 群組裡的每個人{{end}}{{else}}{{template "person" .Who}}{{end}}
+{{- with .Org}} <span class="small muted">{{.}}</span>{{end}}
+{{- if .Gone}} <span class="status muted">(已經不在了)</span>{{end}}
+{{- if .Broken}} <span class="status bad">沒生效</span>{{end}}
+{{- if .Off}} <span class="status muted">停用中</span>{{end}}</li>
+{{- end}}
+</ul>{{end}}{{end}}
+
+{{define "pages"}}{{if or .Newest .Older}}<nav class="actions" aria-label="翻頁">
+{{- with .Newest}}
+<a class="button" href="{{.}}">回到最新的</a>
+{{- end}}
+{{- with .Older}}
+<a class="button" href="{{.}}">看更早的</a>
+{{- end}}
+</nav>{{end}}{{end}}
