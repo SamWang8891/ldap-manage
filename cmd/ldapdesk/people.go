@@ -282,8 +282,8 @@ func (a *app) audit(args []string) (int, error) {
 	at, by, what := tui.Widest(0, list, clock), tui.Widest(0, list, actor), tui.Widest(0, list, action)
 	for _, x := range list {
 		line := strings.TrimRight(tui.Fit(clock(x), at)+"  "+tui.Fit(actor(x), by)+"  "+tui.Fit(action(x), what)+"  "+x.Target, " ")
-		// 只有一步的動作，那一步就叫動作的名稱，不用再說一次。寫的時候用的是哪一種語言都有
-		if x.Detail != "" && !slices.ContainsFunc(lang.All, func(l lang.Lang) bool { return x.Detail == desk.ActionName(l, x.Action) }) {
+		// 只有一步的動作，那一步就叫動作的名稱，不用再說一次。以前寫的是存起來的名稱，現在是寫的時候那種語言的
+		if x.Detail != "" && x.Detail != x.Action && !slices.ContainsFunc(lang.All, func(l lang.Lang) bool { return x.Detail == desk.ActionName(l, x.Action) }) {
 			line = a.t("%s：%s", "%s: %s", line, x.Detail)
 		}
 		if x.Result != "ok" {

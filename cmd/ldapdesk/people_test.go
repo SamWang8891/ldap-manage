@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -16,6 +17,7 @@ import (
 	"ldapdesk/internal/labtest"
 	"ldapdesk/internal/link"
 	"ldapdesk/internal/secret"
+	"ldapdesk/internal/store"
 )
 
 func TestDoctor(t *testing.T) {
@@ -166,6 +168,21 @@ func TestAudit(t *testing.T) {
 	}
 	h.as("admin.wang", "audit", "--since", "1h").want(0, "  mgr.mei  解鎖  cli.audit", "")
 	h.as("admin.wang", "audit", "ok").want(0, "", none)
+
+	// 以前的版本把存起來的名稱也寫成細節，不用說兩次
+	db, err := store.Open(h.path("data/ldapdesk.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = db.WriteAudit(store.Audit{At: time.Now(), Actor: "mgr.mei", Via: "cli", Action: "產生設密碼連結", Target: "cli.old", Detail: "產生設密碼連結", Result: "ok"})
+	if err := errors.Join(err, db.Close()); err != nil {
+		t.Fatal(err)
+	}
+	r = h.as("admin.wang", "audit", "cli.old")
+	if r.want(0, "  mgr.mei  產生密碼連結  cli.old", "找不到使用者「cli.old」"); strings.Contains(r.out, "：") {
+		t.Errorf("動作的名稱說了兩次：%s", r.out)
+	}
+
 	h.now = func() time.Time { return time.Now().Add(3 * time.Hour) }
 	h.as("admin.wang", "audit", "cli.audit", "--since", "1h").want(0, "", none)
 	h.as("mgr.mei", "audit").want(2, "", "需要系統管理員權限")
