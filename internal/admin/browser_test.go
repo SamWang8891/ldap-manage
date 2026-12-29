@@ -178,7 +178,7 @@ func (b *browser) inspect() {
 			bad("不應該有 <%s>", n.tag)
 		}
 	}
-	if scripts != 3 && !(scripts == 4 && strings.HasPrefix(b.where(), "/tree")) { // 目錄樹多一個自己的
+	if scripts != 4 && !(scripts == 5 && strings.HasPrefix(b.where(), "/tree")) { // 目錄樹多一個自己的
 		bad("有 %d 個 script", scripts)
 	}
 	if first := b.page.all(func(n *node) bool { return n.tag == "a" })[0]; !first.class("skip") || ids[strings.TrimPrefix(first.attrs["href"], "#")] == nil {

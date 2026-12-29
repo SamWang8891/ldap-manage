@@ -67,6 +67,7 @@ function open(path, { dataset = {}, forms = [], lang = "zh-Hant-TW" } = {}) {
     setTimeout: (f, wait) => page.timers.push({ f, wait }),
     setInterval: (f) => (page.tick = f),
     clearInterval: () => (page.tick = null),
+    liveTabs: () => assert.fail("這一頁沒有 tab"), // 換 tab 在 tabs.js，web/testdata/tabs.js 會試
   });
   return page;
 }

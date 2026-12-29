@@ -1,11 +1,37 @@
 // 管理網站的小幫手：複製、邊打字邊找、邊填邊看會做什麼、找欄位。沒有 JavaScript 的時候，這些都有別的走法。
 "use strict";
 
+// wake 讓這一塊動起來。打開的時候是整頁，換 tab 之後是換上來的那一塊
+function wake(root) {
+  for (const box of root.querySelectorAll("[data-script]")) box.hidden = false;
+  for (const button of root.querySelectorAll("[data-copy]")) copies(button);
+  for (const label of root.querySelectorAll(".show")) shows(label);
+  for (const button of root.querySelectorAll("[data-print]")) {
+    button.hidden = false;
+    button.addEventListener("click", () => print());
+  }
+  const services = root.querySelector("form#services");
+  if (services) unsaved(services);
+  const entry = root.querySelector("#fields");
+  if (entry) editor(entry);
+  reach();
+}
+
+wake(document);
+if (document.querySelector(".tabs")) {
+  liveTabs({
+    parts: ["#main"],
+    keep: true,
+    wake: (main) => {
+      wake(main);
+      layPanels(); // 收合起來的那幾塊
+    },
+  });
+}
+
 // 複製
 
-for (const box of document.querySelectorAll("[data-script]")) box.hidden = false;
-
-for (const button of document.querySelectorAll("[data-copy]")) {
+function copies(button) {
   button.hidden = false;
   button.addEventListener("click", async () => {
     const from = document.getElementById(button.dataset.copy);
@@ -83,9 +109,8 @@ if (here) {
 
 // 表格比畫面寬的時候才讓鍵盤停在上面捲。放得下還停的話，只是多按一次 Tab
 
-const tables = document.querySelectorAll(".table-scroll");
 function reach() {
-  for (const table of tables) {
+  for (const table of document.querySelectorAll(".table-scroll")) {
     const wide = table.scrollWidth > table.clientWidth + 1;
     for (const [name, value] of [["tabindex", "0"], ["role", "region"], ["aria-label", t("表格，可左右捲動", "Table, scrolls sideways")]]) {
       if (wide) table.setAttribute(name, value);
@@ -93,10 +118,7 @@ function reach() {
     }
   }
 }
-if (tables.length) {
-  reach();
-  addEventListener("resize", reach);
-}
+addEventListener("resize", reach);
 
 // 名單的每一列，按哪裡都是打開那一筆。字可以選起來複製，所以選了字就不算按
 
@@ -134,6 +156,16 @@ function search(list) {
     return url.href;
   };
 
+  // stay 讓連結留在右邊現在的這個 tab。名單是打開頁面的時候寫好的，之後可能換過
+  const stay = (href) => {
+    const url = new URL(href), tab = new URL(location.href).searchParams.get("tab");
+    if (location.pathname !== url.pathname && !location.pathname.startsWith(url.pathname + "/")) return href;
+    url.pathname = location.pathname;
+    if (tab) url.searchParams.set("tab", tab);
+    else url.searchParams.delete("tab");
+    return url.href;
+  };
+
   // 打完才說，不然螢幕報讀每一個字都要念一次
   const say = (wait) => {
     clearTimeout(timer);
@@ -163,8 +195,11 @@ function search(list) {
 
   // 只剩一筆，按 Enter 就打開。還有好幾個的話先不要打開，不然會開到同名的另一個
   find.form.addEventListener("submit", (event) => {
-    if (!find.value.trim()) return;
     event.preventDefault();
+    if (!find.value.trim()) {
+      location.href = keep(location.href);
+      return;
+    }
     const [first, ...more] = left();
     if (first && !more.length) location.href = keep(first.href);
     else if (first) first.focus();
@@ -174,7 +209,9 @@ function search(list) {
   // 換一個人看、做一件事，找的字都還在
   people.addEventListener("click", (event) => {
     const link = event.target.closest("a");
-    if (link && link.pathname.split("/")[1] === location.pathname.split("/")[1] && !link.pathname.endsWith("/new") && !link.hasAttribute("download")) link.href = keep(link.href);
+    if (!link || link.pathname.split("/")[1] !== location.pathname.split("/")[1] || link.pathname.endsWith("/new") || link.hasAttribute("download")) return;
+    link.href = keep(link.href);
+    if (list.contains(link) && !link.closest("tbody")) link.href = stay(link.href); // 排序、篩選，右邊不要跳走
   });
   people.addEventListener("submit", (event) => {
     if (event.target.method === "post") event.target.action = keep(event.target.action);
@@ -189,9 +226,6 @@ if (chosen) {
 }
 
 // 一個人的服務：選了角色就幫他勾好，還沒按「更新服務」就要看得出來
-
-const services = document.querySelector("form#services");
-if (services) unsaved(services);
 
 // ticks 是換了角色之後要勾哪些：舊角色有、新角色沒有的拿掉，另外加的不動。和 internal/admin/role.go 的 takeRole 一樣。
 function ticks(now, old, role) {
@@ -378,9 +412,6 @@ function preview(form) {
 
 // 屬性：找欄位、數改了幾個、多加一格、整天或整個小時一起勾。只送有改的，沒改的不用送
 
-const entry = document.getElementById("fields");
-if (entry) editor(entry);
-
 function editor(form) {
   const look = document.getElementById("find-field");
   const button = document.getElementById("look-first");
@@ -472,7 +503,7 @@ function editor(form) {
 
 // 顯示密碼。送出之前要變回去，不然瀏覽器會把它當成一般的字記下來
 
-for (const label of document.querySelectorAll(".show")) {
+function shows(label) {
   const form = label.closest("form");
   const box = label.querySelector("input");
   const inputs = form.querySelectorAll('input[type="password"]');
@@ -508,11 +539,4 @@ if (picked) {
   });
   addEventListener("pageshow", tell);
   tell();
-}
-
-// 列印
-
-for (const button of document.querySelectorAll("[data-print]")) {
-  button.hidden = false;
-  button.addEventListener("click", () => print());
 }

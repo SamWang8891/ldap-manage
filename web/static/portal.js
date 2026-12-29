@@ -80,7 +80,7 @@ function complain(input, text) {
 }
 
 // 新密碼在送出之前先檢查。讓 server 退回來的話，密碼不能放回頁面，每一格都要重打。
-for (const form of document.querySelectorAll("form[data-rules]")) {
+function checks(form) {
   const rules = JSON.parse(form.dataset.rules);
   const old = form.elements.namedItem("old");
   const fresh = form.elements.namedItem("new");
@@ -110,7 +110,7 @@ for (const form of document.querySelectorAll("form[data-rules]")) {
 }
 
 // 顯示密碼。送出之前要變回去，不然瀏覽器會把它當成一般的字記下來。
-for (const label of document.querySelectorAll(".show")) {
+function shows(label) {
   const form = label.closest("form");
   const box = label.querySelector("input");
   const inputs = form.querySelectorAll('input[type="password"]');
@@ -138,8 +138,8 @@ if (uid) {
 }
 
 // 送出去之後又按一下，瀏覽器會丟掉第一次的回答，看不到做好了。過了十秒可以再按，網路斷掉的人才能重來。
-const sending = document.getElementById("sending");
-for (const button of document.querySelectorAll('form[method="post"]:not(.theme) button')) {
+function once(button) {
+  const sending = document.getElementById("sending");
   const form = button.form;
   const text = button.textContent;
   let sent = false;
@@ -161,13 +161,23 @@ for (const button of document.querySelectorAll('form[method="post"]:not(.theme) 
 }
 
 // 太久沒動就自己登出，打到一半的密碼不要留在沒有人的畫面上。電腦睡著的時候不會數，所以看的是時間，不是數了幾次。
-const { left, over } = document.body.dataset;
-if (left) {
-  const end = Date.now() + Number(left) * 1000;
+let end;
+if (document.body.dataset.left) {
   const timer = setInterval(() => {
     if (Date.now() < end) return;
     clearInterval(timer);
     for (const form of document.forms) form.reset();
-    location.replace(over);
+    location.replace(document.body.dataset.over);
   }, 1000);
 }
+
+// wake 讓這一塊動起來。打開的時候是整頁，換 tab 之後是換上來的那一塊。
+function wake(root) {
+  for (const form of root.querySelectorAll("form[data-rules]")) checks(form);
+  for (const label of root.querySelectorAll(".show")) shows(label);
+  for (const button of root.querySelectorAll('form[method="post"]:not(.theme) button')) once(button);
+  end = Date.now() + Number(document.body.dataset.left) * 1000;
+}
+
+wake(document);
+if (document.querySelector(".tabs")) liveTabs({ parts: [".tabs", "#main"], wake }); // 打到一半的密碼不留

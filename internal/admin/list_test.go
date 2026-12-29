@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -33,6 +34,32 @@ func TestListKeepsTab(t *testing.T) {
 	}
 	if same == 0 || others == 0 {
 		t.Fatalf("名單上有 %d 個條件、%d 個別人", same, others)
+	}
+}
+
+// 換 tab 的時候只換內容 (tabs.js)，所以每個 tab 載入的檔案都要一樣，不然換過去會缺。
+func TestTabsLoadTheSame(t *testing.T) {
+	l := newLab(t)
+	b := l.as("admin.wang").open("/people/" + l.person("hq")).want(200)
+	head := func() (list []string) {
+		for _, n := range b.page.all(func(n *node) bool { return n.tag == "link" || n.tag == "script" }) {
+			list = append(list, n.attrs["href"]+n.attrs["src"])
+		}
+		return list
+	}
+	want := head()
+	if !slices.Contains(want, "/static/tabs.js") {
+		t.Fatalf("沒有 tabs.js：%q", want)
+	}
+	tabs := b.page.all(func(n *node) bool { nav := n.up("nav"); return n.tag == "a" && nav != nil && nav.class("tabs") })
+	if len(tabs) != 5 {
+		t.Fatalf("有 %d 個 tab：%q", len(tabs), tabs)
+	}
+	for _, a := range tabs {
+		b.open(a.attrs["href"]).want(200)
+		if got := head(); !slices.Equal(got, want) {
+			t.Errorf("「%s」載入 %q，總覽載入 %q", a, got, want)
+		}
 	}
 }
 

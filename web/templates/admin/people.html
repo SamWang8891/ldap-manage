@@ -1,5 +1,5 @@
-{{define "meta"}}{{with .Person}}{{if .Look}}<link rel="stylesheet" href="/static/tree.css">
-{{end}}{{end}}{{end}}
+{{define "meta"}}{{if .Person}}<link rel="stylesheet" href="/static/tree.css">
+{{end}}{{end}}
 
 {{define "main"}}<div class="people{{if .Person}} one{{end}}">
 {{- if .Person}}

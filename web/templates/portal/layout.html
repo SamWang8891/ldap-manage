@@ -8,6 +8,7 @@
 <title>{{with .Status}}{{.}} - {{end}}{{template "title" .}}</title>
 {{template "head" .Theme}}
 <link rel="stylesheet" href="/static/portal.css">
+<script src="/static/tabs.js" defer></script>
 <script src="/static/portal.js" defer></script>
 </head>
 <body class="portal{{if .Start}} start{{end}}"{{with .Here}} data-here="{{.}}"{{end}}{{if .Left}} data-left="{{.Left}}" data-over="{{.Over}}"{{end}}>

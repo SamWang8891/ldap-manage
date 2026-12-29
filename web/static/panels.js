@@ -159,7 +159,7 @@ const layPanels = (() => {
     return b;
   }
 
-  // lay 放上線和按鈕。tree.js 換掉名單或右邊之後會再叫一次，已經有的不會再放
+  // lay 放上線和按鈕。tree.js 和 tabs.js 換掉名單或右邊之後會再叫一次，已經有的不會再放
   function lay() {
     const menu = document.querySelector(".menu");
     if (menu && !document.querySelector(".fold-menu")) {
@@ -195,16 +195,15 @@ const layPanels = (() => {
       list.before(rail);
       list.querySelector(".find, .tree-find")?.append(hide);
     }
-    tell();
-  }
-
-  addEventListener("DOMContentLoaded", () => {
-    lay();
-    for (const x of document.querySelectorAll("details[data-keep]")) {
+    for (const x of document.querySelectorAll("details[data-keep]:not([data-laid])")) {
+      x.dataset.laid = "";
       if (saved.blocks?.[x.dataset.keep] === false) x.open = false;
       x.addEventListener("toggle", () => save("blocks", { [x.dataset.keep]: x.open }));
     }
-  });
+    tell();
+  }
+
+  addEventListener("DOMContentLoaded", lay);
   addEventListener("resize", tell);
   return lay;
 })();

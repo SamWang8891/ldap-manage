@@ -179,6 +179,16 @@ func TestTwoPages(t *testing.T) {
 	shows(tabs(b.get("/keys"), "/keys").want(200), "<summary>辨識金鑰</summary>")
 	p.set(directory.Delete("sshPublicKey"))
 	shows(tabs(b.get("/keys"), "/keys").want(200, needless), closed)
+
+	head := func(path string) string { // 標題以外都要一樣，換 tab 的時候只會換內容
+		s, _, _ := strings.Cut(b.get(path).want(200).body, "</head>")
+		before, after, _ := strings.Cut(s, "<title>")
+		_, after, _ = strings.Cut(after, "</title>")
+		return before + after
+	}
+	if one, two := head("/"), head("/keys"); one != two {
+		t.Errorf("兩個 tab 載入的檔案不一樣，換過去會缺\n%s\n%s", one, two)
+	}
 }
 
 // 自助網站沒多久就會自動登出，所以存成書籤的 SSH key 那一頁，打開的時候大多要先登入。登入之後要到他本來要去的那一頁。

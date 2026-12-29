@@ -35,6 +35,11 @@ func TestScriptsParse(t *testing.T) {
 	}
 }
 
+// 換 tab：只換那一塊、上一頁、填到一半的、連不到的時候，用假的頁面跑一次。
+func TestTabsOnPage(t *testing.T) {
+	node(t, "testdata/tabs.js", "static/tabs.js")
+}
+
 // adminFunc 拿 admin.js 裡的一個函式出來單獨跑。
 func adminFunc(t *testing.T, name string) string {
 	t.Helper()
