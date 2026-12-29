@@ -140,7 +140,12 @@
 
 .find .button { padding: 6px 13px; }
 
-.find .icon-only { margin-right: -8px; padding: 0; }
+:is(.find, .tree-find) .icon-only { flex: none; margin-right: -8px; padding: 0; }
+
+/* 收合的按鈕一直在同一行的最右邊。放不下的時候是搜尋框變窄，按鈕不能自己掉到下一行 */
+.find:has(.fold-list) { flex-wrap: nowrap; }
+
+.find:has(.fold-list) > .button { flex: none; }
 
 .found, .list .note { padding: 0 14px 10px; font-size: 14px; }
 
