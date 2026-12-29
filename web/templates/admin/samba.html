@@ -2,36 +2,36 @@
 {{template "advanced" .}}
 <div class="head">
 <h1>{{.Title}}</h1>
-<a class="button" href="/groups">回到群組</a>
+<a class="button" href="/groups">{{t "返回群組" "Back to groups"}}</a>
 </div>
 <section class="card" aria-labelledby="domains">
-<h2 id="domains">Samba 網域</h2>
-<p class="hint">密碼多久要換、打錯幾次就鎖住，每個人連網路磁碟機都照這裡的。</p>
+<h2 id="domains">{{t "Samba 網域" "Samba domains"}}</h2>
+<p class="hint">{{t "密碼期限和鎖定規則，適用於所有 Samba 登入" "Password age and lockout rules for all Samba sign-ins"}}</p>
 {{- range .Domains}}
 <div class="group">
 <div>
-<p class="title"><strong>{{.Name}}</strong> <span class="mono small muted">{{.SID}}</span> <span class="small muted">{{if .Used}}{{.Used}} 個在用{{else if .Why}}{{.Why}}{{else}}沒有人用{{end}}</span></p>
-<p class="change"><a href="{{.URL}}">全部欄位<span class="visually-hidden">：{{.Name}}</span></a>{{if .Delete}}　<a href="{{.Delete}}">刪掉<span class="visually-hidden">網域 {{.Name}}</span></a>{{end}}</p>
+<p class="title"><strong>{{.Name}}</strong> <span class="mono small muted">{{.SID}}</span> <span class="small muted">{{if .Used}}{{t "%d 個使用者和群組" (n .Used "%d user or group" "%d users and groups") .Used}}{{else if .Why}}{{.Why}}{{else}}{{t "未使用" "Not in use"}}{{end}}</span></p>
+<p class="change"><a href="{{.URL}}">{{t "所有屬性" "All attributes"}}<span class="visually-hidden">{{t "：%s" ": %s" .Name}}</span></a>{{if .Delete}}&emsp;<a href="{{.Delete}}">{{t "刪除" "Delete"}}<span class="visually-hidden">{{t "：%s" ": %s" .Name}}</span></a>{{end}}</p>
 </div>
 </div>
 {{- else}}
-<p>還沒有。Samba 第一次接上 LDAP 之前要先建一個。</p>
+<p>{{t "沒有網域。Samba 首次連線 LDAP 前必須先建立" "No domains. Create one before you connect Samba to LDAP for the first time"}}</p>
 {{- end}}
-<div class="actions"><a class="button" href="/samba/domain">建立網域</a></div>
+<div class="actions"><a class="button" href="/samba/domain">{{t "建立網域" "New domain"}}</a></div>
 </section>
 <section class="card" aria-labelledby="hosts">
-<h2 id="hosts">加入網域的電腦</h2>
-<p class="hint">Windows 電腦要用網域的帳號登入才需要。只有網路磁碟機的話不用建。</p>
+<h2 id="hosts">{{t "網域電腦" "Domain computers"}}</h2>
+<p class="hint">{{t "僅 Windows 網域登入需要，檔案共用不需要" "Only needed for Windows domain sign-in, not for file sharing"}}</p>
 {{- range .Hosts}}
 <div class="group">
 <div>
-<p class="title"><strong>{{.Name}}</strong> <span class="small muted">在 {{.Place}}{{with .About}}，{{.}}{{end}}</span></p>
-<p class="change"><a href="{{.URL}}">全部欄位<span class="visually-hidden">：{{.Name}}</span></a>　<a href="{{.Delete}}">刪掉<span class="visually-hidden">電腦 {{.Name}}</span></a></p>
+<p class="title"><strong>{{.Name}}</strong> <span class="small muted">{{.Place}}{{with .About}}{{t "，%s" ", %s" .}}{{end}}</span></p>
+<p class="change"><a href="{{.URL}}">{{t "所有屬性" "All attributes"}}<span class="visually-hidden">{{t "：%s" ": %s" .Name}}</span></a>&emsp;<a href="{{.Delete}}">{{t "刪除" "Delete"}}<span class="visually-hidden">{{t "：%s" ": %s" .Name}}</span></a></p>
 </div>
 </div>
 {{- else}}
-<p>還沒有。</p>
+<p>{{t "沒有電腦" "No computers"}}</p>
 {{- end}}
-<div class="actions"><a class="button" href="/samba/host">加一台電腦</a></div>
+<div class="actions"><a class="button" href="/samba/host">{{t "新增電腦" "Add computer"}}</a></div>
 </section>
 </main>{{end}}

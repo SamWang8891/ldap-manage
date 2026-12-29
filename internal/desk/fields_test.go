@@ -89,7 +89,7 @@ func TestSheet(t *testing.T) {
 		"uid": {uid, true, ToRename}, "loginShell": {"/bin/bash", false, Nowhere}, "gidNumber": {"users (10000)", false, Nowhere},
 		"userPassword": {"", true, ToPassword}, "sambaNTPassword": {"", true, ToPassword}, "sambaAcctFlags.D": {"否", true, ToPerson}, "sambaAcctFlags.X": {"否", false, Nowhere}, "pwdEndTime": {"", true, ToPerson},
 		"memberOf": {l.cfg.ServiceGroupDN("mantis"), true, ToPerson}, "description": {"平常的說明", false, Nowhere}, "description;lang-en": {"In English", false, Nowhere},
-		"audio": {"3 bytes 的檔案", true, ToFile}, "jpegPhoto": {"", true, ToFile}, "createTimestamp": {l.cell(d, who, "createTimestamp").Say[0], true, Nowhere},
+		"audio": {"檔案，3 bytes", true, ToFile}, "jpegPhoto": {"", true, ToFile}, "createTimestamp": {l.cell(d, who, "createTimestamp").Say[0], true, Nowhere},
 	} {
 		c := cellOf(s, key)
 		if c == nil {
@@ -100,11 +100,11 @@ func TestSheet(t *testing.T) {
 			t.Errorf("%s：得到 %q %q %v", key, got, c.Fixed, c.Go)
 		}
 	}
-	if !strings.HasPrefix(titles(s), "基本資料 聯絡方式 UNIX 密碼和鎖定 Samba 帳號") || !strings.Contains(titles(s), "工作 地址") {
+	if !strings.HasPrefix(titles(s), "基本資料 聯絡方式 UNIX 密碼與鎖定 Samba 帳號") || !strings.Contains(titles(s), "工作 地址") {
 		t.Errorf("有值的要在前面，得到 %s", titles(s))
 	}
 	if !slices.ContainsFunc(s.Missing, func(c SheetClass) bool {
-		return c.Name == "shadowAccount" && slices.Contains(c.Fields, "主機的到期日")
+		return c.Name == "shadowAccount" && slices.Contains(c.Fields, "主機到期日")
 	}) {
 		t.Errorf("還沒有的：%+v", s.Missing)
 	}
@@ -134,11 +134,11 @@ func TestSheet(t *testing.T) {
 	b, err := less.Load()
 	l.ok(err)
 	all, _, err := b.Server()
-	if i := slices.IndexFunc(all, func(f diagnose.Finding) bool { return f.ID == "unknown_field" }); err != nil || i < 0 || !strings.Contains(all[i].Title, "nope") || all[i].Fix == "" || slices.Contains(b.Checked(), fieldsFine) {
+	if i := slices.IndexFunc(all, func(f diagnose.Finding) bool { return f.ID == "unknown_field" }); err != nil || i < 0 || !strings.Contains(all[i].Title, "nope") || all[i].Fix == "" || slices.Contains(b.Checked(), fieldsFine.ZH) {
 		t.Errorf("打錯的欄位要算是整台 server 的問題，得到 %+v %v", all, err)
 	}
 	cfg.Fields.Person[0].Show = cfg.Fields.Person[0].Show[:2]
-	if _, _, err = b.Server(); err != nil || !slices.Contains(b.Checked(), fieldsFine) {
+	if _, _, err = b.Server(); err != nil || !slices.Contains(b.Checked(), fieldsFine.ZH) {
 		t.Errorf("沒有打錯也要說檢查過，得到 %q %v", b.Checked(), err)
 	}
 }
@@ -166,8 +166,8 @@ func TestEditEntry(t *testing.T) {
 		l.fill(d, who, "mail", l.cell(d, who, "mail").Form...),
 	}})
 	l.ok(err)
-	if len(plan.Will) != 10 || plan.Will[0] != "「登入 shell」從 /bin/bash 改成 /sbin/nologin" || plan.Will[1] != "「職稱」填上 維護 😀" ||
-		!strings.Contains(plan.Will[2], "(共 1508 個字)") || plan.Will[3] != "「電話」從 02-2 改成 02-3" || plan.Will[4] != "「傳真」拿掉 1" || plan.Will[5] != "「主管」填上 測試"+other+" ("+other+")" || plan.Will[7] != "打開「密碼不會過期」" {
+	if len(plan.Will) != 10 || plan.Will[0] != "「登入 shell」由 /bin/bash 改為 /sbin/nologin" || plan.Will[1] != "「職稱」設為維護 😀" ||
+		!strings.Contains(plan.Will[2], "(共 1508 個字元)") || plan.Will[3] != "「電話」由 02-2 改為 02-3" || plan.Will[4] != "「傳真」移除 1" || plan.Will[5] != "「主管」設為測試"+other+" ("+other+")" || plan.Will[7] != "「密碼永不過期」設為是" {
 		t.Errorf("得到 %q", plan.Will)
 	}
 	l.run(plan, nil)
@@ -210,10 +210,10 @@ func TestEditWarns(t *testing.T) {
 	if got := warns("sambaLogonHours", "1-9"); !strings.Contains(got, "4.22") {
 		t.Errorf("時間表：%q", got)
 	}
-	if got := warns("sambaAcctFlags.N", "1"); !strings.Contains(got, "不要打開") {
+	if got := warns("sambaAcctFlags.N", "1"); !strings.Contains(got, "請勿啟用") {
 		t.Errorf("打開不用密碼：%q", got)
 	}
-	if got := warns("homeDirectory", "/home/x"); !strings.Contains(got, "不會跟著搬") {
+	if got := warns("homeDirectory", "/home/x"); !strings.Contains(got, "不會自動移動") {
 		t.Errorf("換家目錄：%q", got)
 	}
 	l.ok(l.root.Modify(who, directory.Replace("sambaAcctFlags", "[NU         ]"), directory.Replace("mail")))
@@ -267,20 +267,20 @@ func TestEditRefuses(t *testing.T) {
 		"別人的 SID":      {"sambaSID", p.SambaSID, BadInput, other},
 		"別人的 email":    {"mail", strings.ToUpper(p.Mail), BadInput, other},
 		"別人的 key":      {"sshPublicKey", strings.TrimSuffix(key, " x") + " mine", BadInput, other},
-		"一定要有的":        {"sn", "", BadInput, "一定要有"},
+		"一定要有的":        {"sn", "", BadInput, "必填"},
 		"不是數字":         {"uidNumber", "abc", BadInput, "整數"},
-		"ldapdesk 的標記": {"description", "ldapdesk:disabled at=20260101T000000Z", BadInput, "自己用的"},
-		"密碼":           {"userPassword", "New-Secret-1", NotNow, "不能在這裡改"},
-		"密碼換個寫法":       {"2.5.4.35", "New-Secret-1", NotNow, "不能在這裡改"},
-		"NT hash":      {"sambaNTPassword", "00", NotNow, "不能在這裡改"},
+		"ldapdesk 的標記": {"description", "ldapdesk:disabled at=20260101T000000Z", BadInput, "保留給 ldapdesk"},
+		"密碼":           {"userPassword", "New-Secret-1", NotNow, "無法在這裡編輯"},
+		"密碼換個寫法":       {"2.5.4.35", "New-Secret-1", NotNow, "無法在這裡編輯"},
+		"NT hash":      {"sambaNTPassword", "00", NotNow, "無法在這裡編輯"},
 		"停用":           {"sambaAcctFlags.D", "1", NotNow, "停用"},
 		"停用的時間":        {"pwdEndTime", "2020-01-01T00:00", NotNow, "停用"},
-		"服務":           {"memberOf", l.cfg.Access.Admins, NotNow, "他的頁面"},
-		"帳號":           {"uid", "new.name", NotNow, "分開做"},
-		"server 記的":    {"createTimestamp", "2020-01-01T00:00", NotNow, "LDAP 自己記的"},
-		"object class": {"objectClass", "account", NotNow, "不能在這裡改"},
+		"服務":           {"memberOf", l.cfg.Access.Admins, NotNow, "使用者頁面"},
+		"帳號":           {"uid", "new.name", NotNow, "請分開變更"},
+		"server 記的":    {"createTimestamp", "2020-01-01T00:00", NotNow, "由 LDAP 維護"},
+		"object class": {"objectClass", "account", NotNow, "無法在這裡編輯"},
 		"不能有的欄位":       {"shadowMax", "3", NotNow, "不能有"},
-		"亂寫的欄位":        {"nope", "3", NotNow, "不能在這裡改"},
+		"亂寫的欄位":        {"nope", "3", NotNow, "無法在這裡編輯"},
 	} {
 		s, err := d.Sheet(who, true, nil)
 		l.ok(err)
@@ -313,12 +313,12 @@ func TestEditClasses(t *testing.T) {
 	who, d := l.cfg.PersonDN(l.cfg.Org("hq"), uid), l.as("admin.wang")
 	s, err := d.Sheet(who, false, []string{"shadowaccount"})
 	l.ok(err)
-	if s.Sections[0].Title != "主機的密碼期限 (shadow)" || !s.Sections[0].New || cellOf(s, "shadowMax") == nil {
+	if s.Sections[0].Title != "主機密碼期限 (shadow)" || !s.Sections[0].New || cellOf(s, "shadowMax") == nil {
 		t.Errorf("正要加的要在最前面：%s", titles(s))
 	}
 	plan, err := d.EditEntry(EntryEdit{DN: who, Add: []string{"shadowAccount"}, Cells: []CellEdit{{Key: "shadowMax", Seen: seen(nil), Form: []string{"90"}}, {Key: "shadowExpire", Seen: seen(nil), Form: []string{"2027-01-31"}}}})
 	l.ok(err)
-	if want := []string{"加上 shadowAccount", "「幾天後一定要換密碼」填上 90 天", "「主機的到期日」填上 2027-01-31"}; !slices.Equal(plan.Will, want) {
+	if want := []string{"新增 objectClass shadowAccount", "「密碼最長使用期限」設為 90 天", "「主機到期日」設為 2027-01-31"}; !slices.Equal(plan.Will, want) {
 		t.Errorf("得到 %q", plan.Will)
 	}
 	l.run(plan, nil)
@@ -326,7 +326,7 @@ func TestEditClasses(t *testing.T) {
 
 	plan, err = d.EditEntry(EntryEdit{DN: who, Drop: "shadowAccount"})
 	l.ok(err)
-	if len(plan.Will) != 3 || plan.Will[1] != "刪掉「幾天後一定要換密碼」：90 天" || len(plan.Warn) != 1 {
+	if len(plan.Will) != 3 || plan.Will[1] != "刪除「密碼最長使用期限」：90 天" || len(plan.Warn) != 1 {
 		t.Errorf("要先說會刪掉什麼：%q %q", plan.Will, plan.Warn)
 	}
 	l.run(plan, nil)
@@ -368,7 +368,7 @@ func TestEditGroups(t *testing.T) {
 	}
 	l.run(d.EditEntry(EntryEdit{DN: group, Cells: []CellEdit{l.fill(d, group, "uniqueMember")}}))
 	l.wantValues(group, "uniqueMember", l.cfg.LDAP.AdminDN) // 最後一個拿掉，留佔位用的
-	if _, err := d.EditEntry(EntryEdit{DN: group, Cells: []CellEdit{l.fill(d, group, "uniqueMember", off)}}); !Is(err, BadInput) || !strings.Contains(err.Error(), "停用中") {
+	if _, err := d.EditEntry(EntryEdit{DN: group, Cells: []CellEdit{l.fill(d, group, "uniqueMember", off)}}); !Is(err, BadInput) || !strings.Contains(err.Error(), "已停用") {
 		t.Errorf("停用的人不能加：%v", err)
 	}
 	admins := l.cfg.Access.Admins
@@ -396,7 +396,7 @@ func TestEditGroups(t *testing.T) {
 	l.wantValues(host, "gidNumber", "2211")
 	l.wantValues(host, "sambaGroupType", "2")
 	users := "cn=users,ou=Groups," + l.cfg.LDAP.Base // 只看，不寫：大家的主要群組都是它
-	if plan, err := d.EditEntry(EntryEdit{DN: users, Cells: []CellEdit{l.fill(d, users, "gidNumber", "2212")}}); err != nil || !strings.Contains(strings.Join(plan.Warn, "\n"), "個人的主要群組是 10000") {
+	if plan, err := d.EditEntry(EntryEdit{DN: users, Cells: []CellEdit{l.fill(d, users, "gidNumber", "2212")}}); err != nil || !strings.Contains(strings.Join(plan.Warn, "\n"), "個使用者的主要群組是 10000") {
 		t.Errorf("要說有多少人的主要群組不會跟著改：%v", err)
 	}
 	s, err := d.Sheet(host, false, nil)
@@ -479,19 +479,19 @@ func TestMembersFindTheirAudits(t *testing.T) {
 		}
 	}
 	l.run(d.EditEntry(EntryEdit{DN: team, Cells: []CellEdit{l.fill(d, team, "uniqueMember", uid)}}))
-	last("改欄位", "把"+named2(uid)+" 加進 t-team")
+	last("改欄位", "將"+named2(uid)+" 加入 t-team")
 	l.run(d.EditEntry(EntryEdit{DN: host, Cells: []CellEdit{l.fill(d, host, "memberUid", uid)}}))
-	last("改欄位", "把"+named2(uid)+" 加進 t-heard")
+	last("改欄位", "將"+named2(uid)+" 加入 t-heard")
 	l.run(d.ImportLDIF("dn: " + team + "\nchangetype: modify\nreplace: uniqueMember\nuniqueMember: " + l.cfg.LDAP.AdminDN + "\n"))
-	last("匯入", "把"+named2(uid)+" 移出 t-team")
+	last("匯入", "將"+named2(uid)+" 從 t-team 移除")
 	l.run(d.ImportLDIF("dn: " + made + "\nobjectClass: groupOfUniqueNames\ncn: t-told\nuniqueMember: " + who + "\n"))
-	last("匯入", "把"+named2(uid)+" 加進 t-told")
+	last("匯入", "將"+named2(uid)+" 加入 t-told")
 	l.run(d.RawModify(host, []directory.Mod{directory.Delete("memberUid", uid)}))
-	last("改原始資料", "把"+named2(uid)+" 移出 t-heard")
+	last("改原始資料", "將"+named2(uid)+" 從 t-heard 移除")
 	_, p := l.look(uid)
 	rule := l.sudoRule("t-heard-rule", one("sudoUser", "root"))
 	l.run(d.RawModify(rule, []directory.Mod{directory.Add("sudoUser", "#"+strconv.Itoa(p.UIDNumber))}))
-	last("改原始資料", "把"+named2(uid)+" 加進 t-heard-rule")
+	last("改原始資料", "將"+named2(uid)+" 加入 t-heard-rule")
 	all, err := l.store.Audits(store.AuditQuery{Targets: []string{team, host, made}})
 	l.ok(err)
 	if len(all) != 5 {

@@ -11,6 +11,7 @@ import (
 	"ldapdesk/internal/desk"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/labtest"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/loginlog"
 	"ldapdesk/internal/secret"
 )
@@ -65,7 +66,7 @@ func TestRefreshKeepsSelection(t *testing.T) {
 	// 換自己被鎖住，會搬到上面那一段，還是選著他
 	l.lock("hq", uid)
 	u.pass(ldapEvery)
-	if h.who.uid != uid || !strings.Contains(u.row(" > "), "被鎖住") {
+	if h.who.uid != uid || !strings.Contains(u.row(" > "), "已鎖定") {
 		t.Errorf("選到 %s\n%s", h.who.uid, u.screen())
 	}
 
@@ -146,7 +147,7 @@ func TestConnectionLost(t *testing.T) {
 
 	p.CutAt(1, false)
 	u.pass(ldapEvery)
-	u.sees("✗ 和 LDAP 斷線了。下面是 "+at+" 的資料。按 Enter 重新登入", uid, "Enter 重新登入")
+	u.sees("✗ LDAP 連線中斷。以下為 "+at+" 的資料。按 Enter 重新登入", uid, "Enter 重新登入")
 	l.record(loginlog.Event{At: time.Now(), UID: uid, App: "gitlab", IP: "192.0.2.77", What: loginlog.Denied})
 	u.pass(loginsEvery)
 	u.sees("GitLab 密碼錯")
@@ -154,7 +155,7 @@ func TestConnectionLost(t *testing.T) {
 	if u.left {
 		t.Fatal("自己離開了")
 	}
-	u.press("p").sees("要重新登入才能繼續", "1 重新登入，回到這裡", "✗ 和 LDAP 斷線了").misses("打的東西") // 還是可以按，會說為什麼不行
+	u.press("p").sees("需要重新登入才能繼續", "1 重新登入", "✗ LDAP 連線中斷").misses("打的東西") // 還是可以按，會說為什麼不行
 	u.press("2").sees("按 Enter 重新登入", uid)
 }
 
@@ -172,13 +173,13 @@ func TestConnectionLostWhileDoing(t *testing.T) {
 	plan.Run()
 	first := p.FirstWrite()
 	p.CutAt(first+2, false) // 第一步寫好、讀回來確認過之後
-	u.press("y").sees("的停用只做了一半", "按「把停用做完」接著做", "✓ 停用密碼", "✗ 移出", "還沒做到", "和 LDAP 斷線了")
-	u.press("enter").sees("和 LDAP 斷線了", "Enter 重新登入")
+	u.press("y").sees(") 停用未完成", "按「完成停用」繼續", "✓ 停用密碼", "✗ 從 GitLab 移除", "未執行", "LDAP 連線中斷")
+	u.press("enter").sees("LDAP 連線中斷", "Enter 重新登入")
 
 	// 重新登入之後接著做
 	u.types = labtest.People.Reveal() + "\n"
-	u.press("enter").sees("登入好了", "停用沒做完")
-	u.press("d", "y").sees("停用好了")
+	u.press("enter").sees("已登入", "✗ 停用未完成")
+	u.press("d", "y").sees(") 已停用")
 	if l.services(uid) != "" {
 		t.Error("還有服務沒有移出")
 	}
@@ -193,7 +194,7 @@ func TestRefreshFailsOnce(t *testing.T) {
 	u.pass(ldapEvery)
 	u.queue, u.hold = nil, false
 	u.send(news{turn: u.m.loads, err: errors.New("連不到 LDAP，請稍後再試")})
-	u.sees("✗ 連不到 LDAP，請稍後再試。下面是", "的資料。每 30 秒會再試一次", uid)
+	u.sees("✗ 連不到 LDAP，請稍後再試。以下為", "的資料。每 30 秒重試", uid)
 	u.pass(ldapEvery)
 	u.misses("請稍後再試")
 }
@@ -239,17 +240,17 @@ func TestRightsChanged(t *testing.T) {
 		l.ok(l.root.Modify(manager, directory.Add("uniqueMember", me)))
 		watching, asking, doing := l.open(uid), l.open(uid).pick(target), l.open(uid).pick(target).press("d")
 		l.ok(change(me))
-		ask := []string{"你的權限或密碼有變動，請重新登入", "1 重新登入，回到這裡", "2 離開"}
+		ask := []string{"權限或密碼已變更，請重新登入", "1 重新登入", "2 離開"}
 		watching.pass(ldapEvery).sees(ask...).misses(target)
 		watching.press("esc", "q").sees(ask...)
 		if watching.press("2"); !watching.left {
 			t.Errorf("%s：選了離開，還在", name)
 		}
 		asking.press("d").sees(ask...)
-		if doing.press("y").sees("你的權限或密碼有變動，請重新登入", "Enter 重新登入"); doing.left {
+		if doing.press("y").sees("權限或密碼已變更，請重新登入", "Enter 重新登入"); doing.left {
 			t.Errorf("%s：還沒看結果就離開了", name)
 		}
-		doing.press("enter").sees(ask...).sees("沒有登入") // 按 Enter 就直接問密碼，沒有打的話還是停在這裡
+		doing.press("enter").sees(ask...).sees("未登入") // 按 Enter 就直接問密碼，沒有打的話還是停在這裡
 		if !l.look(target).PwdEnd.IsZero() {
 			t.Errorf("%s：還是把人停用了", name)
 		}
@@ -270,7 +271,7 @@ func TestRightsChangedAfterDoing(t *testing.T) {
 	u.queue, u.hold = nil, false
 	l.ok(l.root.Modify(manager, directory.Delete("uniqueMember", me)))
 	u.send(done)
-	if u.sees("停用好了", "! 你的權限或密碼有變動，請重新登入", "Enter 重新登入"); u.left {
+	if u.sees(") 已停用", "! 權限或密碼已變更，請重新登入", "Enter 重新登入"); u.left {
 		t.Error("還沒看結果就離開了")
 	}
 	if u.press("enter").sees("1 重新登入", "2 離開"); u.left {
@@ -288,13 +289,13 @@ func TestLoginsUnreadable(t *testing.T) {
 	u := l.open("admin.wang").pick(uid)
 	l.ok(l.store.Close())
 	u.pass(loginsEvery)
-	u.sees("✗ 登入紀錄讀不到", uid)
+	u.sees("✗ 無法讀取登入紀錄", uid)
 	u.pass(ldapEvery)
-	u.sees("✗ 登入紀錄讀不到", uid)
-	u.press("L").sees("✗ 登入紀錄讀不到")
+	u.sees("✗ 無法讀取登入紀錄", uid)
+	u.press("L").sees("✗ 無法讀取登入紀錄")
 
 	at := l.rule(directory.Attr{Name: "sudoHost", Values: []string{"ALL"}})
-	u.press("esc").goTo(at).value("sudoHost", "ALL").press("x", "w", "y").sees("改好了")
+	u.press("esc").goTo(at).value("sudoHost", "ALL").press("x", "w", "y").sees("已儲存")
 	if got := l.values(at, "sudoHost"); got != "" {
 		t.Errorf("沒有寫進去：%s", got)
 	}
@@ -305,15 +306,15 @@ func TestWithoutStore(t *testing.T) {
 	l := newLab(t)
 	uid := l.person("hq", "", "gitlab")
 	l.store = nil
-	u := l.open("admin.wang").pick(uid).sees("這台看不到登入紀錄，做的事也不會記進操作紀錄")
+	u := l.open("admin.wang").pick(uid).sees("這台沒有登入紀錄，操作不會記入操作紀錄")
 	if got := u.listed(); slices.Contains(got, "l") || slices.Contains(got, "L") || !slices.Contains(got, "d") {
 		t.Errorf("列出來的是 %v", got)
 	}
-	u.press("l").sees("這台看不到登入紀錄")
-	u.press("esc", "L").sees("這台看不到登入紀錄")
+	u.press("l").sees("這台沒有登入紀錄")
+	u.press("esc", "L").sees("這台沒有登入紀錄")
 	u.press("esc", "!")
-	u.sees("這台看不到登入紀錄")
-	u.press("esc", "esc", "d", "y").sees("停用好了")
+	u.sees("這台沒有登入紀錄")
+	u.press("esc", "esc", "d", "y").sees(") 已停用")
 }
 
 // 登入紀錄很久沒更新的時候要說停在什麼時候，不能讓人以為沒有失敗。
@@ -345,7 +346,7 @@ func TestSixHundredPeople(t *testing.T) {
 	if n := len(u.m.people); n < count {
 		t.Fatalf("只有 %d 個人", n)
 	}
-	u.sees(fmt.Sprintf("%d 個人，按 / 找人", len(u.m.people)))
+	u.sees(fmt.Sprintf("%d 個使用者，按 / 搜尋", len(u.m.people)))
 	u.pick("many599").sees("林第599號  many599")
 	u.press("end").press("home").pick("many300")
 
@@ -362,6 +363,13 @@ func TestSixHundredPeople(t *testing.T) {
 	if h := u.m.stack[0].(*home); h.who.uid != "many400" {
 		t.Errorf("往下 100 個，選到 %s", h.who.uid)
 	}
+	start = time.Now()
+	u.speak(lang.EN).speak(lang.ZH)
+	if took := time.Since(start) / 2; took > 2*time.Second { // 整份名單當場換，沒有放到背景做。平常 0.2 秒，電腦忙的時候會久一點
+		t.Errorf("換語言要 %s，會卡", took)
+	} else {
+		t.Logf("換語言 %s", took)
+	}
 	line := u.line()
 	u.pass(ldapEvery)
 	if h := u.m.stack[0].(*home); h.who.uid != "many400" || u.line() != line {
@@ -377,7 +385,7 @@ func TestListsGetShorter(t *testing.T) {
 	l.ok(l.root.Create(at, directory.Attr{Name: "objectClass", Values: []string{"sudoRole"}}, directory.Attr{Name: "cn", Values: []string{"zzz-" + a}}, directory.Attr{Name: "sudoUser", Values: []string{a, b}}))
 	t.Cleanup(func() { _ = l.root.Remove(at) })
 	u := l.open("admin.wang").press("G", "end").sees("> ", "zzz-"+a)
-	u.press("enter", "end").sees("> 測試"+b, "Enter 看這個人")
+	u.press("enter", "end").sees("> 測試"+b, "Enter 檢視")
 	l.ok(l.root.Modify(at, directory.Delete("sudoUser", b)))
 	u.pass(ldapEvery)
 	u.sees("> 測試" + a).misses(b)

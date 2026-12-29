@@ -91,7 +91,7 @@ func pieces(s string) []string {
 			cut(i)
 			out, from = append(out, " "), i+utf8.RuneLen(r)
 		case i == from: // 新的一段的第一個字
-		case strings.ContainsRune("（「『(", last), strings.ContainsRune("，。、：；！？）」』…,.:;!?)", r), !wide(r) && !wide(last): // 要跟著上一個字
+		case strings.ContainsRune("（「『(", last), strings.ContainsRune("，。、：；！？）」』…,.:;!?)", r), !wide(r) && !wide(last): // 要跟著上一個字。lang:same
 		default:
 			cut(i)
 		}

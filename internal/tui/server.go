@@ -8,10 +8,11 @@ import (
 
 	"ldapdesk/internal/desk"
 	"ldapdesk/internal/diagnose"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/words"
 )
 
-// server 是 !：整台 server 的檢查結果，一個問題選一個來處理。
+// server 是 !：系統檢查的結果，一個問題選一個來處理。
 type server struct {
 	on   diagnose.Finding // 選到的
 	pick pick
@@ -69,11 +70,11 @@ func (s *server) keys(m *model) []key {
 	f := s.on
 	switch person, group := m.board.Snap.ByDN(f.DN), m.groupIn(f.Where); {
 	case f.DN != "" && person != nil:
-		out = append(out, key{on: "enter", show: "Enter", text: "看這個人", do: func() tea.Cmd { return m.openPerson(person.UID, "整台檢查") }})
+		out = append(out, key{on: "enter", show: "Enter", text: m.viewText(), long: m.userText(), do: func() tea.Cmd { return m.openPerson(person.UID, lang.Text{ZH: "系統檢查", EN: "health"}) }})
 	case f.Logins != "" && m.desk.HasLogins():
-		out = append(out, key{on: "enter", show: "Enter", text: "看它的登入紀錄", do: func() tea.Cmd { return m.loginsOf(f.Logins) }})
+		out = append(out, key{on: "enter", show: "Enter", text: m.loginsText(), do: func() tea.Cmd { return m.loginsOf(f.Logins) }})
 	case f.ID != "" && group != nil:
-		out = append(out, key{on: "enter", show: "Enter", text: "看這個群組", do: func() tea.Cmd { m.push(&members{group: *group}); return nil }})
+		out = append(out, key{on: "enter", show: "Enter", text: m.viewText(), long: m.t("檢視群組", "View group"), do: func() tea.Cmd { m.push(&members{group: *group}); return nil }})
 	}
 	if f.Button != "" {
 		out = append(out, key{on: "f", text: f.Button, do: func() tea.Cmd {
@@ -81,9 +82,9 @@ func (s *server) keys(m *model) []key {
 		}})
 	}
 	if len(m.findings) > 1 || s.view.more() {
-		out = append(out, key{on: "up down", show: "↑ ↓", text: "換一個"})
+		out = append(out, key{on: "up down", show: "↑ ↓", text: m.selectText()})
 	}
-	return append(append(out, key{on: "esc", do: m.back}), m.common("回去")...)
+	return append(append(out, key{on: "esc", do: m.back}), m.common(m.backText())...)
 }
 
 // groupIn 找出問題說的是哪個群組。where 可能有好幾個，用逗號隔開，看第一個就好。
@@ -100,7 +101,7 @@ func (m *model) groupIn(where string) *desk.GroupList {
 }
 
 func (s *server) draw(m *model, w, h int) []string {
-	title := "整台 server 的檢查結果，" + words.Clock(m.cfg, m.board.Snap.At, m.o.Now()) + " 檢查的"
+	title := m.t("系統檢查（%s）", "Health (%s)", words.Clock(m.cfg, m.board.Snap.At, m.o.Now()))
 	return titled(m, title, w, h, func(h int) []string {
 		if len(m.findings) == 0 {
 			return s.view.cut(m, m.look.lines(w, s.fine(m, w)), w, h)
@@ -115,9 +116,9 @@ func (s *server) draw(m *model, w, h int) []string {
 				if i > 0 {
 					out = append(out, m.look.row(w))
 				}
-				head := Line{Head, "有空再清"}
+				head := Line{Head, m.t("警告", "Warnings")}
 				if f.Urgent {
-					head = Line{Bad, "現在就要處理"}
+					head = Line{Bad, m.t("緊急", "Critical")}
 				}
 				out = append(out, m.look.row(w, head))
 			}
@@ -145,9 +146,9 @@ func (s *server) draw(m *model, w, h int) []string {
 func (s *server) fine(m *model, w int) []Line {
 	var out []Line
 	if m.serverErr != nil {
-		out = text(Bad, "✗ ", "沒有檢查完："+m.serverErr.Error(), w)
+		out = text(Bad, "✗ ", m.t("系統檢查未完成：%s", "Health check incomplete: %s", m.serverErr), w)
 	} else {
-		out = []Line{{Good, "✓ 沒有找到問題"}, {}}
+		out = []Line{{Good, "✓ " + m.t("沒有問題", "No problems found")}, {}}
 		for _, c := range m.board.Checked() {
 			out = append(out, text(Good, "✓ ", c, w)...)
 		}
@@ -155,14 +156,14 @@ func (s *server) fine(m *model, w int) []Line {
 	return append(out, s.notes(m, w)...)
 }
 
-// notes 是沒有辦法檢查的，和密碼的存法。
+// notes 是沒有辦法檢查的，和密碼雜湊的種類。
 func (s *server) notes(m *model, w int) []Line {
 	var out []Line
 	notes := []string{m.serverNote}
 	if m.board.LogAt.IsZero() { // 停住不動的話已經是上面的一個問題了
 		notes = append(notes, m.board.LogNote())
 	}
-	notes = append(notes, m.board.StoredCounts(), desk.NotChecked)
+	notes = append(notes, m.board.StoredCounts(), desk.NotChecked.In(m.cfg.Lang))
 	for _, note := range notes {
 		if note != "" {
 			out = append(append(out, Line{}), text(Dim, "", note, w)...)

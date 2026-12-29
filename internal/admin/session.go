@@ -15,6 +15,7 @@ import (
 	"ldapdesk/internal/desk"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/secret"
 	"ldapdesk/internal/web"
 )
@@ -25,7 +26,9 @@ type visitor struct {
 	start time.Time
 	busy  sync.RWMutex // 還有請求在用這條連線的時候，不能把它關掉
 
-	mu      sync.Mutex // 下面兩個，舊的在前
+	mu      sync.Mutex // 下面這幾個。waiting 和 pressed 舊的在前
+	health  problems   // 上次檢查整台 server 有幾個問題
+	checked time.Time  // 什麼時候檢查的
 	waiting []*ask     // 還沒按下去的
 	pressed []*ask     // 按過的
 }
@@ -78,7 +81,7 @@ type option struct {
 
 // newLoginView 的 org 是要先選好哪個組織。
 func (s *Site) newLoginView(r *http.Request, org, next string) *loginView {
-	p := &loginView{frame: frame{Title: "登入", Theme: web.ThemeOf(r)}, Next: next, Rescue: s.o.Config.Web.Admin.LDAPAdmin}
+	p := &loginView{frame: frame{Title: s.t("登入", "Sign in"), Theme: web.ThemeOf(r)}, Next: next, Rescue: s.o.Config.Web.Admin.LDAPAdmin}
 	if orgs := s.o.Config.Orgs; len(orgs) > 1 {
 		for _, o := range orgs {
 			p.Orgs = append(p.Orgs, option{o.ID, o.Name, o.ID == org})
@@ -96,7 +99,7 @@ func (s *Site) loginPage(w http.ResponseWriter, r *http.Request) {
 	}
 	p := s.newLoginView(r, lastOrg(r), next)
 	if q.Has("in") { // 剛剛才登入成功。不說的話，他只會看到又回到登入頁
-		p.Reason = s.text("帳號和密碼都對，但是瀏覽器沒有收下 cookie，所以登不進去。請讓這個網站用 cookie，或換一個瀏覽器")
+		p.Reason = s.text(s.t("密碼正確，但瀏覽器封鎖 cookie，因此無法登入。請允許此網站使用 cookie，或改用其他瀏覽器", "Your password is correct, but the browser blocked the sign-in cookie. Allow cookies for this site or use another browser"))
 	}
 	s.write(w, http.StatusOK, "login", p)
 }
@@ -108,7 +111,7 @@ func (s *Site) askLogin(w http.ResponseWriter, r *http.Request, reason, uid stri
 		s.sessions.End(w, r)
 	}
 	if reason != "" && r.Method == http.MethodPost {
-		reason += notDone
+		reason = s.notDone(reason)
 	}
 	p := s.newLoginView(r, lastOrg(r), comeBack(r))
 	p.Reason, p.UID = s.text(reason), uid
@@ -147,32 +150,32 @@ func (s *Site) login(w http.ResponseWriter, r *http.Request) {
 		org = &orgs[0]
 	}
 	ip := web.ClientIP(r, s.proxies).String()
-	log := s.o.Log.With("ip", ip)
+	log, denied := s.o.Log.With("ip", ip), lang.Default.T("登入失敗", "sign-in failed")
 	switch {
 	case strings.TrimSpace(form("uid")) == "":
-		refuse(http.StatusUnprocessableEntity, "uid", "帳號沒有填")
+		refuse(http.StatusUnprocessableEntity, "uid", s.t("請輸入帳號", "Enter your username"))
 		return
 	case pw.Empty():
-		refuse(http.StatusUnprocessableEntity, "password", "密碼沒有填")
+		refuse(http.StatusUnprocessableEntity, "password", s.t("請輸入密碼", "Enter your password"))
 		return
 	case !ok:
 		// 有人會把密碼打在帳號那一格，所以不寫他打了什麼
-		log.Warn("登入被拒絕", "why", "帳號的格式不對")
-		refuse(http.StatusUnauthorized, "", (&directory.Error{Kind: directory.BadLogin, Orgs: org != nil && len(s.o.Config.Orgs) > 1}).Error())
+		log.Warn(denied, "why", lang.Default.T("帳號格式錯誤", "invalid username"))
+		refuse(http.StatusUnauthorized, "", s.o.Config.Err(&directory.Error{Kind: directory.BadLogin, Orgs: org != nil && len(s.o.Config.Orgs) > 1}))
 		return
 	case org == nil && uid != desk.AdminUID:
-		refuse(http.StatusUnprocessableEntity, "org", "先選是哪個組織")
+		refuse(http.StatusUnprocessableEntity, "org", s.t("請選擇組織", "Select your organization"))
 		return
 	}
 	log = log.With("who", uid)
 	if uid == desk.AdminUID && !s.o.Config.Web.Admin.LDAPAdmin { // 和密碼不對說一樣的話，不讓外人知道
-		log.Warn("登入被拒絕", "why", "設定檔的 web.admin.ldap_admin 是 false")
-		refuse(http.StatusUnauthorized, "", (&directory.Error{Kind: directory.BadLogin}).Error())
+		log.Warn(denied, "why", lang.Default.T("設定檔的 web.admin.ldap_admin 是 false", "web.admin.ldap_admin is false in the config file"))
+		refuse(http.StatusUnauthorized, "", s.o.Config.Err(&directory.Error{Kind: directory.BadLogin}))
 		return
 	}
 	if wait, ok := s.limiter.Try(uid, ip); !ok {
-		log.Warn("登入被拒絕", "why", "試太多次")
-		refuse(http.StatusTooManyRequests, "", web.Blocked(wait))
+		log.Warn(denied, "why", lang.Default.T("失敗次數過多", "too many failed attempts"))
+		refuse(http.StatusTooManyRequests, "", web.Blocked(s.o.Config.Lang, wait))
 		return
 	}
 
@@ -184,10 +187,10 @@ func (s *Site) login(w http.ResponseWriter, r *http.Request) {
 		s.limiter.Succeed(uid, ip) // desk 自己的錯誤 (沒有角色、要先改密碼) 和名單太長，都是密碼對了之後才會有的
 	}
 	if err != nil {
-		log.Warn("登入被拒絕", "why", err.Error(), "cause", cause(err))
-		x := explain(err)
+		log.Warn(denied, "why", err, "cause", cause(err))
+		x := explain(s.o.Config.Lang, err)
 		if directory.Is(err, directory.BadLogin) {
-			x.text = s.limiter.Refused(err, uid, ip, pw)
+			x.text = s.limiter.Refused(s.o.Config.Lang, err, uid, ip, pw)
 		}
 		refuse(x.code, "", x.text)
 		return

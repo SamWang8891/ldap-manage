@@ -4,25 +4,25 @@
 <h1>{{.Title}}</h1>
 <div class="actions">
 {{- if .Import}}
-<a class="button" href="/import">用檔案新增很多人</a>
+<a class="button" href="/import">{{template "glyph" "upload"}}{{t "匯入使用者" "Import users"}}</a>
 {{- end}}
-<a class="button" href="{{.CSV}}" download>下載 CSV</a>
+<a class="button" href="{{.CSV}}" download>{{template "glyph" "download"}}{{t "匯出 CSV" "Export CSV"}}</a>
 </div>
 </div>
 {{- with .Error}}
 <p class="warning" role="alert">{{.}}</p>
 {{- end}}
 {{- if or .Kinds .Orgs}}
-<div class="tabs">
+<div class="segments">
 {{- if .Kinds}}
-<nav class="orgs" aria-label="哪一種資料">
+<nav aria-label="{{t "類型" "Type"}}">
 {{- range .Kinds}}
 <a href="{{.URL}}"{{if .On}} aria-current="true"{{end}}>{{.Name}}</a>
 {{- end}}
 </nav>
 {{- end}}
 {{- if .Orgs}}
-<nav class="orgs" aria-label="組織">
+<nav aria-label="{{t "組織" "Organization"}}">
 {{- range .Orgs}}
 <a href="{{.URL}}"{{if .On}} aria-current="true"{{end}}>{{.Name}}</a>
 {{- end}}
@@ -31,19 +31,19 @@
 </div>
 {{- end}}
 {{- with .Left}}
-<p class="info">設定檔的 table 有幾個欄位不能放進表格：<span class="mono">{{.}}</span>。這台 LDAP 不認得，或是密碼。</p>
+<p class="info">{{t "設定檔 table 中無法顯示的欄位（密碼或 schema 沒有定義）：" "Columns in the config table setting that can't be shown (passwords or not in the schema): "}}<span class="mono">{{.}}</span></p>
 {{- end}}
-<form id="look-for" class="found-line" method="get" action="/table" role="search" aria-label="在表格裡找">
+<form id="look-for" class="found-line" method="get" action="/table" role="search" aria-label="{{t "篩選表格" "Filter table"}}">
 {{- range .Hidden}}
 <input type="hidden" name="{{.Name}}" value="{{.Value}}">
 {{- end}}
-<p><strong>{{.Found}}</strong>{{with .Page}}　{{.}}{{end}}</p>
-<div class="actions"><button class="button">找</button>
+<p><strong>{{.Found}}</strong>{{with .Page}} <span class="muted">{{.}}</span>{{end}}</p>
+<div class="actions"><button class="button">{{t "套用" "Apply"}}</button>
 {{- with .Clear}}
-<a class="button link" href="{{.}}">清掉條件</a>
+<a class="button link" href="{{.}}">{{t "清除" "Clear"}}</a>
 {{- end}}
 </div>
-<p class="hint">在每一欄的名稱下面打字，按 Enter 或「找」。打 - 是找沒有填的。按欄位的名稱是照它排。</p>
+<p class="hint">{{t "在欄位下方輸入條件，- 代表空白" "Type under a column to filter, - matches empty"}}</p>
 </form>
 <form id="picked" method="post" action="{{.Change}}">
 <div class="card grid-card">
@@ -51,7 +51,7 @@
 <table class="table grid">
 <thead>
 <tr>
-<td class="tick"><label hidden data-all><input type="checkbox"><span class="visually-hidden">這一頁全部勾起來</span></label></td>
+<td class="tick"><label hidden data-all><input type="checkbox"><span class="visually-hidden">{{t "全選本頁" "Select all on this page"}}</span></label></td>
 {{- range .Heads}}
 <th scope="col"{{with .Sort}} aria-sort="{{.}}"{{end}}><a href="{{.URL}}">{{.Label}}{{if eq .Sort "ascending"}} <span aria-hidden="true">↑</span>{{else if .Sort}} <span aria-hidden="true">↓</span>{{end}}</a></th>
 {{- end}}
@@ -59,42 +59,42 @@
 <tr>
 <td></td>
 {{- range .Heads}}
-<td><input form="look-for" name="f.{{.Key}}" value="{{.Find}}" aria-label="找{{.Label}}" autocomplete="off" autocapitalize="none" spellcheck="false"></td>
+<td><input form="look-for" name="f.{{.Key}}" value="{{.Find}}" aria-label="{{t "篩選%s" "Filter %s" .Label}}" autocomplete="off" autocapitalize="none" spellcheck="false"></td>
 {{- end}}
 </tr>
 </thead>
 <tbody>
 {{- range .Rows}}
-<tr{{if .Off}} class="off"{{end}}><td class="tick"><label><input type="checkbox" name="pick" value="{{.DN}}"{{if .Picked}} checked{{end}}><span class="visually-hidden">勾 <bdi>{{.Name}}</bdi></span></label></td><th scope="row" class="{{.First.Class}}"><a class="whom" href="{{.URL}}"><bdi>{{.First.Text}}</bdi></a></th>
-{{- range .Cells}}<td class="{{.Class}}">{{if .Text}}<bdi>{{.Text}}</bdi>{{if .More}} <span class="muted">…還有 {{.More}} 個</span>{{end}}{{else}}<span class="muted" aria-hidden="true">-</span>{{end}}</td>{{end}}</tr>
+<tr{{if .Off}} class="off"{{end}}><td class="tick"><label><input type="checkbox" name="pick" value="{{.DN}}"{{if .Picked}} checked{{end}}><span class="visually-hidden">{{t "選取" "Select"}} <bdi>{{.Name}}</bdi></span></label></td><th scope="row" class="{{.First.Class}}"><a class="whom" href="{{.URL}}"><bdi>{{.First.Text}}</bdi></a></th>
+{{- range .Cells}}<td class="{{.Class}}">{{if .Text}}<bdi>{{.Text}}</bdi>{{if .More}} <span class="muted">+{{.More}}</span>{{end}}{{else}}<span class="muted" aria-hidden="true">-</span>{{end}}</td>{{end}}</tr>
 {{- end}}
 </tbody>
 </table>
 </div>
 </div>
 {{- if or .Prev .Next}}
-<nav class="actions turn" aria-label="翻頁">
+<nav class="actions turn" aria-label="{{t "分頁" "Pages"}}">
 {{- with .Prev}}
-<a class="button" href="{{.}}">上一頁</a>
+<a class="button" href="{{.}}">{{t "上一頁" "Previous"}}</a>
 {{- end}}
 {{- with .Next}}
-<a class="button" href="{{.}}">下一頁</a>
+<a class="button" href="{{.}}">{{t "下一頁" "Next"}}</a>
 {{- end}}
 </nav>
 {{- end}}
 {{- if .Rows}}
 <fieldset class="bulk">
-<legend>一起改</legend>
+<legend>{{t "批次編輯" "Bulk edit"}}</legend>
 <div class="bulk-line">
 <div class="checks loose">
-<label class="check"><input type="radio" name="whom" value="picked" checked>勾起來的<span id="how-many"></span></label>
+<label class="check"><input type="radio" name="whom" value="picked" checked>{{t "已選取" "Selected"}}<span id="how-many"></span></label>
 {{- with .All}}
 <label class="check"><input type="radio" name="whom" value="all">{{.}}</label>
 {{- end}}
 </div>
 <div class="field">
-<select name="do" aria-label="要做什麼">
-<option value="">要做什麼…</option>
+<select name="do" aria-label="{{t "動作" "Action"}}">
+<option value="">{{t "選擇動作" "Choose an action"}}</option>
 {{- range .Do}}
 <optgroup label="{{.Name}}">
 {{- range .Options}}
@@ -104,9 +104,9 @@
 {{- end}}
 </select>
 </div>
-<div class="actions"><button class="button primary">下一步</button>
+<div class="actions"><button class="button primary">{{t "預覽" "Review"}}</button>
 {{- if .Print}}
-<button class="button" name="print" value="1">列印</button>
+<button class="button" name="print" value="1">{{t "列印" "Print"}}</button>
 {{- end}}
 </div>
 </div>

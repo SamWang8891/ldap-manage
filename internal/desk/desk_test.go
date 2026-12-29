@@ -208,7 +208,7 @@ func (l *lab) open(r *Report) link.Claims {
 func TestOpen(t *testing.T) {
 	l := newLab(t)
 	for _, x := range []struct{ user, org, best string }{
-		{"admin.wang", "hq", "系統管理員"}, {"  Admin.Wang ", "hq", "系統管理員"}, {"admin", "", "系統管理員"}, {"mgr.mei", "hq", "組織管理員"}, {"desk.lee", "hq", "helpdesk"}, {"branch.mgr", "branch", "組織管理員"},
+		{"admin.wang", "hq", "系統管理員"}, {"  Admin.Wang ", "hq", "系統管理員"}, {"admin", "", "系統管理員"}, {"mgr.mei", "hq", "組織管理員"}, {"desk.lee", "hq", "Helpdesk"}, {"branch.mgr", "branch", "組織管理員"},
 	} {
 		pw := labtest.People
 		if x.user == AdminUID {
@@ -234,7 +234,7 @@ func TestOpen(t *testing.T) {
 		t.Errorf("系統管理員管的是 %+v", got)
 	}
 
-	if _, err := Open(l.cfg, l.options(), l.cfg.Org("hq"), "ming.wang", labtest.People); !Is(err, NoRight) || !strings.Contains(err.Error(), "自助頁") {
+	if _, err := Open(l.cfg, l.options(), l.cfg.Org("hq"), "ming.wang", labtest.People); !Is(err, NoRight) || !strings.Contains(err.Error(), "自助網站") {
 		t.Errorf("一般使用者不能進來，得到 %v", err)
 	}
 	for _, x := range []struct {

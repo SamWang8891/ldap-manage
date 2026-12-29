@@ -77,11 +77,11 @@ func TestTablePeople(t *testing.T) {
 	cfg := l.columns(fields.APerson, "uid", "departmentNumber", "memberOf", "telephoneNumber", "title", "userPassword", "nope", "sambaNTPassword")
 	d := l.asVia("admin.wang", cfg)
 	got := l.table(d, TableQuery{Of: fields.APerson, Find: find, By: "departmentNumber"})
-	l.same("欄位", got.labels(), "帳號", "部門", "所在的群組", "電話", "職稱", "組織", "狀態")
+	l.same("欄位", got.labels(), "帳號", "部門", "所屬群組", "電話", "職稱", "組織", "狀態")
 	l.same("照部門的大小排，沒有的放最後", got.text(),
 		a+"|9|GitLab、Mantis|0912、0200|"+mark+"|總部|使用中",
 		b+"|10|||"+mark+"|分部|使用中",
-		c+"||||"+mark+"|總部|停用中")
+		c+"||||"+mark+"|總部|已停用")
 	l.same("放不進表格的", got.Left, "userPassword", "nope", "sambaNTPassword")
 	if got.All < 3 || got.Rows[2].Name != "測試"+c || got.Rows[2].UID != c || !got.Rows[2].Off || got.Rows[0].Off {
 		t.Errorf("共 %d 筆，%+v", got.All, got.Rows)
@@ -154,7 +154,7 @@ func TestTableGroupsAndHosts(t *testing.T) {
 	d := l.as("admin.wang")
 	find := map[string]string{"description": "表" + uid}
 	got := l.table(d, TableQuery{Of: fields.AGroup, Find: find})
-	l.same("群組的成員只有一欄", got.labels(), "名稱", "說明", "群組編號 (gidNumber)", "成員")
+	l.same("群組的成員只有一欄", got.labels(), "名稱", "說明", "GID 編號", "成員")
 	l.same("群組", got.text(), "g"+uid+"|表"+uid+"|7"+uid[1:]+"|測試"+uid+" ("+uid+")、gone")
 	got = l.table(d, TableQuery{Of: fields.AGroup, Find: map[string]string{"cn": "app-gitlab"}})
 	if len(got.Rows) != 1 || strings.Contains(strings.Join(got.text(), ""), l.cfg.LDAP.AdminDN) {
@@ -181,5 +181,5 @@ func TestTableGroupsAndHosts(t *testing.T) {
 	}
 
 	same := l.asVia("admin.wang", l.columns(fields.APerson, "pwdChangedTime", "sambaPwdLastSet", "uid"))
-	l.same("名稱一樣的要分得出來", l.table(same, TableQuery{Of: fields.APerson, Org: "hq"}).labels()[:3], "上次換密碼 (pwdChangedTime)", "上次換密碼 (sambaPwdLastSet)", "帳號")
+	l.same("名稱一樣的要分得出來", l.table(same, TableQuery{Of: fields.APerson, Org: "hq"}).labels()[:3], "上次變更密碼 (pwdChangedTime)", "上次變更密碼 (sambaPwdLastSet)", "帳號")
 }

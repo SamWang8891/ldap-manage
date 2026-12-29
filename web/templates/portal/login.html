@@ -1,9 +1,9 @@
-{{define "title"}}登入 - 我的帳號{{end}}
+{{define "title"}}{{t "登入 - 我的帳號" "Sign in - My account"}}{{end}}
 
 {{define "main"}}
 <div class="intro">
-<h1>登入</h1>
-<p>登入之後可以改密碼、放 SSH key。</p>
+<h1>{{t "登入" "Sign in"}}</h1>
+<p>{{t "變更密碼、管理 SSH 金鑰" "Change your password and manage SSH keys"}}</p>
 </div>
 {{with .Notice}}<p class="info" role="status">{{.}}</p>{{end}}
 {{with .Problem}}<div class="warning" role="alert">
@@ -12,7 +12,7 @@
 <form class="stack" method="post" action="{{.To}}">
 {{- if .Orgs}}
 <fieldset{{if .Org.Error}} aria-describedby="org-error"{{end}}>
-<legend>你在哪個組織</legend>
+<legend>{{t "組織" "Organization"}}</legend>
 <div class="choices">
 {{- range $i, $o := .Orgs}}
 <label class="choice"><input type="radio" name="org" value="{{.ID}}" required{{if .On}} checked{{end}}{{with .Mail}} data-mail="{{.}}"{{end}}{{if $.Org.Error}} aria-invalid="true"{{end}}{{if and $.Org.Focus (eq $i 0)}} autofocus{{end}}>{{.Name}}</label>
@@ -24,7 +24,7 @@
 {{range .Fields}}{{template "field" .}}
 {{end -}}
 {{template "show"}}
-<div class="actions"><button class="button primary">登入</button></div>
+<div class="actions"><button class="button primary">{{t "登入" "Sign in"}}</button></div>
 </form>
 <div class="hint">
 <p>{{.Forgot}}</p>

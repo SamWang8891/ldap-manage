@@ -16,6 +16,7 @@ import (
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/link"
 	"ldapdesk/internal/password"
 	"ldapdesk/internal/secret"
@@ -28,9 +29,12 @@ const (
 	sambaOff = "[DU         ]"
 )
 
-const expiredLink = "連結過期之後他才來的話，到時候打開他的頁面，再給他一個新的"
+var (
+	expiredLink = lang.Text{ZH: "連結過期後，可在使用者頁面重新產生", EN: "If the link expires, create a new one on the user's page"}
+	noKey       = lang.Text{ZH: "這台沒有連結金鑰，請到設有金鑰的那台操作", EN: "No link key here. Use the machine that has it"}
 
-const noKey = "這台沒有產生連結用的金鑰，要到有放金鑰的那台做"
+	errNoKey = refuse(NotNow, noKey.ZH, noKey.EN)
+)
 
 // NewPerson 是新增使用者要填的。
 type NewPerson struct {
@@ -41,18 +45,18 @@ type NewPerson struct {
 	Services  []string // 服務代號
 }
 
-// Create 新增使用者，做完會有設密碼連結。
+// Create 新增使用者，做完會有密碼連結。
 func (d *Desk) Create(n NewPerson) (*Plan, error) {
 	return d.plan(func() (*Plan, error) {
 		o, err := d.mayCreate(n.Org)
 		if err != nil {
 			return nil, err
 		}
-		sn, err := cleanName("sn", "姓", n.SN)
+		sn, err := cleanName("sn", d.t("姓", "Last name"), n.SN)
 		if err != nil {
 			return nil, err
 		}
-		given, err := cleanName("given_name", "名", n.GivenName)
+		given, err := cleanName("given_name", d.t("名", "First name"), n.GivenName)
 		if err != nil {
 			return nil, err
 		}
@@ -71,7 +75,7 @@ func (d *Desk) Create(n NewPerson) (*Plan, error) {
 		x := newcomer{org: o, uid: uid, sn: sn, given: given, codes: codes}
 		p := d.creating(s, x)
 		if same := d.sameName(s, x.name()); len(same) > 0 {
-			p.heed("已經有同名的人：" + strings.Join(same, "、") + "。先確認不是同一個人")
+			p.heed(d.t("已有同名使用者：%s。請確認不是同一人", "Existing users with this name: %s. Make sure this isn't the same person", d.cfg.Lang.Join(same)))
 		}
 		if before, err := d.usedBefore(o, uid); err != nil {
 			return nil, err
@@ -79,7 +83,7 @@ func (d *Desk) Create(n NewPerson) (*Plan, error) {
 			p.heed(before)
 		}
 		if len(codes) == 0 {
-			p.heed("還沒有給他任何服務，他設好密碼也進不去任何地方")
+			p.heed(d.t("未選擇服務，設定密碼後仍無法登入任何服務", "No services selected. The user can't sign in to anything, even after setting a password"))
 		}
 		return p, nil
 	})
@@ -101,11 +105,11 @@ func (d *Desk) mayCreate(org string) (*config.Org, error) {
 	o := d.cfg.Org(org)
 	switch {
 	case o == nil:
-		return nil, badInput("org", "選一個組織")
+		return nil, wrongInput("org", "請選擇組織", "Select an organization")
 	case d.rights.In(o.ID) < Manager:
-		return nil, noRight(say("新增使用者要", d.cfg.Labels.Manager, "才能做，而且只能加到自己管的組織"))
+		return nil, refuse(NoRight, "需要%s權限，且只能新增到你管理的組織", "%s access required, and only for organizations you manage", d.cfg.Labels.Manager)
 	case !d.CanLink():
-		return nil, notNow(noKey)
+		return nil, errNoKey
 	}
 	_, err := d.deletedNumbers() // 查不到的話建不起來，要在填之前就說
 	return o, err
@@ -139,21 +143,21 @@ func (d *Desk) creating(s *directory.Snapshot, x newcomer) *Plan {
 	f := finish{desk: d, person: person, uid: uid, name: name, mark: mark.String(), services: codes, new: true, unused: true}
 	he := x.who()
 	p := &Plan{
-		Title:  say("新增", he),
-		Button: "建立帳號",
+		Title:  d.t("新增%s", "Create %s", he),
+		Button: d.t("建立帳號", "Create account"),
 		Will: []string{
-			say(name, "會出現在", o.Name, "名單，email 是", address),
-			"可以用的服務：" + d.serviceNames(codes),
-			"你會拿到一個連結，傳給他，讓他自己設密碼",
+			d.t("加入%s，Email 為%s", "Add to %s with email %s", o.Name, address),
+			d.usable(codes),
+			d.linkToSend(),
 		},
 		action: actCreate, target: uid,
-		done:    say(he, "的帳號建好了"),
-		notDone: say(he, "的帳號只建了一半"),
-		nothing: "帳號沒有建立",
-		goOn:    goOn(finishCreate),
-		notes:   append([]string{expiredLink}, d.afterAdd(codes)...),
+		done:    d.t("%s的帳號已建立", "Account created for %s", he),
+		notDone: d.t("%s的帳號建立未完成", "Account setup incomplete for %s", he),
+		nothing: d.t("帳號未建立", "Account not created"),
+		goOn:    d.goOn(finishCreate),
+		notes:   append([]string{expiredLink.In(d.cfg.Lang)}, d.afterAdd(codes)...),
 	}
-	p.steps = append([]step{{text: "建立帳號", run: func() (State, string, error) {
+	p.steps = append([]step{{text: p.Button, run: func() (State, string, error) {
 		return Done, "", d.addNumbered(func(number int) error {
 			all := append(slices.Clone(attrs),
 				directory.Attr{Name: "uidNumber", Values: []string{strconv.Itoa(number)}},
@@ -179,28 +183,28 @@ func (d *Desk) Continue(uid string) (*Plan, error) {
 		case off(p, d.o.Now()):
 			return nil, d.notReady(s, p)
 		case p.Mark == nil:
-			return nil, notNow(say(who(p), "的帳號已經好了，不用再做") + b.holds(p))
+			return nil, b.already(p, d.t("%s的帳號已建立完成", "Account setup is already complete for %s", who(p)))
 		case !d.CanLink():
-			return nil, notNow(noKey)
+			return nil, errNoKey
 		}
-		again := p.Mark.Restore
+		again, he := p.Mark.Restore, who(p)
 		codes, left := p.Mark.Groups, []string(nil)
 		if again { // 只有系統管理員能加的，恢復的時候不會自己加回去
 			codes, left = d.comeBack(s, p.Mark)
 		}
 		f := finish{desk: d, person: p.DN, uid: p.UID, name: p.Name(), mark: p.Mark.Raw, services: codes, has: s.ServicesOf(p), new: !again, unused: b.neverUsed(p)}
 		plan := &Plan{
-			Title: say("把", who(p), "的帳號建完"), Button: finishCreate, action: finishCreate, target: p.UID,
-			Will:    []string{"可以用的服務：" + d.serviceNames(union(f.has, f.services)), "你會拿到一個連結，傳給他，讓他自己設密碼"},
-			done:    say(who(p), "的帳號建好了"),
-			notDone: say(who(p), "的帳號還是只建了一半"),
-			goOn:    goOn(finishCreate),
+			Title: d.t("完成建立%s", "Finish setup for %s", he), Button: d.act(finishCreate), action: finishCreate, target: p.UID,
+			Will:    []string{d.usable(union(f.has, f.services)), d.linkToSend()},
+			done:    d.t("%s的帳號已建立", "Account created for %s", he),
+			notDone: d.t("%s的帳號建立未完成", "Account setup incomplete for %s", he),
+			goOn:    d.goOn(finishCreate),
 			notes:   d.afterAdd(union(f.has, f.services)),
 		}
 		if again {
-			plan.Title, plan.Button, plan.action = say("把", who(p), "的恢復做完"), finishRestore, finishRestore
-			plan.done, plan.notDone, plan.goOn = say(who(p), "恢復好了"), say(who(p), "的恢復還是只做了一半"), goOn(finishRestore)
-			plan.addKeys(p.Mark.Keys, p)
+			plan.Title, plan.Button, plan.action = d.t("完成恢復%s", "Finish restoring %s", he), d.act(finishRestore), finishRestore
+			plan.done, plan.notDone, plan.goOn = d.t("%s已恢復", "%s restored", he), d.t("%s恢復未完成", "%s partly restored", he), d.goOn(finishRestore)
+			d.addKeys(plan, p.Mark.Keys, p)
 		}
 		plan.steps = f.steps(plan, s)
 		made := plan.after
@@ -212,9 +216,13 @@ func (d *Desk) Continue(uid string) (*Plan, error) {
 	})
 }
 
-// goOn 是只做了一半的時候，接下來按哪裡。
-func goOn(button string) string {
-	return "到他的頁面按「" + button + "」接著做，做過的會跳過"
+// usable、linkToSend 是新增和接著做完都要寫的。
+func (d *Desk) usable(codes []string) string {
+	return d.t("可用服務：%s", "Services: %s", d.serviceNames(codes))
+}
+
+func (d *Desk) linkToSend() string {
+	return d.t("產生密碼連結，需轉交使用者設定密碼", "Create a password link for you to send to the user")
 }
 
 // afterAdd 是可以用這些服務之後，要提醒的話。
@@ -222,7 +230,7 @@ func (d *Desk) afterAdd(codes []string) []string {
 	return words.Notes(d.cfg, codes, func(x config.Service) string { return x.AfterAdd })
 }
 
-// NewLink 換一個一次性密碼，產生新的設密碼連結。
+// NewLink 換一個一次性密碼，產生新的密碼連結。
 func (d *Desk) NewLink(uid string) (*Plan, error) {
 	return d.plan(func() (*Plan, error) {
 		s, p, err := d.person(uid, Helpdesk)
@@ -234,43 +242,45 @@ func (d *Desk) NewLink(uid string) (*Plan, error) {
 		}
 		switch {
 		case !d.CanLink():
-			return nil, notNow(noKey)
+			return nil, errNoKey
 		case d.me(p):
-			return nil, notNow("要改自己的密碼請到自助頁：" + d.cfg.Web.Portal.URL)
+			return nil, d.ownPassword()
 		}
 		b := d.board(s)
 		f := finish{desk: d, person: p.DN, uid: p.UID, name: p.Name(), has: s.ServicesOf(p), unused: b.neverUsed(p)}
 		plan := &Plan{
-			Title:  say("產生", who(p), "的設密碼連結"),
-			Button: "產生連結",
-			Will:   []string{"你會拿到一個連結，傳給他，讓他自己設新密碼"},
+			Title:  d.t("產生%s的密碼連結", "Create password link for %s", who(p)),
+			Button: d.act(actLink),
+			Will:   []string{d.linkToSend()},
 			Warn:   b.beforeLink(p),
 			// 看過之後別人剛給了連結，或是他自己改好密碼了，再做一次就會弄壞
-			basis:  []string{"密碼 " + directory.FormatTime(p.PwdChanged)},
+			basis:  []string{directory.FormatTime(p.PwdChanged)},
 			action: actLink, target: p.UID,
-			done:    say(who(p), "的設密碼連結好了"),
-			notDone: say(who(p), "的設密碼連結只做了一半"),
-			goOn:    "他現在的密碼已經失效了，要再產生一次連結給他",
-			unsure:  "他現在的密碼可能已經失效了，要再產生一次連結給他",
+			done:    d.t("%s的密碼連結已產生", "Password link created for %s", who(p)),
+			notDone: d.t("%s的密碼連結產生未完成", "Password link incomplete for %s", who(p)),
+			goOn:    d.t("目前密碼已失效，請重新產生密碼連結", "The current password no longer works. Create the password link again"),
+			unsure:  d.t("目前密碼可能已失效，請重新產生密碼連結", "The current password may no longer work. Create the password link again"),
 		}
 		if _, _, locked := p.LockedUntil(d.cfg.Lockout, d.o.Now()); locked {
-			plan.aside = []string{"順便解鎖"}
+			plan.aside = []string{d.t("一併解鎖", "Also unlock the account")}
 			plan.Will = append(plan.Will, plan.aside...)
 		}
 		if !p.PwdReset { // 他用過自己的密碼，才會有地方存著
-			plan.notes = append(plan.notes, "他開著的網頁，和手機、電腦裡的程式可能還在用舊密碼，幾分鐘內就會把他鎖住。請他先關掉那些，再打開連結")
+			plan.notes = append(plan.notes, d.t("已登入的網頁，以及手機、電腦上的程式可能仍使用舊密碼，幾分鐘內會造成帳號鎖定。請使用者先關閉，再開啟連結",
+				"Open web pages and apps on phones and computers may still use the old password and lock the account within minutes. Have the user close them before opening the link"))
 		}
 		plan.steps = f.steps(plan, s)
 		return plan, nil
 	})
 }
 
-// unlocks 提醒他是被人用別的工具鎖住的，換了密碼鎖就解開了。沒有鎖是空的。
+// unlocks 提醒密碼是用別的工具鎖定的，變更密碼就會解鎖。沒有鎖定是空的。
 func (b *Board) unlocks(p *directory.Person) []string {
 	if locked, _ := b.Snap.PasswordLocked(p); !locked {
 		return nil
 	}
-	return []string{"他的密碼是有人用別的工具鎖住的，換了密碼就會解開，他又能登入了。先確認真的要讓他回來"}
+	return []string{b.d.t("密碼由其他工具鎖定，變更密碼後會解鎖並恢復登入。請先確認可讓此使用者登入",
+		"Another tool locked this password. Changing it unlocks the account, so make sure the user should be able to sign in")}
 }
 
 // beforeLink 是產生連結之前要知道的：是不是找錯人、什麼東西會馬上不能用、是不是其實不用換密碼。
@@ -282,15 +292,18 @@ func (b *Board) beforeLink(p *directory.Person) []string {
 	case locked != nil: // 他現在的密碼本來就不能用
 	case p.PwdChanged.IsZero(): // 沒有密碼，也沒給過連結
 	case g == nil:
-		out = append(out, "他現在的密碼會馬上失效")
+		out = append(out, d.t("目前密碼會立即失效", "The current password stops working immediately"))
 	case g.dead:
 	case g.by == "": // 不知道他手上的是連結還是密碼
-		out = append(out, "他現在的密碼會馬上失效。之前給過他的連結也是")
+		out = append(out, d.t("目前密碼和先前的連結會立即失效", "The current password and any earlier link stop working immediately"))
 	default:
-		out = append(out, say(b.gave(g), "才給過他連結，還沒用，到", words.Clock(d.cfg, g.until, d.o.Now()), "都有效。再產生一個，那個就不能用了"))
+		by, at := b.gave(g)
+		out = append(out, d.t("%s於%s產生的連結尚未使用，有效至%s。產生新連結後，該連結會失效", "%s created a link (%s) that hasn't been used and works until %s. A new link replaces it",
+			by, at, words.Clock(d.cfg, g.until, d.o.Now())))
 	}
 	if r := b.retrying(p); r.found {
-		out = append(out, say("有程式一直用舊密碼登入", r.names, "，換密碼不會讓它停，還是可能把他鎖住。先請他清掉那裡存的舊密碼，真的忘記密碼才產生連結"))
+		out = append(out, d.t("重複使用舊密碼登入%s，變更密碼後仍可能鎖定。請使用者先清除儲存的舊密碼，忘記密碼時才產生連結",
+			"Repeated sign-ins to %s with an old password can still lock the account after this change. Have the user clear the saved password first, and create a link only if they forgot their password", r.names))
 	}
 	return out
 }
@@ -323,7 +336,9 @@ func (f finish) rest(p *Plan, s *directory.Snapshot, once secret.String) []step 
 		name, g := d.cfg.ServiceName(code), s.ServiceGroup(code)
 		switch {
 		case g == nil:
-			out = append(out, step{text: say("加入", name), soft: true, run: func() (State, string, error) { return Skipped, "LDAP 裡已經沒有這個服務", nil }})
+			out = append(out, step{text: d.t("加入%s", "Add to %s", name), soft: true, run: func() (State, string, error) {
+				return Skipped, d.t("服務已不存在", "Service no longer exists"), nil
+			}})
 		case d.cfg.AdminOnly(code) && !d.rights.Admin:
 			left = append(left, name)
 		default:
@@ -334,7 +349,7 @@ func (f finish) rest(p *Plan, s *directory.Snapshot, once secret.String) []step 
 	d.cfg.SortServices(can)
 	var made secret.String
 	expires := d.o.Now().Add(time.Duration(d.cfg.PasswordLink.Hours) * time.Hour)
-	out = append(out, step{text: "產生設密碼連結", run: func() (State, string, error) {
+	out = append(out, step{text: d.act(actLink), run: func() (State, string, error) {
 		var err error
 		made, err = d.o.Key.URL(d.cfg.PasswordLink.URL, link.Claims{
 			DN: f.person, UID: f.uid, Password: once, Name: f.name, Services: can, Expires: expires, New: f.unused,
@@ -342,7 +357,7 @@ func (f finish) rest(p *Plan, s *directory.Snapshot, once secret.String) []step 
 		return Done, "", err
 	}})
 	if f.mark != "" { // 放最後。中斷了標記還在，才能接著做完
-		out = append(out, step{text: "標成已經建好", run: func() (State, string, error) {
+		out = append(out, step{text: d.t("標記為完成", "Mark as finished"), run: func() (State, string, error) {
 			return Done, "", write(func() error {
 				err := d.conn.Modify(f.person, directory.Delete("description", f.mark))
 				if directory.Is(err, directory.Gone) {
@@ -366,7 +381,7 @@ func (f finish) rest(p *Plan, s *directory.Snapshot, once secret.String) []step 
 
 // oneTimeStep 換成一次性密碼，並設成登入後要先改。
 func (d *Desk) oneTimeStep(person string, once secret.String) step {
-	return step{text: "設一次性密碼", run: d.newPassword(person, once, true)}
+	return step{text: d.t("設定一次性密碼", "Set one-time password"), run: d.newPassword(person, once, true)}
 }
 
 // numbering 讓同一個程式裡的取號和建立排隊做。別的程式同時建的話，靠 server 擋重複再重試。
@@ -402,7 +417,7 @@ func (d *Desk) addNumbered(add func(number int) error) error {
 		}
 		number++
 		if number > limit.Max {
-			return notNow(say("編號用完了，請", d.cfg.Labels.Admin, "調整設定檔的 account.uid_number"))
+			return refuse(NotNow, "uidNumber 已用完，請%s調整設定檔的 account.uid_number", "No uidNumber left. Ask your %s to adjust account.uid_number in the config file", d.admin())
 		}
 		err = add(number)
 		if !directory.IsDuplicate(err, "uidnumber", "sambasid") || i == 19 {
@@ -417,10 +432,10 @@ func (d *Desk) addNumbered(add func(number int) error) error {
 func (d *Desk) CheckUID(org, uid string) (string, error) {
 	o := d.cfg.Org(org)
 	if o == nil {
-		return "", badInput("org", "選一個組織")
+		return "", wrongInput("org", "請選擇組織", "Select an organization")
 	}
 	if d.rights.In(o.ID) < Manager {
-		return "", noRight(say("新增使用者要", d.cfg.Labels.Manager, "才能做"))
+		return "", d.onlyManager()
 	}
 	return d.checkUID(o, uid, "", d.whoHas)
 }
@@ -429,13 +444,13 @@ func (d *Desk) CheckUID(org, uid string) (string, error) {
 func (d *Desk) checkUID(o *config.Org, raw, self string, look func(uid, address string) (same, lists []*directory.Entry, err error)) (string, error) {
 	uid, ok := config.CleanUID(raw)
 	if uid == "" {
-		return "", badInput("uid", "帳號不能空白")
+		return "", wrongInput("uid", "請輸入帳號", "Enter a username")
 	}
 	if !ok || !d.cfg.ValidNewUID(uid) {
-		return "", badInput("uid", words.Say("帳號", d.cfg.NameRule()))
+		return "", wrongInput("uid", "帳號%s", "Username %s", d.cfg.NameRule())
 	}
 	if d.cfg.IsReserved(uid) || d.cfg.IsNotPerson(uid) || uid == AdminUID {
-		return "", badInput("uid", "這個名字保留給系統用，換一個")
+		return "", wrongInput("uid", "此名稱為系統保留，請換一個", "This name is reserved for the system. Choose another")
 	}
 	same, lists, err := look(uid, uid+"@"+o.MailDomain)
 	if err != nil {
@@ -451,26 +466,27 @@ func (d *Desk) checkUID(o *config.Org, raw, self string, look func(uid, address 
 	if len(same) > 0 {
 		half := false
 		if text, half = d.taken(uid, same); half { // 剛剛建到一半斷線，回來再建一次。要接著做，不是換一個名字
-			return "", badInput("uid", text+"，還沒建完。"+goOn(finishCreate))
+			return "", wrongInput("uid", "%s，但建立未完成。%s", "%s, but setup is incomplete. %s", text, d.goOn(finishCreate))
 		}
 	} else if e := listing(lists, uid); e != nil && !still {
-		text = say("這個名字還留在", d.listName(e), "裡，請", d.cfg.Labels.Admin, "先清掉")
-		if d.rights.Admin {
-			text = say("這個名字還留在", d.listName(e), "裡，要先拿掉才能用")
-		}
-		if pending(e, uid) {
-			text = "有人的帳號名稱改到一半，還用到這個名字，要等他改完"
-			if _, name := dn.First(e.DN); d.rights.Admin {
-				text = say(name, "的帳號名稱改到一半，還用到這個名字，要先到他的頁面按「"+finishRename+"」")
-			}
+		_, name := dn.First(e.DN)
+		switch renaming, admin := pending(e, uid), d.rights.Admin; {
+		case renaming && admin:
+			text = d.t("%s變更帳號名稱未完成，仍使用此名稱。請先到該使用者頁面按「%s」", `%s has an unfinished username change that uses this name. Select "%s" on that user's page first`, name, d.act(finishRename))
+		case renaming:
+			text = d.t("另一個帳號變更名稱未完成，仍使用此名稱", "Another account has an unfinished username change that uses this name")
+		case admin:
+			text = d.t("此名稱仍列在%s中，請先移除", "This name is still listed in %s. Remove it first", d.listName(e))
+		default:
+			text = d.t("此名稱仍列在%s中，請%s先移除", "This name is still listed in %s. Ask your %s to remove it first", d.listName(e), d.admin())
 		}
 	} else {
 		return uid, nil
 	}
 	if free := d.freeUID(o, uid, lists); free != "" {
-		text += "。可以用 " + free
+		return "", wrongInput("uid", "%s。可改用%s", "%s. Try %s", text, free)
 	}
-	return "", badInput("uid", text)
+	return "", wrongInput("uid", "%s", "%s", text)
 }
 
 // whoHas 找出名字或 email 已經是它的資料，和每一份名單。
@@ -501,21 +517,21 @@ func (d *Desk) taken(uid string, same []*directory.Entry) (text string, half boo
 		}
 		he := who(&directory.Person{UID: account, DisplayName: e.Get("displayName")})
 		if account != uid {
-			return "這個帳號的 email 已經有人用了：" + he, false
+			return d.t("此帳號的 Email 已有人使用：%s", "The email for this username is already in use: %s", he), false
 		}
-		return "這個帳號已經有人用了：" + he, slices.ContainsFunc(e.All("description"), func(v string) bool {
+		return d.t("帳號已有人使用：%s", "Username already in use: %s", he), slices.ContainsFunc(e.All("description"), func(v string) bool {
 			m := directory.ParseMark(v)
 			return m != nil && m.Kind == directory.Creating && !m.Restore
 		})
 	}
 	if !person {
-		return "這個名字已經有人用了", false
+		return d.t("此名稱已有人使用", "Name already in use"), false
 	}
 	var mine []string
 	for _, o := range d.Managed() {
 		mine = append(mine, o.Name)
 	}
-	return "這個帳號已經有人用了，換一個。" + say("他不在", words.List(mine), "的名單裡"), false
+	return d.t("帳號已有人使用，且該使用者不屬於%s", "Username already in use by someone outside %s", words.List(d.cfg.Lang, mine)), false
 }
 
 // nameLists 是每個群組和 sudo 規則的名單。名字還留在裡面的話，帳號一建好就有那個群組的權限。改名改到一半的人也算，看 pending。
@@ -550,7 +566,7 @@ func listing(lists []*directory.Entry, uid string) *directory.Entry {
 func (d *Desk) listName(e *directory.Entry) string {
 	for _, o := range d.cfg.Orgs {
 		if d.rights.In(o.ID) == None && (dn.Equal(e.DN, o.Managers) || dn.Equal(e.DN, o.Helpdesk)) {
-			return "別的名單"
+			return d.t("其他名單", "another list")
 		}
 	}
 	if code := d.cfg.ServiceCode(e.DN); code != "" {
@@ -592,10 +608,10 @@ func (d *Desk) checkServices(s *directory.Snapshot, role Role, codes []string) (
 	var out []string
 	for _, code := range codes {
 		if s.ServiceGroup(code) == nil {
-			return nil, notNow(say("LDAP 裡沒有", d.cfg.ServiceName(code), "這個服務"))
+			return nil, refuse(NotNow, "找不到服務：%s", "Service not found: %s", d.cfg.ServiceName(code))
 		}
 		if d.cfg.AdminOnly(code) && role != Admin {
-			return nil, d.onlyAdmin(say("能改", d.cfg.ServiceName(code)))
+			return nil, d.onlyAdmin()
 		}
 		out = union(out, []string{code})
 	}
@@ -605,7 +621,7 @@ func (d *Desk) checkServices(s *directory.Snapshot, role Role, codes []string) (
 
 func (d *Desk) serviceNames(codes []string) string {
 	if len(codes) == 0 {
-		return "沒有"
+		return d.t("無", "none")
 	}
 	codes = slices.Clone(codes)
 	d.cfg.SortServices(codes)
@@ -613,7 +629,7 @@ func (d *Desk) serviceNames(codes []string) string {
 	for i, c := range codes {
 		names[i] = d.cfg.ServiceName(c)
 	}
-	return strings.Join(names, "、")
+	return d.cfg.Lang.Join(names)
 }
 
 func union(a, b []string) []string {
@@ -630,16 +646,16 @@ func home(c *config.Config, uid string) string {
 	return strings.ReplaceAll(c.Account.Home, "{uid}", uid)
 }
 
-// cleanName 整理姓或名。
+// cleanName 整理姓或名。label 是這一格在畫面上叫什麼。
 func cleanName(field, label, s string) (string, error) {
 	s = strings.Join(strings.Fields(s), " ")
 	switch {
 	case s == "":
-		return "", badInput(field, label+"不能空白")
+		return "", wrongInput(field, "請輸入%s", "%s is required", label)
 	case utf8.RuneCountInString(s) > 60:
-		return "", badInput(field, label+"太長了，最多 60 個字")
+		return "", wrongInput(field, "%s最多 60 個字元", "%s can be at most 60 characters", label)
 	case !utf8.ValidString(s) || strings.ContainsFunc(s, func(r rune) bool { return !unicode.IsPrint(r) }):
-		return "", badInput(field, label+"裡有看不見的字，重新打一次")
+		return "", wrongInput(field, "%s含有隱藏字元，請重新輸入", "%s has hidden characters. Type it again", label)
 	}
 	return s, nil
 }
@@ -660,7 +676,7 @@ func cleanMail(s string) (string, error) {
 	s = strings.ToLower(strings.TrimSpace(s))
 	a, err := mail.ParseAddress(s)
 	if err != nil || a.Address != s || strings.ContainsFunc(s, func(r rune) bool { return r > unicode.MaxASCII || r <= ' ' }) {
-		return "", badInput("mail", "email 的格式不對")
+		return "", wrongInput("mail", "Email 格式錯誤", "Invalid email address")
 	}
 	return s, nil
 }

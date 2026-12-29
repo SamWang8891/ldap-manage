@@ -1,24 +1,25 @@
 package admin
 
 import (
+	"regexp"
 	"strings"
 
 	"ldapdesk/internal/words"
 )
 
-// bit 是一段話裡的一小段：一般的字、自助頁的網址，或要打的指令。
+// bit 是一段話裡的一小段：一般的字、自助網站的網址，或要打的指令。
 type bit struct {
 	Text, Link string
 	Code       bool
 }
 
-// text 切開一段給人看的話，網頁才能把自助頁的網址做成連結、指令用等寬字。
-// 只寫了「自助頁」的補上網址，不是每個人都知道它在哪裡。
+// text 切開一段給人看的話，網頁才能把自助網站的網址做成連結、指令用等寬字。
+// 只寫了「自助網站」的補上網址，不是每個人都知道它在哪裡。英文寫在句子中間是小寫，所以不分大小寫。
 func (s *Site) text(t string) []bit {
 	link := s.o.Config.Web.Portal.URL
-	name := words.App(s.o.Config, "ldapdesk-portal")
-	if before, after, ok := strings.Cut(t, name); ok && link != "" && !strings.Contains(t, link) {
-		t = words.Say(before+name, "("+link+")", after)
+	name := regexp.MustCompile("(?i)" + regexp.QuoteMeta(words.App(s.o.Config, "ldapdesk-portal")))
+	if at := name.FindStringIndex(t); at != nil && link != "" && !strings.Contains(t, link) {
+		t = words.Say(t[:at[1]], "("+link+")", t[at[1]:])
 	}
 	return s.split(t)
 }

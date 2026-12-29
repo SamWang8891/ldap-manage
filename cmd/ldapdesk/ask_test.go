@@ -52,13 +52,13 @@ func TestWhichOrg(t *testing.T) {
 			t.Errorf("%s：問了 %q", x.name, *prompts)
 		}
 		// 打錯的可能是密碼，要說有哪些可以打，但是不能把他打的字再印一次
-		if n := strings.Count(out.String(), "沒有這個組織。打 hq 或 branch，或打它的名字\n"); n != len(x.says)-1 || strings.Contains(out.String(), "nothere") {
+		if n := strings.Count(out.String(), "找不到組織。請輸入 hq 或 branch，或組織名稱\n"); n != len(x.says)-1 || strings.Contains(out.String(), "nothere") {
 			t.Errorf("%s：說了 %q", x.name, out.String())
 		}
 	}
 	a, prompts, _ := asked()
 	a.org = "nothere"
-	if _, err := a.whichOrg(c, "ming.wang", false); err == nil || !strings.Contains(err.Error(), "沒有 nothere 這個組織") || len(*prompts) > 0 {
+	if _, err := a.whichOrg(c, "ming.wang", false); err == nil || !strings.Contains(err.Error(), "找不到組織：nothere。") || len(*prompts) > 0 {
 		t.Errorf("得到 %v，問了 %q", err, *prompts)
 	}
 	if o, err := a.whichOrg(c, "admin", false); o != nil || err != nil {

@@ -2,14 +2,13 @@ package desk
 
 import (
 	"cmp"
-	"errors"
-	"fmt"
 	"slices"
 	"strings"
 
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
 	"ldapdesk/internal/fields"
+	"ldapdesk/internal/lang"
 )
 
 // 對表格裡勾起來的每一筆做同一件事。一筆一步，互不影響：有一個人不能改，其他人照樣改好，
@@ -35,7 +34,7 @@ type Bulk struct {
 
 	Field string
 	How   How
-	Form  []string // 和「全部欄位」的那一格一樣的填法。{uid} 會換成每個人的帳號
+	Form  []string // 和「所有屬性」的那一格一樣的填法。{uid} 會換成每個人的帳號
 
 	Group string // 群組的 DN。有寫就是加進群組，不看上面三個
 	Leave bool   // 是移出
@@ -49,9 +48,9 @@ func (d *Desk) Many(b Bulk) (*Plan, error) {
 	return d.plan(func() (*Plan, error) {
 		switch n := len(b.DNs); {
 		case n == 0:
-			return nil, badInput("pick", "還沒有勾要改哪幾筆")
+			return nil, wrongInput("pick", "請選擇要變更的資料", "Select the entries to change")
 		case n > MostAtOnce:
-			return nil, badInput("pick", fmt.Sprintf("一次最多 %d 筆，現在選了 %d 筆。先找少一點，分幾次做", MostAtOnce, n))
+			return nil, wrongInput("pick", "一次最多 %d 筆，目前選取 %d 筆。請縮小範圍，分次處理", "You can change up to %d entries at a time, and %d are selected. Narrow the selection", MostAtOnce, n)
 		case b.Group != "":
 			return d.moveMany(b)
 		}
@@ -61,6 +60,7 @@ func (d *Desk) Many(b Bulk) (*Plan, error) {
 
 // crowd 是一次動很多筆的動作裡，累積的步驟和不用做、不能做的。
 type crowd struct {
+	d     *Desk
 	of    fields.Sort
 	steps []step
 	had   []string            // 本來就是這樣的
@@ -79,34 +79,41 @@ func (c *crowd) cannot(name, why string) {
 	c.stuck[why] = append(c.stuck[why], name)
 }
 
-// count 是「3 個人」「2 個群組」。
+// count 是「3 個使用者」「2 個群組」。
 func (c *crowd) count(n int) string {
-	return fmt.Sprintf("%d ", n) + map[fields.Sort]string{fields.AGroup: "個群組", fields.AHost: "台主機"}[c.of] + map[bool]string{true: "個人"}[c.of == fields.APerson]
+	switch c.of {
+	case fields.AGroup:
+		return c.d.t("%d 個群組", lang.N(n, "%d group", "%d groups"), n)
+	case fields.AHost:
+		return c.d.t("%d 台主機", lang.N(n, "%d host", "%d hosts"), n)
+	}
+	return c.d.t("%d 個使用者", lang.N(n, "%d user", "%d users"), n)
 }
 
 // left 是不會動到的那些，一個原因一句。
 func (c *crowd) left() []string {
 	var out []string
 	for _, why := range c.why {
-		out = append(out, "不會動到 "+strings.Join(c.stuck[why], "、")+"："+why)
+		out = append(out, c.d.t("略過%s：%s", "Skip %s: %s", c.d.cfg.Lang.Join(c.stuck[why]), why))
 	}
 	return out
 }
 
 // fill 把步驟放進 plan。一筆都不用做的話，說為什麼。
 func (c *crowd) fill(p *Plan) (*Plan, error) {
+	had := c.d.cfg.Lang.Join(c.had)
 	if len(c.steps) == 0 {
 		why := c.left()
-		if len(c.had) > 0 {
-			why = append([]string{strings.Join(c.had, "、") + " 本來就是這樣，不用改"}, why...)
+		if had != "" {
+			why = append([]string{c.d.t("%s不需變更", "No change needed for %s", had)}, why...)
 		}
-		return nil, notNow(strings.Join(why, "。"))
+		return nil, refuse(NotNow, "%s", "%s", strings.Join(why, c.d.t("。", ". ")))
 	}
 	for _, s := range c.steps {
 		p.Will = append(p.Will, s.text)
 	}
-	if len(c.had) > 0 { // 別人剛好先做掉幾個也沒關係，不用再看一次
-		p.aside = append(p.aside, fmt.Sprintf("跳過 %d 個本來就是這樣的：%s", len(c.had), strings.Join(c.had, "、")))
+	if n := len(c.had); n > 0 { // 別人剛好先做掉幾個也沒關係，不用再看一次
+		p.aside = append(p.aside, c.d.t("略過 %d 個不需變更的：%s", lang.N(n, "Skip %d that needs no change: %s", "Skip %d that need no change: %s"), n, had))
 		p.Will = append(p.Will, p.aside...)
 	}
 	p.Warn = append(append(p.Warn, c.warn...), c.left()...)
@@ -133,9 +140,9 @@ func (c *crowd) sum(notes []string) func(*Report) {
 		if done == 0 || bad+todo == 0 {
 			return
 		}
-		r.Title = c.count(done) + "做好了，" + c.count(bad+todo) + "沒有"
+		r.Title = c.d.t("%s已完成，%s未完成", "%s done, %s not done", c.count(done), c.count(bad+todo))
 		if todo == 0 { // 每一個都試過了，不是斷線
-			r.Err = errors.New("沒做好的寫在最前面，後面是原因。其他的不受影響")
+			r.Err = lang.Err("未完成的項目與原因列在最前面，其他項目不受影響", "The ones that failed are listed first, with the reason. The rest aren't affected")
 			r.Notes = slices.Clone(notes)
 		}
 	}
@@ -148,13 +155,13 @@ func rankState(s State) int {
 // BulkGroup 是可以一次加進或移出的群組。
 type BulkGroup struct {
 	DN, Name string
-	Kind     string // 服務、主機群組、其他群組
+	Kind     string // 畫面上的分類：服務、主機群組、其他群組
 }
 
 // BulkChoices 是勾好之後可以做的事。
 type BulkChoices struct {
 	Groups []BulkGroup
-	Parts  []fields.Section // 可以改的欄位，分段和「全部欄位」一樣
+	Parts  []fields.Section // 可以改的欄位，分段和「所有屬性」一樣
 }
 
 // BulkChoices 列出登入的人可以對這種資料一次做的事。角色 (系統管理員、受保護…) 不在裡面：
@@ -180,7 +187,7 @@ func (d *Desk) BulkChoices(of fields.Sort) (*BulkChoices, error) {
 	}
 	show := fields.Chosen(d.cfg, of)
 	if len(show) == 0 {
-		show = fields.Everything(of)
+		show = fields.Everything(d.cfg.Lang, of)
 	}
 	for _, s := range schema.Layout(of, show) {
 		s.Fields = slices.DeleteFunc(s.Fields, func(f *fields.Field) bool { return !forMany(of, f) })
@@ -193,20 +200,23 @@ func (d *Desk) BulkChoices(of fields.Sort) (*BulkChoices, error) {
 
 func (d *Desk) bulkGroups(s *directory.Snapshot) []BulkGroup {
 	var out []BulkGroup
+	add := func(kind Section, entry, name string) {
+		out = append(out, BulkGroup{entry, name, kind.In(d.cfg.Lang)})
+	}
 	for _, code := range s.Services() {
 		if d.rights.Admin || !d.cfg.AdminOnly(code) {
-			out = append(out, BulkGroup{s.ServiceGroup(code).DN, d.cfg.ServiceName(code), "服務"})
+			add(ServiceGroups, s.ServiceGroup(code).DN, d.cfg.ServiceName(code))
 		}
 	}
 	if !d.rights.Admin {
 		return out
 	}
 	for _, g := range s.Posix {
-		out = append(out, BulkGroup{g.DN, s.PosixName(g), "主機群組"})
+		add(HostGroups, g.DN, s.PosixName(g))
 	}
 	for _, g := range s.Groups {
 		if g.Kind == directory.OtherGroup {
-			out = append(out, BulkGroup{g.DN, g.CN, "其他群組"})
+			add(OtherGroups, g.DN, g.CN)
 		}
 	}
 	return out
@@ -253,7 +263,7 @@ func (d *Desk) BulkForm(b Bulk) (*BulkForm, error) {
 			continue
 		}
 		now := e.All(f.Attr())
-		say := strings.Join(f.Say(x.world, now), "、")
+		say := d.cfg.Lang.Join(f.Say(x.world, now))
 		if form := f.Form(x.world, now); len(out.Now) == 0 {
 			out.Form = form
 		} else if !sameValues(out.Form, form) {
@@ -285,7 +295,7 @@ func (d *Desk) readMany(b Bulk) (*sheet, *fields.Field, []*directory.Entry, erro
 	}
 	f := schema.Named(d.cfg, b.Of, b.Field)
 	if f == nil || !forMany(b.Of, f) {
-		return fail(notNow("不能一次改很多筆的 " + b.Field))
+		return fail(refuse(NotNow, "%s不支援批次編輯", "%s can't be edited in bulk", b.Field))
 	}
 	world, err := d.world(snap)
 	if err != nil {
@@ -338,11 +348,12 @@ func (d *Desk) editMany(b Bulk) (*Plan, error) {
 	if err := b.check(x, f); err != nil {
 		return nil, err
 	}
-	c, plan := &crowd{of: b.Of}, &Plan{Button: "全部寫入", action: "改欄位"}
+	l := d.cfg.Lang
+	c, plan := &crowd{d: d, of: b.Of}, &Plan{Button: d.t("全部儲存", "Save all"), action: actFields}
 	given := map[string]bool{} // 給過的值
 	for i, e := range entries {
 		if e == nil {
-			c.cannot(RawName(b.DNs[i]), "已經不在了")
+			c.cannot(RawName(b.DNs[i]), d.t("已不存在", "No longer exists"))
 			continue
 		}
 		one := x.one(e)
@@ -358,15 +369,15 @@ func (d *Desk) editMany(b Bulk) (*Plan, error) {
 		if example := d.differs(f); example != "" {
 			for _, v := range minus(one.now[f.Attr()], one.values(f.Attr())) {
 				if given[v] {
-					return nil, badInput(f.Key, f.Label+"：每個人的要不一樣。寫成 "+example+" 的話，"+ownName+" 會換成他的帳號")
+					return nil, wrongCell(f, lang.Err("每個使用者的值不能相同。範例：%s，其中 {uid} 會換成各自的帳號", "Each user needs a different value. For example, %s, where {uid} becomes each username", example))
 				}
 				given[v] = true
 			}
 		}
 		if one.person != nil && d.me(one.person) {
-			plan.Warn = append(plan.Warn, "裡面有你自己的帳號，改錯的話你可能會進不來")
+			plan.Warn = append(plan.Warn, d.t("包含你的帳號，設定錯誤可能導致無法登入", "This includes your own account. A wrong setting can lock you out"))
 		}
-		s := one.save(name + "：" + strings.Join(one.will, "；"))
+		s := one.save(d.t("%s：%s", "%s: %s", name, d.oneLine(one.will)))
 		s.soft, s.who = true, e.DN
 		if one.person != nil {
 			s.who = one.person.UID
@@ -374,7 +385,8 @@ func (d *Desk) editMany(b Bulk) (*Plan, error) {
 		c.steps, c.warn = append(c.steps, s), union(c.warn, one.warn)
 	}
 	n := c.count(len(c.steps))
-	plan.Title, plan.done, plan.notDone = say("改", n, "的"+named(f.Label)), say(n, "的"+named(f.Label)+"改好了"), "沒有全部改好"
+	plan.Title = d.t("編輯%s的%s", "Edit %[2]s for %[1]s", n, named(l, f.Label))
+	plan.done, plan.notDone = d.t("已更新%s", "Updated %s", n), d.t("部分變更未儲存", "Some changes weren't saved")
 	return c.fill(plan)
 }
 
@@ -394,18 +406,18 @@ func (b Bulk) check(x *sheet, f *fields.Field) error {
 	switch b.How {
 	case ClearValue:
 		if f.Kind == fields.Switch {
-			return badInput(f.Key, f.Label+"：只能選是或否")
+			return wrongCell(f, lang.Err("請選擇%s或%s", "Select %s or %s", fields.Yes, fields.No))
 		}
 		return nil
 	case SetValue, AddValue, DropValue:
 	default:
-		return badInput(f.Key, "先選要怎麼改")
+		return wrongInput(f.Key, "請選擇變更方式", "Select how to change it")
 	}
 	if f.Kind != fields.Switch && !slices.ContainsFunc(b.Form, func(v string) bool { return strings.TrimSpace(v) != "" }) {
-		return badInput(f.Key, f.Label+"：還沒有填。要讓它變成空的，選「清掉」")
+		return wrongCell(f, lang.Err("未填寫。若要清空，請選擇「清除」", `No value entered. To empty the field, select "Clear"`))
 	}
 	if _, err := f.Parse(x.world, b.typed("x"), nil); err != nil {
-		return badInput(f.Key, f.Label+"："+err.Error())
+		return wrongCell(f, err)
 	}
 	return nil
 }
@@ -434,7 +446,7 @@ func (c *changing) bulk(b Bulk, f *fields.Field) (why string) {
 	if !c.can(f) {
 		k := c.schema.Class(f.Class)
 		if k == nil || !k.Auxiliary {
-			return "不能有" + named(f.Label)
+			return c.d.t("不能有%s", "Can't have %s", named(c.d.cfg.Lang, f.Label))
 		}
 		if b.How == DropValue || b.How == ClearValue { // 本來就沒有，不用為了拿掉它先加上去
 			return ""
@@ -448,7 +460,7 @@ func (c *changing) bulk(b Bulk, f *fields.Field) (why string) {
 		err = c.complete()
 	}
 	if err != nil {
-		return strings.TrimPrefix(err.Error(), f.Label+"：")
+		return c.d.cfg.Err(reason(err)) // 是哪一欄，標題寫了
 	}
 	if len(c.edited) == 0 { // 值本來就是這樣，object class 也不用加
 		c.will = nil
@@ -476,7 +488,7 @@ func (b Bulk) change(w *fields.World, f *fields.Field, typed, now []string) ([]s
 // moveMany 把勾起來的人加進或移出一個群組。
 func (d *Desk) moveMany(b Bulk) (*Plan, error) {
 	if b.Of != fields.APerson {
-		return nil, notNow("只有使用者可以加進群組")
+		return nil, refuse(NotNow, "只有使用者可以加入群組", "Only users can be added to a group")
 	}
 	if err := d.tableAllowed(b.Of); err != nil {
 		return nil, err
@@ -488,23 +500,23 @@ func (d *Desk) moveMany(b Bulk) (*Plan, error) {
 	groups := d.bulkGroups(s)
 	i := slices.IndexFunc(groups, func(g BulkGroup) bool { return dn.Equal(g.DN, b.Group) })
 	if i < 0 {
-		return nil, notNow("沒有這個群組，或是不能一次加減很多人")
+		return nil, refuse(NotNow, "找不到此群組，或其成員不支援批次變更", "Group not found, or its members can't be changed in bulk")
 	}
-	c := &crowd{of: b.Of}
+	c := &crowd{d: d, of: b.Of}
 	var people []*directory.Person
 	for _, x := range b.DNs {
 		p := s.ByDN(x)
 		if p == nil || d.rights.In(p.Org) == None { // 不歸他管的和不存在的說一樣的話
-			c.cannot(RawName(x), "名單裡沒有他")
+			c.cannot(RawName(x), d.t("找不到使用者", "User not found"))
 			continue
 		}
 		switch err := d.allow(s, p, Manager); {
 		case err != nil:
-			c.cannot(who(p), err.Error())
+			c.cannot(who(p), d.cfg.Err(err))
 		case off(p, d.o.Now()):
-			c.cannot(who(p), "帳號停用中，要先恢復")
+			c.cannot(who(p), d.t("帳號已停用，請先恢復", "Account disabled. Restore it first"))
 		case p.Mark != nil:
-			c.cannot(who(p), "帳號還沒建完")
+			c.cannot(who(p), d.t("帳號建立未完成", "Account setup incomplete"))
 		default:
 			people = append(people, p)
 		}

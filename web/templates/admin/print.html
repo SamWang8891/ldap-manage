@@ -1,13 +1,13 @@
 {{define "main"}}<main class="page papers" id="main">
 <div class="on-screen">
 <h1>{{.Title}}</h1>
-<p>要存成 PDF 的話，列印的時候印表機選「另存為 PDF」。密碼不會印出來。</p>
-<div class="actions"><button class="button primary" type="button" data-print hidden>列印</button> <a class="button" href="{{.Back.URL}}">{{.Back.Name}}</a></div>
-<noscript><p class="hint">按 Ctrl+P 列印，Mac 是 ⌘P。</p></noscript>
+<p>{{t "不包含密碼" "Passwords aren't included"}}</p>
+<div class="actions"><button class="button primary" type="button" data-print hidden>{{t "列印" "Print"}}</button> <a class="button" href="{{.Back.URL}}">{{.Back.Name}}</a></div>
+<noscript><p class="hint">{{t "按 Ctrl+P 列印（Mac 為 ⌘P）" "Press Ctrl+P to print (⌘P on a Mac)"}}</p></noscript>
 </div>
 {{- range .Papers}}
 <article class="card paper">
-<h2>{{.Name}}{{if .Off}} <span class="status muted">停用中</span>{{end}}</h2>
+<h2>{{.Name}}{{if .Off}} <span class="status muted">{{t "已停用" "Disabled"}}</span>{{end}}</h2>
 <p class="mono small muted">{{.DN}}</p>
 {{- range .Parts}}
 <section>
@@ -21,7 +21,7 @@
 </table>
 </section>
 {{- end}}
-<p class="small muted">{{$.At}}，{{$.Who}} 從 ldapdesk 印的</p>
+<p class="small muted">{{t "%s由%s從 ldapdesk 列印" "Printed from ldapdesk by %[2]s, %[1]s" $.At $.Who}}</p>
 </article>
 {{- end}}
 </main>{{end}}

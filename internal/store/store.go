@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"io/fs"
 	"net/url"
 	"os"
@@ -14,9 +13,11 @@ import (
 
 	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
+
+	"ldapdesk/internal/lang"
 )
 
-// schema 照抄 SPEC.md 第 13 節。時間都是 UTC 的微秒。
+// schema 照抄 SPEC.md 第 13 節。時間都是 UTC 的微秒。lang:same
 const schema = `
 CREATE TABLE IF NOT EXISTS login_event (
   id    INTEGER PRIMARY KEY,
@@ -75,7 +76,7 @@ type Store struct{ db *sql.DB }
 func Open(path string) (*Store, error) {
 	db, err := connect(path, 5*time.Second)
 	if err != nil {
-		return nil, fmt.Errorf("打不開資料庫 %s：%w", path, err)
+		return nil, lang.Err("無法開啟資料庫（%s）：%s", "Can't open the database (%s): %s", path, err)
 	}
 	return &Store{db}, nil
 }
@@ -116,10 +117,10 @@ func prepare(path string) error {
 	dir := filepath.Dir(path)
 	f, err := os.CreateTemp(dir, ".ldapdesk-*")
 	if errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("沒有資料夾 %s：%w", dir, errors.Unwrap(err))
+		return lang.Err("找不到資料夾（%s）：%s", "Folder not found (%s): %s", dir, errors.Unwrap(err))
 	}
 	if err != nil {
-		return fmt.Errorf("資料夾 %s 不能寫入：%w", dir, errors.Unwrap(err))
+		return lang.Err("無法寫入資料夾（%s）：%s", "Can't write to the folder (%s): %s", dir, errors.Unwrap(err))
 	}
 	defer os.Remove(f.Name())
 	if err := f.Close(); err != nil {
@@ -140,7 +141,7 @@ func setUp(db *sql.DB, wait time.Duration) error {
 	for {
 		_, err := db.ExecContext(ctx, "PRAGMA journal_mode = WAL;"+schema)
 		if errors.Is(err, context.DeadlineExceeded) {
-			return errors.New("別的程式一直鎖著它")
+			return lang.Err("已由其他程式鎖定", "locked by another program")
 		}
 		if e, ok := errors.AsType[*sqlite.Error](err); !ok || e.Code()&0xff != sqlite3.SQLITE_BUSY {
 			return err

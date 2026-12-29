@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"slices"
 	"strings"
+
+	"ldapdesk/internal/lang"
 )
 
 // Book 是整本 schema，給人查的：這台 server 有哪些欄位和 object class，各是什麼。平常換算欄位用的是 Schema。
@@ -19,7 +21,7 @@ type AttrPage struct {
 	Others []string // 別的名字
 	OID    string
 	Desc   string // schema 裡的說明，通常是英文
-	Label  string // 中文名稱，沒有就是空的
+	Label  string // 我們叫它什麼，沒有就是空的
 	Note   string
 	Format string // 可以放什麼
 	Parent string // 規則沒寫的，照這個欄位
@@ -48,18 +50,21 @@ const (
 	Abstract                    // 只給別的 object class 接著寫
 )
 
-// formats 是 schema 的格式用中文說。沒列到的寫編號。
-var formats = map[string]string{
-	"15": "文字", "26": "英文、數字和符號", "44": "英文、數字和幾個符號", "36": "數字", "27": "整數", "7": "是或否", "24": "日期和時間",
-	"12": "另一筆資料的 DN", "34": "另一筆資料的 DN", "41": "好幾行的地址", "50": "電話號碼", "22": "傳真號碼", "28": "照片", "40": "任何內容，不一定是文字",
-	"38": "schema 裡的名稱或編號", "8": "憑證", "9": "憑證撤銷清單", "10": "成對的憑證", "11": "兩個字母的國家代碼", "5": "檔案", "4": "聲音",
+// formats 是 schema 的格式叫什麼。沒列到的寫編號。
+var formats = map[string]lang.Text{
+	"15": t("文字", "Text"), "26": t("ASCII 文字", "ASCII text"), "44": t("英數字與部分符號", "Letters, digits, and some symbols"),
+	"36": t("數字字串", "Digits"), "27": t("整數", "Integer"), "7": t("布林值", "Boolean"), "24": t("日期與時間", "Date and time"),
+	"12": t("DN", "DN"), "34": t("DN", "DN"), "41": t("多行地址", "Multi-line address"), "50": t("電話號碼", "Phone number"), "22": t("傳真號碼", "Fax number"),
+	"28": t("JPEG 照片", "JPEG photo"), "40": t("二進位資料", "Binary data"), "38": t("OID 或 schema 名稱", "OID or schema name"),
+	"8": t("憑證", "Certificate"), "9": t("憑證撤銷清單", "Certificate revocation list"), "10": t("憑證對", "Certificate pair"),
+	"11": t("兩個字母的國家代碼", "Two-letter country code"), "5": t("二進位檔案", "Binary file"), "4": t("音訊", "Audio"),
 }
 
 const syntaxPrefix = "1.3.6.1.4.1.1466.115.121.1."
 
-// NewBook 讀 cn=subschema 的 attributeTypes 和 objectClasses。
-func NewBook(attributeTypes, objectClasses []string) *Book {
-	b := &Book{schema: NewSchema(attributeTypes, objectClasses)}
+// NewBook 讀 cn=subschema 的 attributeTypes 和 objectClasses，名稱和說明用 l 這種語言。
+func NewBook(l lang.Lang, attributeTypes, objectClasses []string) *Book {
+	b := &Book{schema: NewSchema(attributeTypes, objectClasses).In(l)}
 	for _, text := range attributeTypes {
 		if oid, d := parts(text); len(d["NAME"]) > 0 {
 			b.Attrs = append(b.Attrs, b.attr(oid, d))
@@ -79,16 +84,16 @@ func byName(a, b string) int { return strings.Compare(strings.ToLower(a), string
 
 func (b *Book) attr(oid string, d map[string][]string) AttrPage {
 	name := d["NAME"][0]
-	f, t := b.schema.Field(AnythingElse, name), b.schema.attr(name)
+	f, a := b.schema.Field(AnythingElse, name), b.schema.attr(name)
 	p := AttrPage{
 		Name: name, Others: d["NAME"][1:], OID: oid, Desc: first(d["DESC"]), Parent: first(d["SUP"]),
-		Note: f.Note, Many: !t.single, System: f.System, Secret: f.Secret, Format: t.syntax,
+		Note: f.Note, Many: !a.single, System: f.System, Secret: f.Secret, Format: a.syntax,
 	}
 	if !f.Plain {
 		p.Label = f.Label
 	}
-	if short, ok := strings.CutPrefix(t.syntax, syntaxPrefix); ok {
-		p.Format = cmp.Or(formats[short], t.syntax)
+	if short, ok := strings.CutPrefix(a.syntax, syntaxPrefix); ok {
+		p.Format = cmp.Or(formats[short].In(b.schema.lang), a.syntax)
 	}
 	return p
 }
@@ -142,7 +147,7 @@ func (b *Book) Users(attr string) (must, may []string) {
 	return must, may
 }
 
-// Find 找名稱、中文名稱或說明裡有這些字的。名稱剛好一樣的排最前面。
+// Find 找名稱、Label 或說明裡有這些字的。名稱剛好一樣的排最前面。
 func (b *Book) Find(typed string) (attrs []AttrPage, classes []ClassPage) {
 	want := strings.ToLower(strings.TrimSpace(typed))
 	hit := func(parts ...string) bool {

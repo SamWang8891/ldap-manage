@@ -1,13 +1,13 @@
-{{define "title"}}設定密碼{{end}}
+{{define "title"}}{{t "設定密碼" "Set password"}}{{end}}
 
 {{define "main"}}
-<h1>設定密碼</h1>
-<noscript><p class="warning">這個瀏覽器關掉了 JavaScript，所以打不開連結。請打開 JavaScript 再重新整理，或用別的瀏覽器打開同一個連結。</p></noscript>
-<p id="opening" role="status" hidden>正在打開連結…</p>
+<h1>{{t "設定密碼" "Set password"}}</h1>
+<noscript><p class="warning">{{t "開啟連結需要 JavaScript。請啟用後重新整理，或改用其他瀏覽器開啟同一個連結" "The link needs JavaScript. Turn it on and reload, or open the same link in another browser"}}</p></noscript>
+<p id="opening" role="status" hidden>{{t "正在開啟連結…" "Opening the link…"}}</p>
 <div class="stack" id="no-link">
-<p>請打開你收到的連結。如果是自己貼上的，要整段都貼，# 和後面那一長串也要。</p>
+<p>{{t "請開啟收到的密碼連結。手動貼上時需包含完整網址，包括 # 之後的內容" "Open the password link you received. If you paste it, include the whole address, with everything after the #"}}</p>
 <p>{{.Ask}}</p>
 {{template "contact" .Contact}}
-<p>已經設好密碼了：<a class="next" href="/login">登入我的帳號</a></p>
+<p>{{t "密碼已設定：" "Password already set? "}}<a class="next" href="/login">{{t "登入" "Sign in"}}</a></p>
 </div>
 {{end}}

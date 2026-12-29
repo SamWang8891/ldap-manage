@@ -10,6 +10,7 @@ import (
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/desk"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/scope"
 	"ldapdesk/internal/tui"
 )
@@ -27,12 +28,12 @@ func (a *app) serviceList(s *session) (int, error) {
 	for _, x := range list {
 		words := x.Words
 		if x.Off {
-			words = "停用中。" + words
+			words = a.t("已停用。%s", "Disabled. %s", words)
 		}
 		a.print(tui.Fit(x.Label(), name) + "  " + tui.Fit(x.UsedAt, used) + "  " + words)
 	}
 	if len(list) == 0 {
-		a.tell("還沒有服務帳號")
+		a.tell(a.t("沒有服務帳號", "No service accounts"))
 	} else if list[0].LogNote != "" {
 		a.tell(list[0].LogNote)
 	}
@@ -63,7 +64,7 @@ func (a *app) serviceScope(s *session, name string, f *scopeFlags) (int, error) 
 	who, see, change := a.given("who"), a.given("see"), a.given("change")
 	switch {
 	case f.unlimited && (who || see || change):
-		return exitError, errUsage("--unlimited 是全部都看得到，不能和 --who、--see、--change 一起用")
+		return exitError, errUsage{lang.Err("--unlimited 不可與 --who、--see、--change 併用", "--unlimited can't be used with --who, --see, or --change")}
 	case !f.unlimited && !who && !see && !change:
 		a.showScope(s.cfg, p)
 		return exitOK, nil
@@ -89,7 +90,7 @@ func (a *app) serviceScope(s *session, name string, f *scopeFlags) (int, error) 
 	}
 	exit, err := a.perform(s.cfg, plan, build)
 	if exit == exitOK {
-		a.tell("要改回去：ldapdesk service scope " + p.Name + " " + flagsOf(s.cfg, p.Scope))
+		a.tell(a.t("還原：%s", "To undo: %s", "ldapdesk service scope "+p.Name+" "+flagsOf(s.cfg, p.Scope)))
 	}
 	return exit, err
 }
@@ -136,42 +137,47 @@ func within(cfg *config.Config, who string) (out []string) {
 
 func (a *app) showScope(cfg *config.Config, p *desk.ServicePage) {
 	a.print(p.Label())
-	a.print(fmt.Sprintf("看得到：%s (%d 個人裡的 %d 個)", p.Words, p.People, p.Sees))
+	a.print(a.t("可見範圍：%s（共 %d 個使用者，可見 %d 個）", "Scope: %s ("+lang.N(p.People, "%d user", "%d users")+", %d visible)", p.Words, p.People, p.Sees))
 	if p.Off {
-		a.print("停用中")
+		a.print(a.t("已停用", "Disabled"))
 	}
-	a.print("最近用過：" + p.UsedAt)
+	a.print(a.t("上次使用：%s", "Last used: %s", p.UsedAt))
 	if asked := p.Asked; len(asked) > 0 || p.AsksAll {
 		if p.AsksAll {
-			asked = append(slices.Clone(asked), "有時候一次拿全部的欄位")
+			asked = append(slices.Clone(asked), a.t("有時查詢所有屬性", "sometimes all attributes"))
 		}
-		a.print(fmt.Sprintf("最近 %d 天查過：%s", desk.AskedDays, strings.Join(asked, "、")))
+		a.print(a.t("最近 %d 天查詢的屬性：%s", "Attributes requested in the last %d days: %s", desk.AskedDays, lang.Default.Join(asked)))
 	}
 	if len(p.Blind) > 0 {
-		a.print("查了但是看不到：" + strings.Join(p.Blind, "、"))
+		a.print(a.t("已查詢但不可見：%s", "Requested but not visible: %s", lang.Default.Join(p.Blind)))
 	}
 	var orgs, see, change []string
 	for _, o := range cfg.Orgs {
-		orgs = append(orgs, o.ID+" "+o.Name)
+		orgs = append(orgs, named(o.ID, o.Name))
 	}
 	for _, f := range p.Fields {
 		if f.MaySee {
-			see = append(see, f.ID+" "+f.Name)
+			see = append(see, named(f.ID, f.Name))
 		}
 		if f.MayChange {
-			change = append(change, f.ID+" "+f.Name)
+			change = append(change, named(f.ID, f.Name))
 		}
 	}
-	rest := "沒寫的不會動"
+	rest := a.t("未指定的維持不變", "Options you leave out stay the same")
 	if !p.Scope.Limited {
-		rest = "沒寫的那幾個先用建議的，做之前會列出來"
+		rest = a.t("未指定的採用建議值，執行前會列出", "Options you leave out use the suggested values, listed before you confirm")
 	}
-	a.tell("\n要改的話加上這些，好幾個用逗號分，" + rest + "：")
-	a.tell("  --who     all 全部的人、" + strings.Join(orgs, "、") + "，或服務的代號 (能用它的人)")
-	a.tell("  --see     " + strings.Join(append(see, "none 都不要"), "、"))
-	a.tell("  --change  " + strings.Join(append(change, "none 都不要"), "、"))
-	a.tell("  --unlimited  不限制")
+	join, none := lang.Default.Join, named("none", a.t("無", "nothing"))
+	orgs = append([]string{named("all", a.t("所有使用者", "everyone"))}, orgs...)
+	a.tell("\n" + a.t("變更時加上下列選項，多個值以逗號分隔。%s：", "To change it, add these options. Separate values with commas. %s:", rest))
+	a.tell("  --who        " + a.t("%s，或服務的代號（可登入該服務的使用者）", "%s, or a service code (users who can sign in to it)", join(orgs)))
+	a.tell("  --see        " + join(append(see, none)))
+	a.tell("  --change     " + join(append(change, none)))
+	a.tell("  --unlimited  " + a.t("不限制", "unrestricted"))
 }
+
+// named 是一個代號和它叫什麼，排在一起給人選。
+func named(id, name string) string { return id + lang.Default.T(" ", " = ") + name }
 
 // given 說有沒有給這個參數，給了空的也算。
 func (a *app) given(name string) (yes bool) {
@@ -190,8 +196,8 @@ func (a *app) checkScopes(d *desk.Desk, ids bool) (found bool, err error) {
 			a.print("service_scope " + p.Account.Name + " -")
 			continue
 		}
-		a.print("✗ " + p.Account.Label() + " 看得到的和範圍寫的不一樣")
-		for _, l := range tui.Wrap(tui.Clean(p.Err.Error()), a.width()-2) {
+		a.print("✗ " + a.t("%s：實際可見的資料與可見範圍不符", "%s: what it can see doesn't match its scope", p.Account.Label()))
+		for _, l := range tui.Wrap(tui.Clean(lang.Default.Err(p.Err)), a.width()-2) {
 			fmt.Fprintln(a.out, "  "+l)
 		}
 	}

@@ -27,7 +27,7 @@ func TestUnprotectedSameName(t *testing.T) {
 	power.MemberOf = []string{dn.Key(g.DN)}
 	s.Groups = []*directory.Group{g}
 
-	d := &Desk{cfg: c, o: Options{Now: time.Now}}
+	d := &Desk{shared: &shared{}, cfg: c, o: Options{Now: time.Now}}
 	for org, want := range map[string][]string{"hq": nil, "branch": {who(power)}} {
 		if got, err := d.unprotected(s, org); err != nil || !slices.Equal(got, want) {
 			t.Errorf("%s 要先保護的是 %q，應該是 %q (%v)", org, got, want, err)

@@ -3,10 +3,11 @@ package store
 import (
 	"database/sql"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
+
+	"ldapdesk/internal/lang"
 )
 
 // PasswordKind 是一筆資料的密碼是怎麼存的，例如 ARGON2，和有沒有被鎖住。沒有密碼，也沒有 hash。
@@ -20,7 +21,7 @@ type PasswordKind struct {
 // SavePasswordKinds 換成這次看到的，之前的全部不要：不在裡面的已經沒有密碼，或那一筆不在了。
 func (s *Store) SavePasswordKinds(list []PasswordKind) error {
 	if err := s.replaceKinds(list); err != nil {
-		return fmt.Errorf("密碼的存法記不進資料庫：%w", err)
+		return lang.Err("無法寫入密碼的雜湊類型：%s", "Can't save password hash types: %s", err)
 	}
 	return nil
 }
@@ -53,7 +54,7 @@ func (s *Store) PasswordKinds() ([]PasswordKind, error) {
 		return k, err
 	})
 	if err != nil {
-		return nil, fmt.Errorf("讀不到密碼的存法：%w", err)
+		return nil, lang.Err("無法讀取密碼的雜湊類型：%s", "Can't read password hash types: %s", err)
 	}
 	return out, nil
 }
@@ -86,7 +87,7 @@ func (s *Store) WriteDeleted(p Deleted) error {
 			p.DN, p.UIDNumber, p.At.UnixMicro(), p.By, p.UID, p.Name, p.Mail, p.Org, strings.Join(groups, "\n"))
 	}
 	if err != nil {
-		return fmt.Errorf("刪掉的人記不進資料庫：%w", err)
+		return lang.Err("無法記錄已刪除的使用者：%s", "Can't record the deleted user: %s", err)
 	}
 	return nil
 }
@@ -101,7 +102,7 @@ func (s *Store) DeletedPeople() ([]Deleted, error) {
 		return p, err
 	})
 	if err != nil {
-		return nil, fmt.Errorf("讀不到刪掉的人：%w", err)
+		return nil, lang.Err("無法讀取已刪除的使用者：%s", "Can't read deleted users: %s", err)
 	}
 	return out, nil
 }

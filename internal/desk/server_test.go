@@ -39,7 +39,7 @@ func TestFixLeftover(t *testing.T) {
 
 	d := l.as("admin.wang")
 	f := l.finding(d, "leftover_names", gone)
-	if f.Button != "把 "+gone+" 全部拿掉" {
+	if f.Button != "全部移除" {
 		t.Errorf("按鈕是 %q", f.Button)
 	}
 	for _, who := range []string{"mgr.mei", "desk.lee"} {
@@ -65,7 +65,7 @@ func TestFixLeftover(t *testing.T) {
 			t.Errorf("%s 剩下 %q", entry, got)
 		}
 	}
-	if _, err := d.FixServer(f); !Is(err, NotNow) || err.Error() != gone+" 已經沒有留在任何地方，不用再做" {
+	if _, err := d.FixServer(f); !Is(err, NotNow) || err.Error() != gone+" 已無殘留" {
 		t.Errorf("得到 %v", err)
 	}
 	if a, err := l.store.Audits(store.AuditQuery{Targets: []string{gone}}); err != nil || len(a) != 1 || a[0].Result != "ok" || !strings.Contains(a[0].Detail, "t-left-unix") {
@@ -100,7 +100,7 @@ func TestFixUnprotected(t *testing.T) {
 	f := l.finding(d, "admin_unprotected", uid)
 	plan, err := d.FixServer(f)
 	l.ok(err)
-	if want := "把測試" + uid + " (" + uid + ") 加進受保護"; plan.Title != want || plan.Button != f.Button || f.Button != "加進受保護" {
+	if want := "將測試" + uid + " (" + uid + ") 加入受保護"; plan.Title != want || plan.Button != "加入受保護" || plan.Button != f.Button {
 		t.Errorf("得到 %q %q，應該是 %q", plan.Title, plan.Button, want)
 	}
 	l.run(plan, nil)
@@ -121,7 +121,7 @@ func TestFixUnprotected(t *testing.T) {
 	if len(b.Checked()) != 0 {
 		t.Error("還沒檢查就說檢查過了")
 	}
-	if _, _, err := b.Server(); err != nil || !slices.Contains(b.Checked(), "你的帳號讀不到別人的 NT hash") {
+	if _, _, err := b.Server(); err != nil || !slices.ContainsFunc(b.Checked(), func(s string) bool { return strings.Contains(s, "NT hash") }) {
 		t.Errorf("檢查過的只有 %q %v", b.Checked(), err)
 	}
 }

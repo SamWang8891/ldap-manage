@@ -3,13 +3,12 @@ package acl
 import (
 	"bufio"
 	"encoding/base64"
-	"errors"
-	"fmt"
 	"io"
 	"regexp"
 	"strings"
 
 	"ldapdesk/internal/config"
+	"ldapdesk/internal/lang"
 )
 
 var reIndex = regexp.MustCompile(`^\{\d+\}`)
@@ -26,12 +25,12 @@ func Check(c *config.Config, r io.Reader) ([]string, error) {
 		return nil, err
 	}
 	if len(have) == 0 {
-		return nil, errors.New("裡面沒有任何規則，要給 acl-backup.sh 的輸出")
+		return nil, lang.Err("找不到任何規則，需為 acl-backup.sh 的輸出", "No rules found. Use the output of acl-backup.sh")
 	}
 
 	var out []string
 	if !strings.EqualFold(content, "TRUE") {
-		out = append(out, "olcAddContentAcl 沒有打開，建立資料的時候不會檢查每個欄位的權限")
+		out = append(out, c.T("olcAddContentAcl 未啟用，建立資料時不會檢查各屬性的權限", "olcAddContentAcl is off, so attribute permissions aren't checked when an entry is created"))
 	}
 	// 這兩條是 image 自己加在最前面的，只給容器裡的 root 用
 	skipped := 0
@@ -42,9 +41,9 @@ func Check(c *config.Config, r io.Reader) ([]string, error) {
 
 	for _, d := range diff(want, have) {
 		if d.missing {
-			out = append(out, fmt.Sprintf("線上少了這一條 (設定檔產生的第 %d 條)：%s", d.at+1, want[d.at].Text))
+			out = append(out, c.T("LDAP 缺少規則（設定檔產生的第%d 條）：%s", "Missing from LDAP (rule #%d generated from the config file): %s", d.at+1, want[d.at].Text))
 		} else {
-			out = append(out, fmt.Sprintf("線上多了這一條 (線上的 {%d})：%s", d.at+skipped, have[d.at]))
+			out = append(out, c.T("LDAP 多出規則（{%d}）：%s", "Extra in LDAP (rule {%d}): %s", d.at+skipped, have[d.at]))
 		}
 	}
 	return out, nil
@@ -64,7 +63,7 @@ func readBackup(r io.Reader) (rules []string, content string, err error) {
 		lines = append(lines, l)
 	}
 	if err := s.Err(); err != nil {
-		return nil, "", fmt.Errorf("讀不完：%w", err)
+		return nil, "", lang.Err("無法讀取規則：%s", "Can't read the rules: %s", err)
 	}
 	for _, l := range lines {
 		name, value, ok := strings.Cut(l, ":")
@@ -74,7 +73,7 @@ func readBackup(r io.Reader) (rules []string, content string, err error) {
 		if b64, ok := strings.CutPrefix(value, ":"); ok {
 			b, err := base64.StdEncoding.DecodeString(strings.TrimSpace(b64))
 			if err != nil {
-				return nil, "", fmt.Errorf("%s 的 base64 看不懂", name)
+				return nil, "", lang.Err("%s：base64 格式錯誤", "%s: invalid base64", name)
 			}
 			value = string(b)
 		}

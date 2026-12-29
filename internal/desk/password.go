@@ -11,9 +11,6 @@ import (
 	"ldapdesk/internal/store"
 )
 
-// actPassword 是直接幫人設一個密碼。操作紀錄裡要和連結分得開：打的人知道密碼是什麼，他手上也沒有連結。
-const actPassword = "直接設定密碼"
-
 // NewPassword 是直接設的密碼。
 type NewPassword struct {
 	Password secret.String
@@ -34,7 +31,7 @@ func (d *Desk) BeforePassword(uid string) (*PasswordPage, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &PasswordPage{Will: d.board(s).beforePassword(p), Rules: his(password.Describe(d.cfg.Password)), Seen: passwordSeen(p)}, nil
+	return &PasswordPage{Will: d.board(s).beforePassword(p), Rules: password.Describe(d.cfg.Lang, d.cfg.Password), Seen: passwordSeen(p)}, nil
 }
 
 // settable 找出可以直接幫他設密碼的人。只有系統管理員，其他的和給連結一樣。
@@ -44,7 +41,7 @@ func (d *Desk) settable(uid string) (*directory.Snapshot, *directory.Person, err
 	case err != nil:
 		return nil, nil, err
 	case d.me(p):
-		return nil, nil, notNow("要改自己的密碼請到自助頁：" + d.cfg.Web.Portal.URL)
+		return nil, nil, d.ownPassword()
 	}
 	return s, p, d.notReady(s, p)
 }
@@ -54,8 +51,10 @@ func passwordSeen(p *directory.Person) string {
 	return seen([]string{directory.FormatTime(p.PwdChanged)})
 }
 
-// his 把規則裡的「你的帳號」換掉，這裡是別人在幫他打。
-func his(s string) string { return strings.ReplaceAll(s, "你的帳號", "他的帳號") }
+// ownPassword 是不能在這裡改自己密碼的錯誤。
+func (d *Desk) ownPassword() error {
+	return refuse(NotNow, "變更自己的密碼請到自助網站：%s", "To change your own password, use self-service: %s", d.cfg.Web.Portal.URL)
+}
 
 // beforePassword 是設密碼之前要知道的：是不是找錯人、什麼東西會馬上不能用。
 func (b *Board) beforePassword(p *directory.Person) []string {
@@ -66,18 +65,20 @@ func (b *Board) beforePassword(p *directory.Person) []string {
 	case locked != nil: // 他現在的密碼本來就不能用
 	case p.PwdChanged.IsZero(): // 還沒有密碼
 	case g.works():
-		out = append(out, say(b.gave(g), "才給過他設密碼連結，還沒用。設了密碼，那個連結就不能用了"))
+		by, at := b.gave(g)
+		out = append(out, d.t("%s於%s產生的連結尚未使用。設定密碼後，該連結會失效", "%s created a link (%s) that hasn't been used. Setting a password makes it stop working", by, at))
 	default:
-		out = append(out, "他現在的密碼會馬上失效")
+		out = append(out, d.t("目前密碼會立即失效", "The current password stops working immediately"))
 	}
 	if p.HasSamba() {
-		out = append(out, say(d.cfg.SambaName(), "的密碼會一起換"))
+		out = append(out, d.t("一併變更 Samba 密碼", "Also change the Samba password"))
 	}
 	if _, _, locked := p.LockedUntil(d.cfg.Lockout, d.o.Now()); locked {
-		out = append(out, "順便解鎖")
+		out = append(out, d.t("一併解鎖", "Also unlock the account"))
 	}
 	if r := b.retrying(p); r.found {
-		out = append(out, say("有程式一直用舊密碼登入", r.names, "，換密碼不會讓它停，還是可能把他鎖住。先請他清掉那裡存的舊密碼"))
+		out = append(out, d.t("重複使用舊密碼登入%s，變更密碼後仍可能鎖定。請使用者先清除儲存的舊密碼",
+			"Repeated sign-ins to %s with an old password can still lock the account after this change. Have the user clear the saved password first", r.names))
 	}
 	return out
 }
@@ -94,23 +95,23 @@ func (d *Desk) SetPassword(uid string, n NewPassword) (*Plan, error) {
 			return nil, errChanged
 		}
 		if err := password.Check(d.cfg.Password, p.UID, n.Password); err != nil {
-			return nil, badInput("password", his(err.Error()))
+			return nil, wrongInput("password", "%s", "%s", err)
 		}
-		b, text := d.board(s), "設新的密碼，他下次登入要自己換掉"
+		b, text := d.board(s), d.t("設定新密碼，下次登入時需變更", "Set a new password that must be changed at the next sign-in")
 		if n.Keep {
-			text = "設新的密碼"
+			text = d.t("設定新密碼", "Set a new password")
 		}
 		plan := &Plan{
-			Title: say("設定", who(p), "的密碼"), Button: "設定密碼", action: actPassword, target: p.UID,
+			Title: d.t("設定%s的密碼", "Set password for %s", who(p)), Button: d.act(actPassword), action: actPassword, target: p.UID,
 			Will: b.beforePassword(p),
-			done: say(who(p), "的密碼設好了"), notDone: say(who(p), "的密碼換了，但是沒有全部做完"),
-			notes: []string{"當面或打電話告訴他，之後不會再顯示"},
+			done: d.t("%s的密碼已設定", "Password set for %s", who(p)), notDone: d.t("%s的密碼已變更，但步驟未全部完成", "Password changed for %s, but not every step finished", who(p)),
+			notes: []string{d.t("請當面或以電話告知使用者，密碼不會再次顯示", "Tell the user in person or by phone. The password won't be shown again")},
 		}
 		if !n.Keep {
-			plan.notes = append(plan.notes, say("請他打開", d.cfg.Web.Portal.URL, "，用這個密碼登入，再換成自己的"))
+			plan.notes = append(plan.notes, d.t("請使用者到%s以此密碼登入，並變更為自己的密碼", "Have the user sign in at %s with this password and change it to their own", d.cfg.Web.Portal.URL))
 		}
 		if !b.neverUsed(p) {
-			plan.notes = append(plan.notes, "手機、電腦裡存著舊密碼的程式，幾分鐘內就會把他鎖住。請他先關掉那些")
+			plan.notes = append(plan.notes, d.t("手機、電腦上儲存舊密碼的程式，幾分鐘內會造成帳號鎖定。請使用者先關閉", "Apps on phones and computers that saved the old password can lock the account within minutes. Have the user close them first"))
 		}
 		plan.steps = []step{{text: text, run: d.newPassword(p.DN, n.Password, !n.Keep)}}
 		return plan, nil

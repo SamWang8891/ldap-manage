@@ -5,13 +5,12 @@ import (
 	"net/http"
 
 	"ldapdesk/internal/desk"
-	"ldapdesk/internal/words"
 )
 
 // expiry 是一次設好主機和 Samba 的到期日。
 func (c *call) expiry() error {
 	uid, d := c.uid(), c.d
-	fields := menuItem{Name: "回到全部欄位", URL: personURL(uid) + "/fields"}
+	fields := menuItem{Name: c.t("返回所有屬性", "Back to all attributes"), URL: personURL(uid) + "/fields"}
 	c.back = fields
 	if c.asked() {
 		return c.answer()
@@ -24,7 +23,7 @@ func (c *call) expiry() error {
 	var wrong error
 	if c.r.Method == http.MethodPost {
 		day = c.form("day")
-		wrong = c.propose(&ask{target: uid, home: fields, build: func() (*desk.Plan, error) { return d.SetExpiry(uid, day) }})
+		wrong = c.propose(&ask{target: uid, home: fields, build: func(d *desk.Desk) (*desk.Plan, error) { return d.SetExpiry(uid, day) }})
 		if !desk.Is(wrong, desk.BadInput) {
 			return wrong
 		}
@@ -37,7 +36,8 @@ func (c *call) expiry() error {
 	if err != nil {
 		return err
 	}
-	return c.smallForm(&smallForm{frame: c.frame(words.Say("設", v.Person.Name(), "的到期日"), "/people"), Action: personURL(uid) + "/expiry", Button: "看看會改什麼",
-		Say:    "只有主機和 Samba (網路磁碟機、Windows) 會看這個日期，其他服務還是能登入。整個帳號不能用請按「停用」。",
-		Fields: []field{{Name: "day", Label: "從哪一天起不能用", Type: "date", Value: day, Hint: cmp.Or(now.Differ, "清空就是沒有期限")}}}, wrong)
+	return c.smallForm(&smallForm{frame: c.frame(c.t("設定%s的到期日", "Set expiration date for %s", v.Person.Name()), "/people"), Action: personURL(uid) + "/expiry", Button: c.review(),
+		Say: c.t("僅限制主機與 Samba 登入，其他服務仍可登入。要停用整個帳號請用「停用帳號」", `Applies to hosts and Samba only. Other services still allow sign-in. To block the whole account, use "Disable account"`),
+		Fields: []field{{Name: "day", Label: c.t("到期日（當天起無法登入）", "Expiration date (sign-in stops on this day)"), Type: "date", Value: day,
+			Hint: cmp.Or(now.Differ, c.t("留空表示無期限", "Leave blank for no expiration"))}}}, wrong)
 }

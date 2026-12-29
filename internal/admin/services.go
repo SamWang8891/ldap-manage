@@ -5,22 +5,22 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strconv"
-	"strings"
 
 	"ldapdesk/internal/desk"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/password"
 	"ldapdesk/internal/scope"
 	"ldapdesk/internal/secret"
-	"ldapdesk/internal/words"
 )
 
-// 服務帳號：清單、一個帳號的範圍和說明、建立、換密碼、換名字、停用、刪除。
+// 服務帳號：清單、一個帳號的範圍和說明、建立、變更密碼、重新命名、停用、刪除。
 // 帳號用 DN 認，不是用名字：設定檔不認得的也有，名字裡可能有空白和斜線。
 
 const servicesURL = "/services"
 
-var toServices = menuItem{Name: "回到服務帳號", URL: servicesURL}
+func (c *call) toServices() menuItem {
+	return menuItem{Name: c.t("返回服務帳號", "Back to service accounts"), URL: servicesURL}
+}
 
 func accountURL(page, dn string) string {
 	return withQuery(servicesURL+"/"+page, url.Values{"dn": {dn}})
@@ -50,7 +50,7 @@ func (c *call) serviceList() error {
 	if err != nil {
 		return err
 	}
-	v := &accountsView{frame: c.frame("服務帳號", servicesURL)}
+	v := &accountsView{frame: c.frame(c.t("服務帳號", "Service accounts"), servicesURL)}
 	for _, x := range list {
 		v.Rows, v.Limited, v.LogNote = append(v.Rows, rowOf(x)), v.Limited || x.Scope.Limited && !x.Off, x.LogNote
 	}
@@ -59,10 +59,10 @@ func (c *call) serviceList() error {
 		if err != nil {
 			return err
 		}
-		v.Checked = strconv.Itoa(n) + " 個限制了範圍的帳號都試過了，看得到的和這裡寫的一樣"
+		v.Checked = c.t("已測試 %d 個限制可見範圍的帳號，結果與設定相符", lang.N(n, "Tested %d account with a limited scope. It sees what it should", "Tested %d accounts with a limited scope. They see what they should"), n)
 		for _, p := range problems {
 			row := rowOf(p.Account)
-			row.Wrong = p.Err.Error()
+			row.Wrong = c.err(p.Err)
 			v.Wrong = append(v.Wrong, row)
 		}
 	}
@@ -83,7 +83,7 @@ type accountView struct {
 	Same         bool   // 沒有改就按了
 	NoteField    field
 	NoteSaved    bool
-	Raw          string // 全部欄位那一頁
+	Raw          string // 所有屬性那一頁
 	Password     string
 	Rename       string
 	Delete       string
@@ -97,24 +97,24 @@ type scopeChoice struct {
 
 type scopeRow struct {
 	desk.ScopeField
-	Text string // LDAP 的欄位名稱
+	Text string // LDAP 的屬性名稱
 }
 
 // service 是一個服務帳號：看得到誰、看得到和改得了什麼、說明，和其他能做的事。
 func (c *call) service() error {
 	d, dn := c.d, c.r.URL.Query().Get("dn")
 	if c.asked() {
-		c.back = menuItem{Name: "回到它的頁面", URL: accountURL("account", dn)}
+		c.back = menuItem{Name: c.t("返回服務帳號", "Back to service account"), URL: accountURL("account", dn)}
 		return c.answer()
 	}
-	c.back = toServices
+	c.back = c.toServices()
 	p, err := d.ServicePage(dn)
 	if err != nil {
 		return err
 	}
-	home := menuItem{Name: words.Say("回到", p.Label()), URL: accountURL("account", p.DN)}
-	act := func(danger bool, want *scope.Scope, build func(string) (*desk.Plan, error)) error {
-		return c.propose(&ask{target: p.Name, on: servicesURL, home: home, danger: danger, scope: want, build: func() (*desk.Plan, error) { return build(p.DN) }})
+	home := menuItem{Name: c.t("返回%s", "Back to %s", p.Label()), URL: accountURL("account", p.DN)}
+	act := func(danger bool, want *scope.Scope, build func(d *desk.Desk, dn string) (*desk.Plan, error)) error {
+		return c.propose(&ask{target: p.Name, on: servicesURL, home: home, danger: danger, scope: want, build: func(d *desk.Desk) (*desk.Plan, error) { return build(d, p.DN) }})
 	}
 	v := c.accountView(p, c.picked())
 	code := http.StatusOK
@@ -122,19 +122,19 @@ func (c *call) service() error {
 	case c.r.Method != http.MethodPost:
 		v.NoteSaved = c.r.URL.Query().Has("saved")
 	case form == "disable":
-		return act(true, nil, d.DisableService)
+		return act(true, nil, (*desk.Desk).DisableService)
 	case form == "enable":
-		return act(false, nil, d.EnableService)
+		return act(false, nil, (*desk.Desk).EnableService)
 	case form == "note":
 		note := c.form("note")
 		err := c.saveNote(p, note)
 		if !desk.Is(err, desk.BadInput) {
 			return err
 		}
-		v.NoteField.Value, v.NoteField.Error, code = note, explain(err).text, http.StatusUnprocessableEntity
+		v.NoteField.Value, v.NoteField.Error, code = note, c.why(err), http.StatusUnprocessableEntity
 	default:
 		want := c.scopeForm()
-		err := act(false, &want, func(dn string) (*desk.Plan, error) { return d.SetScope(dn, want) })
+		err := act(false, &want, func(d *desk.Desk, dn string) (*desk.Plan, error) { return d.SetScope(dn, want) })
 		if !desk.Is(err, desk.NotNow) {
 			return err
 		}
@@ -156,15 +156,15 @@ func (c *call) picked() *scope.Scope {
 func (c *call) accountView(p *desk.ServicePage, picked *scope.Scope) *accountView {
 	cfg := c.s.o.Config
 	v := &accountView{
-		frame: c.frame(p.Label(), servicesURL), ServicePage: p, Always: strings.Join(cfg.Services.Scope.Always, "、"),
-		ChangeNote: desk.ScopeWarning(cfg), Undo: c.undoURL(p.Name), Raw: entryURL(p.DN), Password: accountURL("password", p.DN), Back: toServices,
-		NoteField: field{Name: "note", Label: "說明", Value: p.Note, Hint: "例如放在哪台、誰在管"},
+		frame: c.frame(p.Label(), servicesURL), ServicePage: p, Always: c.join(cfg.Services.Scope.Always),
+		ChangeNote: desk.ScopeWarning(cfg), Undo: c.undoURL(p.Name), Raw: entryURL(p.DN), Password: accountURL("password", p.DN), Back: c.toServices(),
+		NoteField: field{Name: "note", Label: c.t("說明", "Description"), Value: p.Note, Hint: c.t("主機、負責人等", "Host, owner, and so on")},
 	}
 	if !p.Reader {
 		v.Rename, v.Delete = accountURL("rename", p.DN), accountURL("delete", p.DN)
 	}
 	if p.Off && !p.OffAt.IsZero() {
-		v.OffWhen = words.Say(c.clock(p.OffAt), "由", p.OffBy, "停用")
+		v.OffWhen = c.t("%s，由%s停用", "%s by %s", c.clock(p.OffAt), p.OffBy)
 	}
 	now, ticks := p.Scope, p.Suggested
 	if picked != nil {
@@ -193,10 +193,11 @@ func (c *call) accountView(p *desk.ServicePage, picked *scope.Scope) *accountVie
 	for _, f := range p.ServiceAccount.Fields {
 		f.See, f.Change = ticks.CanSee(f.ID) && f.MaySee, ticks.CanChange(f.ID)
 		nt = nt || f.ID == scope.NTHash
-		v.Fields = append(v.Fields, scopeRow{f, strings.Join(f.Attrs, "、")})
+		v.Fields = append(v.Fields, scopeRow{f, c.join(f.Attrs)})
 	}
 	if !nt {
-		v.NTNote = c.s.text("要讓它看 NT hash，先在設定檔 services.list 的這個服務寫 `nt_hash: true`，再重新套用一次權限規則。")
+		v.NTNote = c.s.text(c.t("開放讀取 NT hash 需先在設定檔 services.list 的這個服務加上 `nt_hash: true`，再重新套用 ACL",
+			"To let it read the NT hash, add `nt_hash: true` to this service under services.list in the config file, then apply the ACLs again"))
 	}
 	return v
 }
@@ -239,8 +240,6 @@ type serviceFormView struct {
 	Back   menuItem
 }
 
-const emptyMeansNew = "空著就自動產生一組，下一頁只顯示一次"
-
 // givenPassword 是表單裡打的密碼，沒有打就產生一組。
 func (c *call) givenPassword() secret.String {
 	if pw := c.r.PostFormValue("password"); pw != "" {
@@ -249,9 +248,9 @@ func (c *call) givenPassword() secret.String {
 	return password.OneTime()
 }
 
-// serviceForm 是只有幾格的那幾頁：建服務、換密碼、換名字。填錯了就在那一格說。
+// serviceForm 是只有幾格的那幾頁：建立、變更密碼、重新命名。填錯了就在那一格說。
 func (c *call) serviceForm(v *serviceFormView, a *ask) error {
-	v.Secret = field{Name: "password", Label: "密碼", Hint: emptyMeansNew}
+	v.Secret = field{Name: "password", Label: c.t("密碼", "Password"), Hint: c.t("留空會自動產生，下一頁僅顯示一次", "Leave blank to generate one. The next page shows it only once")}
 	code := http.StatusOK
 	if c.r.Method == http.MethodPost {
 		err := c.propose(a)
@@ -266,42 +265,42 @@ func (c *call) serviceForm(v *serviceFormView, a *ask) error {
 				at = &v.Fields[i]
 			}
 		}
-		at.Error = wrong.Text
+		at.Error = c.err(wrong)
 	}
 	c.s.write(c.w, code, "serviceform", v)
 	return nil
 }
 
 func (c *call) newService() error {
-	c.back = toServices
+	c.back = c.toServices()
 	if c.asked() {
 		return c.answer()
 	}
 	if _, err := c.d.ServiceAccounts(); err != nil { // 不是系統管理員的，不要填完才說
 		return err
 	}
-	d, n := c.d, desk.NewService{Code: c.form("code"), NoGroup: c.form("group") == "no", Note: c.form("note"), Password: c.givenPassword()}
+	n := desk.NewService{Code: c.form("code"), NoGroup: c.form("group") == "no", Note: c.form("note"), Password: c.givenPassword()}
 	v := &serviceFormView{
-		frame: c.frame("建服務", servicesURL), New: true, Group: c.form("group"), Button: "看看會做什麼", Back: c.back,
+		frame: c.frame(c.t("新增服務", "Create service"), servicesURL), New: true, Group: c.form("group"), Button: c.review(), Back: c.back,
 		Fields: []field{
-			{Name: "code", Label: "代號", Value: n.Code, Hint: "小寫英文，例如 wiki", Mono: true, Need: true, Focus: true},
-			{Name: "note", Label: "說明", Value: n.Note, Hint: "可以不填。例如放在哪台、誰在管"},
+			{Name: "code", Label: c.t("代號", "Code"), Value: n.Code, Hint: c.t("小寫英文，例如 wiki", "Lowercase letters, such as wiki"), Mono: true, Need: true, Focus: true},
+			{Name: "note", Label: c.t("說明", "Description"), Value: n.Note, Hint: c.t("選填，主機、負責人等", "Optional. Host, owner, and so on")},
 		},
 	}
-	return c.serviceForm(v, &ask{target: n.Code, on: servicesURL, home: toServices, given: n.Password, build: func() (*desk.Plan, error) { return d.CreateService(n) }})
+	return c.serviceForm(v, &ask{target: n.Code, on: servicesURL, home: c.toServices(), given: n.Password, build: func(d *desk.Desk) (*desk.Plan, error) { return d.CreateService(n) }})
 }
 
 // one 是網址裡的那個服務帳號，順便設好不做的話回到哪裡。已經問過的在這裡就處理好了，兩個都是 nil。
 func (c *call) one() (*desk.ServiceAccount, error) {
 	dn := c.r.URL.Query().Get("dn")
 	if c.asked() {
-		c.back = menuItem{Name: "回到它的頁面", URL: accountURL("account", dn)}
+		c.back = menuItem{Name: c.t("返回服務帳號", "Back to service account"), URL: accountURL("account", dn)}
 		return nil, c.answer()
 	}
-	c.back = toServices
+	c.back = c.toServices()
 	x, err := c.d.ServiceAccount(dn)
 	if err == nil {
-		c.back = menuItem{Name: words.Say("回到", x.Label()), URL: accountURL("account", x.DN)}
+		c.back = menuItem{Name: c.t("返回%s", "Back to %s", x.Label()), URL: accountURL("account", x.DN)}
 	}
 	return x, err
 }
@@ -311,9 +310,9 @@ func (c *call) servicePassword() error {
 	if x == nil || err != nil {
 		return err
 	}
-	d, pw := c.d, c.givenPassword()
-	v := &serviceFormView{frame: c.frame(words.Say("換", x.Label(), "的密碼"), servicesURL), Button: "看看會做什麼", Back: c.back}
-	return c.serviceForm(v, &ask{target: x.Name, on: servicesURL, home: c.back, danger: true, given: pw, build: func() (*desk.Plan, error) { return d.AccountPassword(x.DN, pw) }})
+	pw := c.givenPassword()
+	v := &serviceFormView{frame: c.frame(c.t("變更%s的密碼", "Change password for %s", x.Label()), servicesURL), Button: c.review(), Back: c.back}
+	return c.serviceForm(v, &ask{target: x.Name, on: servicesURL, home: c.back, danger: true, given: pw, build: func(d *desk.Desk) (*desk.Plan, error) { return d.AccountPassword(x.DN, pw) }})
 }
 
 func (c *call) renameService() error {
@@ -321,13 +320,17 @@ func (c *call) renameService() error {
 	if x == nil || err != nil {
 		return err
 	}
-	d, name, pw := c.d, c.form("name"), c.givenPassword()
+	name, pw := c.form("name"), c.givenPassword()
 	v := &serviceFormView{
-		frame: c.frame(words.Say("換", x.Label(), "的名字"), servicesURL), Button: "看看會做什麼", Back: c.back,
-		Lead:   []string{"先用新的名字建一個一樣的", "把服務的設定換成新的帳號和密碼，登入看看", "都好了再回來刪掉舊的"},
-		Fields: []field{{Name: "name", Label: "新的名字", Value: name, Mono: true, Need: true, Focus: true}},
+		frame: c.frame(c.t("重新命名%s", "Rename %s", x.Label()), servicesURL), Button: c.review(), Back: c.back,
+		Lead: []string{
+			c.t("以新名稱建立相同設定的帳號", "Create an account with the new name and the same settings"),
+			c.t("將服務設定改為新的帳號和密碼，並測試登入", "Switch the service to the new account and password, and test signing in"),
+			c.t("確認正常後刪除舊帳號", "Once it works, delete the old account"),
+		},
+		Fields: []field{{Name: "name", Label: c.t("新名稱", "New name"), Value: name, Mono: true, Need: true, Focus: true}},
 	}
-	return c.serviceForm(v, &ask{target: x.Name, on: servicesURL, home: toServices, given: pw, build: func() (*desk.Plan, error) { return d.RenameService(x.DN, name, pw) }})
+	return c.serviceForm(v, &ask{target: x.Name, on: servicesURL, home: c.toServices(), given: pw, build: func(d *desk.Desk) (*desk.Plan, error) { return d.RenameService(x.DN, name, pw) }})
 }
 
 func (c *call) deleteService() error {
@@ -335,8 +338,7 @@ func (c *call) deleteService() error {
 	if x == nil || err != nil {
 		return err
 	}
-	d := c.d
-	return c.propose(&ask{target: x.Name, on: servicesURL, home: toServices, danger: true, build: func() (*desk.Plan, error) { return d.DeleteService(x.DN) }})
+	return c.propose(&ask{target: x.Name, on: servicesURL, home: c.toServices(), danger: true, build: func(d *desk.Desk) (*desk.Plan, error) { return d.DeleteService(x.DN) }})
 }
 
 // settingView 是要填進那個服務的一格。
@@ -346,14 +348,14 @@ type settingView struct {
 }
 
 // settings 把密碼放進去給他看。只給一次，重新整理就沒有了。
-func (a *ask) settings(r *desk.Report) (out []settingView, once bool) {
+func (c *call) settings(a *ask, r *desk.Report) (out []settingView, once bool) {
 	for i, x := range r.Fill {
 		v := settingView{ID: "fill-" + string(rune('a'+i)), Name: x.Name, Value: x.Value, Mono: true}
 		if x.Given {
 			if once = !a.given.Empty(); once {
 				v.Value, a.given = a.given.Reveal(), secret.String{}
 			} else {
-				v.Value, v.Mono = "只顯示一次，已經顯示過了。沒有抄到的話，到它的頁面再換一次", false
+				v.Value, v.Mono = c.t("密碼僅顯示一次，已無法再次顯示。若未保存，請再次變更密碼", "The password is shown only once and can't be shown again. If you didn't save it, change it again"), false
 			}
 		}
 		out = append(out, v)

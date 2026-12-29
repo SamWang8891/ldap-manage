@@ -68,7 +68,7 @@ func TestAddKeys(t *testing.T) {
 	l := newLab(t)
 	p := l.person("hq")
 	b := p.browser()
-	b.get("/keys").want(200, "目前沒有 key。", "新增一把")
+	b.get("/keys").want(200, "沒有 SSH 金鑰", "新增 SSH 金鑰")
 
 	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	l.ok(err)
@@ -80,19 +80,19 @@ func TestAddKeys(t *testing.T) {
 		{"註解有空白", long + " my old  desktop", long + " my old desktop", "my old desktop", "rsa 3072 " + fingerprint(long)},
 		{"從終端機複製，斷成兩行", wrapped[:40] + "\n" + wrapped[40:] + " wrapped", wrapped + " wrapped", "wrapped", "ed25519 " + fingerprint(wrapped)},
 	} {
-		a := b.follow(b.post("/keys", "key", x.typed).wantTo("/keys")).want(200, "SSH key 新增好了："+x.shown+" 通常馬上就能用。", "它可能還記著舊的清單，過一陣子再試。", x.shown+" "+x.detail).without("建議刪除", "目前沒有")
-		if a.title != "SSH key 新增好了："+x.shown+" - SSH key - 我的帳號" {
+		a := b.follow(b.post("/keys", "key", x.typed).wantTo("/keys")).want(200, "已新增 SSH 金鑰："+x.shown+" 通常立即生效。無法登入主機時，請稍後重試", x.shown+" "+x.detail).without("建議刪除", "沒有 SSH 金鑰")
+		if a.title != "已新增 SSH 金鑰："+x.shown+" - SSH 金鑰 - 我的帳號" {
 			t.Errorf("%s：標題是 %q", x.name, a.title)
 		}
 		stored = append(stored, x.stored)
 		if got := p.all("sshPublicKey"); !slices.Equal(got, stored) {
 			t.Errorf("%s：LDAP 裡是 %q", x.name, got)
 		}
-		if want := `msg="新增 SSH key" uid=` + p.uid + " org=hq ip=" + b.ip + " key=" + fingerprint(x.stored) + "\n"; !strings.Contains(l.logged(), want) {
+		if want := `msg="新增 SSH 金鑰" uid=` + p.uid + " org=hq ip=" + b.ip + " key=" + fingerprint(x.stored) + "\n"; !strings.Contains(l.logged(), want) {
 			t.Errorf("%s：log 裡沒有 %s\n%s", x.name, want, l.logged())
 		}
 	}
-	b.get("/keys").want(200, "me@laptop", "my old desktop").without("新增好了") // 只說一次
+	b.get("/keys").want(200, "me@laptop", "my old desktop").without("已新增") // 只說一次
 }
 
 func TestKeysNotTaken(t *testing.T) {
@@ -102,29 +102,29 @@ func TestKeysNotTaken(t *testing.T) {
 	p.set(directory.Add("sshPublicKey", mine+" laptop"))
 	other.set(directory.Add("sshPublicKey", theirs+" their-laptop"))
 	b := p.browser()
-	const private = "這是私鑰，不能給任何人！這把已經不安全了"
+	const private = "這是私鑰，不能提供給任何人。這把金鑰已不安全"
 	body := strings.Repeat("Zm9vYmFyU2VjcmV0", 8)
 	for _, x := range []struct{ name, typed, text string }{
-		{"空白", " \n ", "請貼上 .pub 檔裡的那一行"},
+		{"空白", " \n ", "請貼上 .pub 檔的內容"},
 		{"OpenSSH 私鑰", "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEA" + body + "\n-----END OPENSSH PRIVATE KEY-----", private},
 		{"RSA 私鑰", "-----BEGIN RSA PRIVATE KEY-----\n" + body + "\n-----END RSA PRIVATE KEY-----", private},
 		{"PuTTY 的私鑰", "PuTTY-User-Key-File-3: ssh-ed25519\nPrivate-Lines: 1\n" + body, private},
 		{"只貼到私鑰的中間", "b3BlbnNzaC1rZXktdjEA" + body, private},
-		{"前面有 command=", `command="/bin/sh" ` + newEd25519(t), "前面有 command= 之類的設定，只能有 key 本身"},
-		{"兩行", newEd25519(t) + "\n" + newEd25519(t), "只能有一行，一次放一把 key"},
-		{"一行裡有兩把", newEd25519(t) + " " + newEd25519(t), "只能有一行，一次放一把 key"},
-		{"太弱的 RSA", newRSA(t, 2048), "這把 RSA 只有 2048 位元，不夠安全。請用 ssh-keygen -t ed25519 做一把新的"},
-		{"不收的類型", "ssh-dss AAAAB3NzaC1kc3MAAACBAP" + body, "這種 key 不收。請用 ssh-keygen -t ed25519 做一把新的"},
-		{"檔案的位置", "~/.ssh/id_ed25519.pub", "這是檔案的位置，不是內容。請在終端機執行 cat ~/.ssh/id_ed25519.pub，再貼印出來的那一行"},
-		{"沒貼完", newEd25519(t)[:50], "這把 key 不完整"},
+		{"前面有 command=", `command="/bin/sh" ` + newEd25519(t), "金鑰前面不能有 command= 等選項"},
+		{"兩行", newEd25519(t) + "\n" + newEd25519(t), "只能有一行，一次一把金鑰"},
+		{"一行裡有兩把", newEd25519(t) + " " + newEd25519(t), "只能有一行，一次一把金鑰"},
+		{"太弱的 RSA", newRSA(t, 2048), "RSA 只有 2048 位元，安全性不足。請執行 ssh-keygen -t ed25519 產生新的金鑰"},
+		{"不收的類型", "ssh-dss AAAAB3NzaC1kc3MAAACBAP" + body, "不支援這種金鑰。請執行 ssh-keygen -t ed25519 產生新的金鑰"},
+		{"檔案的位置", "~/.ssh/id_ed25519.pub", "這是檔案路徑，不是內容。請在終端機執行 cat ~/.ssh/id_ed25519.pub，再貼上輸出的那一行"},
+		{"沒貼完", newEd25519(t)[:50], "金鑰不完整"},
 		{"註解有中文", newEd25519(t) + " 我的筆電", "註解不能用中文"},
-		{"從網頁複製，多了看不見的字", newEd25519(t) + "\u200b", "可能是多了看不見的字，請從 .pub 檔重新複製"},
-		{"註解太長", newEd25519(t) + " " + strings.Repeat("x", 201), "註解太長，最多 200 個字"},
-		{"自己已經有的，註解不一樣", mine + " desktop", "這把已經在清單裡了"},
-		{"別人已經有的，註解不一樣", theirs + " mine-now", "這把已經有別的帳號在用，不能再加。請重新產生一把"},
+		{"從網頁複製，多了看不見的字", newEd25519(t) + "\u200b", "可能含有隱藏字元，請從 .pub 檔重新複製"},
+		{"註解太長", newEd25519(t) + " " + strings.Repeat("x", 201), "註解最多 200 個字元"},
+		{"自己已經有的，註解不一樣", mine + " desktop", "這把金鑰已在清單中"},
+		{"別人已經有的，註解不一樣", theirs + " mine-now", "其他帳號已使用這把金鑰，無法新增。請產生新的金鑰"},
 	} {
 		a := b.post("/keys", "key", x.typed).want(422, x.text).without(other.uid, "their-laptop")
-		if !strings.Contains(a.body, `aria-describedby="key-error" aria-invalid="true" autofocus`) || a.title != "沒有成功 - SSH key - 我的帳號" {
+		if !strings.Contains(a.body, `aria-describedby="key-error" aria-invalid="true" autofocus`) || a.title != "失敗 - SSH 金鑰 - 我的帳號" {
 			t.Errorf("%s：錯誤要接到輸入框，標題是 %q", x.name, a.title)
 		}
 		if loud := strings.Contains(a.body, `class="warning" id="key-error"`); loud != (x.text == private) {
@@ -156,7 +156,7 @@ func TestTooManyKeys(t *testing.T) {
 	}
 	limit("add")
 	t.Cleanup(func() { limit("delete") })
-	p.browser().post("/keys", "key", newEd25519(t)).want(503, "還沒有加進去。人太多，查不完有沒有別人在用這一把。這不是你的問題，請告訴"+l.cfg.Labels.Admin).without("現在連不到")
+	p.browser().post("/keys", "key", newEd25519(t)).want(503, "金鑰未新增。使用者過多，無法確認其他帳號是否已使用這把金鑰，請聯絡"+l.cfg.Labels.Admin).without("無法連線")
 	if len(p.all("sshPublicKey")) != 0 {
 		t.Error("不能確定就不要加")
 	}
@@ -168,20 +168,20 @@ func TestNameKey(t *testing.T) {
 	p := l.person("hq")
 	b := p.browser()
 	one, two := newEd25519(t), newEd25519(t)
-	b.follow(b.post("/keys", "key", one+" me@MacBook", "called", " work-laptop ").wantTo("/keys")).want(200, "SSH key 新增好了：work-laptop")
+	b.follow(b.post("/keys", "key", one+" me@MacBook", "called", " work-laptop ").wantTo("/keys")).want(200, "已新增 SSH 金鑰：work-laptop")
 	if got := p.get("sshPublicKey"); got != one+" work-laptop" {
 		t.Errorf("LDAP 裡是 %q", got)
 	}
-	a := b.post("/keys", "key", two, "called", "家裡的筆電").want(422, "名字只能用英文、數字和一般符號，例如 work-laptop")
+	a := b.post("/keys", "key", two, "called", "家裡的筆電").want(422, "名稱只能有英文、數字和一般符號，例如 work-laptop")
 	if !strings.Contains(html.UnescapeString(a.body), two+"</textarea>") || !strings.Contains(a.body, `value="家裡的筆電"`) || !strings.Contains(a.body, `aria-describedby="called-error called-hint" aria-invalid="true" autofocus`) {
 		t.Errorf("兩格都要留著，錯誤接到名字那一格\n%s", a.body)
 	}
 	// 兩把叫一樣的名字，刪的時候要提醒他
 	b.post("/keys", "key", two, "called", "work-laptop").wantTo("/keys")
 	ask := "/keys/delete?id=" + sshkey.Read(two+" work-laptop").ID()
-	b.get(ask).want(200, "清單裡還有一把也叫 work-laptop，請比對 SHA256 那一串", "電腦掉了的話，密碼也要改，並且馬上告訴系統管理員。")
+	b.get(ask).want(200, "還有另一把同名的「work-laptop」，請先比對 SHA256 指紋", "電腦遺失時，請一併變更密碼，並立即通知系統管理員")
 	p.set(directory.Delete("sshPublicKey", one+" work-laptop"))
-	b.get(ask).want(200, "要刪除").without("還有一把")
+	b.get(ask).want(200, "刪除 SSH 金鑰？").without("同名")
 }
 
 // 貼到私鑰的那一把，如果已經在清單裡，它還能登入每一台主機。要說出是哪一把。
@@ -194,18 +194,18 @@ func TestLeakedKey(t *testing.T) {
 	block, err := ssh.MarshalPrivateKey(secret, "")
 	l.ok(err)
 	typed := string(pem.EncodeToMemory(block))
-	b.post("/keys", "key", typed).want(422, "這是私鑰，不能給任何人！這把已經不安全了，請不要再用。重新做一把").without("清單裡")
+	b.post("/keys", "key", typed).want(422, "這是私鑰，不能提供給任何人。這把金鑰已不安全，請產生新的金鑰").without("清單中")
 
 	p.set(directory.Add("sshPublicKey", newEd25519(t)+" other"))
-	b.post("/keys", "key", typed).want(422, "上面的清單裡如果有這一把，也要刪掉。").without("請刪掉")
+	b.post("/keys", "key", typed).want(422, "若在清單中請一併刪除").without("剛才貼上的私鑰")
 
 	p.set(directory.Add("sshPublicKey", pubKey(t, secret.Public())+" old-laptop"))
-	a := b.post("/keys", "key", typed, "called", "x").want(422, "它就是清單裡的「old-laptop」，請先把它刪掉，重新做一把")
-	if !regexp.MustCompile(`old-laptop ed25519 SHA256:\S+ 剛剛貼的私鑰就是這一把，請刪掉 刪除`).MatchString(a.text) || strings.Count(a.text, "請刪掉") != 1 {
+	a := b.post("/keys", "key", typed, "called", "x").want(422, "就是清單中的「old-laptop」。請先刪除，產生新的金鑰")
+	if !regexp.MustCompile(`old-laptop ed25519 SHA256:\S+ 剛才貼上的私鑰屬於此金鑰，請刪除 刪除`).MatchString(a.text) || strings.Count(a.text, "剛才貼上的私鑰") != 1 {
 		t.Errorf("清單裡要標出來是哪一把\n%s", a.text)
 	}
 	a.without(strings.Split(typed, "\n")[1])
-	b.post("/keys", "key", newEd25519(t), "called", typed).want(422, "它就是清單裡的「old-laptop」").without(strings.Split(typed, "\n")[1]) // 貼錯格也一樣
+	b.post("/keys", "key", newEd25519(t), "called", typed).want(422, "就是清單中的「old-laptop」").without(strings.Split(typed, "\n")[1]) // 貼錯格也一樣
 }
 
 func TestTwentyKeys(t *testing.T) {
@@ -217,16 +217,16 @@ func TestTwentyKeys(t *testing.T) {
 	}
 	p.set(directory.Add("sshPublicKey", some...))
 	b := p.browser()
-	const full = "最多放 20 把，已經滿了。要加新的，先刪掉不用的"
-	b.get("/keys").want(200, "number-19", "新增一把").without(full)
+	const full = "已達上限 20 把，請先刪除不用的金鑰"
+	b.get("/keys").want(200, "number-19", "新增 SSH 金鑰").without(full)
 	last := newEd25519(t)
-	b.follow(b.post("/keys", "key", last+" number-20").wantTo("/keys")).want(200, "number-20", full).without("新增一把", "<textarea")
+	b.follow(b.post("/keys", "key", last+" number-20").wantTo("/keys")).want(200, "number-20", full).without(">新增 SSH 金鑰<", "<textarea")
 	a := b.post("/keys", "key", newEd25519(t)).want(422, full) // 另一個分頁還開著原本的表單
 	const seen = ` role="alert" tabindex="-1" autofocus>`      // 清單很長，沒有輸入框可以停的時候，要停在訊息上才看得到
 	if !strings.Contains(a.body, `<p class="error"`+seen+full) {
 		t.Error("沒有收，要說出來")
 	}
-	a = b.post("/keys", "key", "-----BEGIN OPENSSH PRIVATE KEY-----\nZm9v\n-----END OPENSSH PRIVATE KEY-----").want(422, "這是私鑰，不能給任何人！這把已經不安全了", full)
+	a = b.post("/keys", "key", "-----BEGIN OPENSSH PRIVATE KEY-----\nZm9v\n-----END OPENSSH PRIVATE KEY-----").want(422, "這是私鑰，不能提供給任何人。這把金鑰已不安全", full)
 	if !strings.Contains(a.body, `<p class="warning"`+seen+"這是私鑰") {
 		t.Error("放滿了，貼到私鑰還是要大聲說")
 	}
@@ -236,7 +236,7 @@ func TestTwentyKeys(t *testing.T) {
 	p.set(directory.Add("sshPublicKey", newEd25519(t)+" number-21")) // 用別的工具加的，也要看得到、刪得掉
 	b.get("/keys").want(200, "number-21", full)
 	id := sshkey.Read(last + " number-20").ID()
-	b.follow(b.post("/keys/delete", "id", id).wantTo("/keys")).want(200, "SSH key 刪掉了：number-20", full)
+	b.follow(b.post("/keys/delete", "id", id).wantTo("/keys")).want(200, "已刪除 SSH 金鑰：number-20", full)
 	if n := len(p.all("sshPublicKey")); n != 20 {
 		t.Errorf("LDAP 裡有 %d 把", n)
 	}
@@ -249,14 +249,14 @@ func TestKeyClassMissing(t *testing.T) {
 	p.set(directory.Delete("objectClass", "ldapPublicKey"))
 	b := p.browser()
 	for i := range 2 {
-		b.follow(b.post("/keys", "key", newEd25519(t)).wantTo("/keys")).want(200, "SSH key 新增好了")
+		b.follow(b.post("/keys", "key", newEd25519(t)).wantTo("/keys")).want(200, "已新增 SSH 金鑰")
 		if n := len(p.all("sshPublicKey")); n != i+1 || !slices.Contains(p.all("objectClass"), "ldapPublicKey") {
 			t.Errorf("有 %d 把，objectClass 是 %q", n, p.all("objectClass"))
 		}
 	}
 }
 
-var deleteLink = regexp.MustCompile(`href="/keys/delete\?id=([0-9a-f]{64})&amp;for=[a-z0-9]+" aria-label="刪除 ([^"]*)"`)
+var deleteLink = regexp.MustCompile(`href="/keys/delete\?id=([0-9a-f]{64})&amp;for=[a-z0-9]+" aria-label="刪除 ?([^"]*)"`)
 
 // LDAP 裡有幾個值，清單上就有幾個，都刪得掉。看不懂的不能把內容印出來，那可能是放錯的私鑰。
 func TestOddKeys(t *testing.T) {
@@ -276,8 +276,8 @@ func TestOddKeys(t *testing.T) {
 	p.set(directory.Add("sshPublicKey", values...))
 	b := p.browser()
 	a := b.get("/keys").want(200,
-		"good ed25519 "+fingerprint(good), "看不懂的內容 建議刪除：這是私鑰，不能給任何人！", "old-server rsa 1024 SHA256:", "建議刪除：RSA 只有 1024 位元，太弱了",
-		"limited ed25519 "+fingerprint(options)+" 建議刪除：前面有 command= 之類的設定", "看不懂的內容 建議刪除：這不是可以用的公鑰", "我的筆電 ed25519", `<b>"x"</b> ed25519`)
+		"good ed25519 "+fingerprint(good), "無法辨識的內容 建議刪除：這是私鑰，不能提供給任何人", "old-server rsa 1024 SHA256:", "建議刪除：RSA 只有 1024 位元，至少需要 3072 位元",
+		"limited ed25519 "+fingerprint(options)+" 建議刪除：金鑰前面不能有 command= 等選項", "無法辨識的內容 建議刪除：不支援的公鑰", "我的筆電 ed25519", `<b>"x"</b> ed25519`)
 	a.without(hidden, "10.0.0.1", "亂打的")
 	if n := strings.Count(a.text, "建議刪除"); n != 4 {
 		t.Errorf("建議刪除 %d 把，應該是 4 把。註解有中文的還能用，不用刪", n)
@@ -290,20 +290,20 @@ func TestOddKeys(t *testing.T) {
 		if m[1] != sshkey.Read(values[i]).ID() {
 			t.Fatalf("第 %d 把的刪除接錯了", i+1)
 		}
-		ask := b.get("/keys/delete?id="+m[1]).want(200, "要刪除這把 SSH key 嗎？", "還在用這把 key 的電腦，之後就連不進去了。", "刪除這把 key", "不刪，回清單").without(hidden, "10.0.0.1")
-		if name := keyOf(sshkey.Read(values[i])).Name; !strings.Contains(ask.text, name) || strings.Contains(name, hidden) {
+		ask := b.get("/keys/delete?id="+m[1]).want(200, "刪除 SSH 金鑰？", "使用此金鑰的電腦將無法登入主機", "刪除 取消").without(hidden, "10.0.0.1")
+		if name := l.site.keyOf(sshkey.Read(values[i])).Name; !strings.Contains(ask.text, name) || strings.Contains(name, hidden) {
 			t.Errorf("要說是哪一把：%s", ask.text)
 		}
 		if got := p.all("sshPublicKey"); !slices.Equal(got, values[i:]) {
 			t.Fatalf("還沒按刪除就變了：剩 %d 把", len(got))
 		}
-		b.follow(b.post("/keys/delete", "id", m[1]).wantTo("/keys")).want(200, "SSH key 刪掉了：").without(hidden)
+		b.follow(b.post("/keys/delete", "id", m[1]).wantTo("/keys")).want(200, "已刪除 SSH 金鑰：").without(hidden)
 		if got := p.all("sshPublicKey"); !slices.Equal(got, values[i+1:]) {
 			t.Fatalf("只能刪掉第 %d 把，結果剩 %d 把", i+1, len(got))
 		}
 	}
-	b.get("/keys").want(200, "目前沒有 key。")
-	if s := l.logged(); strings.Count(s, `msg="刪除 SSH key" uid=`+p.uid) != len(values) || !strings.Contains(s, "key="+fingerprint(good)) || strings.Contains(s, hidden) {
+	b.get("/keys").want(200, "沒有 SSH 金鑰")
+	if s := l.logged(); strings.Count(s, `msg="刪除 SSH 金鑰" uid=`+p.uid) != len(values) || !strings.Contains(s, "key="+fingerprint(good)) || strings.Contains(s, hidden) {
 		t.Errorf("每刪一把要有一行，看不懂的不能印內容\n%s", s)
 	}
 }
@@ -316,11 +316,11 @@ func TestDeleteKeyAlreadyGone(t *testing.T) {
 	other.set(directory.Add("sshPublicKey", theirs))
 	b := p.browser()
 	id := sshkey.Read(mine).ID()
-	b.follow(b.post("/keys/delete", "id", id).wantTo("/keys")).want(200, "SSH key 刪掉了：mine 用它開著的連線不會斷", "這把 key 被別人拿到的話，請馬上告訴系統管理員。")
-	b.follow(b.post("/keys/delete", "id", id).wantTo("/keys")).want(200, "這把 SSH key 已經不在了")
-	b.follow(b.get("/keys/delete?id="+id).wantTo("/keys")).want(200, "這把 SSH key 已經不在了")
-	b.follow(b.post("/keys/delete", "id", sshkey.Read(theirs).ID()).wantTo("/keys")).want(200, "這把 SSH key 已經不在了")
-	b.follow(b.post("/keys/delete").wantTo("/keys")).want(200).without("不在了")
+	b.follow(b.post("/keys/delete", "id", id).wantTo("/keys")).want(200, "已刪除 SSH 金鑰：mine 現有連線不會中斷", "若金鑰外洩，請立即聯絡系統管理員")
+	b.follow(b.post("/keys/delete", "id", id).wantTo("/keys")).want(200, "這把 SSH 金鑰已移除")
+	b.follow(b.get("/keys/delete?id="+id).wantTo("/keys")).want(200, "這把 SSH 金鑰已移除")
+	b.follow(b.post("/keys/delete", "id", sshkey.Read(theirs).ID()).wantTo("/keys")).want(200, "這把 SSH 金鑰已移除")
+	b.follow(b.post("/keys/delete").wantTo("/keys")).want(200).without("已移除")
 	if got := other.get("sshPublicKey"); got != theirs {
 		t.Error("別人的不能動")
 	}
@@ -388,9 +388,9 @@ func TestKeyCut(t *testing.T) {
 			proxy.CutAt(x.at, x.answered)
 			a := b.post(path, form...).wantTo(x.to)
 			proxy.CutAt(0, false)
-			text := "剛剛按的沒有做"
+			text := "未執行，連線中斷"
 			if x.to == maybe {
-				text = "不知道 SSH key 改好了沒有。請重新登入，看一下清單"
+				text = "連線逾時，無法確認 SSH 金鑰是否已變更。請重新登入後查看清單"
 			}
 			b.follow(a).want(200, text)
 			if has := p.get("sshPublicKey") == line; has != (x.add == x.done) {
@@ -418,7 +418,7 @@ func TestKeyReadBack(t *testing.T) {
 	t.Run("寫了，但是回答很晚才到", func(t *testing.T) {
 		_, proxy, p, b, line := setup(t)
 		proxy.late(3)
-		b.follow(b.post("/keys", "key", line).wantTo("/keys")).want(200, "SSH key 新增好了：laptop")
+		b.follow(b.post("/keys", "key", line).wantTo("/keys")).want(200, "已新增 SSH 金鑰：laptop")
 		if p.get("sshPublicKey") != line {
 			t.Error("LDAP 裡沒有")
 		}
@@ -426,16 +426,16 @@ func TestKeyReadBack(t *testing.T) {
 	t.Run("看別人有沒有的時候等太久，不能確定就不要加", func(t *testing.T) {
 		l, proxy, p, b, line := setup(t)
 		proxy.late(2)
-		b.post("/keys", "key", line).want(503, "還沒有加進去。現在連不到帳號系統。請稍後再試", "SSH key")
-		if p.get("sshPublicKey") != "" || !strings.Contains(l.logged(), "新增 SSH key 失敗") {
+		b.post("/keys", "key", line).want(503, "金鑰未新增。無法連線到帳號系統，請稍後重試", "SSH 金鑰用於從終端機登入主機")
+		if p.get("sshPublicKey") != "" || !strings.Contains(l.logged(), "新增 SSH 金鑰失敗") {
 			t.Errorf("不能加，而且要記下來\n%s", l.logged())
 		}
 	})
 	t.Run("寫進去之後馬上被拿掉", func(t *testing.T) {
 		l, proxy, p, b, line := setup(t)
 		proxy.before(4, func() { p.set(directory.Delete("sshPublicKey")) })
-		b.post("/keys", "key", line).want(403, "沒有成功，請再試一次").without("新增好了")
-		if !strings.Contains(l.logged(), "新增 SSH key 失敗") {
+		b.post("/keys", "key", line).want(403, "未變更，請重試").without("已新增")
+		if !strings.Contains(l.logged(), "新增 SSH 金鑰失敗") {
 			t.Errorf("要記下來\n%s", l.logged())
 		}
 	})

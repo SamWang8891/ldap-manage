@@ -1,41 +1,30 @@
 /*
-兩個網站共用的樣式。顏色、大小、間距照 ui/ 的樣子。只有一頁用到的放 admin.css、portal.css。
+兩個網站共用的樣式。只有一頁用到的放 admin.css、portal.css。
 
 顏色只能寫在這裡最上面的變數和 dark.css，其他地方 (包含 admin.css、portal.css 和 SVG) 一律用 var(--…)，
 不然暗色的時候那一塊會留著亮色。有測試會檢查，也會算對比夠不夠。
 每一頁的 <head> 放 {{template "head" .Theme}}，它會把這個檔案、dark.css 和 theme.js 都帶進來。
 
 兩個網站用一樣的 class，差別只在 <body>：
-  <body>                      管理網頁
-  <body class="portal">       自助頁
+  <body>                      管理網站
+  <body class="portal">       自助網站
   <body class="portal start"> 第一次設密碼
 
-標題列
-  <header class="topbar">
-    <a class="brand" href="/">ldapdesk</a>
-    <nav aria-label="主選單"><a href="/people" aria-current="page">使用者</a> <a href="/groups">群組</a></nav>
-    <div class="who">
-      {{template "theme" .Theme}}
-      <span class="mono">admin.wang</span> <span class="badge">系統管理員</span>
-      <form method="post" action="/logout"><button class="button link">登出</button></form>
-    </div>
-  </header>
-
-亮色暗色   {{template "theme" .Theme}} 是「自動、亮色、暗色」三個圖示按鈕。沒有標題列的頁面放在最下面，包一層 <footer class="foot">
+亮色暗色   {{template "theme" .Theme}} 是「跟隨系統、淺色、深色」三個圖示按鈕和切換語言。沒有標題列的頁面放在最下面，包一層 <footer class="foot">
 內容       <main class="page">，登入這種只有一小塊的再加 narrow。裡面直的排用 class="stack"
-按鈕       <button class="button">，再加 primary (最主要的那個)、outline (次要但是要明顯)、danger (停用、刪除)、link (像連結)
+按鈕       <button class="button">，再加 primary (最主要的那個)、outline (次要但是要明顯)、danger (停用、刪除)、link (像連結)、icon-only (只有圖示)
            <a class="button"> 也可以。直接放在 .stack 裡會撐滿整行，不要撐滿或有好幾個就包一層 <div class="actions">
 輸入框     <label class="field"><span class="label">帳號</span><input name="uid" class="mono"><span class="hint">說明</span></label>
            填錯的時候 input 加 aria-invalid="true"，下面放 <span class="error">
 二選一     <div class="choices"><label class="choice"><input type="radio" name="org">總部</label>…</div>
 勾選       <div class="checks"><label class="check"><input type="checkbox">GitLab</label>…</div>
            最後一個要佔整行就用 class="check wide"，不要格線就用 class="checks loose"
-白底的一塊 <section class="card">
-警示區塊   <section class="warning"><h2>被鎖住了</h2><p>…</p><div class="actions">…</div></section>
-提示區塊   <div class="info">，例如「密碼改好了」
+一塊       <section class="card">。標題有底線、內容在下面的用 <details class="panel" open><summary><h2>…</h2></summary>…</details>
+警示區塊   <section class="warning"><h2>已鎖定</h2><p>…</p><div class="actions">…</div></section>
+提示區塊   <div class="info">，例如「密碼已變更」
 表格       <table class="table">。欄位多的包一層 <div class="table-scroll">，放不下的時候可以左右滑，admin.js 會讓鍵盤也滑得到
-狀態的字   <span class="status bad">被鎖住</span>、status good、status muted。只放幾個字，它不會為了旁邊的字縮小
-折起來的   <details class="help"><summary>這是什麼？</summary>…</details>，要看的人才會打開
+狀態       <span class="chip bad">已鎖定</span>、chip warn、chip good、chip off。不要底色就用 status：<span class="status bad">
+折起來的   <details class="help"><summary>說明</summary>…</details>，要看的人才會打開
 指令       <code>，設定檔裡用反引號標起來的就是。words.Pieces 會分好
 其他       mono (帳號、代碼)、badge、muted、small、visually-hidden (只給螢幕報讀)、skip (跳到內容的連結)
 
@@ -43,15 +32,22 @@ CSP 不准 style="…"，要改樣子只能加 class。
 */
 
 @font-face {
-  font-family: "IBM Plex Mono";
-  src: url("fonts/plex-mono-400.woff2") format("woff2");
+  font-family: "Source Sans 3";
+  src: url("fonts/source-sans-3.woff2") format("woff2");
+  font-weight: 200 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Source Code Pro";
+  src: url("fonts/source-code-pro-400.woff2") format("woff2");
   font-weight: 400;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "IBM Plex Mono";
-  src: url("fonts/plex-mono-500.woff2") format("woff2");
+  font-family: "Source Code Pro";
+  src: url("fonts/source-code-pro-500.woff2") format("woff2");
   font-weight: 500;
   font-display: swap;
 }
@@ -59,77 +55,69 @@ CSP 不准 style="…"，要改樣子只能加 class。
 :root {
   color-scheme: light;
 
-  --main: #0F4C5C; /* 連結、次要按鈕、鍵盤焦點 */
-  --page: #EEF1F0;
+  --main: #0F56B3; /* 連結、現在這一項、鍵盤焦點 */
+  --page: #F3F5F9;
   --surface: #FFFFFF;
-  --ink: #14211F;
-  --ink-soft: #3F4E4B; /* 表格裡的內容 */
-  --ink-weak: #52625F; /* 次要文字 */
-  --line: #D5DCDA; /* 分隔線 */
-  --edge: #788985; /* 輸入框和按鈕的框 */
-  --info-back: #E4EEF0;
-  --chart-back: #F5F7F6;
+  --ink: #1B2433;
+  --ink-soft: #3C475A; /* 表格裡的內容 */
+  --ink-weak: #586478; /* 次要文字 */
+  --line: #D9DEE7; /* 分隔線 */
+  --edge: #7A869A; /* 輸入框和按鈕的框 */
+  --info-back: #E3ECF9; /* 提示，和現在選到的那一項 */
+  --chart-back: #F7F8FB;
 
-  --bar: #0F4C5C; /* 管理網頁的標題列 */
-  --bar-ink: #FFFFFF;
-  --bar-soft: #D6E6E9;
-  --bar-edge: #8FB3BB;
-
-  --fill: #0F4C5C; /* 主要按鈕的底 */
+  --fill: #0F56B3; /* 主要按鈕的底 */
   --fill-ink: #FFFFFF;
-  --fill-hover: #14211F;
-  --danger: #A03C08; /* 停用、刪除按鈕的底 */
+  --fill-hover: #0B4490;
+  --danger: #B42318; /* 停用、刪除按鈕的底 */
 
-  --warn: #A03C08; /* 警示的字 */
-  --warn-mark: #B5480F; /* 警示的圖形 */
-  --warn-back: #FBE7DA;
-  --warn-line: #E3BFA9;
-  --warn-edge: #9A7763;
+  --bad: #B42318; /* 錯誤、要立刻處理的 */
+  --bad-back: #FDECEA;
+  --bad-line: #F3C1BB;
+  --bad-band: #F8D3CE; /* 圖上鎖定的那一段時間 */
+  --warn: #8A5300; /* 警告 */
+  --warn-back: #FFF1D6;
+  --good: #1B6E3C;
+  --good-back: #E3F3E8;
+  --off-back: #EBEEF3; /* 已停用 */
 
-  --sans: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
-  --mono: "IBM Plex Mono", monospace;
+  --sans: "Source Sans 3", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --mono: "Source Code Pro", ui-monospace, monospace;
 
   --text: 15px;
-  --h1: 28px;
+  --h1: 26px;
   --h2: 17px;
-  --label: 700; /* 輸入框標題的粗細 */
-  --input: 46px;
+  --label: 600; /* 輸入框標題的粗細 */
+  --input: 44px;
   --button: 44px;
-  --button-pad: 21px;
-  --radius: 6px;
-  --radius-big: 8px;
+  --radius: 4px;
 
   --width: 1160px;
-  --gutter: 28px;
-  --top: 32px;
-  --bottom: 48px;
-  --gap: 24px;
+  --gutter: 24px;
+  --top: 22px;
+  --bottom: 40px;
+  --gap: 20px;
 }
 
 .portal {
-  --page: #FFFFFF;
   --text: 16px;
-  --h1: 26px;
-  --h2: 20px;
-  --label: 500;
-  --input: 48px;
-  --button: 48px;
-  --button-pad: 25px;
-  --width: 1080px;
-  --top: 40px;
-  --bottom: 64px;
-  --gap: 40px;
+  --h2: 18px;
+  --input: 46px;
+  --width: 880px;
+  --gutter: 28px;
+  --top: 28px;
+  --bottom: 48px;
 }
 
 .start {
-  --h1: 30px;
-  --input: 52px;
-  --button: 54px;
-  --width: 438px;
+  --h1: 28px;
+  --input: 50px;
+  --button: 50px;
+  --width: 440px;
   --gutter: 24px;
-  --top: 64px;
+  --top: 56px;
   --bottom: 32px;
-  --gap: 28px;
+  --gap: 24px;
 }
 
 /* 基本 */
@@ -145,7 +133,7 @@ body {
   margin: 0;
   background: var(--page);
   color: var(--ink);
-  font: var(--text)/1.6 var(--sans);
+  font: var(--text)/1.55 var(--sans);
   overflow-wrap: anywhere; /* 很長的姓名、DN、連結要能斷行，不然手機會左右捲 */
 }
 
@@ -153,17 +141,13 @@ h1, h2, h3, p, ul, ol, dl, dd, fieldset { margin: 0; }
 
 h1 { font-size: var(--h1); font-weight: 700; line-height: 1.3; }
 
-h2, .h2 { font-size: var(--h2); font-weight: 700; }
+h2, .h2 { font-size: var(--h2); font-weight: 600; line-height: 1.4; }
 
-.portal h2 { line-height: 1.3; }
-
-.start h1 { line-height: 1.35; }
-
-h3 { font-size: 15px; font-weight: 700; }
+h3 { font-size: 15px; font-weight: 600; }
 
 p { text-wrap: pretty; }
 
-a { color: var(--main); }
+a { color: var(--main); text-underline-offset: 3px; }
 a:hover { color: var(--ink); }
 
 button, input, select, textarea { margin: 0; color: inherit; font: inherit; } /* Safari 會自己加 margin */
@@ -172,13 +156,13 @@ button, input, select, textarea { margin: 0; color: inherit; font: inherit; } /*
 
 fieldset { min-width: 0; padding: 0; border: 0; }
 
-legend { padding: 0 0 10px; font-weight: 700; }
+legend { padding: 0 0 8px; font-weight: 600; }
 
 input[type="checkbox"], input[type="radio"] {
   flex: none;
-  width: 18px;
-  height: 18px;
-  accent-color: var(--main);
+  width: 17px;
+  height: 17px;
+  accent-color: var(--fill);
 }
 
 :focus-visible, input:is([type="date"], [type="datetime-local"]):focus-within {
@@ -189,82 +173,51 @@ input[type="checkbox"], input[type="radio"] {
 
 [hidden] { display: none !important; } /* 底下很多東西有寫 display，會蓋掉 hidden */
 
+.icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 /* 標題列 */
 
 .topbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 28px;
-  min-height: 56px;
-  padding: 4px var(--gutter);
-  background: var(--bar);
-  color: var(--bar-ink);
-}
-
-.topbar :focus-visible { outline-color: var(--bar-ink); } /* 底是主色，主色的框看不到 */
-
-.topbar .brand { color: inherit; font: 500 17px/1.6 var(--mono); text-decoration: none; }
-
-.topbar nav { display: flex; flex: 1 1 auto; flex-wrap: wrap; gap: 0 4px; }
-
-.topbar nav a {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 14px;
-  color: var(--bar-soft);
-  text-decoration: none;
-}
-
-.topbar nav a:hover { color: var(--bar-ink); }
-
-.topbar nav a[aria-current] {
-  color: var(--bar-ink);
-  font-weight: 700;
-  text-decoration: underline;
-  text-decoration-thickness: 3px;
-  text-underline-offset: 9px;
-}
-
-.topbar .who {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  margin-left: auto;
-}
-
-.topbar .mono { font-size: 15px; }
-
-.topbar .badge { border-color: var(--bar-edge); }
-
-.topbar .button.link { color: inherit; }
-
-.portal .topbar {
+  justify-content: space-between;
   gap: 4px 24px;
-  min-height: 65px;
-  /* 底線畫滿整個畫面，字對齊下面的內容 */
-  padding: 6px max(var(--gutter), calc((100% - var(--width)) / 2 + var(--gutter)));
+  min-height: 57px;
+  padding: 6px 20px;
   border-bottom: 1px solid var(--line);
   background: var(--surface);
-  color: var(--ink);
 }
 
-.portal .topbar :focus-visible { outline-color: var(--main); }
+.topbar .brand { padding: 6px 0; color: inherit; font-size: 19px; font-weight: 700; text-decoration: none; }
 
-.portal .topbar .brand { font: 700 18px/1.6 var(--sans); }
+.topbar .who { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; min-width: 0; }
 
-.portal .topbar .who { gap: 4px 18px; }
+.topbar .me { min-width: 0; line-height: 1.3; }
 
-.portal .topbar .button.link { color: var(--main); }
+.topbar .button.link { padding: 6px 0; font-weight: 400; }
+
+.portal .topbar {
+  /* 底線畫滿整個畫面，字對齊下面的內容 */
+  padding: 6px max(var(--gutter), calc((100% - var(--width)) / 2 + var(--gutter)));
+}
 
 .skip {
   position: absolute;
   top: 8px;
   left: 8px;
-  z-index: 1;
+  z-index: 9;
   padding: 10px 16px;
+  border: 1px solid var(--edge);
   border-radius: var(--radius);
   background: var(--surface);
 }
@@ -279,54 +232,93 @@ input[type="checkbox"], input[type="radio"] {
   flex-direction: column;
   gap: var(--gap);
   width: 100%;
+  min-width: 0;
   max-width: var(--width);
   margin: 0 auto;
   padding: var(--top) var(--gutter) var(--bottom);
 }
 
-.page.narrow { gap: 24px; max-width: 480px; }
+.page.narrow { max-width: 460px; padding-top: 48px; }
 
-.stack { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.stack { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 .card {
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 20px;
   min-width: 0;
-  padding: 32px 36px 36px;
-  border-radius: var(--radius-big);
+  padding: 20px 24px 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
   background: var(--surface);
 }
+
+.portal .card { gap: 18px; padding: 26px 28px; }
+
+/* 有標題列、可以收起來的一塊 */
+
+.panel { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+
+.panel > :first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  min-height: 48px;
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.panel > :not(:first-child) { margin: 0 18px; }
+
+.panel :is(h2, h3) { font-size: 16px; }
+
+.panel > summary { list-style: none; }
+
+.panel > summary::-webkit-details-marker { display: none; }
+
+.panel > summary::after { /* 右邊的箭頭，打開的時候朝上 */
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin: 0 4px 4px auto;
+  border: solid var(--ink-weak);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.panel[open] > summary::after { margin-bottom: -4px; transform: rotate(225deg); }
+
+.panel > summary:hover { background: var(--chart-back); }
+
+.panel:not([open]) > summary { border-bottom: 0; }
 
 .warning {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
-  padding: 24px 28px;
-  border-radius: var(--radius-big);
-  background: var(--warn-back);
+  padding: 14px 18px;
+  border: 1px solid var(--bad-line);
+  border-radius: var(--radius);
+  background: var(--bad-back);
 }
 
-.warning h2 { font-size: 23px; line-height: 1.4; text-wrap: balance; }
+.warning h2 { color: var(--bad); font-weight: 700; text-wrap: balance; }
 
 .warning p { max-width: 46em; }
 
-.warning .actions { padding-top: 6px; }
+.warning .actions { padding-top: 4px; }
 
 .warning ul { padding: 0; list-style: none; }
 
-.warning li { padding: 12px 0; border-top: 1px solid var(--warn-line); }
+.warning li { padding: 10px 0; border-top: 1px solid var(--bad-line); }
 
 .warning li:last-child { padding-bottom: 0; }
 
-.portal .warning { gap: 14px; padding: 28px 32px 30px; }
-
-.portal .warning :is(h2, summary) { font-size: 18px; font-weight: 700; line-height: 1.45; }
-
-.info { min-width: 0; padding: 16px 18px; border-radius: var(--radius-big); background: var(--info-back); }
+.info { min-width: 0; padding: 12px 18px; border-radius: var(--radius); background: var(--info-back); }
 
 /* 按鈕 */
 
@@ -335,6 +327,7 @@ input[type="checkbox"], input[type="radio"] {
   flex: none; /* 旁邊擠的時候不要把字擠成直的 */
   align-items: center;
   justify-content: center;
+  gap: 7px;
   max-width: 100%;
   min-height: var(--button);
   padding: 6px 16px;
@@ -342,75 +335,74 @@ input[type="checkbox"], input[type="radio"] {
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--ink);
+  font-weight: 600;
+  line-height: 1.3;
   text-align: center;
   text-decoration: none;
   cursor: pointer;
 }
 
-.button:hover { border-color: var(--main); }
+.button .icon { width: 16px; height: 16px; }
+
+.button:hover { border-color: var(--main); color: var(--ink); }
 
 /* 框和底同一個顏色，看起來沒有框。Windows 的高對比模式會拿掉底色，那時候才看得到按鈕在哪裡 */
-.button.primary, .button.danger {
-  padding: 6px var(--button-pad);
-  border-color: var(--fill);
-  background: var(--fill);
-  color: var(--fill-ink);
-  font-weight: 700;
-}
+.button.primary, .button.danger { border-color: var(--fill); background: var(--fill); color: var(--fill-ink); }
 
-.button.outline { padding: 6px 26px; border-color: var(--main); color: var(--main); font-weight: 700; }
+.button.outline { border-color: var(--main); color: var(--main); }
 
 .button.danger { border-color: var(--danger); background: var(--danger); }
 
-.button.primary:hover, .button.danger:hover { border-color: var(--ink); background: var(--fill-hover); }
+.button.primary:hover, .button.danger:hover { border-color: var(--ink); background: var(--fill-hover); color: var(--fill-ink); }
 
 .button.link {
   min-height: 44px;
-  padding: 6px 13px;
+  padding: 6px 12px;
   border-color: transparent;
   background: transparent;
   color: var(--main);
   font-weight: 500;
   text-decoration: underline;
-  text-underline-offset: 4px;
 }
+
+.button.icon-only { width: 44px; min-height: 44px; padding: 0; border-color: transparent; background: transparent; color: var(--ink-soft); }
+
+.button.icon-only:hover { background: var(--off-back); color: var(--ink); }
+
+.button.icon-only .icon { width: 20px; height: 20px; }
 
 .button:disabled { opacity: .55; cursor: not-allowed; }
 
-.warning .button:not(.primary, .outline, .danger, .link) { border-color: var(--warn-edge); background: transparent; }
+/* 跟隨系統 (螢幕)、淺色 (太陽)、深色 (月亮)，和切換語言。現在用的那個有底色 */
 
-.start .button.primary { font-size: 17px; }
+.theme, .lang { display: flex; gap: 2px; }
 
-/* 自動 (螢幕)、亮色 (太陽)、暗色 (月亮)。現在用的那個下面有一條線 */
-
-.theme { display: flex; gap: 2px; }
-
-.theme button {
-  position: relative;
+:is(.theme, .lang) button {
   display: grid;
   place-items: center;
-  min-width: 40px;
+  min-width: 44px;
   min-height: 44px;
   padding: 0;
-  border: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
   background: none;
+  color: var(--ink-weak);
+  font-size: 14px;
+  font-weight: 500;
   cursor: pointer;
 }
 
-.theme button:hover::after, .theme [aria-pressed="true"]::after {
-  content: "";
-  position: absolute;
-  inset: auto 9px 5px;
-  border-bottom: 1px solid currentColor;
-}
+:is(.theme, .lang) button:hover { background: var(--off-back); color: var(--ink); }
 
-.theme [aria-pressed="true"]::after { border-bottom-width: 2px; }
+.theme [aria-pressed="true"] { border-color: var(--info-back); background: var(--info-back); color: var(--main); }
 
-.foot { display: flex; justify-content: center; padding: 0 var(--gutter) 24px; color: var(--ink-weak); }
+.switches { display: flex; }
+
+.foot { display: flex; justify-content: center; padding: 0 var(--gutter) 24px; }
 
 /* 輸入框 */
 
-.field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 
 .field > label, .label { font-weight: var(--label); }
 
@@ -418,23 +410,23 @@ input[type="checkbox"], input[type="radio"] {
   width: 100%;
   min-width: 0; /* iPhone 的日期框不加這行會比畫面寬 */
   height: var(--input);
-  padding: 0 14px;
+  padding: 0 12px;
   border: 1px solid var(--edge);
   border-radius: var(--radius);
   background: var(--surface);
 }
 
-.field textarea { height: auto; min-height: 76px; padding: 12px 14px; resize: vertical; }
+.field textarea { height: auto; min-height: 76px; padding: 10px 12px; resize: vertical; }
 
-.field input.mono { font: 16px/1.6 var(--mono); }
+.field input.mono { font: 15px/1.6 var(--mono); }
 
-.field [aria-invalid="true"] { border-color: var(--warn); box-shadow: inset 0 0 0 1px var(--warn); }
+.field [aria-invalid="true"] { border-color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad); }
 
 .hint, .error { font-size: 14px; }
 
 .hint { color: var(--ink-weak); }
 
-.error { color: var(--warn); font-weight: 500; }
+.error { color: var(--bad); font-weight: 500; }
 
 /* 短的說明，要看的人再打開 */
 
@@ -448,15 +440,15 @@ summary { cursor: pointer; }
 
 /* 選擇 */
 
-.choices { display: flex; flex-wrap: wrap; gap: 12px; }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .choice {
   display: flex;
-  flex: 1 1 160px;
+  flex: 1 1 150px;
   align-items: center;
-  gap: 12px;
-  min-height: 52px;
-  padding: 8px 16px;
+  gap: 10px;
+  min-height: 46px;
+  padding: 6px 14px;
   border: 1px solid var(--edge);
   border-radius: var(--radius);
   background: var(--surface);
@@ -464,14 +456,16 @@ summary { cursor: pointer; }
   cursor: pointer;
 }
 
-.checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 0 20px; }
+.choice:has(:checked) { border-color: var(--main); background: var(--info-back); }
+
+.checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 0 20px; }
 
 .check {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 47px;
-  padding: 8px 0;
+  gap: 10px;
+  min-height: 44px;
+  padding: 7px 0;
   border-bottom: 1px solid var(--line);
   cursor: pointer;
 }
@@ -480,7 +474,7 @@ summary { cursor: pointer; }
 
 .checks.loose { display: flex; flex-wrap: wrap; gap: 0 28px; }
 
-.checks.loose .check { gap: 10px; min-height: 44px; border-bottom: 0; }
+.checks.loose .check { border-bottom: 0; }
 
 .check:has(:disabled), .choice:has(:disabled) { cursor: default; }
 
@@ -489,7 +483,7 @@ summary { cursor: pointer; }
 .table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; }
 
 .table th, .table td {
-  padding: 11px 12px 11px 0;
+  padding: 10px 12px 10px 0;
   border-bottom: 1px solid var(--line);
   vertical-align: top;
 }
@@ -498,35 +492,61 @@ summary { cursor: pointer; }
 
 .table th { font-weight: 500; }
 
-.table th[scope="row"] { width: 30%; }
+.table th[scope="row"] { width: 34%; }
 
 .table td { color: var(--ink-soft); }
 
-.table thead th { color: var(--ink-weak); font-size: 13px; font-weight: 700; }
+.table thead th { color: var(--ink-weak); font-size: 13px; font-weight: 600; }
 
-.table-scroll { margin: 0 -4px; padding: 0 4px; overflow-x: auto; } /* 左右留一點，不然鍵盤焦點的框會被切掉 */
+.table-scroll { margin: 0 -4px; padding: 0 4px; overflow-x: auto; } /* 左右留一點，不然鍵盤焦點的框會切掉 */
 
 /* 可以滑就不要硬擠，不然時間會斷成兩行、中文會變成直的 */
 .table-scroll .table { min-width: 640px; overflow-wrap: normal; word-break: keep-all; }
 
 /* 字 */
 
-.mono, code { font-family: var(--mono); }
+.mono, code { font-family: var(--mono); font-size: .95em; }
 
 /* 要照著打的指令。整段一起換行，斷在中間會看不出哪裡有空白。比一行還長的才斷 */
-code { display: inline-block; max-width: 100%; font-size: .93em; }
+code { display: inline-block; max-width: 100%; }
 
 .small, .status, .badge { font-size: 13px; }
 
 .status { flex: none; max-width: 100%; font-weight: 500; } /* 姓名很長的時候是姓名斷行，不是這個 */
 
-.bad { color: var(--warn); }
+.bad { color: var(--bad); }
 
-.good { color: var(--main); }
+.warn { color: var(--warn); }
+
+.good { color: var(--good); }
 
 .muted { color: var(--ink-weak); }
 
-.badge { padding: 1px 9px; border: 1px solid var(--edge); border-radius: 4px; white-space: nowrap; }
+.chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-height: 24px;
+  padding: 1px 9px;
+  border: 1px solid transparent; /* Windows 的高對比模式才看得到 */
+  border-radius: 3px;
+  background: var(--off-back);
+  color: var(--ink-weak);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: normal;
+}
+
+.chip.bad { background: var(--bad-back); color: var(--bad); }
+
+.chip.warn { background: var(--warn-back); color: var(--warn); }
+
+.chip.good { background: var(--good-back); color: var(--good); }
+
+.badge { padding: 1px 9px; border: 1px solid var(--edge); border-radius: 3px; white-space: nowrap; }
 
 .visually-hidden {
   position: absolute;
@@ -540,13 +560,11 @@ code { display: inline-block; max-width: 100%; font-size: .93em; }
 /* 手機 */
 
 @media (max-width: 600px) {
-  body:not(.start) { --gutter: 16px; --top: 24px; }
+  body:not(.start) { --gutter: 16px; --top: 18px; }
 
-  .topbar nav { order: 1; flex-basis: 100%; margin: 0 -8px; }
-  .topbar nav a { padding: 0 8px; } /* 最多有五個，360px 剛好排得下 */
+  .topbar { padding-inline: var(--gutter); }
 
-  .card { padding: 24px 20px; }
-  .warning, .portal .warning { padding: 20px; }
+  .card, .portal .card { padding: 18px 16px; }
 
   .field input, .field select, .field textarea { font-size: 16px; } /* 小於 16px 的話，iPhone 點下去會把整頁放大 */
 }

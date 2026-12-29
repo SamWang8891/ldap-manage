@@ -1,8 +1,6 @@
 package desk
 
 import (
-	"strings"
-
 	"ldapdesk/internal/diagnose"
 	"ldapdesk/internal/directory"
 )
@@ -20,10 +18,6 @@ type move struct {
 // step 是其中一個人。本來就是這樣的話 ok 是 false。
 func (m *move) step(p *directory.Person) (s step, ok bool) {
 	d, name, group := m.d, m.group.Name, m.group.DN
-	verb := "加進"
-	if m.leave {
-		verb = "移出"
-	}
 	if g := m.snap.Group(group); g != nil {
 		if m.leave && !g.Has(p.DN) && !p.InMemberOf(g.DN) || !m.leave && g.Has(p.DN) && p.InMemberOf(g.DN) {
 			return step{}, false
@@ -37,7 +31,10 @@ func (m *move) step(p *directory.Person) (s step, ok bool) {
 		}
 		s = d.listStep(name, group, "memberUid", p, !m.leave)
 	}
-	s.text, s.who = say("把", who(p), verb, name), p.UID
+	s.text, s.who = d.t("將%s加入%s", "Add %s to %s", who(p), name), p.UID
+	if m.leave {
+		s.text = d.t("將%s從%s移除", "Remove %s from %s", who(p), name)
+	}
 	return s, true
 }
 
@@ -80,15 +77,17 @@ func (m *move) plan(c *crowd, people []*directory.Person) (*Plan, error) {
 		}
 	}
 	n := c.count(len(c.steps))
-	plan := &Plan{action: "改服務", Title: say("把", n, "加進", name), Button: say("加進", name), done: say(n, "加進", name, "了"), notDone: say("沒有全部加進", name)}
+	plan := &Plan{action: actServices, Title: d.t("將%s加入%s", "Add %s to %s", n, name), Button: d.t("加入%s", "Add to %s", name),
+		done: d.t("已將%s加入%s", "Added %s to %s", n, name), notDone: d.t("部分使用者未加入%s", "Some users weren't added to %s", name)}
 	if m.leave {
-		plan.Title, plan.Button, plan.done, plan.notDone = say("把", n, "移出", name), say("移出", name), say(n, "移出", name, "了"), say("沒有全部移出", name)
+		plan.Title, plan.Button = d.t("將%s從%s移除", "Remove %s from %s", n, name), d.t("從%s移除", "Remove from %s", name)
+		plan.done, plan.notDone = d.t("已將%s從%s移除", "Removed %s from %s", n, name), d.t("部分使用者未從%s移除", "Some users weren't removed from %s", name)
 	}
 	if code == "" {
-		plan.action = "改管理權限"
+		plan.action = actDuties
 	}
 	if len(m.weak) > 0 {
-		plan.heed(say(d.weaker(), "還是能重設他們的密碼，等於也能用他們的身分登入。建議先把他們加進「受保護」："+strings.Join(m.weak, "、")))
+		plan.heed(d.weakNote(m.weak))
 	}
 	plan.notes = m.notes(code)
 	return c.fill(plan)
@@ -107,7 +106,7 @@ func (m *move) notes(code string) []string {
 	}
 	out := d.afterAdd([]string{code})
 	if len(m.old) > 0 {
-		out = append(out, say("請他們改一次密碼，", m.group.Name, "才登得進去："+strings.Join(m.old, "、")))
+		out = append(out, d.oldPassword(m.group.Name, m.old))
 	}
 	return out
 }

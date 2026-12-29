@@ -22,10 +22,10 @@ func TestCreate(t *testing.T) {
 	t.Cleanup(func() { l.wipe("zh.xu") })
 	plan, err := manager.Create(NewPerson{Org: "hq", SN: " 許 ", GivenName: "志豪", UID: " ZH.Xu ", Services: []string{"mantis", "openproject"}})
 	r := l.run(plan, err)
-	if r.Title != "許志豪 (zh.xu) 的帳號建好了" || len(r.Left) != 0 {
+	if r.Title != "許志豪 (zh.xu) 的帳號已建立" || len(r.Left) != 0 {
 		t.Errorf("得到 %+v", r)
 	}
-	if n := len(r.Steps); r.Steps[n-1].Text != "標成已經建好" || r.Steps[n-2].Text != "產生設密碼連結" { // 反過來的話，在中間斷掉就沒有連結，也不能繼續
+	if n := len(r.Steps); r.Steps[n-1].Text != "標記為完成" || r.Steps[n-2].Text != "產生密碼連結" { // 反過來的話，在中間斷掉就沒有連結，也不能繼續
 		t.Errorf("做的順序不對：%+v", r.Steps)
 	}
 
@@ -71,7 +71,7 @@ func TestCreate(t *testing.T) {
 	}
 
 	// 同一張表單送兩次
-	if r := plan.Run(); r.Title != "帳號沒有建立" || !r.Nothing || !Is(r.Err, BadInput) || r.Err.Error() != "這個帳號已經有人用了：許志豪 (zh.xu)。可以用 zh.xu2" {
+	if r := plan.Run(); r.Title != "帳號未建立" || !r.Nothing || !Is(r.Err, BadInput) || r.Err.Error() != "帳號已有人使用：許志豪 (zh.xu)。可改用 zh.xu2" {
 		t.Errorf("第二次：%q %v", r.Title, r.Err)
 	}
 	if ok, _ := l.can("zh.xu", c.Password); !ok {
@@ -97,29 +97,29 @@ printf "dn: cn=app-vpn,$G\nchangetype: modify\ndelete: uniqueMember\nuniqueMembe
 		text   string
 	}{
 		{"有人用了", func(n *NewPerson) { n.UID = "MING.wang" }, BadInput, "uid", "王小明"},
-		{"別的組織有人用了", func(n *NewPerson) { n.UID = "branch.amy" }, BadInput, "uid", "這個帳號已經有人用了，換一個。他不在總部的名單裡。可以用 branch.amy2"},
-		{"和服務帳號同名", func(n *NewPerson) { n.UID = "gitlab" }, BadInput, "uid", "已經有人用了"},
+		{"別的組織有人用了", func(n *NewPerson) { n.UID = "branch.amy" }, BadInput, "uid", "帳號已有人使用，且該使用者不屬於總部。可改用 branch.amy2"},
+		{"和服務帳號同名", func(n *NewPerson) { n.UID = "gitlab" }, BadInput, "uid", "已有人使用"},
 		{"保留的", func(n *NewPerson) { n.UID = "ubuntu" }, BadInput, "uid", "保留"},
 		{"主機用的", func(n *NewPerson) { n.UID = "sssd-reader" }, BadInput, "uid", "保留"},
 		{"還留在系統管理員群組", func(n *NewPerson) { n.UID = "left.group" }, BadInput, "uid", "sudo-admins"},
 		{"還留在 sudo 規則", func(n *NewPerson) { n.UID = "left.sudo" }, BadInput, "uid", "admins-all"},
-		{"還留在服務群組", func(n *NewPerson) { n.UID = "left.app" }, BadInput, "uid", "還留在 VPN 裡"},
+		{"還留在服務群組", func(n *NewPerson) { n.UID = "left.app" }, BadInput, "uid", "仍列在 VPN 中"},
 		{"格式不對", func(n *NewPerson) { n.UID = "1abc" }, BadInput, "uid", "小寫英文開頭"},
 		{"有怪字", func(n *NewPerson) { n.UID = "a*)(uid=*" }, BadInput, "uid", "小寫英文"},
-		{"空白", func(n *NewPerson) { n.UID = "  " }, BadInput, "uid", "不能空白"},
-		{"沒有姓", func(n *NewPerson) { n.SN = " " }, BadInput, "sn", "姓不能空白"},
-		{"沒有名", func(n *NewPerson) { n.GivenName = "" }, BadInput, "given_name", "名不能空白"},
-		{"名字太長", func(n *NewPerson) { n.GivenName = strings.Repeat("長", 61) }, BadInput, "given_name", "太長"},
-		{"名字有控制字元", func(n *NewPerson) { n.GivenName = "a\x1b[31mb" }, BadInput, "given_name", "看不見"},
-		{"別人的組織", func(n *NewPerson) { n.Org = "branch" }, NoRight, "", "自己管的組織"},
+		{"空白", func(n *NewPerson) { n.UID = "  " }, BadInput, "uid", "請輸入帳號"},
+		{"沒有姓", func(n *NewPerson) { n.SN = " " }, BadInput, "sn", "請輸入姓"},
+		{"沒有名", func(n *NewPerson) { n.GivenName = "" }, BadInput, "given_name", "請輸入名"},
+		{"名字太長", func(n *NewPerson) { n.GivenName = strings.Repeat("長", 61) }, BadInput, "given_name", "最多 60 個字元"},
+		{"名字有控制字元", func(n *NewPerson) { n.GivenName = "a\x1b[31mb" }, BadInput, "given_name", "隱藏字元"},
+		{"別人的組織", func(n *NewPerson) { n.Org = "branch" }, NoRight, "", "只能新增到你管理的組織"},
 		{"沒有的組織", func(n *NewPerson) { n.Org = "x" }, BadInput, "org", "組織"},
-		{"只有系統管理員能加的服務", func(n *NewPerson) { n.Services = []string{"harbor-admins"} }, NoRight, "", "只有系統管理員"},
-		{"沒有的服務", func(n *NewPerson) { n.Services = []string{"nope"} }, NotNow, "", "沒有 nope"},
+		{"只有系統管理員能加的服務", func(n *NewPerson) { n.Services = []string{"harbor-admins"} }, NoRight, "", "需要系統管理員權限"},
+		{"沒有的服務", func(n *NewPerson) { n.Services = []string{"nope"} }, NotNow, "", "找不到服務：nope"},
 	} {
 		n := good
 		x.change(&n)
 		_, err := manager.Create(n)
-		if e, ok := err.(*Error); !ok || e.Kind != x.kind || e.Field != x.field || !strings.Contains(e.Text, x.text) {
+		if e, ok := err.(*Error); !ok || e.Kind != x.kind || e.Field != x.field || !strings.Contains(e.Error(), x.text) {
 			t.Errorf("%s：得到 %#v", x.name, err)
 		}
 	}
@@ -131,7 +131,7 @@ printf "dn: cn=app-vpn,$G\nchangetype: modify\ndelete: uniqueMember\nuniqueMembe
 	d, err := Open(l.cfg, o, l.cfg.Org("hq"), "mgr.mei", labtest.People)
 	l.ok(err)
 	defer d.Close()
-	if _, err := d.Create(good); err == nil || err.Error() != noKey {
+	if _, err := d.Create(good); err == nil || err.Error() != noKey.ZH {
 		t.Errorf("沒有金鑰的地方不能新增，得到 %v", err)
 	}
 	if uid, err := manager.CheckUID("hq", " Never.Made"); err != nil || uid != "never.made" {
@@ -179,7 +179,7 @@ func TestLinkAndUnlock(t *testing.T) {
 	l := newLab(t)
 	uid := l.person("hq", "mantis")
 	helpdesk := l.as("desk.lee")
-	if _, err := helpdesk.Unlock(uid); !Is(err, NotNow) || !strings.Contains(err.Error(), "沒有被鎖住") {
+	if _, err := helpdesk.Unlock(uid); !Is(err, NotNow) || !strings.Contains(err.Error(), "未鎖定") {
 		t.Errorf("得到 %v", err)
 	}
 	lock := func() {
@@ -199,11 +199,11 @@ func TestLinkAndUnlock(t *testing.T) {
 	lock()
 	plan, err := helpdesk.NewLink(uid)
 	l.ok(err)
-	if !strings.Contains(strings.Join(plan.Warn, ""), "馬上失效") || !strings.Contains(strings.Join(plan.Will, ""), "解鎖") {
+	if !strings.Contains(strings.Join(plan.Warn, ""), "立即失效") || !strings.Contains(strings.Join(plan.Will, ""), "解鎖") {
 		t.Errorf("按之前要說的不對：%+v", plan)
 	}
 	r := l.run(plan, nil)
-	if !strings.Contains(strings.Join(r.Notes, ""), "還在用舊密碼") {
+	if !strings.Contains(strings.Join(r.Notes, ""), "仍使用舊密碼") {
 		t.Errorf("他用過自己的密碼，要提醒存著舊密碼的地方：%v", r.Notes)
 	}
 	c := l.open(r)
@@ -224,7 +224,7 @@ func TestLinkAndUnlock(t *testing.T) {
 	if ok, _ := l.can(uid, c.Password); ok || again.Password.Reveal() == c.Password.Reveal() {
 		t.Error("產生新的之後，之前的連結要失效")
 	}
-	if _, err := l.as("mgr.mei").NewLink("mgr.mei"); !Is(err, NotNow) || !strings.Contains(err.Error(), "自助頁") {
+	if _, err := l.as("mgr.mei").NewLink("mgr.mei"); !Is(err, NotNow) || !strings.Contains(err.Error(), "自助網站") {
 		t.Errorf("不能幫自己產生，得到 %v", err)
 	}
 }
@@ -235,16 +235,16 @@ func TestServices(t *testing.T) {
 	manager := l.as("mgr.mei")
 	plan, err := manager.SetServices(uid, []string{"nas", "gitlab", "mantis"}, []string{"vpn", "hedgedoc"})
 	l.ok(err)
-	if want := []string{"加入 GitLab", "加入 NAS", "移出 VPN"}; !slices.Equal(plan.Will, want) {
+	if want := []string{"加入 GitLab", "加入 NAS", "從 VPN 移除"}; !slices.Equal(plan.Will, want) {
 		t.Errorf("會做的 = %v，要是 %v", plan.Will, want)
 	}
 	r := l.run(plan, nil)
-	if notes := strings.Join(r.Notes, "\n"); strings.Contains(notes, "改一次密碼") || !strings.Contains(notes, "GitLab：第一次要先用網頁登入") || !strings.Contains(notes, "後台把他登出：VPN") {
+	if notes := strings.Join(r.Notes, "\n"); strings.Contains(notes, "變更密碼") || !strings.Contains(notes, "GitLab：第一次要先用網頁登入") || !strings.Contains(notes, "到服務後台登出此使用者：VPN") {
 		t.Errorf("他的 NT hash 是新的，不用請他改密碼；GitLab 有自己的提醒：%v", r.Notes)
 	}
 	old := l.person("hq", "gitlab")
 	l.ok(l.root.Modify(l.cfg.PersonDN(l.cfg.Org("hq"), old), directory.Replace("sambaPwdLastSet", "1")))
-	if r := l.run(manager.SetServices(old, []string{"nas"}, []string{"gitlab"})); !slices.Contains(r.Notes, "請他改一次密碼，NAS 才登得進去") || !strings.Contains(strings.Join(r.Notes, "\n"), "後台把他登出：GitLab\nGitLab：開著的網頁、access token") {
+	if r := l.run(manager.SetServices(old, []string{"nas"}, []string{"gitlab"})); !slices.Contains(r.Notes, "使用者需變更密碼後才能登入 NAS") || !strings.Contains(strings.Join(r.Notes, "\n"), "到服務後台登出此使用者：GitLab\nGitLab：開著的網頁、access token") {
 		t.Errorf("他的 NT hash 是舊的，要請他改密碼；移出 GitLab 要說還能用多久：%v", r.Notes)
 	}
 	s, p := l.look(uid)
@@ -257,7 +257,7 @@ func TestServices(t *testing.T) {
 	if _, err := manager.SetServices(uid, []string{"gitlab"}, nil); !Is(err, NotNow) {
 		t.Errorf("沒有要改的：得到 %v", err)
 	}
-	if r := plan.Run(); r.Err == nil || !strings.Contains(r.Err.Error(), "沒有要改的") {
+	if r := plan.Run(); r.Err == nil || !strings.Contains(r.Err.Error(), "的服務未變更") {
 		t.Errorf("按兩次：得到 %v", r.Err)
 	}
 	if _, err := manager.SetServices(uid, []string{"harbor-admins"}, nil); !Is(err, NoRight) {
@@ -327,10 +327,10 @@ func TestDisableAndRestore(t *testing.T) {
 	if want := []string{"Harbor 管理員", "maintainer", "sudo 規則 admins-all"}; !slices.Equal(r.Left, want) {
 		t.Errorf("還剩下 = %v，要是 %v", r.Left, want)
 	}
-	if notes := strings.Join(r.Notes, "\n"); !strings.Contains(notes, "GitLab、Mantis") || strings.Contains(notes, "pkill") || strings.Contains(notes, "一小時") || !strings.Contains(notes, "請系統管理員到每台主機把他登出") {
+	if notes := strings.Join(r.Notes, "\n"); !strings.Contains(notes, "GitLab、Mantis") || strings.Contains(notes, "pkill") || strings.Contains(notes, "一小時") || !strings.Contains(notes, "請系統管理員到每台主機登出此使用者") {
 		t.Errorf("他自己做不了的指令不要給他看：%v", r.Notes)
 	}
-	for _, want := range []string{uid + ") 在 ", "GitLab、Mantis", "一小時", "pkill -KILL -u " + uid, "Harbor 管理員、maintainer、sudo 規則 admins-all"} {
+	for _, want := range []string{uid + ") 於 ", "GitLab、Mantis", "一小時", "pkill -KILL -u " + uid, "Harbor 管理員、maintainer、sudo 規則 admins-all"} {
 		if r.Copy.Button != "複製給系統管理員" || !strings.Contains(r.Copy.Text, want) {
 			t.Errorf("要給系統管理員的那一份要有全部，少了 %q：%+v", want, r.Copy)
 		}
@@ -348,10 +348,10 @@ func TestDisableAndRestore(t *testing.T) {
 	if got := s.ServicesOf(p); !slices.Equal(got, []string{"harbor-admins"}) {
 		t.Errorf("還在 %v", got)
 	}
-	if _, err := manager.Disable(uid); !Is(err, NotNow) || !strings.Contains(err.Error(), "要系統管理員處理") {
+	if _, err := manager.Disable(uid); !Is(err, NotNow) || !strings.Contains(err.Error(), "仍需系統管理員移除") {
 		t.Errorf("組織管理員再按一次：得到 %v", err)
 	}
-	for d, want := range map[*Desk]string{manager: "|系統管理員", admin: "把停用做完、恢復帳號|"} { // 剩下的組織管理員都收不了，不要給他按了沒有用的
+	for d, want := range map[*Desk]string{manager: "|系統管理員", admin: "完成停用、恢復帳號|"} { // 剩下的組織管理員都收不了，不要給他按了沒有用的
 		b, err := d.Load()
 		l.ok(err)
 		v, err := b.View(uid)
@@ -367,7 +367,7 @@ func TestDisableAndRestore(t *testing.T) {
 
 	plan, err = admin.Disable(uid)
 	l.ok(err)
-	if plan.Button != "把停用做完" {
+	if plan.Button != "完成停用" {
 		t.Errorf("按鈕 = %q", plan.Button)
 	}
 	if r := l.run(plan, nil); len(r.Left) != 0 {
@@ -395,14 +395,14 @@ func TestDisableAndRestore(t *testing.T) {
 
 	plan, err = manager.Restore(uid)
 	l.ok(err)
-	if !strings.Contains(plan.Will[0], "GitLab、Mantis") || !strings.Contains(strings.Join(plan.Warn, ""), "要的話請系統管理員另外加：Harbor 管理員、maintainer、admins-all") {
+	if !strings.Contains(plan.Will[0], "GitLab、Mantis") || !strings.Contains(strings.Join(plan.Warn, ""), "需要時請系統管理員加入：Harbor 管理員、maintainer、admins-all") {
 		t.Errorf("要先說會加回什麼：%+v", plan)
 	}
-	if again, err := admin.Restore(uid); err != nil || !strings.Contains(strings.Join(again.Warn, ""), "要的話你再另外加：Harbor 管理員、maintainer、admins-all") {
+	if again, err := admin.Restore(uid); err != nil || !strings.Contains(strings.Join(again.Warn, ""), "需要時請自行加入：Harbor 管理員、maintainer、admins-all") {
 		t.Errorf("系統管理員自己看到的，不要叫他去找系統管理員：%+v %v", again, err)
 	}
 	r = l.run(plan, nil)
-	if !slices.Contains(r.Notes, "他的 SSH key 停用的時候刪掉了，請他自己到自助頁重新加") {
+	if !slices.Contains(r.Notes, "SSH 金鑰已在停用時刪除，不會還原。使用者需到自助網站重新新增") {
 		t.Errorf("提醒 = %v", r.Notes)
 	}
 	c := l.open(r)
@@ -431,7 +431,7 @@ func TestDisableHalfCreated(t *testing.T) {
 	_, p := l.look(uid)
 	l.ok(l.root.Modify(p.DN, directory.Add("description", "ldapdesk:creating at=20261224T010000Z by=mgr.mei groups=gitlab,mantis")))
 	r := l.run(l.as("mgr.mei").Disable(uid))
-	if notes := strings.Join(r.Notes, "\n"); !strings.Contains(notes, "登出或封鎖：Mantis") || strings.Contains(notes, "GitLab") {
+	if notes := strings.Join(r.Notes, "\n"); !strings.Contains(notes, "登出或封鎖此使用者：Mantis") || strings.Contains(notes, "GitLab") {
 		t.Errorf("提醒 = %v", r.Notes)
 	}
 	if _, p := l.look(uid); p.Mark == nil || !slices.Equal(p.Mark.Groups, []string{"gitlab", "mantis"}) {
@@ -445,14 +445,14 @@ func TestSambaOnly(t *testing.T) {
 	_, p := l.look(uid)
 	l.ok(l.root.Modify(p.DN, directory.Replace("sambaAcctFlags", sambaOff)))
 	manager := l.as("mgr.mei")
-	if _, err := manager.Restore(uid); !Is(err, NotNow) || !strings.Contains(err.Error(), "NAS") {
+	if _, err := manager.Restore(uid); !Is(err, NotNow) || !strings.Contains(err.Error(), "只有 Samba 停用") {
 		t.Errorf("得到 %v", err)
 	}
 	l.ok(l.root.Modify(l.cfg.ServiceGroupDN("nas"), directory.Add("uniqueMember", p.DN)))
 	l.ok(l.root.Modify(p.DN, directory.Replace("sambaKickoffTime", "1000000000")))
 	late, err := manager.EnableSamba(uid)
 	l.ok(err)
-	if !has(late.Warn, "到期日過了") || has(late.Will, "可以用現在的密碼") || !strings.Contains(late.done, "還不能用") {
+	if !has(late.Warn, "存取已過期") || has(late.Will, "可用目前密碼") || !strings.Contains(late.done, "仍無法使用") {
 		t.Errorf("到期了就不能說打開之後可以用：%q %q %q", late.Will, late.Warn, late.done)
 	}
 	l.ok(l.root.Modify(p.DN, directory.Replace("sambaKickoffTime", "2147483647"))) // Samba 的「不會到期」
@@ -540,11 +540,11 @@ func TestMoveKillsLink(t *testing.T) {
 		l.ok(err)
 		return v.Problems[0].Title
 	}
-	if got := problem(); got != "還沒設密碼" {
+	if got := problem(); got != "未設定密碼" {
 		t.Errorf("搬之前說的是 %s", got)
 	}
 	plan, err := admin.Move(uid, "branch")
-	if l.ok(err); !strings.Contains(strings.Join(plan.Warn, ""), "搬完就不能用了") {
+	if l.ok(err); !strings.Contains(strings.Join(plan.Warn, ""), "先前的密碼連結會失效") {
 		t.Errorf("沒有先說連結會失效：%v", plan.Warn)
 	}
 	l.run(plan, nil)
@@ -554,7 +554,7 @@ func TestMoveKillsLink(t *testing.T) {
 	if _, err := old.Login(c.DN, c.Password); err == nil {
 		t.Error("舊的連結還能用，那就不用說它失效")
 	}
-	if got := problem(); got != "設密碼的連結不能用了" {
+	if got := problem(); got != "密碼連結已失效" {
 		t.Errorf("搬完說的是 %s", got)
 	}
 	l.open(l.run(admin.NewLink(uid)))
@@ -601,7 +601,7 @@ func TestFillSameNumber(t *testing.T) {
 	l.ok(l.root.Modify(l.cfg.PersonDN(l.cfg.Org("hq"), "t.first"), directory.Replace("sambaSID", l.cfg.SambaSID(61998))))
 	plan, err := l.as("admin.wang").Fill("t.second")
 	l.ok(err)
-	if r := plan.Run(); r.Err == nil || !strings.Contains(r.Err.Error(), "使用者編號和別人一樣") {
+	if r := plan.Run(); r.Err == nil || !strings.Contains(r.Err.Error(), "uidNumber 與其他使用者重複") {
 		t.Errorf("得到 %v", r.Err)
 	}
 }
@@ -687,7 +687,7 @@ func TestServiceAccount(t *testing.T) {
 	if err := admin.CheckService("grafana", false); err != nil {
 		t.Errorf("已經有的可以換密碼，得到 %v", err)
 	}
-	if err := admin.CheckService("nothere", false); !Is(err, NotFound) || !strings.Contains(err.Error(), "service add nothere") {
+	if err := admin.CheckService("nothere", false); !Is(err, NotFound) || !strings.Contains(err.Error(), "ldapdesk service add nothere") {
 		t.Errorf("沒有這個服務：得到 %v", err)
 	}
 	if err := admin.CheckService("Bad Code", true); !Is(err, BadInput) {
@@ -730,7 +730,7 @@ func TestServiceAccount(t *testing.T) {
 	}
 	// 只有群組不見了：補回群組，不動密碼，也不能叫人把剛剛打的填進去
 	l.ok(l.root.Remove(group))
-	if r := l.run(admin.AddService("grafana", first)); !strings.Contains(strings.Join(r.Notes, "\n"), "密碼：它原本的那個，剛剛打的沒有用到。不知道的話用 service passwd grafana 換") {
+	if r := l.run(admin.AddService("grafana", first)); !strings.Contains(strings.Join(r.Notes, "\n"), "密碼：沿用原密碼，剛輸入的密碼未使用。遺失請執行 ldapdesk service passwd grafana") {
 		t.Errorf("設定要填什麼 = %v", r.Notes)
 	}
 	l.dial(account, second)

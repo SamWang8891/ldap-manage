@@ -1,6 +1,11 @@
-// 換自動、亮色、暗色。不重新載入，不然填到一半的表單會不見。
-// 沒有 JavaScript 也換得了：那三個按鈕是普通的表單，server 記住之後會帶回同一頁。
+// 換主題，和每一支 JavaScript 都會用到的 t。
 "use strict";
+
+// t 用這一頁的語言說，寫法和 Go 的 lang.T、模板的 {{t}} 一樣：先中文再英文
+const t = (zh, en) => (document.documentElement.lang.startsWith("en") ? en : zh);
+
+// 換跟隨系統、淺色、深色。不重新載入，不然填到一半的表單會不見。
+// 沒有 JavaScript 也換得了：那三個按鈕是普通的表單，server 記住之後會帶回同一頁。
 
 for (const form of document.querySelectorAll("form.theme")) {
   form.addEventListener("submit", (event) => {

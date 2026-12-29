@@ -11,10 +11,9 @@ import (
 	"ldapdesk/internal/desk"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
-	"ldapdesk/internal/words"
 )
 
-// 「進階」：整個 LDAP 的樹。左邊一層一層打開，右邊是選的那一筆。
+// 「目錄樹」：整個 LDAP 的樹。左邊一層一層打開，右邊是選的那一筆。
 //
 // 看哪一筆、打開了哪些、找了什麼都在網址裡，所以沒有 JavaScript 也能用，網址也可以傳給別人。
 // 有 JavaScript 的話，tree.js 只拿要換的那一塊：/tree/level 是一層，/tree/entry 是右邊那一筆。
@@ -176,18 +175,18 @@ func (b *treeBuilder) list(l *desk.Level) *treeLevel {
 	}
 	switch {
 	case l.Part && l.Total > desk.LevelMost:
-		out.Note = "超過 " + out.Total + " 筆，先列 " + strconv.Itoa(desk.LevelMost) + " 筆"
+		out.Note = b.c.t("超過%s筆，顯示前 %d 筆", "More than %s entries, showing the first %d", out.Total, desk.LevelMost)
 	case l.Part:
-		out.Note = "LDAP 只給了 " + out.Total + " 筆，不只這些"
+		out.Note = b.c.t("LDAP 僅回傳%s筆，尚有其他資料", "LDAP returned only %s entries. There are more", out.Total)
 	case l.Total > desk.LevelMost:
-		out.Note = out.Total + " 筆，先列 " + strconv.Itoa(desk.LevelMost) + " 筆"
+		out.Note = b.c.t("共%s筆，顯示前 %d 筆", "%s entries, showing the first %d", out.Total, desk.LevelMost)
 	}
 	return out
 }
 
 // tree 是整頁。
 func (c *call) tree() error {
-	c.back = menuItem{Name: "回到目錄樹", URL: "/tree"}
+	c.back = menuItem{Name: c.t("返回目錄樹", "Back to directory tree"), URL: "/tree"}
 	if c.asked() {
 		return c.answer()
 	}
@@ -217,7 +216,7 @@ func (c *call) tree() error {
 func (c *call) showTree(b *treeBuilder, v *treeView, code int) error {
 	if v.Found == nil && v.Error == "" {
 		base := c.s.o.Config.LDAP.Base
-		root := desk.Node{DN: base, Name: base, Kind: desk.NodeKind{Code: "unit", Name: "最上層"}}
+		root := desk.Node{DN: base, Name: base, Kind: desk.NodeKind{Code: "unit", Name: c.t("最上層", "Root")}}
 		x := b.branch(root)
 		var err error
 		if x.Level, err = b.under(root); err != nil {
@@ -225,7 +224,7 @@ func (c *call) showTree(b *treeBuilder, v *treeView, code int) error {
 		}
 		v.Top = &x
 	}
-	title := "目錄樹"
+	title := c.t("目錄樹", "Directory tree")
 	if v.Entry != nil {
 		title = v.Entry.Title
 	}
@@ -244,7 +243,7 @@ func (c *call) treeFind(b *treeBuilder, v *treeView) (to string, err error) {
 	}
 	l, to, err := c.d.TreeFind(in, p.Q)
 	if desk.Is(err, desk.BadInput, desk.NotNow) {
-		v.Error = err.Error()
+		v.Error = c.err(err)
 		return "", nil
 	}
 	if err != nil || to != "" {
@@ -375,10 +374,10 @@ func (c *call) entryPane(b *treeBuilder) (*entryPane, error) {
 		}
 		v.Below = &belowView{Total: thousands(l.Total)}
 		if l.Part {
-			v.Below.Total = "超過 " + v.Below.Total
+			v.Below.Total = c.t("超過%s", "more than %s", v.Below.Total)
 		}
 		for _, k := range l.Kinds {
-			v.Below.Kinds = append(v.Below.Kinds, words.Say(k.Name, thousands(k.Count)))
+			v.Below.Kinds = append(v.Below.Kinds, c.t("%s%s", "%s: %s", k.Name, thousands(k.Count)))
 		}
 	}
 	return v, nil
@@ -393,7 +392,7 @@ func (c *call) paneOf(b *treeBuilder, n desk.Node) *entryPane {
 	uid := ""
 	if n.Kind.Code == "person" {
 		uid = n.Name
-		v.Person = menuItem{Name: "到他的頁面", URL: personURL(uid)}
+		v.Person = menuItem{Name: c.t("前往使用者頁面", "Go to user page"), URL: personURL(uid)}
 	}
 	v.Actions = c.entryActions(n, uid)
 	return v
@@ -416,19 +415,20 @@ func (c *call) treePath(b *treeBuilder, entry string) (out []menuItem) {
 func (c *call) entryActions(n desk.Node, uid string) (out []menuItem) {
 	to := func(path string) string { return withQuery("/tree/"+path, url.Values{"dn": {n.DN}}) }
 	if n.Full || n.Kind.Code == "unit" {
-		out = append(out, menuItem{Name: "在這底下新增", URL: to("new")})
+		out = append(out, menuItem{Name: c.t("新增子項目", "Add child entry"), URL: to("new")})
 	}
 	if !dn.Equal(n.DN, c.s.o.Config.LDAP.Base) {
 		_, parent := desk.CutDN(n.DN)
-		out = append(out, menuItem{Name: "照這筆新增", URL: withQuery("/tree/new", url.Values{"dn": {parent}, "from": {n.DN}})})
+		out = append(out, menuItem{Name: c.t("以此為範本新增", "Duplicate"), URL: withQuery("/tree/new", url.Values{"dn": {parent}, "from": {n.DN}})})
+		rename, move, remove := c.t("重新命名", "Rename"), c.t("移動", "Move"), c.t("刪除", "Delete")
 		switch {
 		case uid != "":
-			out = append(out, menuItem{Name: "改名", URL: personURL(uid) + "/rename"}, menuItem{Name: "搬到別處", URL: personURL(uid) + "/edit#move"}, menuItem{Name: "刪除", URL: personURL(uid) + "/delete"})
+			out = append(out, menuItem{Name: rename, URL: personURL(uid) + "/rename"}, menuItem{Name: move, URL: personURL(uid) + "/edit#move"}, menuItem{Name: remove, URL: personURL(uid) + "/delete"})
 		case !n.Full:
-			out = append(out, menuItem{Name: "改名", URL: to("rename")}, menuItem{Name: "搬到別處", URL: to("move")}, menuItem{Name: "刪除", URL: to("delete")})
+			out = append(out, menuItem{Name: rename, URL: to("rename")}, menuItem{Name: move, URL: to("move")}, menuItem{Name: remove, URL: to("delete")})
 		}
 	}
-	return append(out, menuItem{Name: "匯出", URL: to("export")})
+	return append(out, menuItem{Name: c.t("匯出", "Export"), URL: to("export")})
 }
 
 // partsOf 把一筆資料排成畫面。b 是 nil 的話都不放連結：樹、檔案和 schema 只有系統管理員能打開。
@@ -474,7 +474,7 @@ func lookRows(b *treeBuilder, entry string, rows []desk.LookRow) (out []lookRow)
 	return out
 }
 
-// treeEdit 是在右邊直接改。用的是和「全部欄位」一樣的編輯器，全部的欄位都打開。
+// treeEdit 是在右邊直接改。用的是和「所有屬性」一樣的編輯器，全部都打開。
 func (c *call) treeEdit(b *treeBuilder, v *treeView) error {
 	entry := b.place.DN
 	look, err := c.d.Look(entry) // 圖示和標題要的，也先說得出沒有這一筆
@@ -486,12 +486,12 @@ func (c *call) treeEdit(b *treeBuilder, v *treeView) error {
 	if pane.Person.URL != "" {
 		uid = look.Name
 	}
-	return c.editEntry(entryPage{dn: entry, uid: uid, all: true, on: "/tree", back: menuItem{Name: "不改了", URL: b.place.url("/tree")},
-		home: menuItem{Name: words.Say("回到", look.Name), URL: b.place.url("/tree")}, show: func(code int, e *editor) error {
+	return c.editEntry(entryPage{dn: entry, uid: uid, all: true, on: "/tree", back: menuItem{Name: c.t("取消", "Cancel"), URL: b.place.url("/tree")},
+		home: menuItem{Name: c.t("返回%s", "Back to %s", look.Name), URL: b.place.url("/tree")}, show: func(code int, e *editor) error {
 			for i := range e.Parts { // 選了改，就是要看到欄位
 				e.Parts[i].Open = e.Parts[i].Open || e.Parts[i].Note == ""
 			}
-			pane.Look, pane.Editor, pane.Title = look, e, words.Say("改", pane.Title)
+			pane.Look, pane.Editor, pane.Title = look, e, c.t("編輯%s", "Edit %s", pane.Title)
 			v.Entry = pane
 			return c.showTree(b, v, code)
 		}})

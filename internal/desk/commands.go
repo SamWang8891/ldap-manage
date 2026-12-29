@@ -44,19 +44,19 @@ func (b *Board) Commands(uid string) ([]Command, error) {
 		}
 	}
 	name := p.Spelled() // memberUid 和 sudoUser 分大小寫
-	add("看他的資料", search(p.DN, "(objectClass=*)", "*", "memberOf", "pwdChangedTime", "pwdReset", "pwdEndTime", "pwdAccountLockedTime", "pwdFailureTime"), p.DN)
+	add(d.t("檢視使用者資料", "View user"), search(p.DN, "(objectClass=*)", "*", "memberOf", "pwdChangedTime", "pwdReset", "pwdEndTime", "pwdAccountLockedTime", "pwdFailureTime"), p.DN)
 	in := "(uniqueMember=" + ldap.EscapeFilter(p.DN) + ")(roleOccupant=" + ldap.EscapeFilter(p.DN) + ")(memberUid=" + ldap.EscapeFilter(name) + ")(sudoUser=" + ldap.EscapeFilter(name) + ")"
 	if p.UIDNumber > 0 { // sudo 規則也可以寫編號
 		in += "(sudoUser=#" + strconv.Itoa(p.UIDNumber) + ")"
 	}
-	add("他在哪些群組裡", search(d.cfg.LDAP.Base, "(|"+in+")", "cn"), p.DN)
+	add(d.t("查詢所屬群組", "Find groups"), search(d.cfg.LDAP.Base, "(|"+in+")", "cn"), p.DN)
 	m := b.may(p)
 	if m.Unlock {
-		add("解鎖", modify(p.DN, directory.Delete("pwdAccountLockedTime")), p.DN)
+		add(d.act(actUnlock), modify(p.DN, directory.Delete("pwdAccountLockedTime")), p.DN)
 	}
 	if m.Link {
 		// 換密碼沒成功的話，不能叫他下次改密碼：他的舊密碼還在用
-		add("重設密碼 (會問新密碼，問完再問你自己的)", "ldappasswd"+login+" -S "+quote(p.DN)+" && \\\n"+modify(p.DN, directory.Replace("pwdReset", "TRUE")), p.DN)
+		add(d.t("重設密碼（先輸入新密碼，再輸入你的密碼）", "Reset password (asks for the new password, then yours)"), "ldappasswd"+login+" -S "+quote(p.DN)+" && \\\n"+modify(p.DN, directory.Replace("pwdReset", "TRUE")), p.DN)
 	}
 	if m.Services {
 		for _, code := range b.Snap.Services() {
@@ -64,18 +64,18 @@ func (b *Board) Commands(uid string) ([]Command, error) {
 				continue
 			}
 			g := b.Snap.ServiceGroup(code)
-			title, mods := "加入", []directory.Mod{directory.Add("uniqueMember", p.DN)}
+			title, mods := d.t("加入%s", "Add to %s", d.cfg.ServiceName(code)), []directory.Mod{directory.Add("uniqueMember", p.DN)}
 			if g.Has(p.DN) {
-				title, mods = "移出", []directory.Mod{directory.Delete("uniqueMember", p.DN)}
+				title, mods = d.t("從%s移除", "Remove from %s", d.cfg.ServiceName(code)), []directory.Mod{directory.Delete("uniqueMember", p.DN)}
 				if len(g.Members) == 1 && !g.Holder { // 至少要留一個，所以換成佔位用的
 					mods = slices.Insert(mods, 0, directory.Add("uniqueMember", d.cfg.LDAP.AdminDN))
 				}
 			}
-			add(say(title, d.cfg.ServiceName(code)), modify(g.DN, mods...), p.DN, g.DN)
+			add(title, modify(g.DN, mods...), p.DN, g.DN)
 		}
 	}
 	if d.rights.Admin {
-		add("slapd 的 log 裡跟他有關的 (在放 log 的那台跑)", "sudo grep -hiF "+quote("uid="+p.UID)+" "+quote(d.cfg.Logins.File), p.UID)
+		add(d.t("搜尋 slapd log（在存放 log 的主機執行）", "Search the slapd log (run on the log host)"), "sudo grep -hiF "+quote("uid="+p.UID)+" "+quote(d.cfg.Logins.File), p.UID)
 	}
 	return out, nil
 }

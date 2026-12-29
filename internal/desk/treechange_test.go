@@ -59,7 +59,7 @@ func TestRenameAndMoveEntry(t *testing.T) {
 	l.ok(l.root.Create("cn=rc,"+from, one("objectClass", "device"), one("cn", "rc")))
 	plan, err = d.RenameEntry("cn=rc,"+from, "app-gitlab") // 別的地方有人用了，LDAP 不收
 	l.ok(err)
-	if r := plan.Run(); r.Err == nil || !strings.Contains(r.Err.Error(), "cn 的值 app-gitlab 已經有別筆在用：") {
+	if r := plan.Run(); r.Err == nil || !strings.Contains(r.Err.Error(), "cn 的值「app-gitlab」已由其他資料使用：") {
 		t.Errorf("要說是和哪一筆一樣：%v", r.Err)
 	}
 	ming := "uid=ming.wang,ou=hq," + base
@@ -123,7 +123,7 @@ func TestDeleteEntry(t *testing.T) {
 	}
 	plan, err := d.DeleteEntry(x, "dx")
 	l.ok(err)
-	if !slices.ContainsFunc(plan.Warn, func(s string) bool { return strings.Contains(s, "1 筆寫著它：dy") }) {
+	if !slices.ContainsFunc(plan.Warn, func(s string) bool { return strings.Contains(s, "仍有 1 筆資料引用此筆：dy") }) {
 		t.Errorf("要先說誰寫著它：%q", plan.Warn)
 	}
 	l.run(plan, nil)

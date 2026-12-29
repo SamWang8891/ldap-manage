@@ -12,7 +12,7 @@ ldap:
 labels:                     # 畫面上怎麼稱呼這三種角色。寫使用者看了知道該找誰的，例如「資訊組」「服務台」
   admin: 系統管理員          # 管全部
   manager: 組織管理員        # 管一個組織
-  helpdesk: helpdesk        # 只能幫一個組織的人解鎖、產生設密碼連結
+  helpdesk: Helpdesk        # 只能幫一個組織的人解鎖、產生密碼連結
 
 orgs:                       # 一個組織對一個 OU。要多一個就加一段，再照 setup 產生的 README.md「多加一個組織」做
   - id: hq
@@ -25,7 +25,7 @@ orgs:                       # 一個組織對一個 OU。要多一個就加一�
 
 not_people: [sssd-reader]   # 放在組織的 OU 裡、但不是人的帳號。只有系統管理員能動
 
-account:                    # 新帳號的固定欄位
+account:                    # 新帳號的固定屬性
   object_classes: [inetOrgPerson, posixAccount, sambaSamAccount, ldapPublicKey]
   uid_pattern: '^[a-z][a-z0-9._-]{1,30}$'
   uid_rule: 要用小寫英文開頭，只能有小寫英文、數字和 . _ -，例如 zh.xu     # 上面那一行用一句話說，新增的人會看到
@@ -102,15 +102,15 @@ services:                   # 可以用的服務。LDAP 裡多一個 app-xxx 群
 
   # 「服務帳號」那一頁可以勾什麼。整段不寫就是下面這樣。改了要重新產生權限規則再套用一次 (setup 產生的 README.md 第 7 步)
   scope:
-    attribute: description    # 範圍寫在服務帳號的這個欄位
+    attribute: description    # 範圍寫在服務帳號的這個屬性
     always: [uid, cn, sn, givenName, displayName, mail]       # 看得到他就一定看得到的
-    fields:                   # see 是勾「看」看得到的欄位，change 是勾「改」改得了的。entries 是另外看得到的資料
-                              # 限制登入的欄位 (到期日、可以登入的時間和電腦) 不要拿掉：服務看不到的話，會當作沒有限制
+    fields:                   # see 是勾「讀取」看得到的屬性，change 是勾「變更」改得了的。entries 是另外看得到的資料
+                              # 限制登入的屬性 (到期日、可以登入的時間和電腦) 不要拿掉：服務看不到的話，會當作沒有限制
       - id: name
         name: 姓名
         change: [sn, givenName, displayName]
       - id: contact
-        name: 職稱和電話
+        name: 職稱與電話
         see: [title, telephoneNumber]
         change: [title, telephoneNumber]
       - id: groups
@@ -123,10 +123,10 @@ services:                   # 可以用的服務。LDAP 裡多一個 app-xxx 群
               shadowLastChange, shadowMin, shadowMax, shadowWarning, shadowInactive, shadowExpire, shadowFlag]
         change: [loginShell]                      # 不要放 uidNumber 和 gidNumber，改成 0 就是主機的 root
       - id: hosts
-        name: 主機群組和 sudo
+        name: 主機群組與 sudo
         entries: [hosts, sudo]
       - id: ssh
-        name: SSH key
+        name: SSH 金鑰
         see: [sshPublicKey]
         change: [sshPublicKey]
       - id: samba
@@ -136,7 +136,7 @@ services:                   # 可以用的服務。LDAP 裡多一個 app-xxx 群
               sambaBadPasswordCount, sambaBadPasswordTime, sambaHomePath, sambaHomeDrive, sambaLogonScript, sambaProfilePath, sambaMungedDial]
         entries: [samba_domain]
       - id: state
-        name: 停用和鎖定
+        name: 停用與鎖定
         see: [pwdEndTime, pwdAccountLockedTime, pwdReset, pwdChangedTime]
 
 roles:                      # 新增使用者時的「角色」，只是一組預設的服務
@@ -186,14 +186,15 @@ data_dir: /data                                 # 沒有這個資料夾也能跑
 secrets:
   link_key_file: /run/secrets/link_key          # openssl rand -base64 32
 
-# 管理網頁「全部欄位」顯示什麼。整段不寫就是全部都顯示。
+# 管理網站「所有屬性」顯示什麼。整段不寫就是全部都顯示。
 # 不想看到哪一個，就把那一行刪掉或在前面加 #。順序就是畫面上的順序，也可以自己分段、改標題。
-# 沒有顯示的欄位不會被改到，有值的話頁面最下面會說有幾個。
+# 沒有顯示的屬性不會改到，有值的話頁面最下面會說有幾個。
 # 要換名稱或只給幾個選項，把那一行寫成：- loginShell: {name: 登入 shell, choices: [/bin/bash, /sbin/nologin]}
-# 這裡沒有的欄位也可以寫，名稱用 LDAP 的。寫錯的話 ldapdesk check 會說
+# 標題和名稱可以寫兩種語言：{zh: 工作, en: Work}
+# 這裡沒有的屬性也可以寫，名稱用 LDAP 的。寫錯的話 ldapdesk check 會說
 fields:
   person:                   # 使用者
-    - title: 基本資料
+    - title: {zh: 基本資料, en: General}
       show:
         - uid                                # 帳號
         - cn                                 # 名稱 (cn)
@@ -204,7 +205,7 @@ fields:
         - description                        # 說明
         - preferredLanguage                  # 語言
         - jpegPhoto                          # 照片
-    - title: 工作
+    - title: {zh: 工作, en: Work}
       show:
         - title                              # 職稱
         - employeeType                       # 人員類別
@@ -218,160 +219,160 @@ fields:
         - roomNumber                         # 辦公室號碼
         - physicalDeliveryOfficeName         # 辦公室名稱
         - carLicense                         # 車牌
-    - title: 聯絡方式
+    - title: {zh: 聯絡方式, en: Contact}
       show:
-        - mail                               # email
+        - mail                               # Email
         - telephoneNumber                    # 電話
         - mobile                             # 手機
-        - homePhone                          # 家裡電話
+        - homePhone                          # 住家電話
         - pager                              # 呼叫器
         - facsimileTelephoneNumber           # 傳真
         - labeledURI                         # 網站
-    - title: 地址
+    - title: {zh: 地址, en: Address}
       show:
         - street                             # 街道
         - postOfficeBox                      # 郵政信箱
         - postalCode                         # 郵遞區號
         - l                                  # 城市
-        - st                                 # 縣市或州 (st)
+        - st                                 # 縣市或州
         - postalAddress                      # 郵寄地址
         - registeredAddress                  # 登記地址
-        - homePostalAddress                  # 家裡地址
+        - homePostalAddress                  # 住家地址
     - title: UNIX
       show:
-        - uidNumber                          # 使用者編號 (uidNumber)
-        - gidNumber                          # 主要群組 (gidNumber)
+        - uidNumber                          # UID 編號
+        - gidNumber                          # 主要群組
         - homeDirectory                      # 家目錄
         - loginShell                         # 登入 shell
-        - gecos                              # 主機上的全名 (gecos)
-    - title: SSH 公鑰
+        - gecos                              # 全名 (gecos)
+    - title: {zh: SSH 金鑰, en: SSH keys}
       show:
-        - sshPublicKey                       # SSH 公鑰
-    - title: 密碼和鎖定
+        - sshPublicKey                       # SSH 金鑰
+    - title: {zh: 密碼與鎖定, en: Password and lockout}
       show:
         - userPassword                       # 密碼
-        - pwdReset                           # 下次要先換密碼
-        - pwdAccountLockedTime               # 鎖住
-        - pwdStartTime                       # 密碼從什麼時候開始能用
-        - pwdEndTime                         # 密碼到什麼時候不能用
-        - pwdPolicySubentry                  # 用哪一份密碼政策
-        - pwdChangedTime                     # 上次換密碼
-        - pwdFailureTime                     # 最近打錯密碼
-        - pwdGraceUseTime                    # 過期後還登入過
-        - pwdLastSuccess                     # 上次登入成功
-    - title: Samba 帳號
+        - pwdReset                           # 須變更密碼
+        - pwdAccountLockedTime               # 鎖定時間
+        - pwdStartTime                       # 密碼生效時間
+        - pwdEndTime                         # 密碼到期時間
+        - pwdPolicySubentry                  # 密碼政策
+        - pwdChangedTime                     # 上次變更密碼
+        - pwdFailureTime                     # 最近密碼錯誤
+        - pwdGraceUseTime                    # 到期後寬限登入
+        - pwdLastSuccess                     # 上次成功登入
+    - title: {zh: Samba 帳號, en: Samba account}
       show:
-        - sambaNTPassword                    # Samba 的密碼
+        - sambaNTPassword                    # Samba 密碼 (NT hash)
         - sambaAcctFlags.D                   # 停用
-        - sambaAcctFlags.N                   # 不用密碼
-        - sambaAcctFlags.X                   # 密碼不會過期
-        - sambaAcctFlags.L                   # 鎖住
-        - sambaPwdLastSet.0                  # 下次連線要先換密碼
-        - sambaPwdLastSet                    # 上次換密碼
-        - sambaPwdCanChange                  # 什麼時候可以再換密碼
-        - sambaPwdMustChange                 # 什麼時候一定要換密碼
-        - sambaKickoffTime                   # Samba 的到期時間
-        - sambaUserWorkstations              # 可以從哪些電腦登入
+        - sambaAcctFlags.N                   # 不需密碼
+        - sambaAcctFlags.X                   # 密碼永不過期
+        - sambaAcctFlags.L                   # 鎖定
+        - sambaPwdLastSet.0                  # 下次連線須變更密碼
+        - sambaPwdLastSet                    # 上次變更密碼
+        - sambaPwdCanChange                  # 可變更密碼時間
+        - sambaPwdMustChange                 # 須變更密碼時間
+        - sambaKickoffTime                   # Samba 到期時間
+        - sambaUserWorkstations              # 可登入的電腦
         - sambaLogonTime                     # 上次登入
         - sambaLogoffTime                    # 上次登出
-        - sambaBadPasswordCount              # 打錯密碼幾次
-        - sambaBadPasswordTime               # 上次打錯密碼
+        - sambaBadPasswordCount              # 密碼錯誤次數
+        - sambaBadPasswordTime               # 上次密碼錯誤
         - sambaSID                           # SID
-        - sambaPrimaryGroupSID               # 主要群組的 SID
+        - sambaPrimaryGroupSID               # 主要群組 SID
         - sambaDomainName                    # 網域
-    - title: Samba 可以登入的時間
+    - title: {zh: Samba 可登入時段, en: Samba logon hours}
       show:
-        - sambaLogonHours                    # 可以登入的時間
-    - title: Windows 登入
+        - sambaLogonHours                    # 可登入時段
+    - title: {zh: Windows 登入, en: Windows logon}
       show:
-        - sambaHomePath                      # 家目錄的網路位置
-        - sambaHomeDrive                     # 家目錄的磁碟代號
-        - sambaLogonScript                   # 登入時執行的程式
-        - sambaProfilePath                   # 使用者設定檔的位置
-    - title: 終端機伺服器
+        - sambaHomePath                      # 家目錄網路路徑
+        - sambaHomeDrive                     # 家目錄磁碟機代號
+        - sambaLogonScript                   # 登入指令碼
+        - sambaProfilePath                   # 使用者設定檔路徑
+    - title: {zh: 終端機伺服器, en: Terminal server}
       show:
-        - sambaMungedDial.login              # 可以登入終端機伺服器
+        - sambaMungedDial.login              # 允許登入終端機伺服器
         - sambaMungedDial.home               # 家目錄
-        - sambaMungedDial.drive              # 家目錄的磁碟代號
-        - sambaMungedDial.profile            # 使用者設定檔的位置
-        - sambaMungedDial.inherit            # 開始的程式照他的電腦設定
-        - sambaMungedDial.program            # 開始的程式
-        - sambaMungedDial.directory          # 程式的資料夾
-        - sambaMungedDial.connected          # 最多連多久
-        - sambaMungedDial.disconnected       # 斷線後保留多久
-        - sambaMungedDial.idle               # 沒有動作多久就斷線
-        - sambaMungedDial.drives             # 接上他電腦的磁碟機
-        - sambaMungedDial.printers           # 接上他電腦的印表機
-        - sambaMungedDial.default_printer    # 用他電腦預設的印表機
-        - sambaMungedDial.shadow             # 管理員遠端看他的畫面
-        - sambaMungedDial.broken             # 斷線或超過時間就登出
-        - sambaMungedDial.reconnect          # 只能從原本的電腦接回去
-    - title: 主機的密碼期限 (shadow)
+        - sambaMungedDial.drive              # 家目錄磁碟機代號
+        - sambaMungedDial.profile            # 使用者設定檔路徑
+        - sambaMungedDial.inherit            # 沿用用戶端的啟動程式
+        - sambaMungedDial.program            # 啟動程式
+        - sambaMungedDial.directory          # 工作目錄
+        - sambaMungedDial.connected          # 連線時間上限
+        - sambaMungedDial.disconnected       # 中斷後保留時間
+        - sambaMungedDial.idle               # 閒置時間上限
+        - sambaMungedDial.drives             # 連接用戶端磁碟機
+        - sambaMungedDial.printers           # 連接用戶端印表機
+        - sambaMungedDial.default_printer    # 使用用戶端預設印表機
+        - sambaMungedDial.shadow             # 遠端監看
+        - sambaMungedDial.broken             # 斷線或逾時即登出
+        - sambaMungedDial.reconnect          # 只能從原本的電腦重新連線
+    - title: {zh: 主機密碼期限 (shadow), en: Host password aging (shadow)}
       show:
-        - shadowLastChange                   # 上次換密碼
-        - shadowMin                          # 幾天內不能再換密碼
-        - shadowMax                          # 幾天後一定要換密碼
-        - shadowWarning                      # 到期前幾天開始提醒
-        - shadowInactive                     # 密碼到期後還能用幾天
-        - shadowExpire                       # 主機的到期日
-        - shadowFlag                         # 保留欄位 (shadowFlag)
-    - title: 限制主機和服務
+        - shadowLastChange                   # 上次變更密碼
+        - shadowMin                          # 密碼最短使用期限
+        - shadowMax                          # 密碼最長使用期限
+        - shadowWarning                      # 到期前提醒
+        - shadowInactive                     # 密碼到期後寬限期
+        - shadowExpire                       # 主機到期日
+        - shadowFlag                         # 保留 (shadowFlag)
+    - title: {zh: 主機與服務限制, en: Host and service access}
       show:
-        - host                               # 可以登入的主機
-        - authorizedService                  # 可以用的 PAM 服務
-    - title: 郵件轉寄
+        - host                               # 可登入的主機
+        - authorizedService                  # 可用的 PAM 服務
+    - title: {zh: 郵件轉寄, en: Mail routing}
       show:
-        - mailLocalAddress                   # 收信的地址
-        - mailRoutingAddress                 # 轉寄到
+        - mailLocalAddress                   # 收件地址
+        - mailRoutingAddress                 # 轉寄地址
         - mailHost                           # 郵件伺服器
-    - title: 憑證
+    - title: {zh: 憑證, en: Certificates}
       show:
         - userCertificate;binary             # 憑證 (X.509)
-    - title: 所在的群組
+    - title: {zh: 所屬群組, en: Groups}
       show:
-        - memberOf                           # 所在的群組
-    - title: LDAP 記的
+        - memberOf                           # 所屬群組
+    - title: {zh: 系統屬性, en: Operational attributes}
       show:
-        - createTimestamp                    # 什麼時候建的
-        - creatorsName                       # 誰建的
-        - modifyTimestamp                    # 上次什麼時候改
-        - modifiersName                      # 上次誰改的
-        - entryUUID                          # 固定的編號
+        - createTimestamp                    # 建立時間
+        - creatorsName                       # 建立者
+        - modifyTimestamp                    # 上次變更
+        - modifiersName                      # 上次變更者
+        - entryUUID                          # UUID
   group:                    # 群組
-    - title: 基本資料
+    - title: {zh: 基本資料, en: General}
       show:
         - cn                                 # 名稱
         - description                        # 說明
-        - displayName                        # 在 Windows 上的名稱
-        - gidNumber                          # 群組編號 (gidNumber)
+        - displayName                        # Windows 顯示名稱
+        - gidNumber                          # GID 編號
         - owner                              # 負責人
-    - title: 成員
+    - title: {zh: 成員, en: Members}
       show:
         - memberUid                          # 成員
         - uniqueMember                       # 成員
         - member                             # 成員
-    - title: Samba 群組
+    - title: {zh: Samba 群組, en: Samba group}
       show:
         - sambaSID                           # SID
-        - sambaGroupType                     # Samba 群組的種類
-        - sambaSIDList                       # 成員 (SID)
-    - title: 限制主機
+        - sambaGroupType                     # Samba 群組類型
+        - sambaSIDList                       # 成員 SID
+    - title: {zh: 主機限制, en: Host access}
       show:
-        - host                               # 可以登入的主機
-    - title: 郵件轉寄
+        - host                               # 可登入的主機
+    - title: {zh: 郵件轉寄, en: Mail routing}
       show:
-        - mailLocalAddress                   # 收信的地址
-        - mailRoutingAddress                 # 轉寄到
+        - mailLocalAddress                   # 收件地址
+        - mailRoutingAddress                 # 轉寄地址
         - mailHost                           # 郵件伺服器
-    - title: LDAP 記的
+    - title: {zh: 系統屬性, en: Operational attributes}
       show:
-        - createTimestamp                    # 什麼時候建的
-        - creatorsName                       # 誰建的
-        - modifyTimestamp                    # 上次什麼時候改
-        - modifiersName                      # 上次誰改的
-        - entryUUID                          # 固定的編號
+        - createTimestamp                    # 建立時間
+        - creatorsName                       # 建立者
+        - modifyTimestamp                    # 上次變更
+        - modifiersName                      # 上次變更者
+        - entryUUID                          # UUID
   host:                     # 主機和電腦的帳號
-    - title: 基本資料
+    - title: {zh: 基本資料, en: General}
       show:
         - uid                                # 電腦名稱
         - cn                                 # 名稱 (cn)
@@ -379,86 +380,86 @@ fields:
         - serialNumber                       # 序號
         - owner                              # 負責人
         - manager                            # 主管
-        - seeAlso                            # 相關的資料
+        - seeAlso                            # 相關資料
         - l                                  # 城市
         - ou                                 # 單位 (ou)
         - o                                  # 機構 (o)
-    - title: 網路
+    - title: {zh: 網路, en: Network}
       show:
-        - ipHostNumber                       # IP
+        - ipHostNumber                       # IP 位址
         - macAddress                         # MAC 位址
     - title: UNIX
       show:
-        - uidNumber                          # 使用者編號 (uidNumber)
-        - gidNumber                          # 主要群組 (gidNumber)
+        - uidNumber                          # UID 編號
+        - gidNumber                          # 主要群組
         - homeDirectory                      # 家目錄
         - loginShell                         # 登入 shell
-        - gecos                              # 主機上的全名 (gecos)
-    - title: Samba 帳號
+        - gecos                              # 全名 (gecos)
+    - title: {zh: Samba 帳號, en: Samba account}
       show:
-        - sambaNTPassword                    # Samba 的密碼
+        - sambaNTPassword                    # Samba 密碼 (NT hash)
         - sambaAcctFlags.D                   # 停用
-        - sambaAcctFlags.N                   # 不用密碼
-        - sambaAcctFlags.X                   # 密碼不會過期
-        - sambaAcctFlags.L                   # 鎖住
-        - sambaPwdLastSet.0                  # 下次連線要先換密碼
-        - sambaPwdLastSet                    # 上次換密碼
-        - sambaPwdCanChange                  # 什麼時候可以再換密碼
-        - sambaPwdMustChange                 # 什麼時候一定要換密碼
-        - sambaKickoffTime                   # Samba 的到期時間
+        - sambaAcctFlags.N                   # 不需密碼
+        - sambaAcctFlags.X                   # 密碼永不過期
+        - sambaAcctFlags.L                   # 鎖定
+        - sambaPwdLastSet.0                  # 下次連線須變更密碼
+        - sambaPwdLastSet                    # 上次變更密碼
+        - sambaPwdCanChange                  # 可變更密碼時間
+        - sambaPwdMustChange                 # 須變更密碼時間
+        - sambaKickoffTime                   # Samba 到期時間
         - sambaLogonTime                     # 上次登入
         - sambaLogoffTime                    # 上次登出
         - displayName                        # 顯示名稱
         - sambaSID                           # SID
-        - sambaPrimaryGroupSID               # 主要群組的 SID
+        - sambaPrimaryGroupSID               # 主要群組 SID
         - sambaDomainName                    # 網域
     - title: Puppet
       show:
-        - puppetClass                        # Puppet 的 class
-        - parentNode                         # Puppet 的上層節點
-        - environment                        # Puppet 的環境
-        - puppetVar                          # Puppet 的變數
-    - title: LDAP 記的
+        - puppetClass                        # Puppet class
+        - parentNode                         # Puppet 上層節點
+        - environment                        # Puppet 環境
+        - puppetVar                          # Puppet 變數
+    - title: {zh: 系統屬性, en: Operational attributes}
       show:
-        - createTimestamp                    # 什麼時候建的
-        - creatorsName                       # 誰建的
-        - modifyTimestamp                    # 上次什麼時候改
-        - modifiersName                      # 上次誰改的
-        - entryUUID                          # 固定的編號
+        - createTimestamp                    # 建立時間
+        - creatorsName                       # 建立者
+        - modifyTimestamp                    # 上次變更
+        - modifiersName                      # 上次變更者
+        - entryUUID                          # UUID
   samba_domain:             # Samba 網域
-    - title: 網域
+    - title: {zh: 網域, en: Domain}
       show:
         - sambaDomainName                    # 網域
-        - sambaSID                           # 網域的 SID
-    - title: 密碼規則
+        - sambaSID                           # 網域 SID
+    - title: {zh: 密碼規則, en: Password rules}
       show:
-        - sambaMinPwdLength                  # 密碼最少幾個字
-        - sambaPwdHistoryLength              # 不能和前幾個密碼一樣
-        - sambaMinPwdAge                     # 多久內不能再換密碼
-        - sambaMaxPwdAge                     # 多久後一定要換密碼
-        - sambaLogonToChgPwd                 # 要先登入才能換密碼
-        - sambaRefuseMachinePwdChange        # 電腦帳號可以自己換密碼
-    - title: 鎖定
+        - sambaMinPwdLength                  # 密碼最短長度
+        - sambaPwdHistoryLength              # 不可重複使用的舊密碼數
+        - sambaMinPwdAge                     # 密碼最短使用期限
+        - sambaMaxPwdAge                     # 密碼最長使用期限
+        - sambaLogonToChgPwd                 # 須登入才能變更密碼
+        - sambaRefuseMachinePwdChange        # 禁止電腦帳號變更密碼
+    - title: {zh: 鎖定, en: Lockout}
       show:
-        - sambaLockoutThreshold              # 打錯幾次就鎖住
-        - sambaLockoutDuration               # 鎖多久
-        - sambaLockoutObservationWindow      # 多久沒打錯就重新算
-        - sambaForceLogoff                   # 過了可以登入的時間就斷線
-    - title: 編號
+        - sambaLockoutThreshold              # 鎖定前的錯誤次數
+        - sambaLockoutDuration               # 鎖定時間
+        - sambaLockoutObservationWindow      # 錯誤次數重設時間
+        - sambaForceLogoff                   # 超過可登入時段即中斷連線
+    - title: RID
       show:
-        - sambaNextRid                       # 下一個編號 (RID)
-        - sambaNextUserRid                   # 下一個使用者編號
-        - sambaNextGroupRid                  # 下一個群組編號
-        - sambaAlgorithmicRidBase            # 編號從哪裡開始算
-    - title: LDAP 記的
+        - sambaNextRid                       # 下一個 RID
+        - sambaNextUserRid                   # 下一個使用者 RID
+        - sambaNextGroupRid                  # 下一個群組 RID
+        - sambaAlgorithmicRidBase            # RID 起始值
+    - title: {zh: 系統屬性, en: Operational attributes}
       show:
-        - createTimestamp                    # 什麼時候建的
-        - creatorsName                       # 誰建的
-        - modifyTimestamp                    # 上次什麼時候改
-        - modifiersName                      # 上次誰改的
-        - entryUUID                          # 固定的編號
+        - createTimestamp                    # 建立時間
+        - creatorsName                       # 建立者
+        - modifyTimestamp                    # 上次變更
+        - modifiersName                      # 上次變更者
+        - entryUUID                          # UUID
 
-# 管理網頁「表格」有哪幾欄，順序就是畫面上的順序。任何 LDAP 欄位都可以寫，名稱和上面 fields 的一樣。
+# 管理網頁「批次編輯」有哪幾欄，順序就是畫面上的順序。使用者名單拉寬的時候，多出來的欄位也照 person 的順序。任何 LDAP 屬性都可以寫，名稱和上面 fields 的一樣。
 # 沒寫的那一種就是下面這幾欄。要換名稱的話寫成：departmentNumber: {name: 組別}
 table:
   person: [uid, displayName, mail, uidNumber, memberOf, createTimestamp]

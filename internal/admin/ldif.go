@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"ldapdesk/internal/desk"
-	"ldapdesk/internal/words"
+	"ldapdesk/internal/lang"
 )
 
 type ldifView struct {
@@ -21,24 +21,23 @@ type ldifView struct {
 
 // treeImport 是匯入 LDIF：貼上或選檔案，看每一筆會怎樣，再按一次才寫。
 func (c *call) treeImport() error {
-	c.back = menuItem{Name: "回到目錄樹", URL: "/tree"}
+	c.back = menuItem{Name: c.t("返回目錄樹", "Back to directory tree"), URL: "/tree"}
 	if c.asked() {
 		return c.answer()
 	}
-	v := &ldifView{frame: c.frame("匯入 LDIF", "/tree"), Back: c.back}
+	v := &ldifView{frame: c.frame(c.t("匯入 LDIF", "Import LDIF"), "/tree"), Back: c.back}
 	code := http.StatusOK
 	if c.r.Method == http.MethodPost {
 		text, err := c.ldifText()
 		if err != nil {
 			return err
 		}
-		d := c.d
-		err = c.propose(&ask{target: "LDIF", on: "/tree", home: c.back, look: true, build: func() (*desk.Plan, error) { return d.ImportLDIF(text) }})
+		err = c.propose(&ask{target: "LDIF", on: "/tree", home: c.back, look: true, build: func(d *desk.Desk) (*desk.Plan, error) { return d.ImportLDIF(text) }})
 		wrong, ok := errors.AsType[*desk.Error](err)
 		if !ok || wrong.Kind != desk.BadInput {
 			return err
 		}
-		code, v.Errors = http.StatusUnprocessableEntity, strings.Split(wrong.Text, "\n")
+		code, v.Errors = http.StatusUnprocessableEntity, strings.Split(c.err(wrong), "\n")
 		if wrong.Field != "secret" {
 			v.Text = text
 		}
@@ -56,7 +55,7 @@ func (c *call) ldifText() (string, error) {
 	case errors.Is(err, http.ErrMissingFile), errors.Is(err, http.ErrNotMultipart):
 		return strings.ReplaceAll(c.r.PostFormValue("ldif"), "\r\n", "\n"), nil
 	case err != nil:
-		return "", &desk.Error{Kind: desk.BadInput, Text: "檔案太大，或是中間斷掉了，沒有收到。最多 2 MB"}
+		return "", &desk.Error{Kind: desk.BadInput, Text: c.t("檔案過大或上傳中斷，上限 2 MB", "The file is too large or the upload was interrupted. The limit is 2 MB")}
 	}
 	defer f.Close()
 	b, err := io.ReadAll(f)
@@ -76,7 +75,7 @@ func (c *call) treeExport() error {
 	q := c.r.URL.Query()
 	w := desk.Export{In: q.Get("dn"), Typed: q.Get("q")}
 	at := cmp.Or(w.In, c.s.o.Config.LDAP.Base)
-	c.back = toEntry(at)
+	c.back = c.toEntry(at)
 	if format := q.Get("format"); format != "" {
 		w.CSV = format == "csv"
 		return c.sendExport(w)
@@ -85,12 +84,12 @@ func (c *call) treeExport() error {
 	if err != nil {
 		return err
 	}
-	v := &exportView{frame: c.frame(words.Say("匯出", look.Name), "/tree"), What: words.Say(look.Name, "這一筆"), LeftOut: desk.LeftOut(), Back: c.back}
+	v := &exportView{frame: c.frame(c.t("匯出%s", "Export %s", look.Name), "/tree"), What: c.t("僅%s", "%s only", look.Name), LeftOut: desk.LeftOut(c.s.o.Config.Lang), Back: c.back}
 	if look.Full {
-		v.What = words.Say(look.Name, "和它底下的全部")
+		v.What = c.t("%s與其下所有資料", "%s and everything under it", look.Name)
 	}
 	if w.Typed != "" {
-		v.What = words.Say(look.Name, "底下，找「"+w.Typed+"」找到的全部")
+		v.What = c.t("%s下符合「%s」的所有資料", `Everything under %s that matches "%s"`, look.Name, w.Typed)
 	}
 	to := func(format string) string {
 		return withQuery("/tree/export", url.Values{"dn": {at}, "q": {w.Typed}, "format": {format}})
@@ -111,7 +110,7 @@ func (c *call) sendExport(w desk.Export) error {
 	h := c.w.Header()
 	h.Set("Content-Type", kind)
 	h.Set("Content-Disposition", `attachment; filename="`+x.Name+`"`)
-	c.s.o.Log.Info("匯出", "who", c.d.UID(), "target", w.In, "count", x.Count, "ip", c.ip())
+	c.s.o.Log.Info(lang.Default.T("匯出", "export"), "who", c.d.UID(), "target", w.In, "count", x.Count, "ip", c.ip())
 	_, _ = c.w.Write(x.Data)
 	return nil
 }

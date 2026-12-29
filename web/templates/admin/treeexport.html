@@ -1,13 +1,13 @@
 {{define "main"}}<main class="page" id="main">
 <h1>{{.Title}}</h1>
-<section class="card slim" aria-label="匯出">
-<p>{{.What}}。</p>
-<p>{{.LeftOut}}。</p>
+<section class="card slim" aria-label="{{t "匯出" "Export"}}">
+<p>{{.What}}</p>
+<p>{{.LeftOut}}</p>
 <div class="actions">
-<a class="button primary" href="{{.LDIF}}" download>下載 LDIF</a>
-<a class="button" href="{{.CSV}}" download>下載 CSV</a>
+<a class="button primary" href="{{.LDIF}}" download>{{t "下載 LDIF" "Download LDIF"}}</a>
+<a class="button" href="{{.CSV}}" download>{{t "下載 CSV" "Download CSV"}}</a>
 <a class="button back" href="{{.Back.URL}}">{{.Back.Name}}</a>
 </div>
-<p class="hint">LDIF 可以再匯入，CSV 給試算表看。</p>
+<p class="hint">{{t "LDIF 可重新匯入，CSV 用於試算表" "LDIF can be imported again. CSV is for spreadsheets"}}</p>
 </section>
 </main>{{end}}

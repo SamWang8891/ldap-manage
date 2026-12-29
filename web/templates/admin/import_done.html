@@ -2,15 +2,15 @@
 <h1>{{.Title}}</h1>
 {{- if .Sends}}
 <section class="card slim" aria-labelledby="send">
-<h2 id="send">把每個人的話傳給他</h2>
-<p>裡面有他設密碼的連結，不要傳錯人。你登出之後這裡就看不到了，來不及傳的，到他的頁面再產生一次連結。</p>
+<h2 id="send">{{t "傳送密碼連結" "Send the password links"}}</h2>
+<p>{{t "每則訊息都有該使用者專屬的密碼連結，請確認對象。登出後無法再檢視，需從使用者頁面重新產生" "Each message has that user's own password link, so double-check who you send it to. After you sign out, you'll have to create a new link on the user page"}}</p>
 <ul class="plain send-each">
 {{- range $i, $x := .Sends}}
 <li>
-<div class="actions"><strong>{{$x.Who}}</strong> <button class="button" type="button" data-copy="message-{{$i}}" hidden>複製<span class="visually-hidden">給 {{$x.Who}} 的話</span></button></div>
+<div class="actions"><strong>{{$x.Who}}</strong> <button class="button" type="button" data-copy="message-{{$i}}" hidden>{{t "複製" "Copy"}}<span class="visually-hidden">{{t "：%s" ": %s" $x.Who}}</span></button></div>
 <details>
-<summary>看內容<span class="visually-hidden">：{{$x.Who}}</span></summary>
-<textarea id="message-{{$i}}" rows="9" readonly autocomplete="off" spellcheck="false" aria-label="要傳給 {{$x.Who}} 的話">{{$x.Text}}</textarea>
+<summary>{{t "檢視內容" "View message"}}<span class="visually-hidden">{{t "：%s" ": %s" $x.Who}}</span></summary>
+<textarea id="message-{{$i}}" rows="9" readonly autocomplete="off" spellcheck="false" aria-label="{{t "給%s的訊息" "Message for %s" $x.Who}}">{{$x.Text}}</textarea>
 </details>
 </li>
 {{- end}}
@@ -19,14 +19,14 @@
 {{- end}}
 {{- if or .Bad .More}}
 <section class="warning slim" aria-labelledby="bad">
-<h2 id="bad">還沒有建好的</h2>
+<h2 id="bad">{{t "未建立或建立未完成" "Not created or setup incomplete"}}</h2>
 {{- with .Err}}
 <p>{{template "text" .}}</p>
 {{- end}}
 {{- if .Bad}}
 <ul class="plain not-made">
 {{- range .Bad}}
-<li><strong>{{.Name}}</strong><br>{{.Why}}{{with .URL}} <a href="{{.}}">到他的頁面</a>{{end}}</li>
+<li><strong>{{.Name}}</strong><br>{{.Why}}{{with .URL}} <a href="{{.}}">{{t "檢視使用者" "View user"}}</a>{{end}}</li>
 {{- end}}
 </ul>
 {{- end}}
@@ -40,7 +40,7 @@
 {{- end}}
 {{- if .Notes}}
 <section class="info slim next" aria-labelledby="notes">
-<h2 id="notes">接下來要注意</h2>
+<h2 id="notes">{{t "後續事項" "Next steps"}}</h2>
 <ul class="about">
 {{- range .Notes}}
 <li>{{template "text" .}}</li>
@@ -50,6 +50,6 @@
 {{- end}}
 <div class="actions">
 <a class="button" href="{{.Back.URL}}">{{.Back.Name}}</a>
-<a class="button" href="/import">再用檔案新增</a>
+<a class="button" href="/import">{{t "匯入其他檔案" "Import another file"}}</a>
 </div>
 </main>{{end}}

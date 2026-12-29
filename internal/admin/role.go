@@ -28,7 +28,7 @@ func serviceNames(cfg *config.Config, codes []string) string {
 	for i, code := range codes {
 		names[i] = cfg.ServiceName(code)
 	}
-	return strings.Join(names, "、")
+	return cfg.Lang.Join(names)
 }
 
 func without(list, drop []string) []string {

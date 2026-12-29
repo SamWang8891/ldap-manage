@@ -1,8 +1,12 @@
 package config
 
-import "go.yaml.in/yaml/v3"
+import (
+	"go.yaml.in/yaml/v3"
 
-// Fields 是管理網頁「全部欄位」顯示什麼。沒寫的那一種資料就是全部都顯示。
+	"ldapdesk/internal/lang"
+)
+
+// Fields 是管理網站「所有屬性」顯示什麼。沒寫的那一種資料就是全部都顯示。
 type Fields struct {
 	Person      []FieldSection `yaml:"person"`
 	Group       []FieldSection `yaml:"group"`
@@ -31,7 +35,8 @@ func (f *ShowField) UnmarshalYAML(n *yaml.Node) error {
 		f.Attr = n.Value
 		return nil
 	}
-	bad := &lineError{n.Line, "欄位要寫成 - loginShell，或 - loginShell: {name: 登入 shell, choices: [/bin/bash]}"}
+	bad := atLine(n.Line, lang.Err("格式需為 - loginShell 或 - loginShell: {name: 登入 shell, choices: [/bin/bash]}",
+		"must be - loginShell or - loginShell: {name: Login shell, choices: [/bin/bash]}"))
 	if n.Kind != yaml.MappingNode || len(n.Content) != 2 {
 		return bad
 	}
@@ -48,7 +53,7 @@ func (f *ShowField) UnmarshalYAML(n *yaml.Node) error {
 		case "choices":
 			err = value.Decode(&f.Choices)
 		default:
-			return &lineError{more.Content[i].Line, "不認得的欄位 " + key + "，這裡只能寫 name 和 choices"}
+			return atLine(more.Content[i].Line, lang.Err("未知的設定%s，這裡只能用 name 和 choices", "unknown key %s. Only name and choices work here", key))
 		}
 		if err != nil {
 			return bad
@@ -65,7 +70,7 @@ func (c *Config) checkFields(p *problems) {
 		seen := map[string]bool{}
 		for i, s := range kind.sections {
 			if s.Title == "" {
-				p.add("fields.%s 第 %d 段沒有寫 title", kind.name, i+1)
+				p.add(nth("fields."+kind.name, i, "")("title"), errRequired)
 			}
 			p.twice("fields."+kind.name, s.Show, seen)
 		}

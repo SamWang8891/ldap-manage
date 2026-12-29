@@ -21,7 +21,7 @@ func TestPressOnce(t *testing.T) {
 	uid := l.person("hq")
 	b := l.as("mgr.mei").open("/people/" + uid + "/link")
 	page := b.where()
-	b.press("產生連結").want(200, "只能用一次")
+	b.press("產生密碼連結").want(200, "連結限用一次")
 	if b.where() != page {
 		t.Errorf("結果在另一個網址：%s", b.where())
 	}
@@ -39,12 +39,12 @@ func TestPressOnce(t *testing.T) {
 	if !l.can(uid, c.Password) {
 		t.Error("第一次的連結不能用了，代表又做了一次")
 	}
-	if n := strings.Count(l.logged(), "msg=產生連結"); n != 1 || len(l.audits(uid)) != 1 {
+	if n := strings.Count(l.logged(), "msg=產生密碼連結"); n != 1 || len(l.audits(uid)) != 1 {
 		t.Errorf("log 有 %d 行，操作紀錄有 %d 筆", n, len(l.audits(uid)))
 	}
 
 	// 網址少了 id 就是重新問一次，不會直接做
-	b.post("/people/"+uid+"/link", nil).want(200, "還沒做。按下去會：")
+	b.post("/people/"+uid+"/link", nil).want(200, "將執行")
 
 	// 按完要換頁，不然重新整理的時候瀏覽器會問要不要再送一次
 	page = b.where()
@@ -94,11 +94,11 @@ func TestSeeFirst(t *testing.T) {
 		t.Fatalf("要去的是 %q", page)
 	}
 	b.http.CheckRedirect = nil
-	b.post(page, nil).want(200, "停用"+called(uid), "還沒做。按下去會：")
+	b.post(page, nil).want(200, "停用"+called(uid), "將執行")
 	if !l.can(uid, labtest.People) {
 		t.Fatal("還沒看過就做了")
 	}
-	b.press("停用帳號").want(200, "停用好了")
+	b.press("停用帳號").done(full(uid) + " 已停用")
 }
 
 // 確認頁是這次登入、這個動作的，拿去別的地方都沒有用。
@@ -121,7 +121,7 @@ func TestAskBelongsHere(t *testing.T) {
 		"新增使用者的": {b, "/people/new?id=" + id},
 	} {
 		x.b.post(x.path, nil)
-		if x.b.code != 410 || !strings.Contains(x.b.main(), "這一頁過期了") {
+		if x.b.code != 410 || !strings.Contains(x.b.main(), "頁面已過期") {
 			t.Errorf("%s：得到 %d %s", name, x.b.code, x.b.main())
 		}
 		x.b.open(x.path)
@@ -140,7 +140,7 @@ func TestAskBelongsHere(t *testing.T) {
 func TestKeepsNewest(t *testing.T) {
 	l := newLab(t)
 	uid := l.person("hq")
-	b := l.as("mgr.mei").open("/people/"+uid+"/link").press("產生連結").want(200, "只能用一次")
+	b := l.as("mgr.mei").open("/people/"+uid+"/link").press("產生密碼連結").want(200, "連結限用一次")
 	report := b.where()
 	l.secret(b)
 	first := b.open("/people/" + uid + "/link").where()
@@ -149,9 +149,9 @@ func TestKeepsNewest(t *testing.T) {
 	}
 	b.open(first).want(200)
 	b.open("/people/" + uid + "/link")
-	b.open(first).want(410, "這一頁過期了", "還沒按的話，什麼都沒有做")
+	b.open(first).want(410, "頁面已過期", "尚未確認的變更未執行")
 	b.post(first, nil).want(410)
-	b.open(report).want(200, "只能用一次")
+	b.open(report).want(200, "連結限用一次")
 }
 
 // 做到一半和 LDAP 斷線：結果還是看得到，說做到哪裡，重新登入之後可以接著做。
@@ -167,15 +167,15 @@ func TestCutInTheMiddle(t *testing.T) {
 	b.open(page)
 	reads := proxy.Count()
 	proxy.CutAt(2*reads+4, false)
-	b.press("停用帳號").want(200, full(uid)+" 的停用只做了一半", "連不到 LDAP", "中間和 LDAP 斷線了", "做好了", "再試一次")
+	b.press("停用帳號").want(200, full(uid)+" 停用未完成", "無法連線到 LDAP", "LDAP 連線中斷，無法確認最後一步是否成功", "已完成", "重試")
 	if !strings.Contains(l.logged(), "level=WARN msg=停用帳號 who=mgr.mei target="+uid) {
 		t.Errorf("log 是 %s", l.logged())
 	}
-	b.open(page).want(200, "停用只做了一半") // 重新整理也還在
+	b.open(page).want(200, full(uid)+" 停用未完成") // 重新整理也還在
 
-	b.press("再試一次").want(401, "和 LDAP 的連線斷了，請再登入一次")
-	b.login("mgr.mei", labtest.People).want(200, "把"+called(uid), "的停用做完", "還沒做。按下去會：")
-	b.press("把停用做完").done(full(uid) + " 停用好了")
+	b.press("重試").want(401, "與 LDAP 的連線中斷，請重新登入")
+	b.login("mgr.mei", labtest.People).want(200, "完成停用"+full(uid), "將執行")
+	b.press("完成停用").done(full(uid) + " 已停用")
 	if got := l.services(uid); len(got) != 0 {
 		t.Errorf("還有 %v", got)
 	}
@@ -186,29 +186,29 @@ func TestCreateCutInTheMiddle(t *testing.T) {
 	var proxy *labtest.Proxy
 	l := newLab(t, func(c *config.Config) { proxy = labtest.NewProxy(t, c.LDAP.URL); c.LDAP.URL = proxy.URL })
 	t.Cleanup(func() { l.wipe("t.cut") })
-	b := l.as("mgr.mei").open("/people/new").fill("sn", "許").fill("given_name", "斷線").fill("uid", "t.cut").tick("一般", true) // 名字要和別的測試不一樣，不然會變成「剛剛有人改過」
-	b.press("看按下建立後會做什麼").want(200)
+	b := l.as("mgr.mei").open("/people/new").fill("sn", "許").fill("given_name", "斷線").fill("uid", "t.cut").tick("一般", true) // 名字要和別的測試不一樣，不然會變成「資料已變更」
+	b.press("預覽").want(200)
 	page := b.where()
 	proxy.CutAt(0, false)
 	b.open(page)
 	proxy.CutAt(2*proxy.Count()+6, false)
-	b.press("建立帳號").want(200, "許斷線 (t.cut) 的帳號只建了一半", "到他的頁面按「把帳號建完」接著做", "建立帳號 做好了", "還沒做", "回到他的頁面")
+	b.press("建立帳號").want(200, "許斷線 (t.cut) 的帳號建立未完成", "到使用者頁面按「完成建立」繼續", "建立帳號 已完成", "未執行", "返回 t.cut")
 	if _, p := l.look("t.cut"); p.Mark == nil {
 		t.Fatal("要斷在建到一半的地方，測試才有意義")
 	}
-	b.press("再試一次").want(401, "和 LDAP 的連線斷了").login("mgr.mei", labtest.People)
-	b.want(200, "把許斷線 (t.cut) 的帳號建完", "還沒做。按下去會：").press("把帳號建完").done("許斷線 (t.cut) 的帳號建好了")
+	b.press("重試").want(401, "與 LDAP 的連線中斷").login("mgr.mei", labtest.People)
+	b.want(200, "完成建立許斷線 (t.cut)", "將執行").press("完成建立").done("許斷線 (t.cut) 的帳號已建立")
 	l.secret(b)
 	if got := l.services("t.cut"); !slices.Equal(got, []string{"openproject", "mantis"}) {
 		t.Errorf("服務是 %v", got)
 	}
 }
 
-// 斷在哪一個請求都一樣：按「再試一次」、重新登入，照著畫面上的按鈕走，就做得完，也拿得到連結。
+// 斷在哪一個請求都一樣：按「重試」、重新登入，照著畫面上的按鈕走，就做得完，也拿得到連結。
 func TestCutAnywhere(t *testing.T) {
-	const write = "看按下建立後會做什麼"
+	const write = "預覽"
 	fill := func(b *browser, uid string) *browser {
-		// 每個人的名字都不一樣，不然同時在建的會互相變成同名的人，按下去會說「剛剛有人改過」
+		// 每個人的名字都不一樣，不然同時在建的會互相變成同名的人，按下去會說「資料已變更」
 		return b.fill("sn", "許").fill("given_name", uid).fill("uid", uid).tick("一般", true)
 	}
 	for _, x := range []struct {
@@ -239,25 +239,25 @@ func TestCutAnywhere(t *testing.T) {
 				proxy.CutAt(0, false)
 				b.open(page)
 				proxy.CutAt(2*proxy.Count()+after, arrived)
-				if b.press(x.button).want(200); slices.Contains(b.buttons(), "再試一次") {
-					b.press("再試一次").want(401, "和 LDAP 的連線斷了").login("mgr.mei", labtest.People)
+				if b.press(x.button).want(200); slices.Contains(b.buttons(), "重試") {
+					b.press("重試").want(401, "與 LDAP 的連線中斷").login("mgr.mei", labtest.People)
 				}
 				for range 4 {
-					if strings.Contains(b.main(), "連結只能用一次") {
+					if strings.Contains(b.main(), "連結限用一次") {
 						break
 					}
 					can := b.buttons()
 					if slices.Contains(can, write) {
 						fill(b, uid)
 					}
-					for _, name := range []string{"把帳號建完", "把恢復做完", "產生連結", x.button, write, "連結不見了，給他新的", "產生設密碼連結", "回到他的頁面"} {
+					for _, name := range []string{"完成建立", "完成恢復", "產生密碼連結", x.button, write, "連結遺失，重新產生", "返回使用者頁面", "返回 " + uid} {
 						if slices.Contains(can, name) {
 							b.press(name)
 							break
 						}
 					}
 				}
-				b.want(200, "連結只能用一次")
+				b.want(200, "連結限用一次")
 				l.secret(b)
 				if _, p := l.look(uid); p.Mark != nil || !slices.Equal(l.services(uid), []string{"openproject", "mantis"}) {
 					t.Errorf("沒有做完：%+v，服務是 %v", p.Mark, l.services(uid))
@@ -267,20 +267,20 @@ func TestCutAnywhere(t *testing.T) {
 	}
 }
 
-// 建到一半但是沒斷線，「再試一次」直接接著做。
+// 建到一半但是沒斷線，「重試」直接接著做。
 func TestCreateAgainContinues(t *testing.T) {
 	l := newLab(t)
 	t.Cleanup(func() { l.wipe("t.again") })
 	b := l.as("mgr.mei").open("/people/new").fill("sn", "續").fill("given_name", "作").fill("uid", "t.again").tick("一般", true)
-	b.press("看按下建立後會做什麼").want(200)
+	b.press("預覽").want(200)
 	page := b.where()
 	id := b.at.Query().Get("id")
 
 	l.cfg.Account.Shell = "/bin/zsh" // 權限規則不讓組織管理員寫別的
-	b.press("建立帳號").want(200, "帳號沒有建立")
+	b.press("建立帳號").want(200, "帳號未建立")
 	// 這時候換另一個人把同一個帳號建到一半
 	l.personWith("hq", map[string][]string{"uid": {"t.again"}, "cn": {"t.again"}, "description": {"ldapdesk:creating at=20261224T063100Z by=mgr.mei groups=vpn"}})
-	b.open(page).press("再試一次").want(200, "的帳號建完", "還沒做。按下去會：")
+	b.open(page).press("重試").want(200, "完成建立", "將執行")
 	if !strings.HasPrefix(b.where(), "/people/t.again/fix/create_incomplete") {
 		t.Errorf("到了 %s", b.where())
 	}
@@ -294,38 +294,38 @@ func TestCreateAgainContinues(t *testing.T) {
 func TestThingsChangeBeforePress(t *testing.T) {
 	l := newLab(t)
 	uid := l.person("hq", "gitlab")
-	b := l.as("mgr.mei").open("/people/"+uid+"/disable").want(200, "移出 GitLab").not("VPN")
+	b := l.as("mgr.mei").open("/people/"+uid+"/disable").want(200, "從 GitLab 移除").not("VPN")
 	page := b.where()
 	l.ok(l.root.Modify(l.cfg.ServiceGroupDN("vpn"), directory.Add("uniqueMember", l.dn("hq", uid))))
-	b.open(page).want(200, "移出 VPN") // 重新整理就看得到
-	b.press("停用帳號").want(200, "停用好了")
+	b.open(page).want(200, "從 VPN 移除") // 重新整理就看得到
+	b.press("停用帳號").done(full(uid) + " 已停用")
 	if got := l.services(uid); len(got) != 0 {
 		t.Errorf("還有 %v", got)
 	}
 
-	// 看到的是「把停用做完」，按之前別人先把他恢復了。這時候按下去會變成重新停用他，要先給他看
+	// 看到的是「完成停用」，按之前別人先把他恢復了。這時候按下去會變成重新停用他，要先給他看
 	uid = l.person("hq", "gitlab")
 	l.set(uid, directory.Replace("pwdEndTime", directory.FormatTime(time.Now().Add(-time.Hour))))
-	b.open("/people/"+uid+"/disable").want(200, "還沒做。按下去會：")
+	b.open("/people/"+uid+"/disable").want(200, "完成停用"+full(uid), "將執行")
 	l.set(uid, directory.Replace("pwdEndTime"))
-	b.press("把停用做完").want(200, "剛剛有人改過，請再看一次", "還沒做。按下去會：")
+	b.press("完成停用").want(200, "資料已變更，請重新確認", "將執行", "停用"+full(uid)).not("完成停用")
 	if !l.can(uid, labtest.People) {
 		t.Error("還沒看過會停用他，就停用了")
 	}
-	b.open(b.where()).not("剛剛有人改過") // 這一份他已經看過了
-	b.press("停用帳號").done(full(uid) + " 停用好了")
+	b.open(b.where()).not("資料已變更") // 這一份他已經看過了
+	b.press("停用帳號").done(full(uid) + " 已停用")
 
 	// 按之前被加進受保護的名單
 	uid = l.person("hq")
 	b.open("/people/" + uid + "/disable").want(200)
 	l.ok(l.root.Modify(l.cfg.Access.Protected, directory.Add("uniqueMember", l.dn("hq", uid))))
-	b.press("停用帳號").want(403, "你沒有權限", "他在受保護的名單裡", "回到他的頁面")
+	b.press("停用帳號").want(403, "權限不足", "需要系統管理員權限", "返回使用者頁面")
 
 	// 按之前被刪掉了
 	uid = l.person("hq")
 	b.open("/people/" + uid + "/disable").want(200)
 	l.wipe(uid)
-	b.press("停用帳號").want(404, "找不到", uid)
+	b.press("停用帳號").want(404, "找不到使用者 "+uid)
 }
 
 func TestChanges(t *testing.T) {

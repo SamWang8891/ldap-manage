@@ -3,6 +3,8 @@ package config
 import (
 	"slices"
 	"strings"
+
+	"ldapdesk/internal/lang"
 )
 
 // ServiceScope 是服務帳號的範圍怎麼記、可以勾哪些欄位。整段不寫就是下面的預設值。
@@ -31,28 +33,28 @@ const (
 
 // DefaultScope 是設定檔沒寫 services.scope 的時候用的，和 config.example.yaml 寫的一樣。
 // 沒有放進 change 的：uidNumber、gidNumber 改成 0 就是主機的 root；mail 很多服務拿來認人。
-func DefaultScope() ServiceScope {
+func DefaultScope(l lang.Lang) ServiceScope {
 	return ServiceScope{
 		Attribute: "description",
 		Always:    []string{"uid", "cn", "sn", "givenName", "displayName", "mail"},
 		Fields: []ScopeField{
-			{ID: "name", Name: "姓名", Change: []string{"sn", "givenName", "displayName"}},
-			{ID: "contact", Name: "職稱和電話", See: []string{"title", "telephoneNumber"}, Change: []string{"title", "telephoneNumber"}},
-			{ID: "groups", Name: "群組", See: []string{"memberOf"}, Entries: []string{EntryGroups}},
+			{ID: "name", Name: l.T("姓名", "Name"), Change: []string{"sn", "givenName", "displayName"}},
+			{ID: "contact", Name: l.T("職稱與電話", "Title and phone"), See: []string{"title", "telephoneNumber"}, Change: []string{"title", "telephoneNumber"}},
+			{ID: "groups", Name: l.T("群組", "Groups"), See: []string{"memberOf"}, Entries: []string{EntryGroups}},
 			{ID: "unix", Name: "UNIX", See: []string{"uidNumber", "gidNumber", "homeDirectory", "loginShell", "gecos",
 				"shadowLastChange", "shadowMin", "shadowMax", "shadowWarning", "shadowInactive", "shadowExpire", "shadowFlag"}, Change: []string{"loginShell"}},
-			{ID: "hosts", Name: "主機群組和 sudo", Entries: []string{EntryHosts, EntrySudo}},
-			{ID: "ssh", Name: "SSH key", See: []string{"sshPublicKey"}, Change: []string{"sshPublicKey"}},
+			{ID: "hosts", Name: l.T("主機群組與 sudo", "Host groups and sudo"), Entries: []string{EntryHosts, EntrySudo}},
+			{ID: "ssh", Name: l.T("SSH 金鑰", "SSH keys"), See: []string{"sshPublicKey"}, Change: []string{"sshPublicKey"}},
 			{ID: "samba", Name: "Samba", See: []string{"sambaSID", "sambaPrimaryGroupSID", "sambaAcctFlags", "sambaPwdLastSet", "sambaDomainName",
 				"sambaLogonTime", "sambaLogoffTime", "sambaKickoffTime", "sambaPwdCanChange", "sambaPwdMustChange", "sambaLogonHours", "sambaUserWorkstations",
 				"sambaBadPasswordCount", "sambaBadPasswordTime", "sambaHomePath", "sambaHomeDrive", "sambaLogonScript", "sambaProfilePath", "sambaMungedDial"}, Entries: []string{EntrySamba}},
-			{ID: "state", Name: "停用和鎖定", See: []string{"pwdEndTime", "pwdAccountLockedTime", "pwdReset", "pwdChangedTime"}},
+			{ID: "state", Name: l.T("停用與鎖定", "Disabled and locked"), See: []string{"pwdEndTime", "pwdAccountLockedTime", "pwdReset", "pwdChangedTime"}},
 		},
 	}
 }
 
-func (s *ServiceScope) fill() {
-	d := DefaultScope()
+func (s *ServiceScope) fill(l lang.Lang) {
+	d := DefaultScope(l)
 	if s.Attribute == "" {
 		s.Attribute = d.Attribute
 	}
@@ -99,44 +101,44 @@ func (c *Config) checkScope(p *problems) {
 	has := func(list []string, a string) bool {
 		return slices.ContainsFunc(list, func(x string) bool { return strings.EqualFold(x, a) })
 	}
-	attrs := func(at string, list []string) {
+	attrs := func(at any, list []string) {
 		for _, a := range list {
 			switch {
 			case !reClass.MatchString(a):
-				p.add("%s 的 %q 不是欄位的名稱", at, a)
+				p.add(at, lang.Err("%q 不是有效的屬性名稱", "%q isn't a valid attribute name", a))
 			case has(secretAttrs, a):
-				p.add("%s 不能有 %s，密碼和 hash 誰都不能給", at, a)
+				p.add(at, lang.Err("不能包含%s，密碼和 hash 一律不開放", "can't include %s. Passwords and hashes are never shared", a))
 			case has(memberAttrs, a):
-				p.add("%s 不能有 %s，裡面會寫到別人", at, a)
+				p.add(at, lang.Err("不能包含%s，內容涉及其他使用者", "can't include %s, because it names other users", a))
 			}
 		}
 	}
 	if !reClass.MatchString(s.Attribute) || has(secretAttrs, s.Attribute) || has(memberAttrs, s.Attribute) || has([]string{"cn", "uid", "objectClass", "memberOf", "entry", "children"}, s.Attribute) {
-		p.add("services.scope.attribute 要是可以寫好幾行字的欄位，例如 description")
+		p.add("services.scope.attribute", lang.Err("需為可以存多行文字的屬性，例如 description", "must be an attribute that can hold multiline text, such as description"))
 	}
 	attrs("services.scope.always", s.Always)
 	ids := map[string]int{}
 	for i, f := range s.Fields {
-		p.id(nth("services.scope.fields 第 %d 個", i, ""), "id", f.ID, i, ids)
-		at := nth("services.scope.fields 第 %d 個", i, f.ID) + " 的 "
+		p.id("services.scope.fields", i, "id", f.ID, ids)
+		at := nth("services.scope.fields", i, f.ID)
 		if f.ID == "password" || f.ID == "nt" {
-			p.add("%sid 不能用 %s，這個是留給密碼的", at, f.ID)
+			p.add(at("id"), lang.Err("不能用%s，保留給密碼", "can't be %s, which is reserved for passwords", f.ID))
 		}
-		p.name(at+"name", f.Name)
-		attrs(at+"see", f.See)
-		attrs(at+"change", f.Change)
+		p.name(at("name"), f.Name)
+		attrs(at("see"), f.See)
+		attrs(at("change"), f.Change)
 		for _, a := range f.Change {
 			if has([]string{"objectClass", "uid", "cn", "memberOf", "entry", "children", s.Attribute}, a) || strings.HasPrefix(strings.ToLower(a), "pwd") {
-				p.add("%schange 不能有 %s，改了它就等於改了別人的權限", at, a)
+				p.add(at("change"), lang.Err("不能包含%s，能修改它等於能修改他人的權限", "can't include %s. Changing it can change other people's access", a))
 			}
 		}
 		for _, e := range f.Entries {
-			if at, _ := c.ScopePlace(e); at == "" && e != EntrySamba {
-				p.add("services.scope.fields 第 %d 個 (%s) 的 entries 只能寫 groups、hosts、sudo、samba_domain", i+1, f.ID)
+			if place, _ := c.ScopePlace(e); place == "" && e != EntrySamba {
+				p.add(at("entries"), lang.Err("只能用 groups, hosts, sudo, samba_domain", "can only have groups, hosts, sudo, samba_domain"))
 			}
 		}
 		if len(f.See)+len(f.Change)+len(f.Entries) == 0 {
-			p.add("%ssee、change、entries 至少要寫一個", at)
+			p.add(at(""), lang.Err("see、change、entries 至少需要一項", "needs at least one of see, change, or entries"))
 		}
 	}
 }

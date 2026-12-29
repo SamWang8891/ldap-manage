@@ -23,19 +23,21 @@ func TestTable(t *testing.T) {
 		t.Errorf("得到 %+v", x)
 	}
 	for text, want := range map[string]string{
-		"person: [uid, sn, uid]":    "table.person 的 uid 寫了兩次 (第 2 行)",
-		"group: [cn, cn]":           "table.group 的 cn 寫了兩次 (第 2 行)",
-		"people: [uid]":             "第 2 行：不認得的欄位 people",
-		"person: [uid: {nmae: 帳號}]": "第 2 行：不認得的欄位 nmae",
+		"person: [uid, sn, uid]":    "table.person：uid 重複，在第 2 行",
+		"group: [cn, cn]":           "table.group：cn 重複，在第 2 行",
+		"people: [uid]":             "第 2 行：未知的設定 people",
+		"person: [uid: {nmae: 帳號}]": "第 2 行：未知的設定 nmae",
 	} {
-		if _, err := read(text); err == nil || !strings.Contains(err.Error(), want) {
+		_, err := read(text)
+		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s\n得到 %v\n要有 %s", text, err, want)
 		}
+		english(t, err)
 	}
 	// 網站打開之前就要說，不是等到有人打開表格
 	bad := load(t)
 	bad.Table.Host = []ShowField{{Attr: "cn"}, {Attr: "cn"}}
-	if err := bad.Check(ForAdmin); err == nil || !strings.Contains(err.Error(), "table.host 的 cn 寫了兩次") {
+	if err := bad.Check(ForAdmin); err == nil || !strings.Contains(err.Error(), "table.host：cn 重複") {
 		t.Errorf("得到 %v", err)
 	}
 }

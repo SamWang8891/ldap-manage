@@ -8,7 +8,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -20,6 +19,7 @@ import (
 	"time"
 
 	"ldapdesk/internal/config"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/loginlog"
 	"ldapdesk/internal/store"
 )
@@ -77,9 +77,9 @@ func lockFile(path string) (*os.File, error) {
 	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		_ = f.Close()
 		if errors.Is(err, syscall.EWOULDBLOCK) {
-			return nil, errors.New("已經有一個 collect 在跑")
+			return nil, lang.Err("另一個 collect 正在執行", "Another collect is already running")
 		}
-		return nil, fmt.Errorf("鎖不住 %s：%w", path, err)
+		return nil, lang.Err("無法鎖定檔案（%s）：%s", "Can't lock the file (%s): %s", path, err)
 	}
 	return f, nil
 }
@@ -106,7 +106,7 @@ func (k *Collector) Run(ctx context.Context) {
 		if now := k.now(); now.Sub(k.tidied).Abs() >= time.Hour {
 			k.tidied = now
 			if err := k.tidy(now.In(k.cfg.Location())); err != nil {
-				k.report(err.Error() + "。一小時後再試")
+				k.report(lang.Default.T("%s。1 小時後重試", "%s. Trying again in 1 hour", err))
 			}
 		}
 		select {
@@ -123,9 +123,9 @@ func (k *Collector) say(err error) {
 		text = err.Error()
 	}
 	if text != "" && text != k.said {
-		k.report(text + "。會一直再試")
+		k.report(lang.Default.T("%s。將持續重試", "%s. Retrying until it works", err))
 	} else if text == "" && k.said != "" {
-		k.report("好了，繼續讀")
+		k.report(lang.Default.T("已恢復讀取 log", "Reading the log again"))
 	}
 	k.said = text
 }
@@ -194,7 +194,7 @@ func (k *Collector) list() ([]logFile, error) {
 	dir, name := filepath.Split(k.cfg.Logins.File)
 	list, err := os.ReadDir(cmp.Or(dir, "."))
 	if err != nil {
-		return nil, fmt.Errorf("讀不到放 log 的資料夾：%w", err)
+		return nil, lang.Err("無法讀取 log 的資料夾：%s", "Can't read the log folder: %s", err)
 	}
 	var out []logFile
 	for _, e := range list {
@@ -211,7 +211,7 @@ func (k *Collector) list() ([]logFile, error) {
 			continue
 		}
 		if err != nil {
-			return nil, fmt.Errorf("讀不到 log：%w", err)
+			return nil, lang.Err("無法讀取 log：%s", "Can't read the log: %s", err)
 		}
 		if info.Mode().IsRegular() {
 			f.inode = inode(info)
@@ -231,7 +231,7 @@ func (k *Collector) open() error {
 		return err
 	}
 	if len(list) == 0 {
-		return fmt.Errorf("還沒有 %s", k.cfg.Logins.File)
+		return lang.Err("log 檔尚未建立：%s", "Log file doesn't exist yet: %s", k.cfg.Logins.File)
 	}
 	if k.pos.Inode == 0 {
 		return k.use(list[0], 0)
@@ -241,7 +241,7 @@ func (k *Collector) open() error {
 			continue
 		}
 		if ok, err := k.sameFile(f.path); err != nil {
-			return fmt.Errorf("讀不到 log：%w", err)
+			return lang.Err("無法讀取 log：%s", "Can't read the log: %s", err)
 		} else if ok {
 			return k.use(f, k.pos.Offset)
 		}
@@ -292,7 +292,7 @@ func (k *Collector) use(f logFile, offset int64) error {
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("讀不到 log：%w", err)
+		return lang.Err("無法讀取 log：%s", "Can't read the log: %s", err)
 	}
 	info, err := file.Stat()
 	if err != nil || inode(info) != f.inode {
@@ -342,7 +342,7 @@ func (k *Collector) truncated() error {
 // read 讀一批完整的行給 parser。還沒寫完的最後一行留到下次。more 是 true 代表後面還有。
 func (k *Collector) read() (more bool, err error) {
 	if _, err := k.file.Seek(k.pos.Offset, io.SeekStart); err != nil {
-		return false, fmt.Errorf("讀不到 log：%w", err)
+		return false, lang.Err("無法讀取 log：%s", "Can't read the log: %s", err)
 	}
 	r := bufio.NewReaderSize(k.file, 1<<16)
 	var long []byte // 一行超過緩衝區的時候接在這裡
@@ -355,7 +355,7 @@ func (k *Collector) read() (more bool, err error) {
 			return false, nil
 		}
 		if !whole && !errors.Is(err, bufio.ErrBufferFull) {
-			return false, fmt.Errorf("讀不到 log：%w", err)
+			return false, lang.Err("無法讀取 log：%s", "Can't read the log: %s", err)
 		}
 		if !whole || len(long) > 0 {
 			if size <= maxLine {

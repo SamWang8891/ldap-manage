@@ -1,5 +1,5 @@
 // Package fields 知道 LDAP 的每一個欄位叫什麼、怎麼填、值代表什麼意思。
-// 有哪些欄位、能放幾個值，問 server 的 schema；中文名稱、說明和特別的格式在 catalog.go。
+// 有哪些欄位、能放幾個值，問 server 的 schema；名稱、說明和特別的格式在 catalog.go，兩種語言都有。
 //
 // 這裡只換算，不連線，也不管誰能改什麼。那是 desk 的事。
 package fields
@@ -7,12 +7,22 @@ package fields
 import (
 	"slices"
 	"strings"
+
+	"ldapdesk/internal/lang"
 )
 
 // Schema 是這台 server 認得的欄位和 object class。
 type Schema struct {
+	lang    lang.Lang            // Field 給的名稱和說明用哪一種語言
 	attrs   map[string]*attrType // 小寫的名字和編號 → 欄位，別名也在裡面
 	classes map[string]*Class
+}
+
+// In 是同一份 schema，名稱和說明換成另一種語言。
+func (s *Schema) In(l lang.Lang) *Schema {
+	n := *s
+	n.lang = l
+	return &n
 }
 
 // attrType 是 schema 裡的一個欄位。

@@ -37,14 +37,14 @@ func TestCreateMany(t *testing.T) {
 	l.ok(err)
 	name := func(i int) string { return "多" + uids[i] + " (" + uids[i] + ")" }
 	l.same("會做什麼", plan.Will, name(0)+"：總部，Mantis", name(1)+"：總部，沒有服務", name(2)+"：總部，Mantis",
-		"每個人會有自己的連結，做完的那一頁可以一個一個複製，傳給他們設密碼")
-	l.same("提醒", plan.Warn, "還沒有任何服務，設好密碼也進不去任何地方："+name(1))
-	if plan.Title != "新增 3 個人" || plan.Button != "建立 3 個帳號" {
+		"每個使用者各有一個密碼連結，完成後可逐一複製並傳送")
+	l.same("提醒", plan.Warn, "以下使用者沒有任何服務，設定密碼後仍無法登入："+name(1))
+	if plan.Title != "新增 3 個使用者" || plan.Button != plan.Title {
 		t.Errorf("得到 %s、%s", plan.Title, plan.Button)
 	}
 
 	r := l.run(plan, nil)
-	if r.Title != "3 個人的帳號建好了" || len(r.Made) != 3 || !r.Link.Empty() {
+	if r.Title != "已新增 3 個使用者" || len(r.Made) != 3 || !r.Link.Empty() {
 		t.Fatalf("得到 %s，%d 個人", r.Title, len(r.Made))
 	}
 	links := map[string]bool{}
@@ -81,7 +81,7 @@ func TestCreateMany(t *testing.T) {
 		t.Errorf("操作紀錄有 %d 筆，一個人一筆：%v", len(all), err)
 	}
 	// 按兩次不會再建一次
-	if r := plan.Run(); !r.Nothing || r.Title != "帳號都沒有建立" || !strings.Contains(r.Err.Error(), "第 2 行：這個帳號已經有人用了") {
+	if r := plan.Run(); !r.Nothing || r.Title != "未建立任何帳號" || !strings.Contains(r.Err.Error(), "第 2 行：帳號已有人使用") {
 		t.Errorf("得到 %s %v", r.Title, r.Err)
 	}
 }
@@ -111,21 +111,21 @@ func TestCheckMany(t *testing.T) {
 		say = append(say, fmt.Sprintf("%d %s %s", w.Line, w.Field, w.Text))
 	}
 	l.same("問題", say,
-		"2 uid 這個帳號已經有人用了：王小山 (admin.wang)。可以用 admin.wang2",
-		"3 sn 姓不能空白", "3 given_name 名太長了，最多 60 個字", "3 uid 帳號要用小寫英文開頭，只能有小寫英文、數字和 . _ -，例如 zh.xu",
-		"41 uid 和第 40 行的帳號一樣",
-		"6 sn 姓不能空白", "6 org 新增使用者要組織管理員才能做，而且只能加到自己管的組織",
-		"7 org 選一個組織",
-		"8 services 只有系統管理員能改 Harbor 管理員",
-		"9 services LDAP 裡沒有 nope 這個服務",
-		"10 uid 這個帳號已經有人用了，換一個。他不在總部的名單裡。可以用 t"+strconv.Itoa(1+number),
-		"11 uid 這個帳號的 email 已經有人用了："+named2(other)+"。可以用 m"+strconv.Itoa(1+last))
+		"2 uid 帳號已有人使用：王小山 (admin.wang)。可改用 admin.wang2",
+		"3 sn 請輸入姓", "3 given_name 名最多 60 個字元", "3 uid 帳號要用小寫英文開頭，只能有小寫英文、數字和 . _ -，例如 zh.xu",
+		"41 uid 與第 40 行的帳號相同",
+		"6 sn 請輸入姓", "6 org 需要組織管理員權限，且只能新增到你管理的組織",
+		"7 org 請選擇組織",
+		"8 services 需要系統管理員權限",
+		"9 services 找不到服務：nope",
+		"10 uid 帳號已有人使用，且該使用者不屬於總部。可改用 t"+strconv.Itoa(1+number),
+		"11 uid 此帳號的 Email 已有人使用："+named2(other)+"。可改用 m"+strconv.Itoa(1+last))
 
 	if _, err := l.as("mgr.mei").CreateMany(list); !Is(err, BadInput) || !strings.HasPrefix(err.Error(), "第 2 行：") {
 		t.Errorf("得到 %v", err)
 	}
 	many, _ := l.newLines(MostAtOnce + 1)
-	if _, err := l.as("admin.wang").CreateMany(many); !Is(err, BadInput) || !strings.Contains(err.Error(), "一次最多 200 位，檔案裡有 201 位") {
+	if _, err := l.as("admin.wang").CreateMany(many); !Is(err, BadInput) || !strings.Contains(err.Error(), "一次最多 200 個使用者，檔案中有 201 個") {
 		t.Errorf("得到 %v", err)
 	}
 	if _, err := l.as("desk.lee").CreateMany(many[:1]); err == nil {
@@ -147,7 +147,7 @@ func TestCreateManySameName(t *testing.T) {
 	list[2].GivenName = list[1].GivenName
 	plan, err := l.as("admin.wang").CreateMany(list)
 	l.ok(err)
-	l.same("提醒", plan.Warn, "這幾位同名，先確認不是同一個人：王小明 ("+uids[0]+") 和 ming.wang；多"+uids[1]+" ("+uids[2]+") 和 "+uids[1])
+	l.same("提醒", plan.Warn, "以下使用者同名，請先確認不是同一人：王小明 ("+uids[0]+") 與 ming.wang；多"+uids[1]+" ("+uids[2]+") 與 "+uids[1])
 }
 
 // 帳號以前是別人的：和單獨新增一樣要說，一次新增很多人的時候更不會一個一個去查。
@@ -160,7 +160,7 @@ func TestCreateManyUsedBefore(t *testing.T) {
 	list[1].UID = uid
 	plan, err := wang.CreateMany(list)
 	l.ok(err)
-	if got := strings.Join(plan.Warn, "\n"); !strings.Contains(got, " ("+uid+")：這個帳號或 email 以前是") || strings.Contains(got, uids[0]) {
+	if got := strings.Join(plan.Warn, "\n"); !strings.Contains(got, " ("+uid+")：此帳號或 Email 曾屬於") || strings.Contains(got, uids[0]) {
 		t.Errorf("提醒是 %q", plan.Warn)
 	}
 }
@@ -174,11 +174,11 @@ func TestCreateManyOneFails(t *testing.T) {
 	plan, err := l.asVia("admin.wang", &c).CreateMany(list)
 	l.ok(err)
 	r := plan.Run()
-	if r.Title != "1 個人做好了，2 個人沒有" || len(r.Made) != 1 || r.Made[0].UID != uids[0] {
+	if r.Title != "1 個使用者已完成，2 個使用者未完成" || len(r.Made) != 1 || r.Made[0].UID != uids[0] {
 		t.Fatalf("得到 %s %+v", r.Title, r.Made)
 	}
 	for i, want := range []string{uids[1], uids[2]} {
-		if s := r.Steps[i]; s.State != Failed || s.Who() != want || !strings.Contains(s.Note, "編號用完了") {
+		if s := r.Steps[i]; s.State != Failed || s.Who() != want || !strings.Contains(s.Note, "uidNumber 已用完") {
 			t.Errorf("得到 %+v", s)
 		}
 	}
@@ -206,10 +206,10 @@ func TestCreateManyCut(t *testing.T) {
 	if ok, _ := l.can(uids[0], l.open(r.Made[0].Report).Password); !ok {
 		t.Error("建好的那位，連結要能用")
 	}
-	if r.Title != "1 個人做好了，2 個人沒有" || r.Steps[0].State != Failed || r.Steps[1].State != Todo || r.Steps[2].State != Done {
+	if r.Title != "1 個使用者已完成，2 個使用者未完成" || r.Steps[0].State != Failed || r.Steps[1].State != Todo || r.Steps[2].State != Done {
 		t.Errorf("得到 %s %+v", r.Title, r.Steps)
 	}
-	if len(r.Made) != 2 || r.Made[1].UID != uids[1] || r.Made[1].Report.OK() || !strings.Contains(r.Steps[0].Note, "只建了一半") || !strings.Contains(r.Steps[0].Note, "按「把帳號建完」") {
+	if len(r.Made) != 2 || r.Made[1].UID != uids[1] || r.Made[1].Report.OK() || !strings.HasPrefix(r.Steps[0].Note, "多"+uids[1]) || !strings.Contains(r.Steps[0].Note, "按「完成建立」") {
 		t.Errorf("建到一半的那位要說怎麼辦：%+v", r.Steps[0])
 	}
 	if e, err := l.root.Search(base, directory.Sub, "(uid="+uids[2]+")", "uid"); err != nil || len(e) != 0 {

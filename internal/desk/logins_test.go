@@ -12,6 +12,7 @@ import (
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/labtest"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/loginlog"
 )
 
@@ -28,8 +29,8 @@ func TestTogether(t *testing.T) {
 	elsewhere, vpn, denied, reset := gitlab, gitlab, gitlab, gitlab
 	elsewhere.IP = "10.0.0.2"
 	vpn.Where = "VPN"
-	denied.What, denied.Text, denied.Bad = loginlog.Denied, "密碼錯", true
-	reset.What, reset.Text = loginlog.PasswordChanged, "他自己改密碼"
+	denied.What, denied.Text, denied.Bad = loginlog.Denied, "密碼錯誤", true
+	reset.What, reset.Text = loginlog.PasswordChanged, "使用者變更密碼"
 
 	add(3, gitlab)
 	add(1, elsewhere)
@@ -40,14 +41,14 @@ func TestTogether(t *testing.T) {
 	add(1, denied)
 
 	var got []string
-	for _, l := range Together(list) {
+	for _, l := range together(lang.ZH, list) {
 		got = append(got, fmt.Sprintf("%.0f %s %s", now.Sub(l.At).Minutes(), l.Where, l.Text))
 	}
-	want := "0 GitLab 成功 (3 次)|3 GitLab 成功|4 VPN 成功|5 GitLab 密碼錯|6 GitLab 密碼錯|7 GitLab 他自己改密碼|8 GitLab 他自己改密碼|9 GitLab 成功 (300 次)|309 GitLab 密碼錯"
+	want := "0 GitLab 成功 (3 次)|3 GitLab 成功|4 VPN 成功|5 GitLab 密碼錯誤|6 GitLab 密碼錯誤|7 GitLab 使用者變更密碼|8 GitLab 使用者變更密碼|9 GitLab 成功 (300 次)|309 GitLab 密碼錯誤"
 	if s := strings.Join(got, "|"); s != want {
 		t.Errorf("得到 %s\n應該是 %s", s, want)
 	}
-	if list[0].Text != "成功" || Together(nil) != nil {
+	if list[0].Text != "成功" || together(lang.ZH, nil) != nil {
 		t.Error("不能改到原本的")
 	}
 }
@@ -86,7 +87,7 @@ func TestLoginsOnly(t *testing.T) {
 		}
 	}
 	// 沒有 LDAP 可以對照，不能說沒有這個帳號
-	if got, err := LoginsOnly(l.cfg, l.store, LoginFilter{Who: "gone"}); err != nil || len(got) != 1 || got[0].Text != "密碼錯" || !got[0].Locks {
+	if got, err := LoginsOnly(l.cfg, l.store, LoginFilter{Who: "gone"}); err != nil || len(got) != 1 || got[0].Text != "密碼錯誤" || !got[0].Locks {
 		t.Errorf("得到 %+v %v", got, err)
 	}
 }
@@ -100,12 +101,12 @@ func TestResults(t *testing.T) {
 	var kinds int
 	for _, m := range regexp.MustCompile(`(?m)^\s+\w+\s+What = "(\w+)"`).FindAllStringSubmatch(string(src), -1) {
 		kinds++
-		if !slices.ContainsFunc(Results(), func(r Result) bool { return string(r.What) == m[1] && r.Text != "" }) {
+		if !slices.ContainsFunc(Results(lang.ZH), func(r Result) bool { return string(r.What) == m[1] && r.Text != "" }) {
 			t.Errorf("沒有 %s", m[1])
 		}
 	}
-	if kinds < 11 || len(Results()) != kinds+2 || len(results) != kinds {
-		t.Errorf("log 有 %d 種，可以選 %d 種，有字的 %d 種", kinds, len(Results())-2, len(results))
+	if kinds < 11 || len(Results(lang.ZH)) != kinds+2 || len(results) != kinds {
+		t.Errorf("log 有 %d 種，可以選 %d 種，有字的 %d 種", kinds, len(Results(lang.ZH))-2, len(results))
 	}
 }
 
@@ -125,7 +126,7 @@ func TestAppNames(t *testing.T) {
 	}
 	for code, want := range map[string]string{
 		"nobody-wrote-this": "nobody-wrote-this", "later": "還沒建的", "gitlab2": c.ServiceName("gitlab") + " (gitlab2)",
-		"ldapdesk-tui": "終端機介面", "ldapdesk-cli": "ldapdesk 指令", "reader-a": "reader-a", "reader-b": "reader-b", "harbor-admins": "",
+		"ldapdesk-tui": "TUI", "ldapdesk-cli": "CLI", "reader-a": "reader-a", "reader-b": "reader-b", "harbor-admins": "",
 	} {
 		if names[code] != want {
 			t.Errorf("%s 叫「%s」，應該是「%s」", code, names[code], want)
@@ -134,7 +135,7 @@ func TestAppNames(t *testing.T) {
 	for i := range c.Services.List {
 		c.Services.List[i].NTHash = false
 	}
-	if got := Unseen(&c); got != "SSH key 和各服務自己的 token 都不經過 LDAP 登入，所以這裡不會有" { // 沒有用 NT hash 的服務就不要提
+	if got := Unseen(&c); got != "SSH 金鑰和各服務的 token 登入不經過 LDAP，不會列在這裡" { // 沒有用 NT hash 的服務就不要提
 		t.Errorf("得到 %s", got)
 	}
 	if len(AppNames(&c, nil)) != len(names)-1 { // 連不到 LDAP，只少了設定檔沒寫的那個

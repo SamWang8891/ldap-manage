@@ -11,6 +11,7 @@ import (
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/link"
 	"ldapdesk/internal/password"
 	"ldapdesk/internal/secret"
@@ -29,7 +30,7 @@ type linkPage struct {
 func (s *Site) askLink(w http.ResponseWriter, r *http.Request) {
 	p := linkPage{page: s.page(r), Contact: s.contact(nil)}
 	p.Start = true
-	p.Ask = words.Say("沒有連結，或忘記密碼：請", s.helpers(), "給你一個。")
+	p.Ask = s.t("沒有連結或忘記密碼，請向%s索取密碼連結", "No link, or forgot your password? Ask your %s for a password link", s.helpers())
 	s.show(w, r, http.StatusOK, "start", p)
 }
 
@@ -47,15 +48,15 @@ func (s *Site) openLink(w http.ResponseWriter, r *http.Request) {
 		s.expired(w, r, c)
 		return
 	case err != nil:
-		s.tell(w, r, http.StatusBadRequest, message{page: page{Start: true}, Title: "這個連結打不開", Text: []string{
-			"這個連結不完整，或是後面多了別的字。請回到訊息裡，直接點那個連結。",
-			"還是不行的話，請傳連結給你的人再給你一個。",
-		}, Contact: s.contact(nil), Next: "登入我的帳號", NextTo: "/login"})
+		s.tell(w, r, http.StatusBadRequest, message{page: page{Start: true}, Title: s.t("無法開啟連結", "Can't open this link"), Text: []string{
+			s.t("連結不完整，或後方有多餘的文字。請返回訊息，直接點選連結", "The link is incomplete or has extra text at the end. Go back to the message and select the link itself"),
+			s.t("仍無法開啟時，請向提供連結的人索取新連結", "If that doesn't work, ask the person who sent it for a new link"),
+		}, Contact: s.contact(nil), Next: s.t("登入我的帳號", "Sign in to my account"), NextTo: "/login"})
 		return
 	}
 	defer s.used.wait(c.ID())()
 	conn, _ := s.enter(w, r, c, func() {
-		s.notNow(w, r, c, http.StatusServiceUnavailable, s.down()+"。連結還可以用，等一下再打開同一個。")
+		s.notNow(w, r, c, http.StatusServiceUnavailable, s.t("%s。連結仍有效，請稍後重新開啟同一個連結", "%s. Your link still works, so open it again later", s.down()))
 	})
 	if conn == nil {
 		return
@@ -75,11 +76,15 @@ func (s *Site) claims(w http.ResponseWriter, r *http.Request) (link.Claims, bool
 		}
 		return c, s.now().Before(c.Expires)
 	}
-	m := message{page: page{Start: true}, Title: "請再點一次連結", Text: []string{"這一頁開太久了，請回到訊息裡，再點一次連結。"}, Next: "登入我的帳號", NextTo: "/login"}
+	m := message{page: page{Start: true}, Title: s.t("請重新開啟連結", "Open the link again"), Text: []string{
+		s.t("此頁面開啟過久，請返回訊息，重新點選連結", "This page was open too long. Go back to the message and select the link again"),
+	}, Next: s.t("登入我的帳號", "Sign in to my account"), NextTo: "/login"}
 	if r.Method == http.MethodPost {
-		m.Text = append([]string{"剛剛按的沒有做，密碼還沒有設好。"}, m.Text...)
+		m.Text = append([]string{s.t("未執行，密碼尚未設定", "Your password hasn't been set")}, m.Text...)
 	} else if cameFrom(r, "/start") && cookie(r, linkCookie) == "" { // 剛剛才打開
-		m.Title, m.Text = "這個瀏覽器打不開連結", []string{"它沒有收下 cookie。請讓這個網站用 cookie，或用別的瀏覽器打開同一個連結。"}
+		m.Title, m.Text = s.t("此瀏覽器無法開啟連結", "This browser can't open the link"), []string{
+			s.t("瀏覽器未接受 cookie。請允許此網站使用 cookie，或用其他瀏覽器開啟同一個連結", "Your browser blocked a cookie. Allow cookies for this site, or open the same link in another browser"),
+		}
 	}
 	s.tell(w, r, http.StatusGone, m)
 	return c, false
@@ -108,8 +113,8 @@ func (s *Site) setNew(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// 密碼不能放回頁面，所以兩格都清掉了，原因和游標都放在第一格
-	again := func(text string) {
-		s.showStart(w, r, http.StatusUnprocessableEntity, c, "", map[string]string{"new": text + "。兩格都要重打"})
+	again := func(err error) {
+		s.showStart(w, r, http.StatusUnprocessableEntity, c, "", map[string]string{"new": s.t("%s。請重新輸入兩個欄位", "%s. Fill in both fields again", err)})
 	}
 	new, problem := s.checkNew(r, c.UID)
 
@@ -118,12 +123,12 @@ func (s *Site) setNew(w http.ResponseWriter, r *http.Request) {
 		s.usedLink(w, r, c, x)
 		return
 	}
-	if problem != "" {
+	if problem != nil {
 		again(problem)
 		return
 	}
 	conn, mustChange := s.enter(w, r, c, func() {
-		s.showStart(w, r, http.StatusServiceUnavailable, c, "密碼還沒有設好。"+s.down()+"。", nil)
+		s.showStart(w, r, http.StatusServiceUnavailable, c, s.t("密碼尚未設定。%s", "Your password hasn't been set. %s", s.down()), nil)
 	})
 	if conn == nil {
 		return
@@ -134,15 +139,16 @@ func (s *Site) setNew(w http.ResponseWriter, r *http.Request) {
 		s.finish(w, r, c, services)
 		return
 	}
-	s.logFor(r, c.UID, s.cfg.OrgOf(c.DN)).Warn("用連結設密碼失敗", "reason", err, "cause", cause(err))
+	s.logFor(r, c.UID, s.cfg.OrgOf(c.DN)).Warn(lang.Default.T("用密碼連結設定密碼失敗", "Setting a password with a link failed"), "reason", err, "cause", cause(err))
 	switch {
 	case directory.Is(err, directory.WrongOld):
 		// 一次性密碼剛剛才登入成功，不可能不對。是停用到一半的帳號，LDAP 不讓他改
-		s.notNow(w, r, c, http.StatusForbidden, words.Say("你的帳號現在是停用的。請找", s.cfg.Labels.Manager)+"。")
+		s.notNow(w, r, c, http.StatusForbidden, s.t("帳號已停用，請聯絡%s", "Your account is disabled. Contact your %s", s.cfg.Labels.Manager))
 	case directory.Is(err, directory.WeakPassword):
-		again(err.Error())
+		again(err)
 	case errors.Is(err, errMaybe):
-		s.notNow(w, r, c, http.StatusServiceUnavailable, "等太久沒有回答，不知道密碼設好了沒有。請先用新密碼登入看看，不行的話再打開同一個連結。")
+		s.notNow(w, r, c, http.StatusServiceUnavailable, s.t("連線逾時，無法確認密碼是否已設定。請先用新密碼登入，失敗時再開啟同一個連結",
+			"Timed out, so your password may or may not have been set. Try signing in with the new password first. If that fails, open the same link again"))
 	default:
 		s.oops(w, r, err)
 	}
@@ -150,23 +156,20 @@ func (s *Site) setNew(w http.ResponseWriter, r *http.Request) {
 
 // otherLink 是這一頁打開之後，又打開了別人的連結。畫面上寫的是 who，不能設到 now 的密碼。
 func (s *Site) otherLink(w http.ResponseWriter, r *http.Request, who, now string) {
-	s.tell(w, r, http.StatusConflict, message{page: page{Start: true}, Title: "剛剛按的沒有做", Text: []string{
-		words.Say("那個分頁是", who, "的，後來又打開了", now, "的連結。要設", who, "的密碼，請回到訊息裡，再點一次他的連結。"),
-	}, Next: words.Say("設", now, "的密碼"), NextTo: "/start/set"})
+	s.tell(w, r, http.StatusConflict, message{page: page{Start: true}, Title: s.t("未執行", "Nothing was changed"), Text: []string{
+		s.t("該分頁屬於%s，之後又開啟了%s的連結。若要設定%[1]s的密碼，請返回訊息，重新點選%[1]s的連結",
+			"That tab belongs to %s, but the link for %s was opened after it. To set the password for %[1]s, go back to the message and select the link for %[1]s again", who, now),
+	}, Next: s.t("設定%s的密碼", "Set the password for %s", now), NextTo: "/start/set"})
 }
 
 // finish 在密碼設好之後，記下連結用過了，帶他去看可以用什麼。
 func (s *Site) finish(w http.ResponseWriter, r *http.Request, c link.Claims, services []string) {
 	org := s.cfg.OrgOf(c.DN)
 	s.used.add(c.ID(), use{expires: c.Expires, set: s.now()})
-	s.logFor(r, c.UID, org).Info("用連結設好密碼")
+	s.logFor(r, c.UID, org).Info(lang.Default.T("已用密碼連結設定密碼", "Password set with a link"))
 	s.people.End(w, r) // 這個瀏覽器可能還登入著別人，等一下按「登入」會變成進到別人的頁面
 	s.ready.End(w, r)
-	x := ready{Person: cmp.Or(c.Name, c.UID), Account: c.UID, Org: s.orgName(org), Services: s.doors(services)}
-	if !c.New {
-		x.Places = s.places(services)
-	}
-	s.ready.Start(w, dn.Key(c.DN), x)
+	s.ready.Start(w, dn.Key(c.DN), ready{Person: cmp.Or(c.Name, c.UID), Account: c.UID, Org: s.orgName(org), can: services, first: c.New})
 	remember(w, org, c.UID)
 	http.Redirect(w, r, "/start/done", http.StatusSeeOther)
 }
@@ -182,8 +185,8 @@ func (s *Site) enter(w http.ResponseWriter, r *http.Request, c link.Claims, down
 	log := s.logFor(r, c.UID, s.cfg.OrgOf(c.DN))
 	limit, wait := s.tryLink(c, ip)
 	if limit == nil {
-		log.Warn("連結不能用", "reason", "登入失敗太多次，先擋住")
-		s.notNow(w, r, c, http.StatusTooManyRequests, "登入失敗太多次了，請等 "+web.AtLeast(wait)+"再打開同一個連結。")
+		log.Warn(lang.Default.T("無法使用密碼連結", "Can't use the password link"), "reason", lang.Default.T("登入失敗次數過多，暫時阻擋", "too many failed sign-ins, blocked for now"))
+		s.notNow(w, r, c, http.StatusTooManyRequests, s.t("登入失敗次數過多，請於%s後重新開啟同一個連結", "Too many failed sign-ins. Open the same link again in %s", web.AtLeast(s.cfg.Lang, wait)))
 		return nil, false
 	}
 	conn, err := directory.Dial(s.cfg, app)
@@ -195,20 +198,20 @@ func (s *Site) enter(w http.ResponseWriter, r *http.Request, c link.Claims, down
 		}
 		conn.Close()
 	}
-	log.Warn("連結不能用", "reason", err, "cause", cause(err))
+	log.Warn(lang.Default.T("無法使用密碼連結", "Can't use the password link"), "reason", err, "cause", cause(err))
 	switch {
 	case directory.Is(err, directory.BadLogin):
 		s.used.add(c.ID(), use{expires: c.Expires})
 		s.usedLink(w, r, c, use{})
 	case directory.Is(err, directory.AccountLocked):
 		limit.Undo(c.UID, ip) // 鎖住的時候 LDAP 不會再算。這裡算的話，解開之後會換我們擋他
-		text := "帳號現在被鎖住，或是已經停用。"
+		// 不會自己解開的話，等也沒有用
+		text := s.t("帳號已鎖定或已停用。請先聯絡%s處理，再開啟同一個連結", "Account locked or disabled. Contact your %s first, then open the same link again", s.helpers())
 		if after := s.cfg.Lockout.Duration; after > 0 {
-			text = words.Say(text+words.Minutes(time.Duration(after)*time.Second)+"後再打開同一個連結，還是不行就找", s.helpers())
-		} else { // 不會自己解開，等也沒有用
-			text = words.Say(text+"請找", s.helpers(), "，處理好之後再打開同一個連結")
+			text = s.t("帳號已鎖定或已停用。請於%s後重新開啟同一個連結，仍無法使用時請聯絡%s", "Account locked or disabled. Open the same link again in %s. If it still doesn't work, contact your %s",
+				words.Minutes(s.cfg.Lang, time.Duration(after)*time.Second), s.helpers())
 		}
-		s.notNow(w, r, c, http.StatusForbidden, text+"。")
+		s.notNow(w, r, c, http.StatusForbidden, text)
 	case directory.Is(err, directory.Unreachable):
 		if notSent(err) {
 			limit.Undo(c.UID, ip)
@@ -240,7 +243,7 @@ func (s *Site) tryLink(c link.Claims, ip string) (limit *web.Limiter, wait time.
 	return nil, min(wait, other)
 }
 
-var errMaybe = errors.New("沒等到回答，不知道有沒有成功")
+var errMaybe = lang.Err("連線逾時，結果不明", "Timed out, result unknown")
 
 // setFirst 在剛剛登入的那一條連線上，把一次性密碼換成他自己的密碼。回傳他現在可以用的服務。
 func (s *Site) setFirst(conn *directory.Conn, c link.Claims, mustChange bool, new secret.String) ([]string, error) {
@@ -285,58 +288,58 @@ func (s *Site) showStart(w http.ResponseWriter, r *http.Request, code int, c lin
 	p := startPage{page: s.page(r), Person: cmp.Or(c.Name, c.UID), Account: c.UID, Org: s.orgName(s.cfg.OrgOf(c.DN)), Problem: problem}
 	p.Start = true
 	if code != http.StatusOK {
-		p.Status = failed
+		p.Status = s.failed()
 	}
 	var names []string
 	for _, x := range s.doors(c.Services) {
 		names = append(names, x.Name)
 	}
 	if len(names) > 0 {
-		p.Can = words.Say("設好就能登入", words.List(names)) + "。"
+		p.Can = s.t("設定密碼後即可登入%s", "After you set a password, you can sign in to %s", words.List(s.cfg.Lang, names))
 		if p.Org != "" {
-			p.Can = words.Say("這是", p.Org, "給你的帳號，") + p.Can
+			p.Can = s.t("這是%s提供的帳號，設定密碼後即可登入%s", "This is your account from %s. After you set a password, you can sign in to %s", p.Org, words.List(s.cfg.Lang, names))
 		}
 	}
-	p.Until = words.Say("這個連結只能用一次，", words.Clock(s.cfg, c.Expires, s.now()), "前有效。過期的話，請傳連結給你的人再給你一個。")
-	p.Rules = password.ForPage(s.cfg.Password, c.UID)
+	p.Until = s.t("連結只能使用一次，有效至%s。過期後請向提供連結的人索取新連結", "This link works once and is valid until %s. After that, ask the person who sent it for a new one", words.Clock(s.cfg, c.Expires, s.now()))
+	p.Rules = password.ForPage(s.cfg.Lang, s.cfg.Password, c.UID)
 	p.Fields = mark(wrong,
-		field{Name: "new", Label: "密碼", Type: "password", Complete: "new-password", Hint: password.Describe(s.cfg.Password)},
-		field{Name: "again", Label: "再輸入一次", Type: "password", Complete: "new-password"})
+		field{Name: "new", Label: s.t("新密碼", "New password"), Type: "password", Complete: "new-password", Hint: password.Describe(s.cfg.Lang, s.cfg.Password)},
+		field{Name: "again", Label: s.t("確認新密碼", "Confirm new password"), Type: "password", Complete: "new-password"})
 	s.show(w, r, code, "setpassword", p)
 }
 
 // expired 是過期的連結。第一天來的人不知道誰是管理的人，但是知道連結是誰傳的。
 func (s *Site) expired(w http.ResponseWriter, r *http.Request, c link.Claims) {
-	s.tell(w, r, http.StatusGone, message{page: page{Start: true}, Title: "這個連結過期了", Text: []string{
-		words.Say(cmp.Or(c.Name, c.UID)+"，這個連結只能用到", words.Clock(s.cfg, c.Expires, s.now())) + "。",
-		words.Say("請跟傳連結給你的人說一聲，他再給你一個就好。你的帳號是", c.UID) + "。",
-	}, Contact: s.contact(s.cfg.OrgOf(c.DN)), Next: "已經設好密碼了，登入我的帳號", NextTo: "/login"})
+	s.tell(w, r, http.StatusGone, message{page: page{Start: true}, Title: s.t("連結已過期", "Link expired"), Text: []string{
+		s.t("%s的連結已於%s過期", "The link for %s was valid until %s", cmp.Or(c.Name, c.UID), words.Clock(s.cfg, c.Expires, s.now())),
+		s.t("請向提供連結的人索取新連結，並告知帳號：%s", "Ask the person who sent it for a new link, and give them your username: %s", c.UID),
+	}, Contact: s.contact(s.cfg.OrgOf(c.DN)), Next: s.t("已設定密碼，登入我的帳號", "Already set a password? Sign in"), NextTo: "/login"})
 }
 
 func (s *Site) usedLink(w http.ResponseWriter, r *http.Request, c link.Claims, x use) {
-	m := message{page: page{Start: true}, Title: "這個連結已經不能用了", Text: []string{
-		"如果你收到兩個以上的連結，請回去打開最新的那一個。",
-		"密碼已經設好的話，直接登入就可以。都不行的話，請傳連結給你的人再給你一個。",
-	}, Contact: s.contact(s.cfg.OrgOf(c.DN)), Next: "登入我的帳號", NextTo: "/login"}
+	m := message{page: page{Start: true}, Title: s.t("連結已失效", "This link no longer works"), Text: []string{
+		s.t("收到多個連結時，請開啟最新的連結", "If you got more than one link, open the newest one"),
+		s.t("已設定密碼時可直接登入。仍無法登入時，請向提供連結的人索取新連結", "If you've already set a password, just sign in. If neither works, ask the person who sent the link for a new one"),
+	}, Contact: s.contact(s.cfg.OrgOf(c.DN)), Next: s.t("登入我的帳號", "Sign in to my account"), NextTo: "/login"}
 	if !x.set.IsZero() { // 按了兩下的人看到的也是這一頁，所以要說已經設好了
-		m.Title, m.Text = "這個連結用過了", []string{
-			words.Say("已經在", words.Clock(s.cfg, x.set, s.now()), "用它設好密碼了，請用那時候設的密碼登入。"),
-			words.Say("忘記了，或不是你設的，請", s.helpers(), "再給你一個新的。"),
+		m.Title, m.Text = s.t("連結已使用", "Link already used"), []string{
+			s.t("已於%s用此連結設定密碼，請用當時設定的密碼登入", "This link was already used to set a password (%s). Sign in with that password", words.Clock(s.cfg, x.set, s.now())),
+			s.t("忘記密碼，或不是本人設定的，請立即向%s索取新連結", "Forgot it, or wasn't it you who set it? Ask your %s for a new link right away", s.helpers()),
 		}
 	}
 	s.tell(w, r, http.StatusGone, m)
 }
 
 func (s *Site) notNow(w http.ResponseWriter, r *http.Request, c link.Claims, code int, text string) {
-	s.tell(w, r, code, message{page: page{Start: true}, Title: "現在還不能設密碼", Text: []string{text},
-		Contact: s.contact(s.cfg.OrgOf(c.DN)), Next: "登入我的帳號", NextTo: "/login"})
+	s.tell(w, r, code, message{page: page{Start: true}, Title: s.t("暫時無法設定密碼", "Can't set a password right now"), Text: []string{text},
+		Contact: s.contact(s.cfg.OrgOf(c.DN)), Next: s.t("登入我的帳號", "Sign in to my account"), NextTo: "/login"})
 }
 
 // ready 是剛用連結設好密碼的人。只給 /start/done 看，不是登入。
 type ready struct {
 	Person, Account, Org string
-	Services             []door
-	Places               []place // 可能存著舊密碼的地方。新的人沒有
+	can                  []string // 可以用的服務的代號
+	first                bool     // 剛建立的帳號，沒有哪裡存著舊密碼
 }
 
 // door 是一個可以登入的服務。
@@ -356,20 +359,19 @@ func (s *Site) doors(codes []string) []door {
 	return out
 }
 
-// noURL 是有服務只看得到名字的時候，要去問誰。
-func noURL(all []door, who string) string {
-	if !slices.ContainsFunc(all, func(d door) bool { return d.URL == "" && len(d.First) == 0 }) {
-		return ""
-	}
-	return words.Say("沒有連結的，網址和用法請問", who) + "。"
+// noURL 是有沒有服務只看得到名字。有的話要說去問誰。
+func noURL(all []door) bool {
+	return slices.ContainsFunc(all, func(d door) bool { return d.URL == "" && len(d.First) == 0 })
 }
 
 type readyPage struct {
 	page
 	ready
-	NoURL string
-	Ask   string
-	Home  string // 自助頁的網址
+	Services []door
+	Places   []place // 可能存著舊密碼的地方
+	NoURL    string
+	Ask      string
+	Home     string // 自助網站的網址
 }
 
 func (s *Site) started(w http.ResponseWriter, r *http.Request) {
@@ -382,8 +384,14 @@ func (s *Site) started(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, to, http.StatusSeeOther)
 		return
 	}
-	p := readyPage{page: s.page(r), ready: x, NoURL: noURL(x.Services, "傳連結給你的人"), Home: s.cfg.Web.Portal.URL}
+	p := readyPage{page: s.page(r), ready: x, Services: s.doors(x.can), Home: s.cfg.Web.Portal.URL}
 	p.Start = true
+	if !x.first {
+		p.Places = s.places(x.can)
+	}
+	if noURL(p.Services) {
+		p.NoURL = s.t("沒有連結的服務，請向提供密碼連結的人詢問網址和使用方式", "For services without a link, ask the person who sent your password link where and how to sign in")
+	}
 	p.Ask = s.noService()
 	s.show(w, r, http.StatusOK, "ready", p)
 }

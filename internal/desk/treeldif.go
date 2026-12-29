@@ -2,7 +2,6 @@ package desk
 
 import (
 	"encoding/base64"
-	"fmt"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -11,6 +10,7 @@ import (
 
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 )
 
 // ldifRecord 是 LDIF 裡的一筆 (RFC 2849)。
@@ -26,10 +26,19 @@ type ldifRecord struct {
 }
 
 // ldifMistakes 收集每一行的問題，一次說完，不用改一個再試一次。值不能寫出來，那可能是密碼。
-type ldifMistakes []string
+type ldifMistakes []error
 
-func (m *ldifMistakes) add(line int, format string, a ...any) {
-	*m = append(*m, fmt.Sprintf("第 %d 行：", line)+fmt.Sprintf(format, a...))
+func (m *ldifMistakes) add(line int, what error) {
+	*m = append(*m, lang.Err("第%d行：%s", "Line %d: %s", line, what))
+}
+
+// In 是一行一個問題。
+func (m ldifMistakes) In(l lang.Lang) string {
+	out := make([]string, len(m))
+	for i, err := range m {
+		out[i] = l.Err(err)
+	}
+	return strings.Join(out, "\n")
 }
 
 const mostMistakes = 10
@@ -39,9 +48,10 @@ func (m ldifMistakes) err() error {
 		return nil
 	}
 	if len(m) > mostMistakes {
-		m = append(m[:mostMistakes:mostMistakes], fmt.Sprintf("還有 %d 個問題", len(m)-mostMistakes))
+		more := len(m) - mostMistakes
+		m = append(m[:mostMistakes:mostMistakes], lang.Err("另有%d個問題", lang.N(more, "%d more problem", "%d more problems"), more))
 	}
-	return badInput("ldif", strings.Join(m, "\n"))
+	return wrongInput("ldif", "%s", "%s", m)
 }
 
 // ldifLineIn 是接好的一行：欄位、值，和在檔案的第幾行。
@@ -107,13 +117,13 @@ func ldifSplit(at int, line string, wrong *ldifMistakes) ldifLineIn {
 	switch {
 	case x.dash:
 	case !ok || x.name == "":
-		wrong.add(at, "要寫成「欄位: 值」。接著上一行的，前面要空一格")
+		wrong.add(at, lang.Err("格式應為「屬性: 值」，續行開頭需空一格", `Use "attribute: value". Continuation lines start with a space`))
 	case strings.HasPrefix(value, "<"):
-		wrong.add(at, "%s 的值寫的是檔案或網址，這裡讀不到。要把內容用 base64 寫進來", x.name)
+		wrong.add(at, lang.Err("%s的值是檔案或網址，無法讀取。請改為 base64 內容", "The value of %s is a file or URL, which can't be read. Include the content as base64 instead", x.name))
 	case strings.HasPrefix(value, ":"):
 		b, err := base64.StdEncoding.DecodeString(strings.TrimSpace(value[1:]))
 		if err != nil {
-			wrong.add(at, "%s 的 base64 不完整", x.name)
+			wrong.add(at, lang.Err("%s的 base64 不完整", "Incomplete base64 in %s", x.name))
 		}
 		x.value = string(b)
 	}
@@ -125,7 +135,7 @@ func parseLDIF(text string) ([]ldifRecord, error) {
 	var wrong ldifMistakes
 	var out []ldifRecord
 	if !utf8.ValidString(text) {
-		return nil, badInput("ldif", "檔案的編碼不是 UTF-8")
+		return nil, wrongInput("ldif", "檔案編碼不是 UTF-8", "The file isn't UTF-8")
 	}
 	for i, lines := range ldifLines(text, &wrong) {
 		if i == 0 && strings.EqualFold(lines[0].name, "version") {
@@ -142,7 +152,7 @@ func parseLDIF(text string) ([]ldifRecord, error) {
 		return nil, err
 	}
 	if len(out) == 0 {
-		return nil, badInput("ldif", "裡面沒有任何一筆資料")
+		return nil, wrongInput("ldif", "沒有任何資料", "No entries found")
 	}
 	return out, nil
 }
@@ -151,16 +161,16 @@ func ldifOne(lines []ldifLineIn, wrong *ldifMistakes) (r ldifRecord, ok bool) {
 	head := lines[0]
 	r = ldifRecord{line: head.at, dn: head.value, change: "add"}
 	if !strings.EqualFold(head.name, "dn") {
-		wrong.add(head.at, "每一筆的第一行要是 dn")
+		wrong.add(head.at, lang.Err("每筆資料的第一行必須是 dn", "Each entry must start with dn"))
 		return r, false
 	}
 	if _, err := dn.Norm(r.dn); err != nil || r.dn == "" {
-		wrong.add(head.at, "dn 的格式不對")
+		wrong.add(head.at, lang.Err("DN 格式錯誤", "Invalid DN"))
 		return r, false
 	}
 	lines = lines[1:]
 	if len(lines) > 0 && strings.EqualFold(lines[0].name, "control") {
-		wrong.add(lines[0].at, "不支援 control")
+		wrong.add(lines[0].at, lang.Err("不支援 control", "control isn't supported"))
 		return r, false
 	}
 	at := head.at
@@ -176,13 +186,13 @@ func ldifOne(lines []ldifLineIn, wrong *ldifMistakes) (r ldifRecord, ok bool) {
 		r.mods = ldifMods(lines, at, wrong)
 	case "delete":
 		if len(lines) > 0 {
-			wrong.add(lines[0].at, "changetype: delete 後面不能再有東西。兩筆中間要空一行")
+			wrong.add(lines[0].at, lang.Err("changetype: delete 之後不可有其他內容，兩筆之間需空一行", "Nothing can follow changetype: delete. Separate entries with a blank line"))
 		}
 	case "modrdn", "moddn":
 		r.change = "rename"
 		r.rename(lines, at, wrong)
 	default:
-		wrong.add(at, "changetype 要是 add、modify、delete 或 modrdn")
+		wrong.add(at, lang.Err("changetype 必須是 add、modify、delete 或 modrdn", "changetype must be add, modify, delete, or modrdn"))
 	}
 	return r, len(*wrong) == before
 }
@@ -190,7 +200,7 @@ func ldifOne(lines []ldifLineIn, wrong *ldifMistakes) (r ldifRecord, ok bool) {
 func ldifAttrs(lines []ldifLineIn, at int, wrong *ldifMistakes) (out []directory.Attr) {
 	for _, x := range lines {
 		if x.dash || strings.EqualFold(x.name, "dn") {
-			wrong.add(x.at, "這裡不能有這一行。兩筆中間要空一行")
+			wrong.add(x.at, lang.Err("此處不可有這一行，兩筆之間需空一行", "This line isn't allowed here. Separate entries with a blank line"))
 			return nil
 		}
 		i := slices.IndexFunc(out, func(a directory.Attr) bool { return strings.EqualFold(a.Name, x.name) })
@@ -200,7 +210,7 @@ func ldifAttrs(lines []ldifLineIn, at int, wrong *ldifMistakes) (out []directory
 		out[i].Values = append(out[i].Values, x.value)
 	}
 	if len(out) == 0 {
-		wrong.add(at, "這一筆沒有任何欄位")
+		wrong.add(at, lang.Err("此筆資料沒有屬性", "This entry has no attributes"))
 	}
 	return out
 }
@@ -212,26 +222,26 @@ func ldifMods(lines []ldifLineIn, at int, wrong *ldifMistakes) (out []directory.
 		op := ops[strings.ToLower(head.name)]
 		attr := strings.TrimSpace(head.value)
 		if op == nil || attr == "" {
-			wrong.add(head.at, "這裡要寫 add、delete 或 replace，後面接欄位名稱")
+			wrong.add(head.at, lang.Err("此處應為 add、delete 或 replace，後接屬性名稱", "Expected add, delete, or replace, followed by an attribute name"))
 			return nil
 		}
 		var values []string
 		for i++; i < len(lines) && !lines[i].dash; i++ {
 			if !strings.EqualFold(lines[i].name, attr) {
-				wrong.add(lines[i].at, "上面說要改 %s，這裡卻是 %s。兩個欄位中間要有一行 -", attr, lines[i].name)
+				wrong.add(lines[i].at, lang.Err("應為%s，此行卻是%s。兩個屬性之間需有一行 -", "Expected %s, but this line has %s. Separate attributes with a line containing only -", attr, lines[i].name))
 				return nil
 			}
 			values = append(values, lines[i].value)
 		}
 		i++ // 那一行 -
 		if strings.EqualFold(head.name, "add") && len(values) == 0 {
-			wrong.add(head.at, "要加上 %s，但是沒有寫值", attr)
+			wrong.add(head.at, lang.Err("%s沒有要加入的值", "No value to add for %s", attr))
 			return nil
 		}
 		out = append(out, op(attr, values...))
 	}
 	if len(out) == 0 {
-		wrong.add(at, "沒有寫要改什麼")
+		wrong.add(at, lang.Err("未指定要修改的內容", "No changes specified"))
 	}
 	return out
 }
@@ -248,15 +258,15 @@ func (r *ldifRecord) rename(lines []ldifLineIn, at int, wrong *ldifMistakes) {
 		case "newsuperior":
 			r.parent = v
 		default:
-			wrong.add(x.at, "這裡只能有 newrdn、deleteoldrdn 和 newsuperior")
+			wrong.add(x.at, lang.Err("此處只能有 newrdn、deleteoldrdn 和 newsuperior", "Only newrdn, deleteoldrdn, and newsuperior are allowed here"))
 			return
 		}
 	}
 	if p, err := ldap.ParseDN(r.rdn); err != nil || len(p.RDNs) != 1 {
-		wrong.add(at, "newrdn 要像 cn=新的名字")
+		wrong.add(at, lang.Err("newrdn 格式錯誤，範例：cn=new-name", "Invalid newrdn. Example: cn=new-name"))
 	}
 	if _, err := dn.Norm(r.parent); err != nil {
-		wrong.add(at, "newsuperior 的格式不對")
+		wrong.add(at, lang.Err("newsuperior 格式錯誤", "Invalid newsuperior"))
 	}
 }
 

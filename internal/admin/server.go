@@ -4,11 +4,12 @@ import (
 	"cmp"
 	"net/url"
 	"strings"
+	"time"
 
 	"ldapdesk/internal/desk"
 	"ldapdesk/internal/diagnose"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/loginlog"
-	"ldapdesk/internal/words"
 )
 
 type serverView struct {
@@ -19,7 +20,7 @@ type serverView struct {
 	Note    string
 	LogNote string
 	Never   string // 本來就不檢查的
-	Stored  string // 每一種密碼的存法有幾個
+	Stored  string // 每一種密碼雜湊有幾個
 }
 
 type findingPart struct {
@@ -44,9 +45,9 @@ func (c *call) server() error {
 	if err != nil {
 		return err
 	}
-	v := &serverView{frame: c.frame("整台檢查", "/server"), Note: note, LogNote: b.LogNote(), Checked: b.Checked(), Never: desk.NotChecked, Stored: b.StoredCounts()}
-	v.Total = c.clock(c.now()) + " 檢查過，" + strings.TrimPrefix(cmp.Or(serverLine(findings), "沒有找到問題"), "整台 server ") + "。"
-	parts := []findingPart{{Title: "現在就要處理", Bad: true}, {Title: "有空再清"}}
+	v := &serverView{frame: c.frame(c.t("系統檢查", "Health"), "/server"), Note: note, LogNote: b.LogNote(), Checked: b.Checked(), Never: desk.NotChecked.In(c.s.o.Config.Lang), Stored: b.StoredCounts()}
+	v.Total = c.t("檢查時間%s，%s", "Checked at %s: %s", c.clock(c.now()), cmp.Or(c.serverLine(findings), c.t("未發現問題", "no problems found")))
+	parts := []findingPart{{Title: c.t("緊急", "Critical"), Bad: true}, {Title: c.t("警告", "Warnings")}}
 	for _, f := range findings {
 		i := 1
 		if f.Urgent {
@@ -69,14 +70,14 @@ func (c *call) finding(b *desk.Board, f diagnose.Finding) findingView {
 		p = b.Snap.ByDN(f.DN)
 	}
 	if p != nil {
-		x.Links = append(x.Links, menuItem{Name: words.Say("看", p.Name(), "的頁面"), URL: personURL(p.UID)})
+		x.Links = append(x.Links, menuItem{Name: c.t("檢視%s", "View %s", p.Name()), URL: personURL(p.UID)})
 	}
 	if f.Logins != "" {
 		what := "failed"
 		if f.ID == "service_denied" { // 服務帳號登不進去不算在「失敗」裡，那是人的
 			what = string(loginlog.ServiceDenied)
 		}
-		x.Links = append(x.Links, menuItem{Name: "看這些登入", URL: "/logins?what=" + what + "&who=" + url.QueryEscape(f.Logins) + "#results"})
+		x.Links = append(x.Links, menuItem{Name: c.t("檢視登入紀錄", "View sign-ins"), URL: "/logins?what=" + what + "&who=" + url.QueryEscape(f.Logins)})
 	}
 	if f.Button != "" {
 		x.URL = withQuery("/server/fix/"+url.PathEscape(f.ID), url.Values{"who": {f.Who}, "where": {f.Where}})
@@ -86,13 +87,13 @@ func (c *call) finding(b *desk.Board, f diagnose.Finding) findingView {
 
 // serverFix 處理整台 server 的一個問題。網址裡是哪一個，做的時候再重新檢查一次還在不在。
 func (c *call) serverFix() error {
-	c.back = menuItem{Name: "回到整台檢查", URL: "/server"}
+	c.back = menuItem{Name: c.t("返回系統檢查", "Back to health"), URL: "/server"}
 	if c.asked() {
 		return c.answer()
 	}
-	d, id, q := c.d, c.r.PathValue("id"), c.r.URL.Query()
+	id, q := c.r.PathValue("id"), c.r.URL.Query()
 	who, where := q.Get("who"), q.Get("where")
-	return c.propose(&ask{target: who, home: c.back, build: func() (*desk.Plan, error) {
+	return c.propose(&ask{target: who, home: c.back, build: func(d *desk.Desk) (*desk.Plan, error) {
 		b, err := d.Load()
 		if b == nil {
 			return nil, err
@@ -106,6 +107,63 @@ func (c *call) serverFix() error {
 				return d.FixServer(f)
 			}
 		}
-		return nil, &desk.Error{Kind: desk.NotNow, Text: "這個問題已經沒有了，不用再處理"}
+		return nil, &desk.Error{Kind: desk.NotNow, Text: c.t("問題已排除", "This problem is already resolved")}
 	}})
+}
+
+// serverLine 是整台 server 有幾個問題，沒有是空的。
+func (c *call) serverLine(findings []diagnose.Finding) string {
+	n := count(findings)
+	var parts []string
+	if n.critical > 0 {
+		parts = append(parts, c.t("緊急 %d", "%d critical", n.critical))
+	}
+	if n.warnings > 0 {
+		parts = append(parts, c.t("警告 %d", lang.N(n.warnings, "%d warning", "%d warnings"), n.warnings))
+	}
+	return strings.Join(parts, " / ")
+}
+
+// problems 是整台 server 有幾個問題。
+type problems struct{ critical, warnings int }
+
+func count(findings []diagnose.Finding) (n problems) {
+	for _, f := range findings {
+		if f.Urgent {
+			n.critical++
+		} else {
+			n.warnings++
+		}
+	}
+	return n
+}
+
+// check 檢查整台 server，記下有幾個問題，每一頁的選單都會寫。
+func (c *call) check(b *desk.Board) {
+	if !c.d.Rights().Admin || strings.HasPrefix(c.r.URL.Path, "/tree/") { // tree.js 要的那一小塊沒有選單
+		return
+	}
+	findings, _, err := b.Server()
+	if err != nil { // 選單寫上次的
+		c.s.o.Log.Error(lang.Default.T("無法檢查系統", "can't check the server"), "err", err)
+		return
+	}
+	c.v.mu.Lock()
+	defer c.v.mu.Unlock()
+	c.v.health = count(findings)
+}
+
+// health 是選單上寫的。有的頁面不用讀名單，太久沒檢查就在這裡檢查一次。
+func (c *call) health() problems {
+	c.v.mu.Lock()
+	old := c.now().Sub(c.v.checked) > time.Minute
+	c.v.mu.Unlock()
+	if old && !strings.HasPrefix(c.r.URL.Path, "/tree/") {
+		if _, err := c.load(); err != nil {
+			c.s.o.Log.Error(lang.Default.T("無法檢查系統", "can't check the server"), "err", err)
+		}
+	}
+	c.v.mu.Lock()
+	defer c.v.mu.Unlock()
+	return c.v.health
 }

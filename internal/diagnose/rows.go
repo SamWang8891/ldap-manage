@@ -2,86 +2,86 @@ package diagnose
 
 import (
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/directory"
-	"ldapdesk/internal/loginlog"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/sshkey"
 	"ldapdesk/internal/words"
 )
 
-// Rows 是檢查表：email、群組、密碼。位置不對、在這個工具不管的群組裡、到期日過了、有用 NAS、有 SSH key、登入紀錄不完整的，各加一列。
+// Rows 是檢查表：Email、群組、密碼。不在組織裡、在 ldapdesk 不管的群組裡、到期日過了、有用 Samba、有 SSH 金鑰、登入紀錄不完整的，各加一列。
 func Rows(in Input, p *directory.Person) []Row {
 	c := newCheckup(in, p)
 	var rows []Row
 	if c.Cfg.OrgOf(p.DN) == nil { // 正常的不用列，旁邊就有寫他是哪個組織的
-		rows = append(rows, Row{"位置", "不在任何組織底下", false})
+		rows = append(rows, Row{RowOrg, c.t("組織", "Organization"), c.t("無", "None"), false})
 	}
 	rows = append(rows, c.mailRow(), c.groupRow())
 	if others := c.Snap.OthersOf(p); len(others) > 0 && !p.PasswordOff(in.Now) { // 停用的寫在上面那一列
-		rows = append(rows, Row{"其他群組", strings.Join(others, "、") + "，這個工具不管", true})
+		rows = append(rows, Row{RowOthers, c.t("其他群組", "Other groups"), c.unmanaged(others), true})
 	}
 	rows = append(rows, c.passwordRow())
-	// 不用 NAS 的人不列。有一邊停用或鎖住的話兩邊都要列，才看得出來是不是都關了
+	// 不用 Samba 的人不列。有一邊停用或鎖定的話兩邊都要列，才看得出來是不是都關了
 	if c.usesSamba() || p.HasSamba() && (p.SambaBlocked() || p.PasswordOff(in.Now) || c.passwordLocked()) {
 		rows = append(rows, c.sambaRow())
 	}
 	if past := c.expiries(); len(past) > 0 && !p.PasswordOff(in.Now) { // 沒過的不列，那是正常的
-		var texts []string
-		for _, x := range past {
-			texts = append(texts, say(x.place, x.day))
-		}
-		rows = append(rows, Row{"到期日", strings.Join(texts, "、") + "，已經過了", false})
+		rows = append(rows, Row{RowExpiry, c.t("到期日", "Expiration"), c.t("已過期：%s", "Expired: %s", c.days(past)), false})
 	}
 	if len(p.SSHKeys) > 0 {
 		rows = append(rows, c.keysRow())
 	}
 	if missing := MissingLogins(in, p); missing != "" { // 不寫的話，看的人會以為「沒有失敗」
-		rows = append(rows, Row{Label: "登入", Text: missing})
+		rows = append(rows, Row{RowLogins, c.t("登入", "Sign-ins"), missing, false})
 	}
 	return rows
+}
+
+// unmanaged 是設定檔不認得的群組，ldapdesk 不會動它們。
+func (c *checkup) unmanaged(groups []string) string {
+	return c.t("%s（ldapdesk 不管理）", "%s (not managed by ldapdesk)", c.Cfg.Lang.Join(groups))
 }
 
 // MissingLogins 是這個人的登入紀錄不完整的時候要說的話，正常是空的。
 // 鎖住的時間比最後一筆紀錄還晚的話，一定有東西還沒進來，不用等到停了十分鐘才說。
 func MissingLogins(in Input, p *directory.Person) string {
-	at := words.Clock(in.Cfg, in.LogAt, in.Now)
+	c, at := in.Cfg, words.Clock(in.Cfg, in.LogAt, in.Now)
 	switch {
 	case in.LogAt.IsZero():
-		return "這台看不到登入紀錄"
+		return c.T("這台沒有登入紀錄", "No sign-in log on this machine")
 	case p.Locked.Sub(in.LogAt) > together && in.Now.Sub(p.Locked) > together: // 紀錄晚幾秒進來是正常的
-		return at + " 之後的登入紀錄還沒進來，看不到是哪個服務"
+		return c.T("尚未收到%s之後的登入紀錄，鎖定來源不明", "No sign-in records since %s yet, so the lockout source is unknown", at)
 	case in.Now.Sub(in.LogAt) > StaleAfter:
-		return "登入紀錄停在 " + at + "，之後有沒有失敗看不到"
+		return c.T("登入紀錄停在%s，無法確認之後是否有失敗", "No sign-in records since %s. Later failures can't be seen", at)
 	}
 	return ""
 }
 
-// mailRow 的 email 是別的組織的話，是搬完組織留下來的後半段，要有人記得。
+// mailRow 的 email 是別的組織的話，是移動組織留下來的後半段，要有人記得。
 func (c *checkup) mailRow() Row {
-	const label = "email"
+	const label = "Email"
 	mail := c.p.Mail
 	if mail == "" {
-		return Row{label, "還沒有填", false}
+		return Row{RowMail, label, c.t("未設定", "Not set"), false}
 	}
 	_, domain, _ := strings.Cut(mail, "@")
 	of := func(o config.Org) bool { return strings.EqualFold(domain, o.MailDomain) }
 	mine := c.Cfg.OrgOf(c.p.DN)
 	if i := slices.IndexFunc(c.Cfg.Orgs, of); i >= 0 && mine != nil && !of(*mine) {
-		return Row{label, say(mail+"，還是", c.Cfg.Orgs[i].Name, "的，等他每個服務都重新登入過再改"), true}
+		return Row{RowMail, label, c.t("%s（仍為%s的網域，待使用者重新登入所有服務後再變更）", "%s (still on the %s domain. Change it after the user signs in to every service again)", mail, c.Cfg.Orgs[i].Name), true}
 	}
-	return Row{label, mail, true}
+	return Row{RowMail, label, mail, true}
 }
 
 // keysRow 只寫名字。別人叫他刪掉哪一把的時候，要看得出來還在不在。
 func (c *checkup) keysRow() Row {
 	n, off := len(c.p.SSHKeys), c.p.PasswordOff(c.Now)
-	text := strconv.Itoa(n) + " 把"
+	text := c.t("%d 把", lang.N(n, "%d key", "%d keys"), n)
 	if off {
-		text = "還有 " + text
+		text = c.t("仍有%d 把", lang.N(n, "%d key remaining", "%d keys remaining"), n)
 	}
 	var names []string
 	for _, k := range c.p.SSHKeys {
@@ -93,31 +93,28 @@ func (c *checkup) keysRow() Row {
 		names = append(names[:2], names[2]+"…")
 	}
 	if len(names) > 0 {
-		text += "：" + strings.Join(names, "、")
+		text = c.t("%s：%s", "%s: %s", text, c.Cfg.Lang.Join(names))
 	}
-	return Row{"SSH key", text, !off}
+	return Row{RowKeys, c.t("SSH 金鑰", "SSH keys"), text, !off}
 }
 
-// RowServices 是他可以用哪些服務，都生效的時候才叫這個。旁邊已經列了服務的畫面可以跳過這一列。
-const RowServices = "服務"
-
 func (c *checkup) groupRow() Row {
-	const label = "群組"
+	label := c.t("群組", "Groups")
 	if c.p.PasswordOff(c.Now) {
 		places := c.leftover().places
-		if others := c.Snap.OthersOf(c.p); len(others) > 0 { // 停用不會動這些，所以不算沒做完，但是不能說都收回來了
-			places = append(places, say(strings.Join(others, "、"), "(這個工具不管的群組)"))
+		if others := c.Snap.OthersOf(c.p); len(others) > 0 { // 停用不會動這些，所以不算沒做完，但是不能說都移除了
+			places = append(places, c.unmanaged(others))
 		}
 		if len(places) > 0 {
-			return Row{label, say("還在", strings.Join(places, "、")), false}
+			return Row{RowGroups, label, c.t("仍在%s", "Still in %s", c.Cfg.Lang.Join(places)), false}
 		}
-		return Row{label, "都收回來了", true}
+		return Row{RowGroups, label, c.t("已全部移除", "All removed"), true}
 	}
 	var names []string
 	ok := true
 	add := func(name string, broken bool) {
 		if broken {
-			name, ok = name+"（沒生效）", false
+			name, ok = c.t("%s（未生效）", "%s (not in effect)", name), false
 		}
 		names = append(names, name)
 	}
@@ -128,75 +125,78 @@ func (c *checkup) groupRow() Row {
 	for _, g := range brokenRoles(c.Snap, c.p) {
 		add(groupName(c.Cfg, g), true)
 	}
+	services := c.t("服務", "Services")
 	switch {
 	case len(names) == 0:
-		return Row{RowServices, "還沒有", false}
+		return Row{RowServices, services, c.t("無", "None"), false}
 	case !ok:
-		return Row{label, strings.Join(names, "、"), false}
+		return Row{RowGroups, label, c.Cfg.Lang.Join(names), false}
 	}
-	return Row{RowServices, strings.Join(names, "、"), true}
+	return Row{RowServices, services, c.Cfg.Lang.Join(names), true}
 }
 
 func (c *checkup) passwordRow() Row {
-	const label = "密碼"
+	row := func(ok bool, text string) Row { return Row{RowPassword, c.t("密碼", "Password"), text, ok} }
 	switch p := c.p; {
 	case p.PasswordOff(c.Now):
-		return Row{label, "已停用", true}
+		return row(true, c.t("已停用", "Disabled"))
 	case c.passwordLocked():
-		return Row{label, "被別的工具鎖住了", true}
+		return row(true, c.t("已由其他工具鎖定", "Locked by another tool"))
 	case p.PwdReset && p.PwdChanged.IsZero():
-		return Row{label, "還沒設", false}
+		return row(false, c.t("未設定", "Not set"))
 	case p.PwdReset && c.ByHand:
-		return Row{label, say(c.setBy(), "設的，他還沒換"), false}
+		set := c.t("%s設定", "Set %s", c.clock(p.PwdChanged))
+		if by := c.changedBy(); by != "" {
+			set = c.t("%s由%s設定", "Set %s by %s", c.clock(p.PwdChanged), by)
+		}
+		return row(false, c.t("%s，使用者尚未變更", "%s, not changed by the user yet", set))
 	case p.PwdReset && c.noLink():
-		return Row{label, say(c.clock(p.PwdChanged), "別人設的，他還沒換"), false}
+		return row(false, c.t("%s由他人設定，使用者尚未變更", "Set %s by someone else, not changed by the user yet", c.clock(p.PwdChanged)))
 	case p.PwdReset && c.LinkOff:
-		return Row{label, "還沒設，舊的連結也失效了", false}
+		return row(false, c.t("未設定，連結已撤銷", "Not set, link revoked"))
 	case p.PwdReset && c.LinkLost:
-		return Row{label, "還沒設，沒有人拿到連結", false}
+		return row(false, c.t("未設定，連結未交付", "Not set, link never delivered"))
 	case c.moved():
-		return Row{label, "還沒設，連結不能用了", false}
+		return row(false, c.t("未設定，連結已失效", "Not set, link no longer valid"))
 	case p.PwdReset && !c.Now.Before(c.linkEnds()):
-		return Row{label, "還沒設，連結過期了", false}
+		return row(false, c.t("未設定，連結已過期", "Not set, link expired"))
 	case p.PwdReset:
-		return Row{label, say("還沒設，連結", c.clock(c.linkEnds()), "才過期"), false}
+		return row(false, c.t("未設定，連結有效至%s", "Not set, link valid until %s", c.clock(c.linkEnds())))
 	case p.PwdChanged.IsZero():
-		return Row{label, "查不到上次什麼時候改的", true}
+		return row(true, c.t("變更時間不明", "Last change unknown"))
 	}
-	return Row{label, say(c.clock(c.p.PwdChanged), c.changedBy(), "改的"), true}
+	if by := c.changedBy(); by != "" {
+		return row(true, c.t("%s由%s變更", "Changed %s by %s", c.clock(c.p.PwdChanged), by))
+	}
+	return row(true, c.t("%s變更", "Changed %s", c.clock(c.p.PwdChanged)))
 }
 
 // changedBy 是現在的密碼是誰改的，登入紀錄裡找不到那一次就是空的。
 func (c *checkup) changedBy() string {
-	switch e := c.lastChange(); {
-	case e == nil:
-		return ""
-	case e.By == loginlog.Self:
-		return "他自己"
-	default:
+	if e := c.lastChange(); e != nil {
 		return c.who(e.By)
 	}
+	return ""
 }
 
 func (c *checkup) sambaRow() Row {
-	name := c.Cfg.SambaName()
-	label := say(name, "密碼")
+	row := func(ok bool, text string) Row { return Row{RowSamba, c.t("Samba 密碼", "Samba password"), text, ok} }
 	switch off := c.p.PasswordOff(c.Now) || c.passwordLocked(); {
 	case !c.p.HasSamba(): // 本來就登不進去，停用的人這樣就對了
-		return Row{label, say("還沒有，少了", name, "要用的欄位"), off}
+		return row(off, c.t("未設定，缺少 Samba 屬性", "Not set, missing Samba attributes"))
 	case off && c.p.SambaOff():
-		return Row{label, "已停用", true}
+		return row(true, c.t("已停用", "Disabled"))
 	case off:
-		return Row{label, "還能登入", false}
+		return row(false, c.t("仍可登入", "Can still sign in"))
 	case c.p.SambaBlocked():
-		return Row{label, say(name, "被停用"), false}
+		return row(false, capital(c.sambaState()))
 	// 同一分鐘的話，兩列會寫一樣的時間，看不出哪裡舊
 	case SambaDiffers(c.p) && !c.p.SambaPwdSet.IsZero() && c.p.SambaPwdSet.Before(c.p.PwdChanged.Truncate(time.Minute)):
-		return Row{label, say("還是", c.clock(c.p.SambaPwdSet), "的舊密碼"), false}
+		return row(false, c.t("未同步，仍為%s的舊密碼", "Out of sync, still the old password from %s", c.clock(c.p.SambaPwdSet)))
 	case SambaDiffers(c.p):
-		return Row{label, "沒有和登入密碼一起更新", false}
+		return row(false, c.t("未同步", "Out of sync"))
 	case c.p.PwdChanged.IsZero():
-		return Row{label, say(c.clock(c.p.SambaPwdSet), "更新的"), true}
+		return row(true, c.t("%s變更", "Changed %s", c.clock(c.p.SambaPwdSet)))
 	}
-	return Row{label, "和登入密碼同時更新", true}
+	return row(true, c.t("已同步", "In sync"))
 }

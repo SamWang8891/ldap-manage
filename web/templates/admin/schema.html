@@ -7,75 +7,75 @@
 <h1>{{.Title}}</h1>
 {{- with .Attr}}{{if .Label}}<span class="mono">{{.Name}}</span>{{end}}{{end}}
 </div>
-<form class="tree-find slim" method="get" action="/schema" role="search" aria-label="找欄位或 object class">
-<input type="search" name="q" value="{{.Q}}" aria-label="欄位或 object class 的名稱" placeholder="名稱、中文或說明" autocomplete="off" autocapitalize="none" spellcheck="false">
-<button class="button">找</button>
+<form class="tree-find slim" method="get" action="/schema" role="search" aria-label="{{t "搜尋屬性或 object class" "Search attributes and object classes"}}">
+<input type="search" name="q" value="{{.Q}}" aria-label="{{t "屬性或 object class" "Attribute or object class"}}" placeholder="{{t "名稱或說明" "Name or description"}}" autocomplete="off" autocapitalize="none" spellcheck="false">
+<button class="button">{{t "搜尋" "Search"}}</button>
 </form>
 {{- with .Attr}}
-<section class="card slim facts" aria-label="這個欄位">
+<section class="card slim facts" aria-label="{{t "屬性" "Attribute"}}">
 <dl>
 {{- with .Note}}
-<div><dt>說明</dt><dd><p>{{.}}</p></dd></div>
+<div><dt>{{t "說明" "Notes"}}</dt><dd><p>{{.}}</p></dd></div>
 {{- end}}
 {{- with .Desc}}
-<div><dt>schema 的說明</dt><dd><p lang="en">{{.}}</p></dd></div>
+<div><dt>{{t "schema 說明" "Schema description"}}</dt><dd><p lang="en">{{.}}</p></dd></div>
 {{- end}}
-<div><dt>放什麼</dt><dd><p>{{if .Format}}{{.Format}}{{else}}沒有寫{{end}}，{{if .Many}}可以有好幾個{{else}}只能有一個{{end}}</p></dd></div>
+<div><dt>{{t "格式" "Format"}}</dt><dd><p>{{if .Format}}{{.Format}}{{else}}{{t "未指定" "Not specified"}}{{end}}{{if .Many}}{{t "，可有多個值" ", multiple values"}}{{else}}{{t "，單一值" ", single value"}}{{end}}</p></dd></div>
 {{- if .System}}
-<div><dt>誰填的</dt><dd><p>LDAP 自己記的，改不了</p></dd></div>
+<div><dt>{{t "類型" "Type"}}</dt><dd><p>{{t "系統屬性，唯讀" "Operational, read-only"}}</p></dd></div>
 {{- end}}
 {{- if .Secret}}
-<div><dt>注意</dt><dd><p>這是密碼，哪裡都不會顯示</p></dd></div>
+<div><dt>{{t "注意" "Note"}}</dt><dd><p>{{t "密碼，值不會顯示" "Password, value never shown"}}</p></dd></div>
 {{- end}}
 {{- if .Others}}
-<div><dt>別的名字</dt><dd><p class="mono">{{range $i, $x := .Others}}{{if $i}}、{{end}}{{$x}}{{end}}</p></dd></div>
+<div><dt>{{t "別名" "Aliases"}}</dt><dd><p class="mono">{{range $i, $x := .Others}}{{if $i}}{{t "、" ", "}}{{end}}{{$x}}{{end}}</p></dd></div>
 {{- end}}
 {{- with .Parent}}
-<div><dt>接著哪個欄位</dt><dd><p><a class="mono" href="/schema?name={{.}}">{{.}}</a></p></dd></div>
+<div><dt>{{t "繼承自" "Inherits from"}}</dt><dd><p><a class="mono" href="/schema?name={{.}}">{{.}}</a></p></dd></div>
 {{- end}}
-<div><dt>編號</dt><dd><p class="mono">{{.OID}}</p></dd></div>
+<div><dt>OID</dt><dd><p class="mono">{{.OID}}</p></dd></div>
 </dl>
 {{- if .Must}}
-<div class="part"><h2>一定要有它的 object class</h2>{{template "schema-links" .Must}}</div>
+<div class="part"><h2>{{t "必填此屬性的 object class" "Object classes that require it"}}</h2>{{template "schema-links" .Must}}</div>
 {{- end}}
 {{- if .May}}
-<div class="part"><h2>可以有它的 object class</h2>{{template "schema-links" .May}}</div>
+<div class="part"><h2>{{t "可使用此屬性的 object class" "Object classes that allow it"}}</h2>{{template "schema-links" .May}}</div>
 {{- end}}
 {{- with .Used}}
-<p><a href="{{.}}">看哪些資料有填</a></p>
+<p><a href="{{.}}">{{t "檢視有此屬性的項目" "View entries with this attribute"}}</a></p>
 {{- end}}
 </section>
 {{- end}}
 {{- with .Class}}
-<section class="card slim facts" aria-label="這個 object class">
+<section class="card slim facts" aria-label="{{t "object class" "Object class"}}">
 <dl>
 {{- with .Desc}}
-<div><dt>schema 的說明</dt><dd><p lang="en">{{.}}</p></dd></div>
+<div><dt>{{t "schema 說明" "Schema description"}}</dt><dd><p lang="en">{{.}}</p></dd></div>
 {{- end}}
-<div><dt>怎麼用</dt><dd><p>{{.Kind}}</p></dd></div>
+<div><dt>{{t "類型" "Type"}}</dt><dd><p>{{.Kind}}</p></dd></div>
 {{- if .Parents}}
-<div><dt>接著哪一個</dt><dd>{{template "schema-links" .Parents}}</dd></div>
+<div><dt>{{t "繼承自" "Inherits from"}}</dt><dd>{{template "schema-links" .Parents}}</dd></div>
 {{- end}}
-<div><dt>編號</dt><dd><p class="mono">{{.OID}}</p></dd></div>
+<div><dt>OID</dt><dd><p class="mono">{{.OID}}</p></dd></div>
 </dl>
 {{- if .Must}}
-<div class="part"><h2>一定要有的欄位</h2>{{template "schema-fields" .Must}}</div>
+<div class="part"><h2>{{t "必填屬性" "Required attributes"}}</h2>{{template "schema-fields" .Must}}</div>
 {{- end}}
 {{- if .May}}
-<div class="part"><h2>可以有的欄位</h2>{{template "schema-fields" .May}}</div>
+<div class="part"><h2>{{t "選填屬性" "Optional attributes"}}</h2>{{template "schema-fields" .May}}</div>
 {{- end}}
-<p><a href="{{.Used}}">看哪些資料是這一種</a></p>
+<p><a href="{{.Used}}">{{t "檢視使用此 object class 的項目" "View entries with this object class"}}</a></p>
 </section>
 {{- end}}
 {{- if and .Q (not .Attrs) (not .Classes)}}
-<p>沒有找到「{{.Q}}」。</p>
+<p>{{t "找不到「%s」" "No match for \"%s\"" .Q}}</p>
 {{- end}}
-{{- if .More}}
-<p class="info slim">太多了，只列前面的。多打幾個字。</p>
+{{- if .Cut}}
+<p class="info slim">{{t "結果過多，僅列出前面的部分。請縮小搜尋範圍" "Too many results, so only the first ones are listed. Try a more specific search"}}</p>
 {{- end}}
 {{- if .Attrs}}
 <section class="card" aria-labelledby="attrs">
-<h2 id="attrs">欄位</h2>
+<h2 id="attrs">{{t "屬性" "Attributes"}}</h2>
 <ul class="terms">
 {{- range .Attrs}}
 <li><a class="mono" href="/schema?name={{.Name}}">{{.Name}}</a>{{with .Label}} {{.}}{{end}}</li>
@@ -83,11 +83,11 @@
 </ul>
 </section>
 {{- else if .Count}}
-<p>這台 LDAP 認得 {{.Count}} 個欄位，打名稱或中文找。</p>
+<p>{{t "共%s個屬性" "Attributes: %s" .Count}}</p>
 {{- end}}
 {{- if .Classes}}
 <section class="card" aria-labelledby="classes">
-<h2 id="classes">object class</h2>
+<h2 id="classes">{{t "object class" "Object classes"}}</h2>
 <ul class="terms">
 {{- range .Classes}}
 <li><a class="mono" href="/schema?name={{.Name}}">{{.Name}}</a></li>

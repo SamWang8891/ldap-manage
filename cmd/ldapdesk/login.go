@@ -18,6 +18,7 @@ import (
 	"ldapdesk/internal/desk"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/link"
 	"ldapdesk/internal/secret"
 	"ldapdesk/internal/store"
@@ -55,7 +56,7 @@ func (a *app) prepare() (*session, error) {
 		}
 		if err != nil {
 			s.store = nil
-			a.warn("這次看不到登入紀錄，做的事也不會記到操作紀錄，也不能新增和刪除使用者", err)
+			a.warn(a.t("無法檢視登入紀錄，操作不會寫入操作紀錄，也無法新增或刪除使用者", "Sign-ins aren't available, actions won't be recorded in the audit log, and users can't be created or deleted"), err)
 		}
 	}
 	if _, err := os.Stat(cfg.Secrets.LinkKeyFile); cfg.Secrets.LinkKeyFile != "" && !errors.Is(err, fs.ErrNotExist) {
@@ -64,7 +65,7 @@ func (a *app) prepare() (*session, error) {
 		}
 		if err != nil {
 			s.key = nil
-			a.warn("這次不能產生設密碼連結", err)
+			a.warn(a.t("無法產生密碼連結", "Can't create password links"), err)
 		}
 	}
 	return s, nil
@@ -85,7 +86,7 @@ func (a *app) signIn(name, via string) (*session, error) {
 	return s, nil
 }
 
-// login 問帳號、組織、密碼，再登入。打錯的話三樣都可以改，但是最多三次，免得把自己鎖住。
+// login 問帳號、組織、密碼，再登入。打錯的話三樣都可以改，但是最多三次，免得把自己鎖定。
 func (a *app) login(s *session, name, via string) (*desk.Desk, error) {
 	o := desk.Options{App: name, Via: via, Store: s.store, Key: s.key, Now: a.now}
 	for try := 1; ; try++ {
@@ -102,28 +103,28 @@ func (a *app) login(s *session, name, via string) (*desk.Desk, error) {
 		}
 		d, err := desk.Open(s.cfg, o, org, a.user, pw)
 		if desk.Is(err, desk.NoRight) {
-			return nil, fmt.Errorf("%w\n剛裝好就這樣的話，看 setup 產生的 05-groups.ldif 最後一段，第一個系統管理員的帳號有沒有打錯", err)
+			return nil, lang.Err("%s\n若剛完成安裝，請確認 setup 產生的 05-groups.ldif 最後一段的帳號是否正確", "%s\nIf you just finished setup, check that the username at the end of 05-groups.ldif is correct", err)
 		}
 		if err == nil || !directory.Is(err, directory.BadLogin) || a.passwordFile != "" || try == 3 {
 			return d, err
 		}
-		a.tell(err.Error())
+		a.tell(lang.Default.Err(err))
 	}
 }
 
 // askUser 問帳號，已經知道就不問。again 是剛剛登不進去，再問一次，直接按 Enter 就沿用。
 func (a *app) askUser(c *config.Config, again bool) error {
-	prompt, old := "帳號 (備用的管理員打 admin)：", a.user
+	prompt, old := a.t("帳號（備用管理員請輸入 admin）：", "Username (admin for the backup account): "), a.user
 	if _, ok := config.CleanUID(old); !ok && again { // 不是帳號的樣子，可能是把密碼打在這裡，不要再印一次
 		old = ""
 	}
 	if old != "" {
-		prompt = "帳號 [" + old + "]："
+		prompt = a.t("帳號 [%s]：", "Username [%s]: ", old)
 	}
 	for a.user == "" || again {
 		answer, err := a.ask(prompt)
 		if err != nil {
-			return fmt.Errorf("%w。帳號可以用 --user 給", err)
+			return lang.Err("%s。可用 --user 指定帳號", "%s. Set the username with --user", err)
 		}
 		if answer = cmp.Or(answer, old); answer != "" { // 什麼都沒打就按 Enter，再問一次
 			a.user, again = answer, false
@@ -146,7 +147,7 @@ func (a *app) whichOrg(c *config.Config, user string, again bool) (*config.Org, 
 	}
 	names, ids := make([]string, len(c.Orgs)), make([]string, len(c.Orgs))
 	for i, o := range c.Orgs {
-		names[i], ids[i] = o.ID+" "+o.Name, o.ID
+		names[i], ids[i] = named(o.ID, o.Name), o.ID
 	}
 	find := func(name string) *config.Org {
 		for i, o := range c.Orgs {
@@ -156,38 +157,39 @@ func (a *app) whichOrg(c *config.Config, user string, again bool) (*config.Org, 
 		}
 		return nil
 	}
-	prompt := "組織 (" + strings.Join(names, "、") + ")："
+	list := lang.Default.Join(names)
+	prompt := a.t("組織（%s）：", "Organization (%s): ", list)
 	if a.org != "" {
 		o := find(a.org)
 		if o == nil {
-			return nil, errUsage("沒有 " + a.org + " 這個組織。有這些：" + strings.Join(names, "、"))
+			return nil, errUsage{lang.Err("找不到組織：%s。可用的組織：%s", "Organization not found: %s. Available: %s", a.org, list)}
 		}
 		if !again {
 			return o, nil
 		}
-		prompt = "組織 (" + strings.Join(names, "、") + ") [" + o.ID + "]："
+		prompt = a.t("組織（%s）[%s]：", "Organization (%s) [%s]: ", list, o.ID)
 	}
 	for {
 		name, err := a.ask(prompt)
 		if err != nil {
-			return nil, fmt.Errorf("%w。組織可以用 --org 給", err)
+			return nil, lang.Err("%s。可用 --org 指定組織", "%s. Set the organization with --org", err)
 		}
 		if o := find(cmp.Or(name, a.org)); o != nil {
 			a.org = o.ID
 			return o, nil
 		}
-		a.tell(words.Say("沒有這個組織。打", words.Or(ids...), "，或打它的名字")) // 不要印他打的字，可能是密碼
+		a.tell(a.t("找不到組織。請輸入%s，或組織名稱", "Organization not found. Enter %s, or its name", words.Or(lang.Default, ids...))) // 不要印他打的字，可能是密碼
 	}
 }
 
 // password 拿登入的密碼或服務帳號的新密碼。file 是參數 flag 給的檔案，沒給就問。
 func (a *app) password(flag, file string) (secret.String, error) {
 	if file == "" {
-		return a.askPass("密碼：")
+		return a.askPass(a.t("密碼：", "Password: "))
 	}
 	b, err := os.ReadFile(file)
 	if err != nil {
-		return secret.String{}, fmt.Errorf("讀不到 %s：%w", flag, err)
+		return secret.String{}, lang.Err("無法讀取檔案（%s）：%s", "Can't read the file (%s): %s", flag, err)
 	}
 	line, _, _ := strings.Cut(string(b), "\n")
 	return secret.New(strings.TrimSuffix(line, "\r")), nil
@@ -205,7 +207,7 @@ func (a *app) askTerminal(prompt string) (string, error) {
 	line, err := r.ReadString('\n')
 	if line = strings.TrimSpace(line); line == "" && err != nil {
 		fmt.Fprintln(a.err)
-		return "", errors.New("沒有人回答")
+		return "", lang.Err("沒有輸入", "No input")
 	}
 	return line, nil
 }
@@ -213,12 +215,12 @@ func (a *app) askTerminal(prompt string) (string, error) {
 func (a *app) askTerminalPassword(prompt string) (secret.String, error) {
 	fd := int(os.Stdin.Fd())
 	if !term.IsTerminal(fd) {
-		return secret.String{}, errors.New("密碼要在終端機上打。用 docker 的話要有 -it")
+		return secret.String{}, lang.Err("密碼需在終端機輸入，使用 docker 時請加上 -it", "Enter the password in a terminal. With docker, add -it")
 	}
 	// 讀密碼的時候終端機不會顯示打的字。這時候按 Ctrl+C 要先改回來才能結束，不然之後打什麼都看不到
 	before, err := term.GetState(fd)
 	if err != nil {
-		return secret.String{}, errors.New("沒有讀到密碼")
+		return secret.String{}, lang.Err("無法讀取密碼", "Can't read the password")
 	}
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
@@ -235,7 +237,7 @@ func (a *app) askTerminalPassword(prompt string) (secret.String, error) {
 	b, err := term.ReadPassword(fd)
 	fmt.Fprintln(a.err)
 	if err != nil {
-		return secret.String{}, errors.New("沒有讀到密碼")
+		return secret.String{}, lang.Err("無法讀取密碼", "Can't read the password")
 	}
 	return secret.New(string(b)), nil
 }

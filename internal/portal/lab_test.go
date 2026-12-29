@@ -287,6 +287,9 @@ func (b *browser) send(r *http.Request) *answer {
 	}
 	b.mu.Unlock()
 
+	if r.Header.Get("Accept-Language") == "" {
+		r.Header.Set("Accept-Language", "zh-TW")
+	}
 	w := httptest.NewRecorder()
 	l.site.ServeHTTP(w, r)
 	res := w.Result()
@@ -402,7 +405,7 @@ func (a *answer) sound() {
 	forms := regexp.MustCompile(`(?s)<form[^>]*action="(/[a-z/]*)">(.*?)</form>`).FindAllStringSubmatch(a.body, -1)
 	forms = append(forms, regexp.MustCompile(`href="(/keys/delete)([^"]*)"`).FindAllStringSubmatch(a.body, -1)...)
 	for _, m := range forms {
-		if strings.Contains(a.body, " data-left=") && m[1] != "/theme" && m[1] != "/logout" && !strings.Contains(m[2], `name="for"`) && !strings.Contains(m[2], ";for=") {
+		if strings.Contains(a.body, " data-left=") && m[1] != "/theme" && m[1] != "/lang" && m[1] != "/logout" && !strings.Contains(m[2], `name="for"`) && !strings.Contains(m[2], ";for=") {
 			a.t.Errorf("%s：到 %s 的表單沒有寫是誰的", a.what, m[1])
 		}
 	}

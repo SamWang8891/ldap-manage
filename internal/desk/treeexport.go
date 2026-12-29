@@ -12,6 +12,7 @@ import (
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
 	"ldapdesk/internal/fields"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/store"
 )
 
@@ -29,12 +30,12 @@ type Exported struct {
 	Data  []byte
 }
 
-// leftOut 是檔案裡沒有的，畫面和 LDIF 的開頭都要說，不然他會以為那是完整的備份。
+// LeftOut 是匯出的檔案裡沒有什麼。畫面和 LDIF 的開頭都要說，不然他會以為那是完整的備份。
 // CSV 裡不寫：第一列要是欄位名稱，多一列的話排序、篩選和別的程式都會看錯，所以只在畫面上說。
-const leftOut = "裡面沒有密碼和密碼的 hash，也沒有別的程式放的金鑰。照這份建回去的帳號，要再設一次密碼。一定要有密碼才能建的 (服務帳號)，在 LDIF 裡前面都有 #，匯入會跳過，要到「服務帳號」那一頁再建一次"
-
-// LeftOut 是匯出的檔案裡沒有什麼。
-func LeftOut() string { return leftOut }
+func LeftOut(l lang.Lang) string {
+	return l.T("不含密碼、密碼 hash 與其他程式的金鑰，匯入後需重新設定密碼。必須有密碼的資料（服務帳號）在 LDIF 中以 # 註解，匯入時略過，請在「服務帳號」重新建立",
+		"Passwords, password hashes, and keys from other programs are left out, so set passwords again after importing. Entries that require a password (service accounts) are commented out with # in the LDIF and skipped on import. Create them again in Service accounts")
+}
 
 // Export 匯出。看得到幾筆就是幾筆，LDAP 沒有全部給的話不匯出，不然他會以為那是全部。
 func (d *Desk) Export(w Export) (*Exported, error) {
@@ -50,7 +51,7 @@ func (d *Desk) Export(w Export) (*Exported, error) {
 	}
 	list, err := d.conn.Search(cmp.Or(w.In, d.cfg.LDAP.Base), directory.Sub, filter, "*")
 	if directory.Is(err, directory.TooMany) {
-		return nil, notNow("超過 LDAP 一次能給的筆數，所以沒有匯出，不然你會以為那是全部。選小一點的範圍，或照 setup 產生的 README.md 第 11 步放寬")
+		return nil, refuse(NotNow, "超過 LDAP 的查詢筆數上限，未匯出。請縮小範圍，或依 setup 產生的 README.md 第 11 步調整", "LDAP size limit exceeded, so nothing was exported. Narrow the selection, or follow step 11 of the README.md that setup generated")
 	}
 	if err != nil {
 		return nil, err
@@ -76,21 +77,21 @@ func (d *Desk) Export(w Export) (*Exported, error) {
 	})
 	now := d.o.Now().In(d.cfg.Location())
 	out := &Exported{Count: len(list), Name: "ldap-" + now.Format("20060102-1504") + ".ldif"}
-	kind := "LDIF"
+	kind, total := "LDIF", d.t("%d 筆", lang.N(len(list), "%d entry", "%d entries"), len(list))
 	if w.CSV {
 		kind, out.Name = "CSV", strings.TrimSuffix(out.Name, "ldif")+"csv"
 		out.Data = asCSV(list)
 	} else {
-		out.Data = asLDIF(list, bare, fmt.Sprintf("# %s 匯出，%d 筆\n# %s\n\n", now.Format("2006-01-02 15:04"), len(list), leftOut))
+		out.Data = asLDIF(list, bare, "# "+d.t("%s匯出，%s", "Exported %s, %s", now.Format("2006-01-02 15:04"), total)+"\n# "+LeftOut(d.cfg.Lang)+"\n\n")
 	}
 	if d.o.Store == nil {
 		return out, nil
 	}
-	what := fmt.Sprintf("%s，%d 筆", kind, len(list))
+	what := d.t("%s，%s", "%s, %s", kind, total)
 	if w.Typed != "" {
-		what += "，找的是 " + w.Typed
+		what = d.t("%s，搜尋「%s」", `%s, search "%s"`, what, w.Typed)
 	}
-	return out, d.o.Store.WriteAudit(store.Audit{At: now.UTC(), Actor: d.uid, Via: d.o.Via, Action: "匯出", Target: cmp.Or(w.In, d.cfg.LDAP.Base), Detail: what, Result: "ok"})
+	return out, d.o.Store.WriteAudit(store.Audit{At: now.UTC(), Actor: d.uid, Via: d.o.Via, Action: actExport, Target: cmp.Or(w.In, d.cfg.LDAP.Base), Detail: what, Result: "ok"})
 }
 
 // groupsLast 是群組要排在第幾批，不是群組的是 0。群組裡還有群組的話，裡面的那個先建。
@@ -193,7 +194,7 @@ func asCSV(list []*directory.Entry) []byte {
 
 // plainCell 讓試算表把它當成字。= 開頭的會被當成公式執行，那可能是別人填在自己的欄位裡的。全形的在中文的 Excel 也算。
 func plainCell(s string) string {
-	if strings.IndexAny(s, "=+-@＝＋－＠\t\r\n") != 0 {
+	if strings.IndexAny(s, "=+-@＝＋－＠\t\r\n") != 0 { // lang:same
 		return s
 	}
 	if (s[0] == '+' || s[0] == '-') && strings.Trim(s, "+-0123456789 ().") == "" { // 電話

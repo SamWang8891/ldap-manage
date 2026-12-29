@@ -1,11 +1,11 @@
 package fields
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
 	"ldapdesk/internal/config"
+	"ldapdesk/internal/lang"
 )
 
 // Sort 是一筆資料的種類，決定分成哪幾段。前四個是設定檔 fields 底下的名字。
@@ -44,7 +44,10 @@ func SortOf(classes []string, name string) Sort {
 	return AnythingElse
 }
 
-type block struct{ title, keys string }
+type block struct {
+	title lang.Text
+	keys  string
+}
 
 const (
 	unixKeys  = "uidNumber gidNumber homeDirectory loginShell gecos"
@@ -57,65 +60,65 @@ const (
 // everything 是全部的欄位和預設的分段。
 var everything = map[Sort][]block{
 	APerson: {
-		{"基本資料", "uid cn sn givenName displayName initials description preferredLanguage jpegPhoto"},
-		{"工作", "title employeeType employeeNumber departmentNumber ou o businessCategory manager secretary roomNumber physicalDeliveryOfficeName carLicense"},
-		{"聯絡方式", "mail telephoneNumber mobile homePhone pager facsimileTelephoneNumber labeledURI"},
-		{"地址", "street postOfficeBox postalCode l st postalAddress registeredAddress homePostalAddress"},
-		{"UNIX", unixKeys},
-		{"SSH 公鑰", "sshPublicKey"},
-		{"密碼和鎖定", "userPassword pwdReset pwdAccountLockedTime pwdStartTime pwdEndTime pwdPolicySubentry pwdChangedTime pwdFailureTime pwdGraceUseTime pwdLastSuccess"},
-		{"Samba 帳號", "sambaNTPassword " + flagKeys + " " + pwdSetKey + " sambaKickoffTime sambaUserWorkstations sambaLogonTime sambaLogoffTime sambaBadPasswordCount sambaBadPasswordTime sambaSID sambaPrimaryGroupSID sambaDomainName"},
-		{"Samba 可以登入的時間", "sambaLogonHours"},
-		{"Windows 登入", "sambaHomePath sambaHomeDrive sambaLogonScript sambaProfilePath"},
-		{"終端機伺服器", "sambaMungedDial.login sambaMungedDial.home sambaMungedDial.drive sambaMungedDial.profile sambaMungedDial.inherit sambaMungedDial.program sambaMungedDial.directory " +
+		{t("基本資料", "General"), "uid cn sn givenName displayName initials description preferredLanguage jpegPhoto"},
+		{t("工作", "Work"), "title employeeType employeeNumber departmentNumber ou o businessCategory manager secretary roomNumber physicalDeliveryOfficeName carLicense"},
+		{t("聯絡方式", "Contact"), "mail telephoneNumber mobile homePhone pager facsimileTelephoneNumber labeledURI"},
+		{t("地址", "Address"), "street postOfficeBox postalCode l st postalAddress registeredAddress homePostalAddress"},
+		{t("UNIX", "UNIX"), unixKeys},
+		{t("SSH 金鑰", "SSH keys"), "sshPublicKey"},
+		{t("密碼與鎖定", "Password and lockout"), "userPassword pwdReset pwdAccountLockedTime pwdStartTime pwdEndTime pwdPolicySubentry pwdChangedTime pwdFailureTime pwdGraceUseTime pwdLastSuccess"},
+		{t("Samba 帳號", "Samba account"), "sambaNTPassword " + flagKeys + " " + pwdSetKey + " sambaKickoffTime sambaUserWorkstations sambaLogonTime sambaLogoffTime sambaBadPasswordCount sambaBadPasswordTime sambaSID sambaPrimaryGroupSID sambaDomainName"},
+		{t("Samba 可登入時段", "Samba logon hours"), "sambaLogonHours"},
+		{t("Windows 登入", "Windows logon"), "sambaHomePath sambaHomeDrive sambaLogonScript sambaProfilePath"},
+		{t("終端機伺服器", "Terminal server"), "sambaMungedDial.login sambaMungedDial.home sambaMungedDial.drive sambaMungedDial.profile sambaMungedDial.inherit sambaMungedDial.program sambaMungedDial.directory " +
 			"sambaMungedDial.connected sambaMungedDial.disconnected sambaMungedDial.idle sambaMungedDial.drives sambaMungedDial.printers sambaMungedDial.default_printer sambaMungedDial.shadow sambaMungedDial.broken sambaMungedDial.reconnect"},
-		{"主機的密碼期限 (shadow)", "shadowLastChange shadowMin shadowMax shadowWarning shadowInactive shadowExpire shadowFlag"},
-		{"限制主機和服務", "host authorizedService"},
-		{"郵件轉寄", mailKeys},
-		{"憑證", "userCertificate;binary"},
-		{"所在的群組", "memberOf"},
-		{"LDAP 記的", ownKeys},
+		{t("主機密碼期限 (shadow)", "Host password aging (shadow)"), "shadowLastChange shadowMin shadowMax shadowWarning shadowInactive shadowExpire shadowFlag"},
+		{t("主機與服務限制", "Host and service access"), "host authorizedService"},
+		{t("郵件轉寄", "Mail routing"), mailKeys},
+		{t("憑證", "Certificates"), "userCertificate;binary"},
+		{t("所屬群組", "Groups"), "memberOf"},
+		{t("系統屬性", "Operational attributes"), ownKeys},
 	},
 	AGroup: {
-		{"基本資料", "cn description displayName gidNumber owner"},
-		{"成員", "memberUid uniqueMember member"},
-		{"Samba 群組", "sambaSID sambaGroupType sambaSIDList"},
-		{"限制主機", "host"},
-		{"郵件轉寄", mailKeys},
-		{"LDAP 記的", ownKeys},
+		{t("基本資料", "General"), "cn description displayName gidNumber owner"},
+		{t("成員", "Members"), "memberUid uniqueMember member"},
+		{t("Samba 群組", "Samba group"), "sambaSID sambaGroupType sambaSIDList"},
+		{t("主機限制", "Host access"), "host"},
+		{t("郵件轉寄", "Mail routing"), mailKeys},
+		{t("系統屬性", "Operational attributes"), ownKeys},
 	},
 	AHost: {
-		{"基本資料", "uid cn description serialNumber owner manager seeAlso l ou o"},
-		{"網路", "ipHostNumber macAddress"},
-		{"UNIX", unixKeys},
-		{"Samba 帳號", "sambaNTPassword " + flagKeys + " " + pwdSetKey + " sambaKickoffTime sambaLogonTime sambaLogoffTime displayName sambaSID sambaPrimaryGroupSID sambaDomainName"},
-		{"Puppet", "puppetClass parentNode environment puppetVar"},
-		{"LDAP 記的", ownKeys},
+		{t("基本資料", "General"), "uid cn description serialNumber owner manager seeAlso l ou o"},
+		{t("網路", "Network"), "ipHostNumber macAddress"},
+		{t("UNIX", "UNIX"), unixKeys},
+		{t("Samba 帳號", "Samba account"), "sambaNTPassword " + flagKeys + " " + pwdSetKey + " sambaKickoffTime sambaLogonTime sambaLogoffTime displayName sambaSID sambaPrimaryGroupSID sambaDomainName"},
+		{t("Puppet", "Puppet"), "puppetClass parentNode environment puppetVar"},
+		{t("系統屬性", "Operational attributes"), ownKeys},
 	},
 	ASambaDomain: {
-		{"網域", "sambaDomainName sambaSID"},
-		{"密碼規則", "sambaMinPwdLength sambaPwdHistoryLength sambaMinPwdAge sambaMaxPwdAge sambaLogonToChgPwd sambaRefuseMachinePwdChange"},
-		{"鎖定", "sambaLockoutThreshold sambaLockoutDuration sambaLockoutObservationWindow sambaForceLogoff"},
-		{"編號", "sambaNextRid sambaNextUserRid sambaNextGroupRid sambaAlgorithmicRidBase"},
-		{"LDAP 記的", ownKeys},
+		{t("網域", "Domain"), "sambaDomainName sambaSID"},
+		{t("密碼規則", "Password rules"), "sambaMinPwdLength sambaPwdHistoryLength sambaMinPwdAge sambaMaxPwdAge sambaLogonToChgPwd sambaRefuseMachinePwdChange"},
+		{t("鎖定", "Lockout"), "sambaLockoutThreshold sambaLockoutDuration sambaLockoutObservationWindow sambaForceLogoff"},
+		{t("RID", "RID"), "sambaNextRid sambaNextUserRid sambaNextGroupRid sambaAlgorithmicRidBase"},
+		{t("系統屬性", "Operational attributes"), ownKeys},
 	},
 	ASudo: {
-		{"誰在哪裡可以做什麼", "cn description sudoUser sudoHost sudoCommand"},
-		{"用誰的身分", "sudoRunAsUser sudoRunAsGroup sudoRunAs"},
-		{"其他", "sudoOption sudoOrder sudoNotBefore sudoNotAfter"},
-		{"LDAP 記的", ownKeys},
+		{t("規則", "Rule"), "cn description sudoUser sudoHost sudoCommand"},
+		{t("執行身分", "Run as"), "sudoRunAsUser sudoRunAsGroup sudoRunAs"},
+		{t("其他", "Other"), "sudoOption sudoOrder sudoNotBefore sudoNotAfter"},
+		{t("系統屬性", "Operational attributes"), ownKeys},
 	},
 	AnythingElse: {
-		{"基本資料", "cn ou uid description owner seeAlso"},
-		{"LDAP 記的", ownKeys},
+		{t("基本資料", "General"), "cn ou uid description owner seeAlso"},
+		{t("系統屬性", "Operational attributes"), ownKeys},
 	},
 }
 
-// Everything 是這種資料的全部欄位，和設定檔一樣的寫法。
-func Everything(sort Sort) []config.FieldSection {
+// Everything 是這種資料的全部欄位，和設定檔一樣的寫法。標題用 l 這種語言。
+func Everything(l lang.Lang, sort Sort) []config.FieldSection {
 	var out []config.FieldSection
 	for _, b := range everything[sort] {
-		s := config.FieldSection{Title: b.title}
+		s := config.FieldSection{Title: b.title.In(l)}
 		for key := range strings.FieldsSeq(b.keys) {
 			s.Show = append(s.Show, config.ShowField{Attr: key})
 		}
@@ -169,7 +172,7 @@ func (s *Schema) Mistakes(c *config.Config) []string {
 		for _, section := range Chosen(c, sort) {
 			for _, w := range section.Show {
 				if s.Field(sort, w.Attr) == nil {
-					out = append(out, fmt.Sprintf("設定檔第 %d 行：fields.%s 的 %s 不是 LDAP 認得的欄位", w.Line, sort, w.Attr))
+					out = append(out, s.lang.T("設定檔第 %d 行：fields.%s的%s不是 LDAP 屬性", "Config file line %d: %[3]s in fields.%[2]s isn't an LDAP attribute", w.Line, sort, w.Attr))
 				}
 			}
 		}

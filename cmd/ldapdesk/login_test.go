@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	askUser = "帳號 (備用的管理員打 admin)："
-	askOrg  = "組織 (hq 總部、branch 分部)："
+	askUser = "帳號（備用管理員請輸入 admin）："
+	askOrg  = "組織（hq 總部、branch 分部）："
 	askPass = "密碼："
 )
 
@@ -62,14 +62,14 @@ func TestAsks(t *testing.T) {
 		{"組織給錯", "--user mgr.mei --org nope", nil, 0},
 	} {
 		h.says = x.says
-		h.run(append([]string{"doctor", "ok"}, strings.Fields(x.args)...)...).want(2, "", "沒有 nope 這個組織。有這些：hq 總部、branch 分部")
+		h.run(append([]string{"doctor", "ok"}, strings.Fields(x.args)...)...).want(2, "", "找不到組織：nope。可用的組織：hq 總部、branch 分部")
 		if len(h.asked) != x.asked {
 			t.Errorf("%s：不該再問密碼，問了 %q", x.name, h.asked)
 		}
 	}
 
 	h.says, h.types = []string{"", "mgr.mei", "", "nope", "hq"}, []string{labtest.People.Reveal()}
-	h.run("doctor", "ok").want(0, "ok  ok   總部", "沒有這個組織。打 hq 或 branch，或打它的名字")
+	h.run("doctor", "ok").want(0, "ok  ok   總部", "找不到組織。請輸入 hq 或 branch，或組織名稱")
 	if want := []string{askUser, askUser, askOrg, askOrg, askOrg, askPass}; !slices.Equal(h.asked, want) {
 		t.Errorf("沒打就按 Enter、組織打錯，要再問一次。問了 %q，要 %q", h.asked, want)
 	}
@@ -90,7 +90,7 @@ func TestOneOrg(t *testing.T) {
 	if !slices.Equal(h.asked, []string{askPass}) {
 		t.Errorf("問了 %q", h.asked)
 	}
-	h.run("doctor", "ok", "--user", "mgr.mei", "--org", "branch").want(2, "", "沒有 branch 這個組織")
+	h.run("doctor", "ok", "--user", "mgr.mei", "--org", "branch").want(2, "", "找不到組織：branch。")
 }
 
 // 三次都打錯就停，不然會把自己鎖住。LDAP 錯五次才鎖，所以停下來的時候還沒鎖。
@@ -98,14 +98,14 @@ func TestThreeWrongPasswords(t *testing.T) {
 	t.Parallel()
 	h := newLabHost(t)
 	person(t, "cli.typo", "ldap-helpdesk-hq")
-	const wrong = "帳號或密碼不對。也看一下組織有沒有選對\n"
+	const wrong = "帳號或密碼錯誤，也請確認組織\n"
 	args := []string{"doctor", "ok", "--user", "cli.typo", "--org", "hq"}
 
 	h.says = []string{"", "", "", ""} // 按 Enter 沿用剛剛的帳號和組織
 	h.types = []string{"wrong-password-1", "wrong-password-2", "wrong-password-3", labtest.People.Reveal()}
 	r := h.run(args...)
 	r.want(2, "", wrong+wrong+"ldapdesk："+wrong)
-	again := []string{askPass, "帳號 [cli.typo]：", "組織 (hq 總部、branch 分部) [hq]：", askPass, "帳號 [cli.typo]：", "組織 (hq 總部、branch 分部) [hq]：", askPass}
+	again := []string{askPass, "帳號 [cli.typo]：", "組織（hq 總部、branch 分部）[hq]：", askPass, "帳號 [cli.typo]：", "組織（hq 總部、branch 分部）[hq]：", askPass}
 	if !slices.Equal(h.asked, again) {
 		t.Errorf("要剛好問 3 次密碼，帳號和組織可以改。問了 %q", h.asked)
 	}
@@ -138,7 +138,7 @@ func TestLockedStopsAtOnce(t *testing.T) {
 	person(t, "cli.stuck", "ldap-helpdesk-hq")
 	lock(t, "cli.stuck")
 	h.types = []string{labtest.People.Reveal(), labtest.People.Reveal()}
-	h.run("doctor", "ok", "--user", "cli.stuck", "--org", "hq").want(2, "", "帳號被鎖住，或是已經停用。等 15 分鐘再試")
+	h.run("doctor", "ok", "--user", "cli.stuck", "--org", "hq").want(2, "", "帳號已鎖定或已停用。請 15 分鐘後重試")
 	if len(h.asked) != 1 {
 		t.Errorf("問了 %d 次密碼", len(h.asked))
 	}
@@ -158,17 +158,17 @@ func TestPasswordFile(t *testing.T) {
 		{"沒有換行", pw, 0, "ok  ok   總部", ""},
 		{"Windows 的換行", pw + "\r\n", 0, "ok  ok   總部", ""},
 		{"後面還有別的", pw + "\n第二行不看\n", 0, "ok  ok   總部", ""},
-		{"密碼不對", "wrong-password-1\n", 2, "", "帳號或密碼不對"},
-		{"空的檔案", "", 2, "", "帳號或密碼不對"},
-		{"密碼在第二行", "\n" + pw + "\n", 2, "", "帳號或密碼不對"},
+		{"密碼不對", "wrong-password-1\n", 2, "", "帳號或密碼錯誤"},
+		{"空的檔案", "", 2, "", "帳號或密碼錯誤"},
+		{"密碼在第二行", "\n" + pw + "\n", 2, "", "帳號或密碼錯誤"},
 	} {
 		r := h.run("doctor", "ok", "--user", "cli.file", "--org", "hq", "--password-file", h.write("pw", x.text))
 		r.want(x.code, x.out, x.says)
-		if strings.Count(r.err, "密碼不對") > 1 || len(h.asked) > 0 {
+		if strings.Count(r.err, "密碼錯誤") > 1 || len(h.asked) > 0 {
 			t.Errorf("%s：只能試一次，也不能問", x.name)
 		}
 	}
-	h.run("doctor", "ok", "--user", "cli.file", "--org", "hq", "--password-file", h.path("nofile")).want(2, "", "讀不到 --password-file")
+	h.run("doctor", "ok", "--user", "cli.file", "--org", "hq", "--password-file", h.path("nofile")).want(2, "", "無法讀取檔案（--password-file）：")
 }
 
 // 密碼對，但是不能用這個工具的人，要說該去哪裡。
@@ -179,25 +179,25 @@ func TestNotForThem(t *testing.T) {
 	if err := root(t).Modify(personDN("cli.reset"), directory.Replace("pwdReset", "TRUE")); err != nil {
 		t.Fatal(err)
 	}
-	h.as("ming.wang", "doctor", "ok").want(2, "", "這裡是管理用的。要改自己的密碼請到自助頁：http://localhost:8081\n"+
-		"剛裝好就這樣的話，看 setup 產生的 05-groups.ldif 最後一段，第一個系統管理員的帳號有沒有打錯\n")
-	h.as("cli.reset", "doctor", "ok").want(2, "", "你的密碼是別人設的，要先到自助頁換成自己的才能用：http://localhost:8081")
+	h.as("ming.wang", "doctor", "ok").want(2, "", "此帳號沒有管理權限。變更密碼請到自助網站：http://localhost:8081\n"+
+		"若剛完成安裝，請確認 setup 產生的 05-groups.ldif 最後一段的帳號是否正確\n")
+	h.as("cli.reset", "doctor", "ok").want(2, "", "請先到自助網站變更初始密碼：http://localhost:8081")
 }
 
 func TestCannotReach(t *testing.T) {
 	h := newHost(t)
 	for _, x := range []string{"doctor ok", "doctor --all", "logins ok", "unlock ok", "link ok", "check", "service passwd mantis"} {
-		h.as("mgr.mei", strings.Fields(x)...).want(2, "", "連不到 ldap://127.0.0.1:1 (設定檔的 ldap.url)。看主機名稱、port 對不對，slapd 有沒有在跑\n")
+		h.as("mgr.mei", strings.Fields(x)...).want(2, "", "無法連線到 LDAP：ldap://127.0.0.1:1。請檢查設定檔的 ldap.url，並確認 slapd 執行中\n")
 	}
 	// 資料庫壞掉要說，不能當作這台沒有資料庫：操作紀錄會默默不見
 	h.write("data", "這是檔案，不是資料夾")
-	h.as("mgr.mei", "doctor", "ok").want(2, "", "打不開資料庫")
+	h.as("mgr.mei", "doctor", "ok").want(2, "", "無法開啟資料庫（"+h.path("data/ldapdesk.db")+"）：")
 	h.ok(os.Remove(h.path("data")))
 	h.ok(os.MkdirAll(h.path("closed/data"), 0o755))
 	h.ok(os.Chmod(h.path("closed"), 0)) // 有資料夾，但是他沒有權限看
 	t.Cleanup(func() { _ = os.Chmod(h.path("closed"), 0o755) })
 	h.edit("data_dir: "+h.path("data"), "data_dir: "+h.path("closed/data"))
-	h.as("mgr.mei", "doctor", "ok").want(2, "", "注意：這次看不到登入紀錄，做的事也不會記到操作紀錄")
+	h.as("mgr.mei", "doctor", "ok").want(2, "", "注意：無法檢視登入紀錄，操作不會寫入操作紀錄，也無法新增或刪除使用者：")
 }
 
 // 兩個問題的回答可能一次就讀進來了，第二個問題要拿得到。
@@ -210,7 +210,7 @@ func TestAskTerminal(t *testing.T) {
 		}
 	}
 	if _, err := a.askTerminal("問題："); err == nil {
-		t.Error("沒有人回答的時候要停下來，不能當作回答了空的")
+		t.Error("沒有輸入的時候要停下來，不能當作回答了空的")
 	}
 	if prompts.String() != strings.Repeat("問題：", 4)+"\n" {
 		t.Errorf("問題要寫到 stderr，得到 %q", prompts.String())

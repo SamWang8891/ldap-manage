@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 )
 
 // PasswordKind 是一筆資料的密碼是怎麼存的，和有沒有被鎖住。只有種類，沒有密碼，也沒有 hash。
@@ -20,11 +21,22 @@ type PasswordKind struct {
 	Locked  bool      // 被別的工具鎖住了，例如 LAM：每一個 hash 前面都多了 !，什麼密碼都登不進去。設新的密碼就會解開
 }
 
-// NotHashed 是密碼沒有加密，看得到那一筆資料的人就知道密碼。
-const NotHashed = "沒有加密"
+// NotHashed 是密碼沒有加密，看得到那一筆資料的人就知道密碼。這兩個會存進資料庫，不能改，畫面上叫什麼看 KindName。
+const NotHashed = "沒有加密" // lang:same
 
 // UnknownKind 是看起來像 hash，但是 {…} 裡的名稱沒聽過。
-const UnknownKind = "沒聽過的存法"
+const UnknownKind = "沒聽過的存法" // lang:same
+
+// KindName 是 PasswordKind.Kinds 的一種在畫面上叫什麼。大部分是 hash 的名稱，不用翻。
+func KindName(l lang.Lang, kind string) string {
+	switch kind {
+	case NotHashed:
+		return l.T("明文", "Plaintext")
+	case UnknownKind:
+		return l.T("未知格式", "Unknown format")
+	}
+	return kind
+}
 
 // Plain 說是不是至少有一個密碼沒有加密。
 func (k PasswordKind) Plain() bool { return slices.Contains(k.Kinds, NotHashed) }

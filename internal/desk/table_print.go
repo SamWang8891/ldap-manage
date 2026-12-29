@@ -31,7 +31,7 @@ func (d *Desk) Papers(dns []string) ([]Paper, error) {
 		return nil, err
 	}
 	if len(dns) > MostAtOnce {
-		return nil, badInput("pick", "一次印太多了，先找少一點")
+		return nil, wrongInput("pick", "一次最多列印 %d 筆，請縮小範圍", "You can print up to %d entries at a time. Narrow the list", MostAtOnce)
 	}
 	schema, err := d.schemaOf()
 	if err != nil {
@@ -57,7 +57,7 @@ func (d *Desk) Papers(dns []string) ([]Paper, error) {
 		out = append(out, t.paper(schema, e))
 	}
 	if len(out) == 0 {
-		return nil, &Error{Kind: NotFound, Text: "沒有這筆資料，可能剛剛刪掉了"}
+		return nil, refuse(NotFound, "找不到這筆資料，可能剛刪除", "Entry not found. It may have just been deleted")
 	}
 	return out, nil
 }
@@ -67,7 +67,7 @@ func (t *tabling) paper(schema *fields.Schema, e *directory.Entry) Paper {
 	sort := fields.SortOf(e.All("objectClass"), name)
 	show := fields.Chosen(t.d.cfg, sort)
 	if len(show) == 0 {
-		show = fields.Everything(sort)
+		show = fields.Everything(t.d.cfg.Lang, sort)
 	}
 	p := Paper{Name: name, DN: e.DN}
 	if x := t.snap.ByDN(e.DN); x != nil {
@@ -81,7 +81,7 @@ func (t *tabling) paper(schema *fields.Schema, e *directory.Entry) Paper {
 				continue
 			}
 			say := t.say(f, values)
-			if len(say) == 0 || f.Kind == fields.Switch && say[0] == "否" {
+			if len(say) == 0 || f.Kind == fields.Switch && !on(f, t.world, values) {
 				continue
 			}
 			part.Lines = append(part.Lines, PaperLine{f.Label, say})

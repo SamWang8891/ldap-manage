@@ -1,5 +1,5 @@
 {{define "main"}}<main class="page" id="main">
-<h1>整台檢查</h1>
+<h1>{{t "系統檢查" "Health"}}</h1>
 <p>{{.Total}}</p>
 {{- range .Parts}}
 <section class="findings">
@@ -19,7 +19,7 @@
 {{- end}}
 </div>
 {{- end}}
-<p class="small muted">給支援的人看的代號：<span class="mono">{{.ID}}</span></p>
+<p class="small muted">{{t "代號：" "ID: "}}<span class="mono">{{.ID}}</span></p>
 </li>
 {{- end}}
 </ul>
@@ -31,13 +31,13 @@
 <p>{{.}}</p>
 {{- end}}
 {{- with .LogNote}}
-<p>{{.}}，跟登入有關的沒辦法檢查。</p>
+<p>{{t "%s，無法檢查登入相關問題" "%s. Sign-in problems can't be checked" .}}</p>
 {{- end}}
 </div>
 {{- end}}
 {{- if .Checked}}
 <details class="did"{{if not .Parts}} open{{end}}>
-<summary>檢查過、沒有問題的 {{len .Checked}} 項</summary>
+<summary>{{t "正常的檢查項目（%d）" "Passed checks (%d)" (len .Checked)}}</summary>
 <ul class="about">
 {{- range .Checked}}
 <li>{{.}}</li>
@@ -45,8 +45,8 @@
 </ul>
 </details>
 {{- end}}
-<p class="small muted">{{.Never}}。</p>
+<p class="small muted">{{.Never}}</p>
 {{- with .Stored}}
-<p class="small muted">{{.}}。</p>
+<p class="small muted">{{.}}</p>
 {{- end}}
 </main>{{end}}

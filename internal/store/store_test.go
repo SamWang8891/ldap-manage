@@ -36,7 +36,7 @@ func temp(t *testing.T) *Store {
 func TestOpenNeedsFolder(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "data")
 	_, err := Open(filepath.Join(dir, "ldapdesk.db"))
-	if !errors.Is(err, fs.ErrNotExist) || !strings.Contains(err.Error(), "沒有資料夾 "+dir) {
+	if !errors.Is(err, fs.ErrNotExist) || !strings.Contains(err.Error(), "找不到資料夾（"+dir+"）") {
 		t.Errorf("要說是哪個資料夾不存在，得到 %v", err)
 	}
 	if _, err := os.Stat(dir); err == nil {
@@ -59,7 +59,7 @@ func TestOpenReadOnlyFolder(t *testing.T) {
 		if err == nil {
 			s.Close()
 		}
-		if !errors.Is(err, fs.ErrPermission) || !strings.Contains(err.Error(), dir+" 不能寫入") {
+		if !errors.Is(err, fs.ErrPermission) || !strings.Contains(err.Error(), "無法寫入資料夾（"+dir+"）") {
 			t.Errorf("要說是哪個資料夾不能寫，得到 %v", err)
 		}
 	}
@@ -75,7 +75,7 @@ func TestOpenNotADatabase(t *testing.T) {
 	if err := os.WriteFile(path, junk, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Open(path); err == nil || !strings.Contains(err.Error(), "打不開資料庫 "+path) {
+	if _, err := Open(path); err == nil || !strings.Contains(err.Error(), "無法開啟資料庫（"+path+"）") {
 		t.Errorf("要說打不開哪個檔案，得到 %v", err)
 	}
 	if got, _ := os.ReadFile(path); !bytes.Equal(got, junk) {
@@ -172,12 +172,12 @@ func TestOpenLocked(t *testing.T) {
 	if err == nil {
 		db.Close()
 	}
-	if err == nil || err.Error() != "別的程式一直鎖著它" {
+	if err == nil || err.Error() != "已由其他程式鎖定" {
 		t.Errorf("等不到就要說原因，得到 %v", err)
 	}
 }
 
-// 管理網頁會同時處理好幾個人，每一條連線都要會等。
+// 管理網站會同時處理好幾個人，每一條連線都要會等。
 func TestManyAtOnce(t *testing.T) {
 	const people, each = 8, 25
 	s := temp(t)

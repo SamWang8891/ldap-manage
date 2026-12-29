@@ -1,8 +1,6 @@
 package fields
 
 import (
-	"errors"
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/sshkey"
 )
 
@@ -52,7 +51,7 @@ type Field struct {
 	WarnNew bool   // 本來沒有值的也要提醒，例如第一次設密碼期限就會擋到人
 	Kind    Kind
 	Picks   []Pick // Choice 的選項。Number 的話是有特別意思的數字
-	Unit    string // 數字後面的單位
+	Unit    string // 表單上寫在數字後面的單位
 	Class   string // 資料沒有這個欄位的時候，要加上哪個 object class
 	Example string
 
@@ -62,7 +61,66 @@ type Field struct {
 	Secret bool // 密碼，不給看也不能在這裡改
 	Mono   bool // 帳號、路徑、編號這種，一個字都不能看錯的
 	Plain  bool // 不在 catalog 裡，Label 就是 LDAP 的名稱
+
+	unit unit
 }
+
+// unit 是數字的單位，值是它有幾秒。0 是沒有單位。
+type unit int
+
+const (
+	second unit = 1
+	minute unit = 60
+	hour   unit = 3600
+	day    unit = 86400
+)
+
+// name 是表單上寫在數字後面的字。
+func (u unit) name(l lang.Lang) string {
+	switch u {
+	case second:
+		return l.T("秒", "seconds")
+	case minute:
+		return l.T("分鐘", "minutes")
+	case hour:
+		return l.T("小時", "hours")
+	case day:
+		return l.T("天", "days")
+	}
+	return ""
+}
+
+// count 是數字加上單位，例如「42 天」。
+func (u unit) count(l lang.Lang, n int) string {
+	switch u {
+	case second:
+		return l.T("%d 秒", lang.N(n, "%d second", "%d seconds"), n)
+	case minute:
+		return l.T("%d 分鐘", lang.N(n, "%d minute", "%d minutes"), n)
+	case hour:
+		return l.T("%d 小時", lang.N(n, "%d hour", "%d hours"), n)
+	case day:
+		return l.T("%d 天", lang.N(n, "%d day", "%d days"), n)
+	}
+	return strconv.Itoa(n)
+}
+
+// long 是 count，很多秒、很多分鐘再換成好懂的單位，例如「3628800 秒（42 天）」。
+func (u unit) long(l lang.Lang, n int) string {
+	short := u.count(l, n)
+	for _, big := range []unit{day, hour, minute} {
+		if total := n * int(u); big > u && total >= int(big) && total%int(big) == 0 {
+			return l.T("%s（%s）", "%s (%s)", short, big.count(l, total/int(big)))
+		}
+	}
+	return short
+}
+
+// Yes、No 是開關的兩個選項。要看選的是哪一個用 Form 的 1 和 0，不要拿字來比。
+var Yes, No = lang.Text{ZH: "是", EN: "Yes"}, lang.Text{ZH: "否", EN: "No"}
+
+// forLife 是 forever 給人看的寫法。
+var forLife = t("永久，需手動解鎖", "Permanent, unlock manually")
 
 // Attr 是它在 LDAP 的哪個欄位。
 func (f *Field) Attr() string { a, _, _ := strings.Cut(f.Key, "."); return a }
@@ -79,6 +137,7 @@ type Name struct {
 
 // World 是換算的時候要看的：時區，和現在有哪些人、哪些群組。
 type World struct {
+	Lang   lang.Lang
 	Zone   *time.Location
 	Now    time.Time
 	People []Name
@@ -103,7 +162,7 @@ const (
 	dayForm    = "2006-01-02"
 	forever    = "forever" // 一直鎖著，要有人解開
 	foreverRaw = "000001010000Z"
-	unread     = "看不懂" // 表單上不能改
+	unread     = "\uFFFD" // 看不懂的值，表單上不能改
 )
 
 // Readable 說這個值能不能當成字顯示。
@@ -250,7 +309,7 @@ func (f *Field) Parse(w *World, form, now []string) ([]string, error) {
 		}
 	}
 	if !f.Many && len(out)-kept > 1 {
-		return nil, errors.New("只能有一個值")
+		return nil, lang.Err("只能有一個值", "Only one value is allowed")
 	}
 	if f.Kind == MemberDN && len(out) == 0 && w.Holder != "" { // 這種群組至少要有一個成員
 		out = []string{w.Holder}
@@ -263,7 +322,7 @@ func check(s string, lines bool) error {
 	if !utf8.ValidString(s) || strings.ContainsFunc(s, func(r rune) bool {
 		return unicode.IsControl(r) && !(r == '\n' && lines)
 	}) {
-		return errors.New("裡面有看不到的字或換行，重新打一次")
+		return lang.Err("含有隱藏字元或換行，請重新輸入", "Contains hidden characters or line breaks. Type it again")
 	}
 	return nil
 }
@@ -281,7 +340,7 @@ func (f *Field) parseOne(w *World, typed string, lines bool) (string, error) {
 	case Number:
 		n, err := strconv.ParseInt(typed, 10, 64)
 		if err != nil {
-			return "", errors.New("要填整數")
+			return "", lang.Err("請輸入整數", "Enter a whole number")
 		}
 		return strconv.FormatInt(n, 10), nil
 	case Choice:
@@ -290,7 +349,7 @@ func (f *Field) parseOne(w *World, typed string, lines bool) (string, error) {
 		}
 	case YesNo:
 		if typed != "TRUE" && typed != "FALSE" {
-			return "", errors.New("要選是或否")
+			return "", lang.Err("請選擇是或否", "Choose Yes or No")
 		}
 	case Moment, Epoch, Lock:
 		if f.Kind == Lock && typed == forever {
@@ -307,14 +366,14 @@ func (f *Field) parseOne(w *World, typed string, lines bool) (string, error) {
 	case Day:
 		t, err := time.Parse(dayForm, typed)
 		if err != nil {
-			return "", errors.New("要填日期，例如 2027-01-31")
+			return "", lang.Err("請輸入日期，例如 2027-01-31", "Enter a date, such as 2027-01-31")
 		}
 		return strconv.FormatInt(t.Unix()/86400, 10), nil
 	case Address:
 		return addressRaw.Replace(typed), nil
 	case Group:
 		if find(w.Groups, func(g Name) bool { return g.ID == typed }) == nil {
-			return "", errors.New("沒有這個群組")
+			return "", lang.Err("找不到群組：%s", "Group not found: %s", typed)
 		}
 	case GroupSID, SIDs:
 		return sid(w, typed)
@@ -330,13 +389,13 @@ func (f *Field) parseOne(w *World, typed string, lines bool) (string, error) {
 		case f.Kind == Members: // 不認得的照打的寫，那可能是主機本機的帳號
 			return typed, nil
 		case !strings.Contains(typed, "="):
-			return "", errors.New("沒有這個人：" + typed)
+			return "", lang.Err("找不到使用者：%s", "User not found: %s", typed)
 		}
 		_, err = dn.Norm(typed)
 		return typed, err
 	case Entry:
 		if !strings.Contains(typed, "=") {
-			return "", errors.New("要填 DN，例如 cn=x,ou=Groups,…")
+			return "", lang.Err("請輸入 DN，例如 cn=staff,ou=Groups,dc=example,dc=org", "Enter a DN, such as cn=staff,ou=Groups,dc=example,dc=org")
 		}
 		_, err := dn.Norm(typed)
 		return typed, err
@@ -350,7 +409,7 @@ func parseForm(w *World, typed string) (time.Time, error) {
 			return t, nil
 		}
 	}
-	return time.Time{}, errors.New("要填日期和時間，例如 2027-01-31 18:00")
+	return time.Time{}, lang.Err("請輸入日期與時間，例如 2027-01-31 18:00", "Enter a date and time, such as 2027-01-31 18:00")
 }
 
 // parseTime 看懂 LDAP 的時間，例如 20261224020000Z，秒後面可以有小數。
@@ -383,10 +442,15 @@ func person(w *World, typed string) (*Name, error) {
 		}
 	}
 	if len(ids) > 1 {
-		return nil, errors.New("同名的不只一位，請改打帳號：" + typed + " (" + strings.Join(ids, "、") + ")")
+		return nil, lang.Err("「%s」有多位使用者，請輸入帳號：%s", "More than one user is named \"%s\". Enter a username: %s", typed, joined(ids))
 	}
 	return find(w.People, called), nil
 }
+
+// joined 是錯誤裡的一串名稱，兩種語言用的標點不一樣。
+type joined []string
+
+func (j joined) In(l lang.Lang) string { return l.Join(j) }
 
 func find(list []Name, match func(Name) bool) *Name {
 	if i := slices.IndexFunc(list, match); i >= 0 {
@@ -395,20 +459,22 @@ func find(list []Name, match func(Name) bool) *Name {
 	return nil
 }
 
-// Say 是給人看的字，一個值一句。列表和「從什麼改成什麼」用這個。
+// Say 是給人看的字，一個值一句，用 w.Lang 這種語言。列表和「從什麼改成什麼」用這個。
 func (f *Field) Say(w *World, values []string) []string {
 	if f.Secret {
-		return []string{"不顯示"}
+		return []string{w.Lang.T("不顯示", "Hidden")}
 	}
 	form := f.Form(w, values)
 	switch {
 	case f.Kind == Switch:
 		if len(form) > 0 && form[0] == "1" {
-			return []string{"是"}
+			return []string{Yes.In(w.Lang)}
 		}
-		return []string{"否"}
+		return []string{No.In(w.Lang)}
 	case f.Kind == Hours && !slices.Contains(form, unread):
-		return hoursSay(form)
+		return hoursSay(w.Lang, form)
+	case f.Attr() == "sambaMungedDial" && slices.Contains(form, unread): // 原本的值是一大串 base64，寫出來也看不懂
+		return []string{w.Lang.T("無法辨識", "Not recognized")}
 	case f.Attr() == "sambaMungedDial" && len(form) > 0:
 		return []string{f.say(w, form[0], form[0])}
 	}
@@ -416,7 +482,7 @@ func (f *Field) Say(w *World, values []string) []string {
 	for _, v := range values {
 		switch {
 		case !Readable(v):
-			out = append(out, size(len(v)))
+			out = append(out, size(w.Lang, len(v)))
 		case Marked(f.Key, v), f.Kind == MemberDN && dn.Equal(v, w.Holder):
 		default:
 			out = append(out, f.say(w, v, f.one(w, v)))
@@ -426,8 +492,9 @@ func (f *Field) Say(w *World, values []string) []string {
 }
 
 func (f *Field) say(w *World, raw, form string) string {
+	l := w.Lang
 	if form == unread {
-		return raw + " (看不懂的格式)"
+		return l.T("%s（無法辨識）", "%s (not recognized)", raw)
 	}
 	if f.Attr() == "sshPublicKey" { // 整把太長，看的人是用註解和指紋認的
 		if k := sshkey.Read(raw); k.Fingerprint != "" {
@@ -436,37 +503,37 @@ func (f *Field) say(w *World, raw, form string) string {
 	}
 	if i := slices.IndexFunc(f.Picks, func(p Pick) bool { return p.Value == raw }); i >= 0 {
 		if f.Kind == Number {
-			return raw + " (" + f.Picks[i].Text + ")"
+			return l.T("%s（%s）", "%s (%s)", raw, f.Picks[i].Text)
 		}
 		return f.Picks[i].Text
 	}
 	switch f.Kind {
 	case YesNo:
 		if strings.EqualFold(raw, "TRUE") {
-			return "是"
+			return Yes.In(l)
 		}
-		return "否"
+		return No.In(l)
 	case Moment, Epoch, Lock:
 		switch form {
 		case "":
-			return "沒有期限 (" + raw + ")"
+			return l.T("無期限（%s）", "Never (%s)", raw)
 		case forever:
-			return "一直鎖著，要有人解開"
+			return forLife.In(l)
 		}
 		return strings.Replace(form, "T", " ", 1)
 	case Day:
 		if form == "" {
-			return "沒有 (" + raw + ")"
+			return l.T("未設定（%s）", "Not set (%s)", raw)
 		}
 	case Number:
-		if f.Unit != "" {
-			return raw + " " + f.Unit + long(raw, f.Unit)
+		if n, err := strconv.Atoi(raw); err == nil && f.unit != 0 {
+			return f.unit.long(l, n)
 		}
 	case Group:
 		if g := find(w.Groups, func(g Name) bool { return g.ID == raw }); g != nil {
 			return g.Text + " (" + raw + ")"
 		}
-		return raw + " (沒有這個群組)"
+		return l.T("%s（找不到群組）", "%s (group not found)", raw)
 	case GroupSID, SIDs:
 		if n := named(w, func(n Name) bool { return n.ID == raw }); n != nil {
 			return n.Text + " (" + strings.TrimPrefix(raw, w.Domain+"-") + ")"
@@ -479,29 +546,11 @@ func (f *Field) say(w *World, raw, form string) string {
 	return form
 }
 
-// long 把很多秒、很多分鐘換成好懂的單位。
-func long(raw, unit string) string {
-	n, err := strconv.Atoi(raw)
-	if err != nil || n <= 0 {
-		return ""
-	}
-	size := map[string]int{"秒": 1, "分鐘": 60}[unit]
-	for _, u := range []struct {
-		seconds int
-		name    string
-	}{{86400, "天"}, {3600, "小時"}, {60, "分鐘"}} {
-		if size > 0 && u.name != unit && n*size >= u.seconds && n*size%u.seconds == 0 {
-			return fmt.Sprintf(" (%d %s)", n*size/u.seconds, u.name)
-		}
-	}
-	return ""
-}
-
-func size(n int) string {
+func size(l lang.Lang, n int) string {
 	if n >= 10_000 {
-		return fmt.Sprintf("%d KB 的檔案", n/1024)
+		return l.T("檔案，%d KB", "File, %d KB", n/1024)
 	}
-	return fmt.Sprintf("%d bytes 的檔案", n)
+	return l.T("檔案，%d bytes", lang.N(n, "File, %d byte", "File, %d bytes"), n)
 }
 
 // Options 是可以選的值，現在的值不在裡面的話也會列出來，不然一打開就等於改掉了。form 是表單上現在的字。
@@ -511,9 +560,9 @@ func (f *Field) Options(w *World, form string) []Pick {
 	case Choice:
 		out = slices.Clone(f.Picks)
 	case YesNo:
-		out = []Pick{{"TRUE", "是"}, {"FALSE", "否"}}
+		out = []Pick{{"TRUE", Yes.In(w.Lang)}, {"FALSE", No.In(w.Lang)}}
 	case Lock:
-		out = []Pick{{forever, "一直鎖著，要有人解開"}}
+		out = []Pick{{forever, forLife.In(w.Lang)}}
 	case Group:
 		for _, g := range w.Groups {
 			out = append(out, Pick{g.ID, g.Text + " (" + g.ID + ")"})
@@ -526,9 +575,9 @@ func (f *Field) Options(w *World, form string) []Pick {
 		return nil
 	}
 	if form != "" && !slices.ContainsFunc(out, func(p Pick) bool { return p.Value == form }) {
-		text := form + " (不在這份名單裡)"
+		text := w.Lang.T("%s（不在清單中）", "%s (not in the list)", form)
 		if f.Kind == Lock {
-			text = "從 " + strings.Replace(form, "T", " ", 1) + " 開始鎖著"
+			text = w.Lang.T("%s起鎖定", "Locked since %s", strings.Replace(form, "T", " ", 1))
 		}
 		out = append(out, Pick{form, text})
 	}

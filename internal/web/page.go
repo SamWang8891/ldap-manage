@@ -2,12 +2,13 @@ package web
 
 import (
 	"bytes"
-	"fmt"
 	"html/template"
 	"io/fs"
 	"net/http"
 	"path"
 	"strings"
+
+	"ldapdesk/internal/lang"
 )
 
 // Pages 是一個網站的每一頁，名字是檔名去掉 .html。
@@ -15,11 +16,14 @@ type Pages map[string]*template.Template
 
 // LoadPages 讀 templates/<site>/ 裡的模板。layout.html 是外框，其他每個檔案是一頁；
 // templates/ 底下的 *.html 是兩個網站共用的小塊。每一頁從 {{define "layout"}} 開始畫。
-func LoadPages(files fs.FS, site string, funcs template.FuncMap) (Pages, error) {
+//
+// 模板裡的字寫成 {{t "登出" "Sign out"}}，和 lang.T 一樣。{{lang}} 是 <html lang> 的值，{{n}} 是 lang.N。
+func LoadPages(l lang.Lang, files fs.FS, site string, funcs template.FuncMap) (Pages, error) {
 	dir := path.Join("templates", site)
-	shared, err := template.New("").Funcs(funcs).ParseFS(files, "templates/*.html", path.Join(dir, "layout.html"))
+	ours := template.FuncMap{"t": l.T, "lang": l.Tag, "n": lang.N}
+	shared, err := template.New("").Funcs(ours).Funcs(funcs).ParseFS(files, "templates/*.html", path.Join(dir, "layout.html"))
 	if err != nil {
-		return nil, fmt.Errorf("讀不懂 %s 的模板：%w", site, err)
+		return nil, lang.Err("無法載入模板（%s）：%s", "Can't load the templates (%s): %s", site, err)
 	}
 	names, err := fs.Glob(files, path.Join(dir, "*.html"))
 	if err != nil {
@@ -36,7 +40,7 @@ func LoadPages(files fs.FS, site string, funcs template.FuncMap) (Pages, error) 
 			t, err = t.ParseFS(files, name)
 		}
 		if err != nil {
-			return nil, fmt.Errorf("讀不懂模板 %s：%w", name, err)
+			return nil, lang.Err("無法載入模板（%s）：%s", "Can't load the template (%s): %s", name, err)
 		}
 		pages[page] = t
 	}
@@ -48,7 +52,7 @@ func LoadPages(files fs.FS, site string, funcs template.FuncMap) (Pages, error) 
 func (p Pages) Write(w http.ResponseWriter, code int, name string, data any) error {
 	t, ok := p[name]
 	if !ok {
-		return fmt.Errorf("沒有 %s 這一頁", name)
+		return lang.Err("找不到頁面：%s", "Page not found: %s", name)
 	}
 	var b bytes.Buffer
 	if err := t.ExecuteTemplate(&b, "layout", data); err != nil {

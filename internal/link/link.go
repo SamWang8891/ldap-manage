@@ -18,13 +18,14 @@ import (
 	"golang.org/x/crypto/chacha20poly1305"
 
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/secret"
 )
 
 // 打不開的原因，可以直接給拿到連結的人看。
 var (
-	ErrBroken  = errors.New("這個連結不完整，請整段重新複製，還是不行就請給你連結的人再給一個")
-	ErrExpired = errors.New("這個連結過期了，請給你連結的人再給一個新的")
+	ErrBroken  = lang.Err("連結不完整，請重新複製整段連結。仍無法開啟時，請向提供連結的人索取新連結", "Incomplete link. Copy the whole link again. If it still doesn't open, ask the person who sent it for a new one")
+	ErrExpired = lang.Err("連結已過期，請向提供連結的人索取新連結", "Link expired. Ask the person who sent it for a new one")
 )
 
 // aad 把 token 綁在這個用途上，以後同一把金鑰拿去加密別的東西也不會搞混。
@@ -45,7 +46,7 @@ func (k Key) Format(f fmt.State, _ rune) { fmt.Fprint(f, secret.String{}) }
 func NewKey(b []byte) (*Key, error) {
 	aead, err := chacha20poly1305.NewX(b)
 	if err != nil {
-		return nil, fmt.Errorf("加密連結用的金鑰不能用：%w", err)
+		return nil, lang.Err("密碼連結的加密金鑰無效：%s", "Invalid encryption key for password links: %s", err)
 	}
 	return &Key{&aead}, nil
 }
@@ -59,13 +60,14 @@ func LoadKey(path string) (*Key, error) {
 			err = e.Err
 		}
 		if errors.Is(err, fs.ErrPermission) {
-			return nil, errors.New("secrets.link_key_file 寫的檔案，跑 ldapdesk 的使用者沒有權限讀")
+			return nil, lang.Err("secrets.link_key_file：執行 ldapdesk 的使用者沒有這個檔案的讀取權限", "secrets.link_key_file: the user running ldapdesk isn't allowed to read this file")
 		}
-		return nil, fmt.Errorf("讀不到 secrets.link_key_file 寫的檔案：%w。這一項要寫檔案的位置，不是金鑰本身", err)
+		return nil, lang.Err("secrets.link_key_file：無法讀取檔案（%s）。這裡需填檔案路徑，不是金鑰本身", "secrets.link_key_file: can't read the file (%s). This must be a file path, not the key itself", err)
 	}
 	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(b)))
 	if err != nil || len(raw) != chacha20poly1305.KeySize {
-		return nil, fmt.Errorf("secrets.link_key_file 的 %s 要是 base64，解開之後剛好 %d bytes。可以用 openssl rand -base64 32 產生",
+		return nil, lang.Err("secrets.link_key_file（%s）：內容需為 base64，解碼後剛好%d bytes。可用 openssl rand -base64 32 產生",
+			"secrets.link_key_file (%s): must be base64 that decodes to exactly %d bytes. Create one with openssl rand -base64 32",
 			path, chacha20poly1305.KeySize)
 	}
 	return NewKey(raw)
@@ -98,7 +100,7 @@ type payload struct {
 func (k *Key) URL(base string, c Claims) (secret.String, error) {
 	// 沒有密碼的連結特別危險：只拿 DN 去登入，LDAP 可能當成匿名登入成功
 	if c.DN == "" || c.Password.Empty() || c.Expires.IsZero() {
-		return secret.String{}, errors.New("產生連結要用的資料不完整")
+		return secret.String{}, lang.Err("無法產生連結，資料不完整", "Can't create the link because some data is missing")
 	}
 	plain, err := json.Marshal(payload{c.DN, c.UID, c.Password.Reveal(), c.Name, c.Services, c.Expires.Unix(), c.New})
 	if err != nil {

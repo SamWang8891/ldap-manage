@@ -5,18 +5,18 @@
 {{- range .Names}}
 <input type="hidden" name="had_{{.Name}}" value="{{.Had}}">
 {{- end}}
-<h2>{{if eq (len .Names) 3}}姓名和 email{{else}}姓名{{end}}</h2>
+<h2>{{if eq (len .Names) 3}}{{t "姓名和 email" "Name and email"}}{{else}}{{t "姓名" "Name"}}{{end}}</h2>
 {{- range .Names}}
 {{template "field" .}}
 {{- end}}
-<div class="actions"><button class="button primary">儲存</button> <a class="button" href="{{.Back.URL}}">{{.Back.Name}}</a>{{if eq .Same "names"}} {{template "same"}}{{end}}</div>
-<p class="hint">{{with .Rename}}帳號打錯的話，<a href="{{.}}">改帳號名稱</a>。{{else}}{{.UIDNote}}{{end}}{{with .Services}}<br>要換角色或服務，<a href="{{.}}">到他的頁面勾選</a>。{{end}}</p>
+<div class="actions"><button class="button primary">{{t "儲存" "Save"}}</button> <a class="button" href="{{.Back.URL}}">{{.Back.Name}}</a>{{if eq .Same "names"}} {{template "same"}}{{end}}</div>
+<p class="hint">{{with .Rename}}<a href="{{.}}">{{t "變更帳號名稱" "Change username"}}</a>{{else}}{{.UIDNote}}{{end}}{{with .Services}}<br><a href="{{.}}">{{t "變更角色或服務" "Change role or services"}}</a>{{end}}</p>
 </form>
 {{- if .Move}}
 <form class="card slim" id="move" method="post">
 <input type="hidden" name="form" value="move">
-<h2>{{if .Lost}}搬到組織底下{{else}}搬組織{{end}}</h2>
-<p class="muted">{{if .Lost}}他現在不在任何組織底下，服務找不到他。{{else}}換一個組織的人管他。{{end}}可以用的服務不變。</p>
+<h2>{{if .Lost}}{{t "加入組織" "Move to an organization"}}{{else}}{{t "變更組織" "Change organization"}}{{end}}</h2>
+<p class="muted">{{if .Lost}}{{t "不屬於任何組織，服務找不到此帳號。移動後可用的服務不變" "Not in any organization, so services can't find this account. Moving it doesn't change its services"}}{{else}}{{t "移動後由新組織管理，可用的服務不變" "The new organization will manage the account. Its services don't change"}}{{end}}</p>
 <div class="actions">
 {{- range .Move}}
 <button class="button" name="org" value="{{.Value}}">{{.Name}}</button>
@@ -36,7 +36,7 @@
 {{- end}}
 </div>
 </fieldset>
-<div class="actions"><button class="button outline">改管理權限</button>{{if eq .Same "duties"}} {{template "same"}}{{end}}</div>
+<div class="actions"><button class="button outline">{{t "儲存" "Save"}}</button>{{if eq .Same "duties"}} {{template "same"}}{{end}}</div>
 </form>
 {{- end}}
 {{- with .NoDuties}}
@@ -48,4 +48,4 @@
 {{- end}}
 </main>{{end}}
 
-{{define "same"}}<span class="small" role="status">還沒有改任何東西</span>{{end}}
+{{define "same"}}<span class="small" role="status">{{t "未變更" "No changes"}}</span>{{end}}

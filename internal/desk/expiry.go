@@ -7,7 +7,6 @@ import (
 
 	"ldapdesk/internal/diagnose"
 	"ldapdesk/internal/directory"
-	"ldapdesk/internal/words"
 )
 
 // 到期日記在兩個地方：主機看 shadow 的日期，網路磁碟機和 Windows 看 Samba 的時間。
@@ -38,11 +37,11 @@ func (d *Desk) Expiry(uid string) (*Expiry, error) {
 	}
 	either := func(s string) string {
 		if s == "" {
-			return "沒有期限"
+			return d.t("無期限", "none")
 		}
 		return strings.Replace(s, "T", " ", 1)
 	}
-	return &Expiry{Differ: words.Say("現在兩邊不一樣：主機是", either(host)+"，Samba 是", either(samba))}, nil
+	return &Expiry{Differ: d.t("到期日未同步。主機：%s，Samba：%s", "Expiration dates are out of sync. Hosts: %s. Samba: %s", either(host), either(samba))}, nil
 }
 
 // SetExpiry 把兩邊設成同一天，day 是空的就是沒有期限。只有這兩個地方會看，所以不是停用。
@@ -56,7 +55,7 @@ func (d *Desk) SetExpiry(uid, day string) (*Plan, error) {
 		then.HostExpiry, then.SambaExpiry = time.Time{}, time.Time{}
 		if day != "" {
 			if then.HostExpiry, err = time.Parse(time.DateOnly, day); err != nil {
-				return nil, badInput("day", "日期要像 2027-01-31")
+				return nil, wrongInput("day", "日期格式錯誤，例如 2027-01-31", "Invalid date. Use a format like 2027-01-31")
 			}
 			then.SambaExpiry, _ = time.ParseInLocation(time.DateOnly, day, d.cfg.Location())
 			at = day + "T00:00"
@@ -78,15 +77,16 @@ func (d *Desk) SetExpiry(uid, day string) (*Plan, error) {
 		if err != nil {
 			return nil, err
 		}
-		p.Warn = slices.DeleteFunc(p.Warn, func(w string) bool { // 只講主機，但是這裡兩邊都設。表單上已經說過了
-			return strings.HasPrefix(w, x.schema.Field(x.sort, hostExpiry).Label)
-		})
-		if past, _ := d.pastExpiry(&then); past != "" {
-			p.heed(past + "。寫入之後馬上就是這樣")
+		if f := x.schema.Field(x.sort, hostExpiry); f != nil && f.Warn != "" { // 只講主機，但是這裡兩邊都設。表單上已經說過了
+			p.Warn = slices.DeleteFunc(p.Warn, func(w string) bool { return strings.HasSuffix(w, f.Warn) })
 		}
-		p.Title, p.done = say("設", who(x.person), "的到期日"), say(who(x.person), "的到期日設好了")
+		if past, _ := d.pastExpiry(&then); past != "" {
+			p.heed(d.t("%s。儲存後立即生效", "%s. This takes effect as soon as you save", past))
+		}
+		he := who(x.person)
+		p.Title, p.done = d.t("設定%s的到期日", "Set expiration date for %s", he), d.t("%s的到期日已設定", "Expiration date set for %s", he)
 		if day == "" {
-			p.Title, p.done = say("拿掉", who(x.person), "的到期日"), say(who(x.person), "沒有到期日了")
+			p.Title, p.done = d.t("移除%s的到期日", "Remove expiration date for %s", he), d.t("%s的到期日已移除", "Expiration date removed for %s", he)
 		}
 		return p, nil
 	})
@@ -94,9 +94,9 @@ func (d *Desk) SetExpiry(uid, day string) (*Plan, error) {
 
 // pastExpiry 是到期日過了的話，哪裡不讓他進去，和登入的人該怎麼辦。沒有過的話 past 是空的。
 func (d *Desk) pastExpiry(p *directory.Person) (past, ask string) {
-	ask = "要改到期日"
+	ask = d.t("請變更到期日", "Change the expiration date")
 	if d.rights.In(p.Org) != Admin {
-		ask = say("要請", d.cfg.Labels.Admin, "改到期日")
+		ask = d.t("請%s變更到期日", "Ask your %s to change the expiration date", d.admin())
 	}
 	return diagnose.PastExpiry(diagnose.Input{Cfg: d.cfg, Now: d.o.Now()}, p), ask
 }

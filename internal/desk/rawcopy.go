@@ -26,10 +26,10 @@ func (d *Desk) RawCopy(from, to string, attrs []directory.Attr) ([]Copied, error
 	_, oldName := dn.First(from)
 	attr, name := dn.First(to)
 	if attr == "" {
-		return nil, badInput("dn", "DN 的格式不對，要像 cn=名字,"+dn.Parent(from))
+		return nil, wrongInput("dn", "DN 格式錯誤，範例：%s", "Invalid DN. Example: %s", "cn=name,"+dn.Parent(from))
 	}
 	group := slices.ContainsFunc(attrs, func(a directory.Attr) bool { return strings.EqualFold(a.Name, "objectClass") && isPosixGroup(a.Values) })
-	const fill = "不能和原本那筆一樣，請填"
+	fill := d.t("不可與原資料相同，請填寫", "Must differ from the original. Enter a value")
 	named := false
 	var out []Copied
 	for _, a := range attrs {
@@ -38,7 +38,7 @@ func (d *Desk) RawCopy(from, to string, attrs []directory.Attr) ([]Copied, error
 		case isSecret(a.Name) || key == "sambapwdlastset": // 是原本那個密碼的
 			continue
 		case key == "gidnumber" && group:
-			c.Values, c.Note = []string{strconv.Itoa(freeNumber(s, a.Values))}, "換成沒有人用的號碼"
+			c.Values, c.Note = []string{strconv.Itoa(freeNumber(s, a.Values))}, d.t("已改為未使用的編號", "Changed to an unused number")
 		case slices.Contains([]string{"uidnumber", "sambasid", "mail", "sshpublickey"}, key):
 			c.Note = fill
 		case key == "homedirectory":

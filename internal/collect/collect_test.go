@@ -88,7 +88,7 @@ func (w *world) catchUp() {
 			w.t.Fatal(err)
 		}
 	}
-	if err := w.k.CatchUp(w.t.Context()); err != nil && !strings.Contains(err.Error(), "還沒有") {
+	if err := w.k.CatchUp(w.t.Context()); err != nil && !strings.Contains(err.Error(), "尚未建立") {
 		w.t.Fatal(err)
 	}
 }
@@ -330,7 +330,7 @@ func TestOnlyOne(t *testing.T) {
 	w := newWorld(t)
 	w.write("")
 	w.catchUp()
-	if _, err := New(w.cfg, w.db, time.Now, func(string) {}); err == nil || err.Error() != "已經有一個 collect 在跑" {
+	if _, err := New(w.cfg, w.db, time.Now, func(string) {}); err == nil || err.Error() != "另一個 collect 正在執行" {
 		t.Errorf("得到 %v", err)
 	}
 	w.stop()
@@ -362,7 +362,7 @@ func TestWaits(t *testing.T) {
 	lines := sample(t, 1)
 	w.write(strings.Join(lines, ""))
 	k.say(k.CatchUp(t.Context()))
-	if len(said) != 3 || !strings.Contains(said[0], "資料夾") || !strings.Contains(said[1], "還沒有") || said[2] != "好了，繼續讀" {
+	if len(said) != 3 || !strings.Contains(said[0], "資料夾") || !strings.Contains(said[1], "尚未建立") || said[2] != "已恢復讀取 log" {
 		t.Errorf("說了 %q", said)
 	}
 	same(t, w.events(), want(t, lines))

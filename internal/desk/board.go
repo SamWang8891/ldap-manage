@@ -2,7 +2,6 @@ package desk
 
 import (
 	"cmp"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -12,6 +11,7 @@ import (
 	"ldapdesk/internal/diagnose"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/loginlog"
 	"ldapdesk/internal/store"
 	"ldapdesk/internal/words"
@@ -38,8 +38,22 @@ type Board struct {
 	lost map[string]bool     // 整理過的 DN → 沒有人有連結：換了一次性密碼但是中間斷了，或是有人讓舊連結完全失效了
 	cut  map[string]bool     // 整理過的 DN → 上面說的第二種
 
-	checked []string // 見 Checked
-	help    *helpers // 要請別人的時候，是哪些人
+	checked []string   // 見 Checked
+	help    *helpers   // 要請別人的時候，是哪些人
+	hashes  *hashCount // Server 問到的，換語言的時候不用再問
+}
+
+// hashCount 是登入的人讀得到幾個別人的 NT hash。more 是還有更多，沒有數完。
+type hashCount struct {
+	n    int
+	more bool
+}
+
+// In 是同一份資料，說另一種語言。不用再問 LDAP，所以斷線了也可以。
+func (b *Board) In(l lang.Lang) *Board {
+	n := *b
+	n.d, n.checked = b.d.In(l), nil
+	return &n
 }
 
 // Load 重新讀一次 LDAP 和登入紀錄。登入的人權限或密碼變了會回傳 Over。
@@ -107,11 +121,10 @@ func (b *Board) LoadLogins() error {
 
 const (
 	sameTime = 5 * time.Second // LDAP 和 log 記的時間最多差多少
-	actMoved = "搬組織"
 
 	// 這兩個放在找不到原本的 DN 的紀錄裡。只要和現在的位置不一樣就好，不用知道原本在哪裡
-	movedDN   = "搬走之前的位置"
-	renamedDN = "改名之前的位置"
+	movedDN   = "moved"
+	renamedDN = "renamed"
 )
 
 // oldestReset 是還沒換成自己的密碼的人裡面，最早的那個密碼是什麼時候設的。都沒有是零值。
@@ -156,7 +169,7 @@ func (b *Board) formerNames() error {
 }
 
 // linkActs 是做完會有設密碼連結的動作。「繼續建帳號」是「把帳號建完」以前的名字。
-var linkActs = []string{actCreate, actLink, actRestore, finishCreate, finishRestore, "繼續建帳號"}
+var linkActs = []string{actCreate, actLink, actRestore, finishCreate, finishRestore, oldContinue}
 
 // setByAudits 從操作紀錄找現在的密碼是誰設的。剛剛才給的連結登入紀錄裡還沒有，collect 停住的話一直都不會有。
 // 查不到的話會說成別的工具設的，看的人就會再給一次，把他剛拿到的弄壞。
@@ -303,22 +316,28 @@ type Item struct {
 	Problems  []diagnose.Problem
 	Ask       string // 他的問題登入的人都處理不了，要請誰。至少有一個能處理的是空的
 	Part      Part   // 放在名單的哪一段
+	Off       bool   // 停用了，或正在停用
 }
 
 // Part 是名單的一段，照畫面上的順序。
 type Part int
 
 const (
-	ForYou     Part = iota // 需要處理
-	ForOthers              // 要請別人處理
-	ForHimself             // 等他自己處理，例如手上的連結還能用
-	Rest                   // 其他人
+	ForYou     Part = iota // 待處理
+	ForOthers              // 登入的人處理不了，要請別人
+	ForHimself             // 等待使用者，例如手上的連結還能用
+	Rest                   // 其他
 )
 
-// Title 是這一段的標題。
-func (p Part) Title() string {
-	return [...]string{"需要處理", "要請別人處理", "等他自己處理", "其他人"}[p]
+var partTitles = [...]lang.Text{
+	ForYou:     {ZH: "待處理", EN: "Needs attention"},
+	ForOthers:  {ZH: "需轉交", EN: "Needs escalation"},
+	ForHimself: {ZH: "等待使用者", EN: "Waiting on user"},
+	Rest:       {ZH: "其他使用者", EN: "Other users"},
 }
+
+// Title 是這一段的標題。
+func (p Part) Title(l lang.Lang) string { return partTitles[p].In(l) }
 
 // part 決定放在哪一段。輪到他自己的，要等沒有別的事要幫他處理才算。
 func (i Item) part() Part {
@@ -338,7 +357,7 @@ func (i Item) Attention() bool {
 	return slices.ContainsFunc(i.Problems, diagnose.Problem.NeedsAttention)
 }
 
-// Short 是名單右邊的短字，例如「被鎖住」。沒問題的是空的。
+// Short 是名單右邊的短字，例如「已鎖定」。沒問題的是空的。
 func (i Item) Short() string {
 	if len(i.Problems) == 0 || i.Problems[0].ID == diagnose.NoService {
 		return ""
@@ -367,31 +386,42 @@ func (b *Board) People(org string) []Item {
 		if b.d.rights.In(p.Org) == None || org != "" && p.Org != org {
 			continue
 		}
-		i := Item{UID: p.UID, Name: p.Name(), Org: p.Org, Find: findable(p), Problems: b.problems(p)}
-		if i.Attention() && b.d.rights.In(p.Org) != Admin {
-			i.Ask = b.start(p, i.Problems).askAll()
-		}
-		i.Part = i.part()
-		out = append(out, i)
+		out = append(out, b.Item(p))
 	}
 	slices.SortStableFunc(out, Item.compare)
 	return out
 }
 
+// Item 是一個人在名單上的樣子。
+func (b *Board) Item(p *directory.Person) Item {
+	i := Item{UID: p.UID, Name: p.Name(), Org: p.Org, Find: findable(p), Problems: b.problems(p), Off: off(p, b.d.o.Now())}
+	if i.Attention() && b.d.rights.In(p.Org) != Admin {
+		i.Ask = b.start(p, i.Problems).askAll()
+	}
+	i.Part = i.part()
+	return i
+}
+
 // Match 說名單上的人符不符合搜尋的字。空格隔開的每一段都要有，所以「陳 怡君」、「Wang Amy」、貼上整個 email 都找得到。
 // 網頁邊打字邊找的那一段在 web/static/admin.js，要一樣。
-func (i Item) Match(q string) bool {
-	short := i.Find // 沒有 email 的網域。大家的網域都一樣，算進去的話，打 org 就每個人都符合
+func (i Item) Match(q string) bool { return Match(i.Find, q) }
+
+// Match 是同一件事，find 是用 Findable 做的。
+func Match(find, q string) bool {
+	short := find // 沒有 email 的網域。大家的網域都一樣，算進去的話，打 org 就每個人都符合
 	if n := strings.LastIndexByte(short, '@'); n >= 0 {
 		short = short[:n]
 	}
 	return !slices.ContainsFunc(strings.Fields(sameLook(q)), func(part string) bool {
 		if strings.Contains(part, "@") {
-			return !strings.Contains(i.Find, part)
+			return !strings.Contains(find, part)
 		}
 		return !strings.Contains(short, part)
 	})
 }
+
+// Findable 把可以找的幾個字放在一起，給 Match 比對。
+func Findable(names ...string) string { return sameLook(strings.Join(names, "\n")) }
 
 // sameLook 讓全形半形、大小寫都一樣。
 func sameLook(s string) string { return strings.ToLower(norm.NFKC.String(s)) }
@@ -410,16 +440,17 @@ type View struct {
 	Sudo     []string  // 直接寫到他名字的 sudo 規則。只有系統管理員看得到
 	Logins   []Login   // 最近 24 小時，新的在前。不是系統管理員的只有失敗的
 	Locked   []Span    // 最近 24 小時裡鎖著的時間
-	Failures string    // 「最近 24 小時失敗 12 次，都是 GitLab」
-	Unseen   string    // 「NAS 和 SSH key 的登入不會經過 LDAP，所以這裡看不到…」，放在登入紀錄下面。都沒在用就是空的
+	Failures string    // 「最近 24 小時失敗 12 次：GitLab」
+	Unseen   string    // 「Samba 和 SSH 金鑰登入不經過 LDAP…」，放在登入紀錄下面。都沒在用就是空的
 	LogNote  string    // 登入紀錄看不到或停住的時候要寫的話，正常是空的
-	Fine     string    // 沒有問題的時候要寫的話：他還是說進不去，接下來怎麼辦
+	Fine     string    // 沒有問題的時候要寫的話：他還是說無法登入，接下來怎麼辦
 	Twins    []string  // 登入的人管得到的人裡，和他同名的帳號
 	After    After     // 停用之後還要做的事。沒有停用的是空的
 	May      May
 
-	AskServices string // 「要加減服務，請找…」。自己可以改、或整個人都不能動的是空的
+	AskServices string // 「變更服務請聯絡…」。自己可以改、或整個人都不能動的是空的
 
+	lang      lang.Lang
 	samba     string  // 用 NT hash 登入的服務叫什麼
 	next      contact // 比登入的人多一級的
 	admin     contact // 系統管理員
@@ -451,7 +482,7 @@ type May struct {
 	AllLogins bool   // 看全部的登入紀錄，不是只有 24 小時內的失敗
 	Look      bool   // 看全部的欄位
 	Raw       bool   // 改任何欄位
-	Why       string // 有東西不能做的原因，例如「這個人只有系統管理員能改，因為他是系統管理員」
+	Why       string // 有東西不能做的原因，例如「需要系統管理員權限。請聯絡王小山 (admin.wang)」
 	NoLink    string // 本來可以產生連結，但是這台不行的原因
 }
 
@@ -471,14 +502,14 @@ func (b *Board) View(uid string) (*View, error) {
 	}
 	v := b.start(p, problems)
 	if d.rights.Admin {
-		v.Stored = diagnose.Stored(b.Snap, p)
+		v.Stored = diagnose.Stored(d.cfg, b.Snap, p)
 	}
 	v.Rows, v.LogNote, v.Twins = diagnose.Rows(in, p), diagnose.MissingLogins(in, p), b.twins(p)
 	if off(p, in.Now) {
 		v.After = afterDisable(b, p)
 	}
 	if !v.May.Services && !v.May.Edit && v.May.Why == "" {
-		v.AskServices = say("要加減服務，請找", b.whom(Manager, p).String())
+		v.AskServices = d.t("變更服務請聯絡%s", "To change services, contact your %s", b.whom(Manager, p).String())
 	}
 	if o := d.cfg.Org(p.Org); o != nil {
 		v.OrgName = o.Name
@@ -511,7 +542,7 @@ func (v *View) Shown() []diagnose.Problem {
 // start 是一個人的畫面裡，決定問題能怎麼修、要請誰的那一部分。
 func (b *Board) start(p *directory.Person, problems []diagnose.Problem) *View {
 	d := b.d
-	v := &View{Person: p, Problems: problems, May: b.may(p), samba: d.cfg.SambaName(), next: b.whom(b.above(p), p), admin: b.whom(Admin, p)}
+	v := &View{lang: d.cfg.Lang, Person: p, Problems: problems, May: b.may(p), samba: d.cfg.SambaName(), next: b.whom(b.above(p), p), admin: b.whom(Admin, p)}
 	if off(p, d.o.Now()) {
 		take, _ := d.closing(b.Snap, p, false)
 		mods, _ := d.shut(b.Snap, p, d.o.Now(), false)
@@ -554,17 +585,17 @@ func (b *Board) may(p *directory.Person) May {
 		Raw:         admin,
 	}
 	m.Disable = manager == nil && !me && d.canClose(b.Snap, p) && !slices.ContainsFunc(b.problems(p), func(x diagnose.Problem) bool { return x.ID == diagnose.Disabled })
-	m.Delete = admin && off && !me && !m.Disable // 停用做到一半的，先按「把停用做完」
+	m.Delete = admin && off && !me && !m.Disable // 停用做到一半的，先按「完成停用」
 	m.Fill = admin && normal && slices.ContainsFunc(d.cfg.Account.ObjectClasses, func(c string) bool { return !p.HasClass(c) })
 	if helpdesk != nil {
-		m.Why = helpdesk.Error()
+		m.Why = d.cfg.Err(helpdesk)
 		if names := b.whom(b.above(p), p).names; names != "" {
-			m.Why = say(m.Why+"。請找", names)
+			m.Why = d.t("%s。請聯絡%s", "%s. Contact %s", m.Why, names)
 		}
 	}
 	if !d.CanLink() && (m.Link || m.Continue || m.Restore) {
 		m.Link, m.Continue, m.Restore = false, false, false
-		m.NoLink = noKey
+		m.NoLink = noKey.In(d.cfg.Lang)
 	}
 	return m
 }
@@ -573,9 +604,9 @@ func (b *Board) may(p *directory.Person) May {
 func (b *Board) LogNote() string {
 	switch now := b.d.o.Now(); {
 	case b.LogAt.IsZero():
-		return "這台看不到登入紀錄"
+		return b.d.t("這台沒有登入紀錄", "No sign-ins recorded on this machine")
 	case now.Sub(b.LogAt) > diagnose.StaleAfter:
-		return "登入紀錄停在 " + words.Clock(b.d.cfg, b.LogAt, now)
+		return b.d.t("登入紀錄停在%s", "No sign-in records since %s", words.Clock(b.d.cfg, b.LogAt, now))
 	}
 	return ""
 }
@@ -592,24 +623,25 @@ func (b *Board) unseen(p *directory.Person) string {
 		}
 	}
 	if len(p.SSHKeys) > 0 {
-		names = append(names, "SSH key")
+		names = append(names, b.d.t("SSH 金鑰", "SSH key"))
 	}
 	if len(names) == 0 {
 		return ""
 	}
-	return say(words.List(names), "的登入這裡看不到。帳號鎖住的時候，還是能用")
+	return b.d.t("%s登入不經過 LDAP，不會列在這裡，帳號鎖定時仍可使用", "%s sign-ins don't go through LDAP. They aren't listed here and still work while the account is locked", words.List(b.d.cfg.Lang, names))
 }
 
-// fine 是沒有問題的時候要寫的話。會來看這一頁，多半是因為他說進不去，只給一排打勾的話不知道接下來要做什麼。
+// fine 是沒有問題的時候要寫的話。會來看這一頁，多半是因為他說無法登入，只給一排打勾的話不知道接下來要做什麼。
 func (v *View) fine() string {
-	const right = "他說的服務如果不在可以用的服務裡，就是沒有權限。在的話，"
 	switch {
 	case len(v.Problems) > 0:
 		return ""
 	case v.LogNote != "": // 再試一次也看不到
-		return "看得到的都沒有問題。" + right + "可能是帳號打錯，或那個服務自己擋了他"
+		return v.t("未發現問題。仍無法登入時，請確認已有該服務的權限；若有，可能是帳號輸入錯誤，或該服務拒絕登入",
+			"No problems found. If sign-in still fails, check that the user has access to the service. If so, the username may be wrong, or the service is blocking them")
 	}
-	return "他的帳號沒有問題。" + right + "請他現在再試一次，然後再看一次：多一筆失敗是密碼打錯，沒有多是帳號打錯，或那個服務自己擋了他"
+	return v.t("帳號正常。仍無法登入時，請確認已有該服務的權限，再請使用者重試：多一筆失敗表示密碼錯誤，沒有則是帳號輸入錯誤，或該服務拒絕登入",
+		"The account is fine. If sign-in still fails, check that the user has access to the service, then have them try again. A new failure here means a wrong password. No new entry means a wrong username, or the service is blocking them")
 }
 
 func (b *Board) failures(events []loginlog.Event) string {
@@ -624,9 +656,8 @@ func (b *Board) failures(events []loginlog.Event) string {
 		}
 	}
 	if total == 0 {
-		return "最近 24 小時沒有失敗"
+		return b.d.t("最近 24 小時沒有失敗", "No failures in the last 24 hours")
 	}
-	when := "，最近一次 " + words.Clock(b.d.cfg, last, b.d.o.Now()) // 請他再試一次之後，看這裡就知道有沒有多一筆
 	apps := make([]string, 0, len(byApp))
 	for a := range byApp {
 		apps = append(apps, a)
@@ -637,23 +668,20 @@ func (b *Board) failures(events []loginlog.Event) string {
 		}
 		return strings.Compare(x, y)
 	})
-	name := func(app string) string {
-		if app == "" {
-			return "不知道是哪個服務"
-		}
-		return words.App(b.d.cfg, app)
-	}
-	if len(apps) == 1 {
-		if apps[0] == "" {
-			return fmt.Sprintf("最近 24 小時失敗 %d 次，不知道是哪個服務", total) + when
-		}
-		return say(fmt.Sprintf("最近 24 小時失敗 %d 次，都是", total), name(apps[0])) + when
-	}
 	var parts []string
 	for _, a := range apps {
-		parts = append(parts, fmt.Sprintf("%s %d 次", name(a), byApp[a]))
+		name := b.d.t("未知服務", "Unknown service")
+		if a != "" {
+			name = words.App(b.d.cfg, a)
+		}
+		if len(apps) > 1 {
+			name = b.d.t("%s%d 次", "%s %d", name, byApp[a])
+		}
+		parts = append(parts, name)
 	}
-	return fmt.Sprintf("最近 24 小時失敗 %d 次：%s", total, strings.Join(parts, "、")) + when
+	// 請他再試一次之後，看最近一次是什麼時候就知道有沒有多一筆
+	return b.d.t("最近 24 小時失敗 %d 次：%s，最近一次%s", lang.N(total, "%d failure in the last 24 hours: %s, latest %s", "%d failures in the last 24 hours: %s, latest %s"),
+		total, b.d.cfg.Lang.Join(parts), words.Clock(b.d.cfg, last, b.d.o.Now()))
 }
 
 // twins 是同名的人的帳號。打電話來的人只會說姓名，看的人要知道還有別人。停用的也算，打來的可能就是他。
@@ -710,15 +738,21 @@ func (b *Board) lockedSpans(p *directory.Person, events []loginlog.Event) []Span
 func (b *Board) Server() (findings []diagnose.Finding, note string, err error) {
 	d := b.d
 	if !d.rights.Admin {
-		return nil, "", b.d.onlyAdmin("能看整台 server 的檢查")
+		return nil, "", b.d.onlyAdmin()
 	}
-	hashes, more := -1, false
-	if d.rights.Root {
-		note = "「讀不讀得到別人的 NT hash」要用個人帳號登入才能檢查"
-	} else if hashes, more, err = d.conn.CountReadableHashes(); err != nil {
-		return nil, "", err
+	hashes := hashCount{n: -1}
+	switch {
+	case d.rights.Root:
+		note = d.t("NT hash 的讀取權限需以個人帳號登入才能檢查", "Sign in with a personal account to check who can read NT hashes")
+	case b.hashes != nil:
+		hashes = *b.hashes
+	default:
+		if hashes.n, hashes.more, err = d.conn.CountReadableHashes(); err != nil {
+			return nil, "", err
+		}
+		b.hashes = &hashes
 	}
-	in := diagnose.ServerInput{Cfg: d.cfg, Snap: b.Snap, Logins: b.logs, LogAt: b.LogAt, Hashes: hashes, MoreHashes: more, Now: d.o.Now()}
+	in := diagnose.ServerInput{Cfg: d.cfg, Snap: b.Snap, Logins: b.logs, LogAt: b.LogAt, Hashes: hashes.n, MoreHashes: hashes.more, Now: d.o.Now()}
 	findings = diagnose.Server(in)
 	b.checked = diagnose.Checked(in, findings)
 	unknown, fine, err := d.unknownFields()
@@ -731,9 +765,31 @@ func (b *Board) Server() (findings []diagnose.Finding, note string, err error) {
 	return append(findings, unknown...), note, nil
 }
 
+// Section 是群組頁的一段，照畫面上的順序。
+type Section int
+
+const (
+	ServiceGroups Section = iota
+	RoleGroups
+	OtherGroups
+	HostGroups
+	SudoRules
+)
+
+var sectionTitles = [...]lang.Text{
+	ServiceGroups: {ZH: "服務", EN: "Services"},
+	RoleGroups:    {ZH: "管理權限", EN: "Admin rights"},
+	OtherGroups:   {ZH: "其他群組", EN: "Other groups"},
+	HostGroups:    {ZH: "主機群組", EN: "Host groups"},
+	SudoRules:     {ZH: "sudo 規則", EN: "Sudo rules"},
+}
+
+// In 是這一段的標題。
+func (s Section) In(l lang.Lang) string { return sectionTitles[s].In(l) }
+
 // GroupList 是群組頁的一格：一個服務、角色、設定檔不認得的群組、系統管理員群組或 sudo 規則，和裡面有誰。
 type GroupList struct {
-	Section string // 服務、管理權限、其他群組、主機群組、sudo 規則
+	Section Section
 	Name    string
 	CN      string // LDAP 裡的名字
 	DN      string
@@ -753,7 +809,7 @@ type Member struct {
 func (b *Board) Groups() ([]GroupList, error) {
 	d, s := b.d, b.Snap
 	if !d.rights.Admin {
-		return nil, b.d.onlyAdmin("能看群組頁")
+		return nil, b.d.onlyAdmin()
 	}
 	now := d.o.Now()
 	member := func(p *directory.Person, raw string) Member {
@@ -764,7 +820,7 @@ func (b *Board) Groups() ([]GroupList, error) {
 		}
 		return Member{UID: p.UID, Name: p.Name(), Known: true, Off: off(p, now)}
 	}
-	list := func(section string, g *directory.Group) GroupList {
+	list := func(section Section, g *directory.Group) GroupList {
 		out := GroupList{Section: section, Name: groupName(d.cfg, g), CN: g.CN, DN: g.DN}
 		for _, m := range g.Members {
 			p := s.ByDN(m)
@@ -777,7 +833,7 @@ func (b *Board) Groups() ([]GroupList, error) {
 	}
 	var out []GroupList
 	for _, code := range s.Services() {
-		out = append(out, list("服務", s.ServiceGroup(code)))
+		out = append(out, list(ServiceGroups, s.ServiceGroup(code)))
 	}
 	roles := []string{d.cfg.Access.Admins, d.cfg.Access.Protected}
 	for _, o := range d.cfg.Orgs {
@@ -785,17 +841,17 @@ func (b *Board) Groups() ([]GroupList, error) {
 	}
 	for _, r := range roles {
 		if g := s.Group(r); g != nil {
-			out = append(out, list("管理權限", g))
+			out = append(out, list(RoleGroups, g))
 		}
 	}
 	for _, g := range s.Groups {
 		if g.Kind == directory.OtherGroup {
-			x := list("其他群組", g)
-			x.Note = "設定檔沒有寫這個群組，所以這個工具不管它。要加減人，到它的全部欄位"
+			x := list(OtherGroups, g)
+			x.Note = d.t("未列於設定檔，請從所有屬性編輯成員", "Not in the config file. Edit members in all attributes")
 			out = append(out, x)
 		}
 	}
-	names := func(section, name, entry, note string, users []string) GroupList {
+	names := func(section Section, name, entry, note string, users []string) GroupList {
 		l := GroupList{Section: section, Name: name, CN: name, DN: entry, Note: note}
 		for _, u := range users {
 			l.Members = append(l.Members, member(s.Person(u), u))
@@ -804,13 +860,14 @@ func (b *Board) Groups() ([]GroupList, error) {
 		return l
 	}
 	for _, g := range s.Posix {
-		l := names("主機群組", g.CN, g.DN, "", g.Members)
+		l := names(HostGroups, g.CN, g.DN, "", g.Members)
 		l.Name = s.PosixName(g)
 		out = append(out, l)
 	}
 	for _, r := range s.Sudo {
-		note := "主機：" + cmp.Or(strings.Join(r.Hosts, "、"), "沒有寫") + "　指令：" + cmp.Or(strings.Join(r.Commands, "、"), "沒有寫")
-		out = append(out, names("sudo 規則", r.CN, r.DN, note, r.Users))
+		join := func(list []string) string { return cmp.Or(d.cfg.Lang.Join(list), d.t("未設定", "not set")) }
+		note := d.t("主機：%s　指令：%s", "Hosts: %s. Commands: %s", join(r.Hosts), join(r.Commands))
+		out = append(out, names(SudoRules, r.CN, r.DN, note, r.Users))
 	}
 	return out, nil
 }

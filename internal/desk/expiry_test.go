@@ -50,7 +50,7 @@ func TestExpiry(t *testing.T) {
 	l.run(d.SetExpiry(uid, "2031-03-01")) // 已經有 shadowAccount 了，只改日期
 	now("2031-03-01", "")
 	l.ok(l.root.Modify(who, directory.Replace("sambaKickoffTime", at("2032-01-01"))))
-	now("", "主機是 2031-03-01，Samba 是 2032-01-01 00:00")
+	now("", "主機：2031-03-01，Samba：2032-01-01 00:00")
 	l.run(d.SetExpiry(uid, "")) // 清掉
 	l.wantValues(who, "shadowExpire")
 	l.wantValues(who, "sambaKickoffTime")
@@ -70,7 +70,7 @@ func TestExpiryPast(t *testing.T) {
 	d, uid := l.as("admin.wang"), l.person("hq", "mantis")
 	who, past := l.cfg.PersonDN(l.cfg.Org("hq"), uid), time.Now().In(l.cfg.Location()).AddDate(0, 0, -2).Format(time.DateOnly)
 	plan, err := d.SetExpiry(uid, past)
-	if l.ok(err); !has(plan.Warn, "主機和 NAS 不讓他進去。寫入之後馬上就是這樣") {
+	if l.ok(err); !has(plan.Warn, "。儲存後立即生效") {
 		t.Errorf("要先說馬上就會擋：%q", plan.Warn)
 	}
 	l.run(plan, nil)
@@ -78,7 +78,7 @@ func TestExpiryPast(t *testing.T) {
 	for user, buttons := range map[string]int{"admin.wang": 1, "mgr.mei": 0, "desk.lee": 0} { // 都讀得到那兩個欄位
 		v := l.page(user, uid)
 		i := slices.IndexFunc(v.Problems, expired)
-		if i < 0 || v.Fine != "" || !strings.Contains(v.Problems[i].Title, "主機和 NAS") {
+		if i < 0 || v.Fine != "" || !strings.Contains(v.Problems[i].Title, "主機和 Samba") {
 			t.Fatalf("%s 看到 %+v %q", user, v.Problems, v.Fine)
 		}
 		if n := len(v.Choices(v.Problems[i])); n != buttons {
@@ -91,10 +91,10 @@ func TestExpiryPast(t *testing.T) {
 
 	l.run(d.Disable(uid))
 	plan, err = l.as("mgr.mei").Restore(uid)
-	if l.ok(err); !has(plan.Warn, "恢復之後還是一樣，要請系統管理員改到期日") {
+	if l.ok(err); !has(plan.Warn, "，恢復後仍無法登入。請系統管理員變更到期日") {
 		t.Errorf("恢復之前要說：%q", plan.Warn)
 	}
-	if r := l.run(plan, nil); !has(r.Notes, "到期日過了") {
+	if r := l.run(plan, nil); !has(r.Notes, "存取已過期") {
 		t.Errorf("恢復好了也要說：%q", r.Notes)
 	}
 

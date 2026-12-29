@@ -1,38 +1,35 @@
 /*
 暗色。這裡只有顏色，其他都在 base.css。
 base.css 裡的每一個顏色這裡都要再寫一次，一樣的也要，漏掉的會留著亮色。有測試會檢查。
-什麼時候用看 <link> 的 media：自動是 screen and (prefers-color-scheme: dark)，暗色是 screen，亮色是 not all。印在紙上一律是亮色。
+什麼時候用看 <link> 的 media：跟隨系統是 screen and (prefers-color-scheme: dark)，深色是 screen，淺色是 not all。印在紙上一律是亮色。
 */
 
 :root {
   color-scheme: dark;
 
-  --main: #7CC7D8;
-  --page: #0F1514;
-  --surface: #18201F;
-  --ink: #E4EBE9;
-  --ink-soft: #C3CFCC;
-  --ink-weak: #9BADA9;
-  --line: #2C3836;
-  --edge: #647772;
-  --info-back: #13262C;
-  --chart-back: #131B1A;
+  --main: #86B6FF;
+  --page: #11151C;
+  --surface: #1A202A;
+  --ink: #E6EAF1;
+  --ink-soft: #C2CAD7;
+  --ink-weak: #98A3B5;
+  --line: #2E3745;
+  --edge: #6B778B;
+  --info-back: #1A2A45;
+  --chart-back: #161B24;
 
-  --bar: #0B2F39;
-  --bar-ink: #FFFFFF;
-  --bar-soft: #D6E6E9;
-  --bar-edge: #8FB3BB;
-
-  --fill: #26788C;
+  --fill: #2F72D6;
   --fill-ink: #FFFFFF;
-  --fill-hover: #1B6679;
-  --danger: #B4531B;
+  --fill-hover: #2461BA;
+  --danger: #CF4336;
 
-  --warn: #FF9D66;
-  --warn-mark: #F0813F;
-  --warn-back: #34211A;
-  --warn-line: #5A3C2E;
-  --warn-edge: #93705C;
+  --bad: #FF9C92;
+  --bad-back: #3A1E1D;
+  --bad-line: #6B332F;
+  --bad-band: #5A2926;
+  --warn: #F2C063;
+  --warn-back: #382A10;
+  --good: #86D3A0;
+  --good-back: #17321F;
+  --off-back: #28303D;
 }
-
-.portal { --page: #0F1514; }

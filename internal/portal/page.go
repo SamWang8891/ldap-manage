@@ -9,6 +9,7 @@ import (
 
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/directory"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/web"
 	"ldapdesk/internal/words"
 )
@@ -26,7 +27,8 @@ type page struct {
 	Over   string // 自動登出要去的網址
 }
 
-const failed = "沒有成功" // 沒做成的時候的 page.Status
+// failed 是沒做成的時候的 page.Status。
+func (s *Site) failed() string { return s.t("失敗", "Failed") }
 
 // field 是一個輸入框。
 type field struct {
@@ -49,7 +51,7 @@ func mark(wrong map[string]string, fields ...field) []field {
 	return fields
 }
 
-// message 是只有幾句話的一頁，例如「這個連結過期了」。
+// message 是只有幾句話的一頁，例如「連結已過期」。
 type message struct {
 	page
 	Title        string
@@ -76,7 +78,9 @@ func here(r *http.Request) string {
 }
 
 // helpers 是可以幫他解鎖、給他連結的人。
-func (s *Site) helpers() string { return words.Or(s.cfg.Labels.Manager, s.cfg.Labels.Helpdesk) }
+func (s *Site) helpers() string {
+	return words.Or(s.cfg.Lang, s.cfg.Labels.Manager, s.cfg.Labels.Helpdesk)
+}
 
 // contact 是怎麼聯絡這些人，一個組織一行。知道他在哪個組織就只寫那一個，設定檔沒寫的跳過。
 func (s *Site) contact(org *config.Org) []string {
@@ -86,9 +90,9 @@ func (s *Site) contact(org *config.Org) []string {
 			continue
 		}
 		if len(s.cfg.Orgs) == 1 {
-			o.Name = "聯絡方式"
+			o.Name = s.t("聯絡方式", "Contact")
 		}
-		out = append(out, o.Name+"："+o.Contact)
+		out = append(out, s.t("%s：%s", "%s: %s", o.Name, o.Contact))
 	}
 	return out
 }
@@ -115,27 +119,27 @@ func (s *Site) show(w http.ResponseWriter, r *http.Request, code int, name strin
 func (s *Site) tell(w http.ResponseWriter, r *http.Request, code int, m message) {
 	m.Theme, m.Here = web.ThemeOf(r), here(r)
 	if m.Next == "" {
-		m.Next, m.NextTo = back(r)
+		m.Next, m.NextTo = s.back(r)
 	}
 	s.show(w, r, code, "message", m)
 }
 
 // back 是沒有特別說的時候，下一步去哪裡。在登入頁出錯的人還沒登入，帶他去 / 的話，
 // 那邊會當作他剛登入成功，說是瀏覽器沒有收下 cookie。
-func back(r *http.Request) (text, to string) {
+func (s *Site) back(r *http.Request) (text, to string) {
 	if r.URL.Path == "/login" {
-		return "回登入頁", "/login"
+		return s.t("返回登入頁", "Back to sign-in"), "/login"
 	}
-	return "回我的帳號", tabOf(r.URL.Path)
+	return s.t("返回我的帳號", "Back to my account"), tabOf(r.URL.Path)
 }
 
 func (s *Site) noPage(w http.ResponseWriter, r *http.Request) {
-	s.tell(w, r, http.StatusNotFound, message{Title: "沒有這一頁", Text: []string{"網址可能打錯了，或是舊的。"}})
+	s.tell(w, r, http.StatusNotFound, message{Title: s.t("找不到頁面", "Page not found"), Text: []string{s.t("網址可能有誤或已失效", "The address may be wrong or out of date")}})
 }
 
 // down 是連不到 LDAP 的時候說的。真正的原因 (例如憑證過期) 在 log 裡，他看了也沒辦法做什麼。
 func (s *Site) down() string {
-	return words.Say("現在連不到帳號系統。請稍後再試，一直這樣的話請告訴", s.cfg.Labels.Admin)
+	return s.t("無法連線到帳號系統，請稍後重試。持續發生時請聯絡%s", "Can't reach the account system. Try again later. If it keeps happening, contact your %s", s.cfg.Labels.Admin)
 }
 
 // trouble 是還沒開始做，LDAP 那邊就有問題，不是他填錯。
@@ -144,26 +148,26 @@ func (s *Site) trouble(w http.ResponseWriter, r *http.Request, err error) {
 		s.oops(w, r, err)
 		return
 	}
-	s.log.Error("連不到 LDAP", "path", r.URL.Path, "ip", s.ip(r), "cause", cause(err))
-	text := []string{s.down() + "。"}
+	s.log.Error(lang.Default.T("無法連線到 LDAP", "Can't reach LDAP"), "path", r.URL.Path, "ip", s.ip(r), "cause", cause(err))
+	text := []string{s.down()}
 	if r.Method == http.MethodPost {
-		text = append(text, "剛剛按的沒有做。")
+		text = append(text, s.t("未執行任何變更", "Nothing was changed"))
 	}
-	s.tell(w, r, http.StatusServiceUnavailable, message{Title: "現在不能用", Text: text, Next: "再試一次", NextTo: tabOf(r.URL.Path)})
+	s.tell(w, r, http.StatusServiceUnavailable, message{Title: s.t("暫時無法使用", "Temporarily unavailable"), Text: text, Next: s.t("重試", "Try again"), NextTo: tabOf(r.URL.Path)})
 }
 
 // oops 是沒想到的錯誤。細節只寫進 log，不給他看。
 func (s *Site) oops(w http.ResponseWriter, r *http.Request, err error) {
-	s.log.Error("沒想到的錯誤", "path", r.URL.Path, "ip", s.ip(r), "error", err, "cause", cause(err))
-	m := message{page: s.page(r), Title: "出了點問題，請再試一次"}
-	m.Next, m.NextTo = back(r)
-	m.Text = []string{words.Say("還是不行的話，請告訴", s.cfg.Labels.Admin) + "。"}
+	s.log.Error(lang.Default.T("未預期的錯誤", "Unexpected error"), "path", r.URL.Path, "ip", s.ip(r), "error", err, "cause", cause(err))
+	m := message{page: s.page(r), Title: s.t("發生錯誤，請重試", "Something went wrong. Try again")}
+	m.Next, m.NextTo = s.back(r)
+	m.Text = []string{s.t("持續發生時，請聯絡%s", "If it keeps happening, contact your %s", s.cfg.Labels.Admin)}
 	if err := s.pages.Write(w, http.StatusInternalServerError, "message", m); err != nil {
 		http.Error(w, m.Title, http.StatusInternalServerError)
 	}
 }
 
-// cause 是背後真正的原因，例如憑證不對。畫面上只說「連不到 LDAP」，管 server 的人要到 log 裡看這個。
+// cause 是背後真正的原因，例如憑證不對。畫面上只說「無法連線到帳號系統」，管 server 的人要到 log 裡看這個。
 func cause(err error) string {
 	if inner := errors.Unwrap(err); inner != nil {
 		return inner.Error()
@@ -184,7 +188,9 @@ func (s *Site) guard(next http.Handler) http.Handler {
 			if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 				code = http.StatusRequestEntityTooLarge
 			}
-			s.tell(w, r, code, message{Title: "看不懂送來的內容", Text: []string{"可能太長，或是中間斷掉了，所以沒有收。請回上一頁再試一次。"}})
+			s.tell(w, r, code, message{Title: s.t("無法讀取送出的內容", "Couldn't read what you sent"), Text: []string{
+				s.t("內容過長或傳送中斷，未執行任何變更。請返回上一頁重試", "It was too long or got cut off, and nothing was changed. Go back and try again"),
+			}})
 			return
 		}
 		next.ServeHTTP(w, r)

@@ -138,19 +138,29 @@ func (h *host) passwordFile(pw string) string {
 	return h.write("password", pw+"\n")
 }
 
+// inChinese 是環境變數，沒有特別說的話用中文。
+func inChinese(env map[string]string) func(string) string {
+	return func(k string) string {
+		if v, ok := env[k]; ok || k != "LDAPDESK_LANG" {
+			return v
+		}
+		return "zh"
+	}
+}
+
 // run 跑一個指令。不管跑什麼，印出來的都不能有密碼。
 func (h *host) run(args ...string) result {
 	h.t.Helper()
 	var out, errs bytes.Buffer
 	h.asked = nil
-	a := &app{self: h.self, in: strings.NewReader(h.in), out: &out, err: &errs, env: func(k string) string { return h.env[k] }, now: h.now}
+	a := &app{self: h.self, in: strings.NewReader(h.in), out: &out, err: &errs, env: inChinese(h.env), now: h.now}
 	a.ask = func(prompt string) (string, error) {
 		h.asked = append(h.asked, prompt)
 		if h.before != nil {
 			h.before()
 		}
 		if len(h.says) == 0 {
-			return "", errors.New("沒有人回答")
+			return "", errors.New("沒有輸入")
 		}
 		answer := h.says[0]
 		h.says = h.says[1:]
@@ -159,7 +169,7 @@ func (h *host) run(args ...string) result {
 	a.askPass = func(prompt string) (secret.String, error) {
 		h.asked = append(h.asked, prompt)
 		if len(h.types) == 0 {
-			return secret.String{}, errors.New("沒有讀到密碼")
+			return secret.String{}, errors.New("無法讀取密碼")
 		}
 		pw := h.types[0]
 		h.types, h.secrets = h.types[1:], append(h.secrets, pw)
@@ -286,9 +296,9 @@ func login(t *testing.T, who string, pw secret.String) (mustChange bool, err err
 func TestHelp(t *testing.T) {
 	h := newHost(t)
 	for _, x := range []string{"help", "-h", "--help"} {
-		h.run(strings.Fields(x)...).want(0, "管 LDAP 帳號的工具", "")
+		h.run(strings.Fields(x)...).want(0, "ldapdesk 管理 LDAP 帳號", "")
 	}
-	h.run().want(2, "", "管 LDAP 帳號的工具")
+	h.run().want(2, "", "ldapdesk 管理 LDAP 帳號")
 	h.run("version").want(0, "ldapdesk", "")
 	h.run("--version").want(0, "ldapdesk", "")
 
@@ -296,12 +306,12 @@ func TestHelp(t *testing.T) {
 	for _, x := range []string{"tui ", "admin ", "portal ", "collect ", "doctor <帳號>", "logins <帳號>", "unlock <帳號>", "link <帳號>", "expire <帳號>", "delete <帳號>", "check ",
 		"service list", "service scope <帳號>", "service add <代號>", "service show <代號>", "service passwd <代號>", "setup <資料夾>", "acl print", "acl check < 檔案",
 		"audit [帳號]", "config example", "config check", "version"} {
-		if !strings.Contains(text, "  ldapdesk "+x) {
+		if !strings.Contains(text, "\n  "+x) {
 			t.Errorf("說明裡沒有 %s", x)
 		}
 	}
-	for _, x := range []string{"--config", "--user", "--org", "--password-file", "--yes", "--theme", "--all", "--since", "--once", "LDAPDESK_ORG", "chmod 600",
-		"0  做好了，或沒有問題", "1  找到問題，或有一步沒做成", "2  沒有做"} {
+	for _, x := range []string{"--config", "--lang zh|en", "--user", "--org", "--password-file", "--yes", "--theme", "--all", "--since", "--once", "LDAPDESK_ORG", "chmod 600",
+		"LDAPDESK_LANG", "0  成功，或沒有問題", "1  發現問題，或有步驟失敗", "2  未執行"} {
 		if !strings.Contains(text, x) {
 			t.Errorf("說明裡沒有 %s", x)
 		}
@@ -317,12 +327,12 @@ func TestHelp(t *testing.T) {
 func TestHelpForOne(t *testing.T) {
 	h := newHost(t)
 	for _, x := range []struct{ args, has, not string }{
-		{"doctor --help", "ldapdesk doctor <帳號>|--ids|--user|例如\n  ldapdesk doctor zh.xu|結束碼", "ldapdesk check|--yes|--theme"},
+		{"doctor --help", "ldapdesk doctor <帳號>|--ids|--user|--lang|範例：\n  ldapdesk doctor zh.xu|結束碼", "ldapdesk check|--yes|--theme"},
 		{"help doctor", "ldapdesk doctor <帳號>", "ldapdesk check"},
 		{"service add -h", "ldapdesk service add <代號>|ldapdesk service passwd|--service-password-file|--yes", "ldapdesk check|--ids"},
 		{"help service add", "ldapdesk service add <代號>", "ldapdesk check"},
-		{"setup -h", "ldapdesk setup <資料夾>|--user 是第一個管全部的人|ldapdesk setup server --user zh.xu --org hq", "登入的帳號|你在哪個組織"},
-		{"admin -h", "ldapdesk admin|--config", "例如\n|--user"},
+		{"setup -h", "ldapdesk setup <資料夾>|--user 是第一個有完整權限的帳號|ldapdesk setup server --user zh.xu --org hq", "登入的帳號|所屬組織"},
+		{"admin -h", "ldapdesk admin|--config", "範例|--user"},
 		{"acl -h", "ldapdesk acl print|ldapdesk acl check", "--yes"},
 	} {
 		r := h.run(strings.Fields(x.args)...)
@@ -338,52 +348,52 @@ func TestHelpForOne(t *testing.T) {
 			}
 		}
 	}
-	h.run("help", "docter").want(2, "", "沒有 docter 這個指令")
+	h.run("help", "docter").want(2, "", "找不到指令：docter")
 }
 
 // 參數不對的時候什麼都還沒開始做：沒有讀設定檔，也沒有問問題。
 func TestWrongArguments(t *testing.T) {
 	h := newHost(t)
-	h.env = nil // 真的去讀設定檔的話，會變成「讀不到設定檔」
+	h.env = nil // 真的去讀設定檔的話，會變成「找不到設定檔」
 	for _, x := range []struct {
 		name, args, says string
 	}{
-		{"沒有這個指令", "docter zh.xu", "沒有 docter 這個指令"},
-		{"沒說要檢查誰", "doctor", "給一個帳號，例如 ldapdesk doctor zh.xu，或用 --all 檢查每個人"},
-		{"一次兩個人", "doctor zh.xu jo", "或用 --all 檢查每個人"},
-		{"--all 又說了是誰", "doctor --all zh.xu", "--all 是檢查每個人，不用再給帳號"},
-		{"沒說要看誰的", "logins", "少了帳號，例如 ldapdesk logins zh.xu"},
-		{"沒說要幫誰解鎖", "unlock --yes", "少了帳號，例如 ldapdesk unlock zh.xu"},
-		{"沒說連結給誰", "link", "少了帳號，例如 ldapdesk link zh.xu"},
-		{"一次查兩個人", "audit zh.xu jo", "多了 jo"},
-		{"check 不用給帳號", "check zh.xu", "多了 zh.xu"},
-		{"沒說是哪個服務", "service add", "少了代號，例如 ldapdesk service add grafana"},
-		{"沒說要看哪個服務帳號", "service scope", "少了帳號，例如 ldapdesk service scope grafana"},
-		{"範圍的參數用錯地方", "service show grafana --who all", "是 service scope 用的"},
-		{"沒說要對服務做什麼", "service", "要用 service list、service scope、service add、service show 或 service passwd"},
-		{"service 沒有這種動作", "service remove grafana", "要用 service list、service scope、service add、service show 或 service passwd"},
-		{"沒說 acl 要做什麼", "acl", "要用 acl print 或 acl check"},
-		{"沒說 config 要做什麼", "config", "要用 config example 或 config check"},
-		{"config 沒有這種動作", "config print", "要用 config example 或 config check"},
-		{"沒說放哪個資料夾", "setup", "少了資料夾，例如 ldapdesk setup server --user zh.xu --org hq"},
-		{"collect 不用給檔案", "collect slapd.log", "多了 slapd.log"},
-		{"網站不用給別的", "admin 8080", "多了 8080"},
-		{"網站不用給別的", "portal 8081", "多了 8081"},
-		{"tui 不用給別的", "tui zh.xu", "多了 zh.xu"},
-		{"沒有這個參數", "doctor zh.xu --loud", "這個指令沒有 --loud 這個參數"},
-		{"別的指令才有的參數", "doctor zh.xu --yes", "這個指令沒有 --yes 這個參數"},
-		{"不用登入的指令沒有 --user", "collect --user jo", "這個指令沒有 --user 這個參數"},
-		{"參數後面沒東西", "doctor zh.xu --user", "--user 後面要有東西"},
-		{"看不懂多久", "logins zh.xu --since yesterday", "--since 要像 30m、2h、7d"},
-		{"多久是負的", "logins zh.xu --since -2h", "--since 要像 30m、2h、7d"},
-		{"多久是 0", "logins zh.xu --since 0d", "--since 要像 30m、2h、7d"},
+		{"沒有這個指令", "docter zh.xu", "找不到指令：docter"},
+		{"沒說要檢查誰", "doctor", "請指定一個帳號，例如 ldapdesk doctor zh.xu，或以 --all 檢查所有使用者"},
+		{"一次兩個人", "doctor zh.xu jo", "或以 --all 檢查所有使用者"},
+		{"--all 又說了是誰", "doctor --all zh.xu", "--all 會檢查所有使用者，不可再指定帳號"},
+		{"沒說要看誰的", "logins", "缺少帳號，例如 ldapdesk logins zh.xu"},
+		{"沒說要幫誰解鎖", "unlock --yes", "缺少帳號，例如 ldapdesk unlock zh.xu"},
+		{"沒說連結給誰", "link", "缺少帳號，例如 ldapdesk link zh.xu"},
+		{"一次查兩個人", "audit zh.xu jo", "多餘的參數：jo"},
+		{"check 不用給帳號", "check zh.xu", "多餘的參數：zh.xu"},
+		{"沒說是哪個服務", "service add", "缺少代號，例如 ldapdesk service add grafana"},
+		{"沒說要看哪個服務帳號", "service scope", "缺少帳號，例如 ldapdesk service scope grafana"},
+		{"範圍的參數用錯地方", "service show grafana --who all", "僅適用於 service scope"},
+		{"沒說要對服務做什麼", "service", "請使用 service list、service scope、service add、service show 或 service passwd"},
+		{"service 沒有這種動作", "service remove grafana", "請使用 service list、service scope、service add、service show 或 service passwd"},
+		{"沒說 acl 要做什麼", "acl", "請使用 acl print 或 acl check"},
+		{"沒說 config 要做什麼", "config", "請使用 config example 或 config check"},
+		{"config 沒有這種動作", "config print", "請使用 config example 或 config check"},
+		{"沒說放哪個資料夾", "setup", "缺少資料夾，例如 ldapdesk setup server --user zh.xu --org hq"},
+		{"collect 不用給檔案", "collect slapd.log", "多餘的參數：slapd.log"},
+		{"網站不用給別的", "admin 8080", "多餘的參數：8080"},
+		{"網站不用給別的", "portal 8081", "多餘的參數：8081"},
+		{"tui 不用給別的", "tui zh.xu", "多餘的參數：zh.xu"},
+		{"沒有這個參數", "doctor zh.xu --loud", "沒有這個選項：--loud"},
+		{"別的指令才有的參數", "doctor zh.xu --yes", "沒有這個選項：--yes"},
+		{"不用登入的指令沒有 --user", "collect --user jo", "沒有這個選項：--user"},
+		{"參數後面沒東西", "doctor zh.xu --user", "--user：缺少值"},
+		{"看不懂多久", "logins zh.xu --since yesterday", "--since 格式錯誤，請使用 30m、2h、7d 這類格式"},
+		{"多久是負的", "logins zh.xu --since -2h", "--since 格式錯誤，請使用 30m、2h、7d 這類格式"},
+		{"多久是 0", "logins zh.xu --since 0d", "--since 格式錯誤，請使用 30m、2h、7d 這類格式"},
 		{"沒有這種亮暗", "tui --theme pink", "--theme 只能是 auto、light 或 dark"},
 	} {
 		r := h.run(strings.Fields(x.args)...)
 		r.want(2, "", x.says)
-		how := "\n用 ldapdesk " + strings.Fields(x.args)[0] + " -h 看說明\n"
+		how := "\n說明：ldapdesk " + strings.Fields(x.args)[0] + " -h\n"
 		if strings.HasPrefix(x.args, "docter") {
-			how = "\n用 ldapdesk help 看說明\n"
+			how = "\n說明：ldapdesk help\n"
 		}
 		if !strings.HasPrefix(r.err, "ldapdesk：") || !strings.HasSuffix(r.err, how) {
 			t.Errorf("%s：要說怎麼看說明，得到 %q", x.name, r.err)
@@ -397,11 +407,11 @@ func TestWrongArguments(t *testing.T) {
 // --config 最優先，再來是環境變數，都沒有就是 /config.yaml。
 func TestWhichConfig(t *testing.T) {
 	h := newHost(t)
-	h.run("acl", "print", "--config", h.write("a.yaml", "")).want(2, "", "a.yaml：是空的")
-	h.run("acl", "--config", h.path("a.yaml"), "print").want(2, "", "a.yaml：是空的") // 參數放前面放後面都可以
+	h.run("acl", "print", "--config", h.write("a.yaml", "")).want(2, "", "a.yaml）：沒有內容")
+	h.run("acl", "--config", h.path("a.yaml"), "print").want(2, "", "a.yaml）：沒有內容") // 參數放前面放後面都可以
 	h.run("acl", "print").want(0, "olcAccess", "")
 	h.env = nil
-	h.run("acl", "print").want(2, "", "設定檔 /config.yaml")
+	h.run("acl", "print").want(2, "", "找不到設定檔：/config.yaml")
 }
 
 // 每個指令只檢查自己用得到的設定，不會因為別的地方沒寫好就不能用。
@@ -409,8 +419,8 @@ func TestBadConfig(t *testing.T) {
 	h := newHost(t)
 	good := h.read("config.yaml")
 	for _, x := range []struct{ name, old, new, args, says string }{
-		{"不認得的欄位說是第幾行", "\nldap:\n", "\nldpa: {}\nldap:\n", "acl print", "第 4 行：不認得的欄位 ldpa"},
-		{"規則要用的", "ou: ou=hq,dc=example,dc=org", "ou: ou=hq", "acl print", "第 1 個組織 (hq) 的 ou"},
+		{"不認得的欄位說是第幾行", "\nldap:\n", "\nldpa: {}\nldap:\n", "acl print", "第 4 行：未知的設定 ldpa"},
+		{"規則要用的", "ou: ou=hq,dc=example,dc=org", "ou: ou=hq", "acl print", "orgs 第 1 項 (hq) 的 ou："},
 		{"登入要用的", "min_length: 10", "min_length: 0", "doctor zh.xu", "password.min_length"},
 		{"登入紀錄要用的", "keep_days: 400", "keep_days: 0", "collect --once", "logins.keep_days"},
 		{"管理網頁要用的", "listen: 127.0.0.1:0", "listen: ''", "admin", "web.admin.listen"},
@@ -422,10 +432,10 @@ func TestBadConfig(t *testing.T) {
 	}
 	h.write("config.yaml", good)
 	h.edit("listen: 127.0.0.1:0", "listen: ''")
-	h.run("collect", "--once").want(2, "", "打不開資料庫")
+	h.run("collect", "--once").want(2, "", "無法開啟資料庫（")
 	h.write("config.yaml", good)
 	h.edit("keep_days: 400", "keep_days: 0")
-	h.run("portal").want(2, "", "讀不到 secrets.link_key_file 寫的檔案")
+	h.run("portal").want(2, "", "secrets.link_key_file：無法讀取檔案（")
 	h.edit("min_length: 10", "min_length: 0")
 	h.run("acl", "print").want(0, "olcAccess", "")
 }
@@ -435,16 +445,16 @@ func TestConfigCheck(t *testing.T) {
 	h := newHost(t)
 	h.withKey()
 	good := h.read("config.yaml")
-	h.run("config", "check").want(0, "", "設定檔沒有寫錯")
+	h.run("config", "check").want(0, "", "設定檔正確")
 	h.edit("http://localhost:8081/start", "http://localhost:8081")
 	h.edit("keep_days: 400", "keep_days: 0")
-	h.run("config", "check").want(1, "有 2 個地方要改：\nlogins.keep_days 要大於 0\npassword_link.url 的結尾要是 /start", "")
+	h.run("config", "check").want(1, "設定檔有 2 項錯誤（"+h.path("config.yaml")+"）：\nlogins.keep_days：需大於 0\npassword_link.url：需以 /start 結尾", "")
 	h.edit("keep_days: 0", "keep_days: 很久")
-	h.run("config", "check").want(1, " 行的 keep_days 只能寫整數，不能有別的字", "")
+	h.run("config", "check").want(1, " 行：keep_days 需為整數\n", "")
 	h.write("config.yaml", good)
 	h.write("link_key", "太短")
-	h.run("config", "check").want(1, "secrets.link_key_file 的", "")
-	h.run("config", "check", "--config", h.path("nofile")).want(2, "", "讀不到設定檔")
+	h.run("config", "check").want(1, "secrets.link_key_file（"+h.path("link_key")+"）：內容需為 base64", "")
+	h.run("config", "check", "--config", h.path("nofile")).want(2, "", "找不到設定檔")
 }
 
 // 只下載執行檔的人沒有設定檔，要自己產生得出來。
@@ -459,9 +469,9 @@ func TestConfigExample(t *testing.T) {
 		t.Error("印出來的和 config.example.yaml 不一樣")
 	}
 	// 自己的電腦上沒有金鑰，除了這個都要是對的
-	h.run("config", "check", "--config", h.write("made.yaml", made)).want(1, "其他的都沒有寫錯。只在這台開 tui 的話不用管金鑰", "")
+	h.run("config", "check", "--config", h.write("made.yaml", made)).want(1, "其他設定正確。若此主機僅執行 tui，可不設定金鑰，但無法產生密碼連結", "")
 	h.write("bad.yaml", strings.Replace(made, "min_length: 10", "min_length: 0", 1))
-	if out := h.run("config", "check", "--config", h.path("bad.yaml")).out; strings.Contains(out, "沒有寫錯") || !strings.Contains(out, "password.min_length") {
+	if out := h.run("config", "check", "--config", h.path("bad.yaml")).out; strings.Contains(out, "設定正確") || !strings.Contains(out, "password.min_length") {
 		t.Errorf("還有別的寫錯，得到 %q", out)
 	}
 }
@@ -470,7 +480,7 @@ func TestConfigExample(t *testing.T) {
 func TestNoConfig(t *testing.T) {
 	h := newHost(t)
 	h.env = nil
-	const how = "讀不到設定檔 %s，沒有這個檔案\n\n已經有設定檔的話，加上 --config <檔案>，或把它的位置存進環境變數 LDAPDESK_CONFIG\n\n還沒有的話，產生一份範例，照裡面的註解改成你的，再檢查有沒有寫錯：\n" +
+	const how = "找不到設定檔：%s\n\n已有設定檔：加上 --config <檔案>，或設定環境變數 LDAPDESK_CONFIG\n\n尚無設定檔：產生範例，依註解修改後再檢查\n" +
 		"  %[2]s config example > %[3]s\n  %[2]s config check --config %[3]s\n"
 	for _, args := range []string{"tui", "doctor zh.xu", "check", "config check", "acl print", "admin", "collect --once"} {
 		h.run(strings.Fields(args)...).want(2, "", fmt.Sprintf(how, "/config.yaml", "ldapdesk", "config.yaml"))
@@ -487,7 +497,7 @@ func TestNoConfig(t *testing.T) {
 // process 真的開一個 ldapdesk 來跑：這個測試程式自己，用 asMain 讓它當 main。標準輸入不是終端機。
 func (h *host) process(args ...string) *exec.Cmd {
 	c := exec.Command(os.Args[0], args...)
-	c.Env = append(os.Environ(), asMain+"=1", "LDAPDESK_CONFIG="+h.env["LDAPDESK_CONFIG"], "LDAPDESK_USER=")
+	c.Env = append(os.Environ(), asMain+"=1", "LDAPDESK_LANG=zh", "LDAPDESK_CONFIG="+h.env["LDAPDESK_CONFIG"], "LDAPDESK_USER=")
 	c.Stdin = strings.NewReader(h.in)
 	return c
 }
@@ -502,11 +512,11 @@ func TestProcess(t *testing.T) {
 		code           int
 		out, err       string
 	}{
-		{"沒問題是 0", "acl check", rules, 0, "", "和設定檔產生的一樣"},
-		{"有差別是 1", "acl check", strings.Replace(rules, "by users read", "by users write", 1), 1, "線上少了這一條", ""},
-		{"做不了是 2", "acl check", "", 2, "", "裡面沒有任何規則"},
-		{"沒有人回答", "doctor zh.xu", "", 2, "", "帳號 (備用的管理員打 admin)：\nldapdesk：沒有人回答。帳號可以用 --user 給"},
-		{"密碼只能在終端機上打", "doctor zh.xu", "mgr.mei\nhq\nLab-Password-1\n", 2, "", "密碼要在終端機上打"},
+		{"沒問題是 0", "acl check", rules, 0, "", "與設定檔產生的規則一致"},
+		{"有差別是 1", "acl check", strings.Replace(rules, "by users read", "by users write", 1), 1, "LDAP 缺少規則（", ""},
+		{"做不了是 2", "acl check", "", 2, "", "找不到任何規則"},
+		{"沒有人回答", "doctor zh.xu", "", 2, "", "帳號（備用管理員請輸入 admin）：\nldapdesk：沒有輸入。可用 --user 指定帳號"},
+		{"密碼只能在終端機上打", "doctor zh.xu", "mgr.mei\nhq\nLab-Password-1\n", 2, "", "密碼需在終端機輸入"},
 	} {
 		h.in = x.in
 		var out, errs bytes.Buffer

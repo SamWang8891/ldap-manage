@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"go.yaml.in/yaml/v3"
+
+	"ldapdesk/internal/lang"
 )
 
 // YAML 套件的錯誤是英文，而且說的常常是那一段從哪裡開始，不是寫錯的那一行。這裡換成看了知道要改哪裡的話。
@@ -19,74 +21,87 @@ var (
 	reKey     = regexp.MustCompile(`([A-Za-z_]+):(?:\s|$)`)
 )
 
-// lineError 是我們自己讀的時候發現的，已經說清楚是哪裡，不用再換。
+// lineError 是知道在哪一行的錯誤。
 type lineError struct {
-	line int
-	text string
+	line string
+	err  error
 }
 
-func (e *lineError) Error() string { return "第 " + strconv.Itoa(e.line) + " 行：" + e.text }
+func (e *lineError) In(l lang.Lang) string {
+	return l.T("第%s行：%s", "Line %s: %s", e.line, e.err)
+}
+func (e *lineError) Error() string { return e.In(lang.Default) }
+
+func atLine(n int, err error) error { return &lineError{strconv.Itoa(n), err} }
 
 func plainYAMLError(err error, file string) error {
 	lines := strings.Split(file, "\n")
-	if e, ok := errors.AsType[*lineError](err); ok {
+	if e, ok := errors.AsType[*lineError](err); ok { // 我們自己讀的時候發現的，已經說清楚了
 		return e
 	}
 	te, ok := errors.AsType[*yaml.TypeError](err)
 	if !ok {
-		return errors.New(badSyntax(err.Error(), lines))
+		return badSyntax(err.Error(), lines)
 	}
-	var out []string
+	var out problems
 	for _, l := range te.Errors {
-		if m := reType.FindStringSubmatch(l); m != nil {
-			l = badValue(m[1], m[2], lines)
-		}
-		l = reUnknown.ReplaceAllString(l, "第 $1 行：不認得的欄位 $2")
-		out = append(out, reTwice.ReplaceAllString(l, "第 $1 行：$2 在第 $3 行已經寫過了"))
+		out = append(out, badLine(l, lines))
 	}
-	return errors.New(strings.Join(out, "\n"))
+	return out.err()
+}
+
+func badLine(text string, lines []string) error {
+	if m := reType.FindStringSubmatch(text); m != nil {
+		return &lineError{m[1], badValue(m[1], m[2], lines)}
+	}
+	if m := reUnknown.FindStringSubmatch(text); m != nil {
+		return &lineError{m[1], lang.Err("未知的設定%s", "unknown key %s", m[2])}
+	}
+	if m := reTwice.FindStringSubmatch(text); m != nil {
+		return &lineError{m[1], lang.Err("%s重複，第%s行已有", "%s is already set on line %s", m[2], m[3])}
+	}
+	return errors.New(text)
 }
 
 // badValue 是格式對、但是值的種類不對。kind 是這一項要的 Go 型別。
-func badValue(at, kind string, lines []string) string {
-	want := "要寫成一段文字"
-	switch {
-	case kind == "int":
-		want = "只能寫整數，不能有別的字"
-	case kind == "bool":
-		want = "只能寫 true 或 false"
-	case strings.HasPrefix(kind, "[]"):
-		want = "要寫成清單，例如 [甲, 乙]"
-	case kind != "string":
-		want = "下面還要分項寫"
-	}
-	key := "值" // 一行有好幾項的話，不知道是哪一項
+func badValue(at, kind string, lines []string) error {
+	var key any = lang.Text{ZH: "值", EN: "value"} // 一行有好幾項的話，不知道是哪一項
 	if n, _ := strconv.Atoi(at); n >= 1 && n <= len(lines) {
 		if m := reKey.FindAllStringSubmatch(lines[n-1], -1); len(m) == 1 {
-			key = " " + m[0][1] + " "
+			key = m[0][1]
 		}
 	}
-	return "第 " + at + " 行的" + key + want
+	switch {
+	case kind == "int":
+		return lang.Err("%s需為整數", "%s must be a whole number", key)
+	case kind == "bool":
+		return lang.Err("%s需為 true 或 false", "%s must be true or false", key)
+	case strings.HasPrefix(kind, "[]"):
+		return lang.Err("%s需為清單，例如 [a, b]", "%s must be a list, such as [a, b]", key)
+	case kind != "string":
+		return lang.Err("%s需有子項目", "%s must have nested keys", key)
+	}
+	return lang.Err("%s需為文字", "%s must be text", key)
 }
 
 // badSyntax 是整份看不懂。先自己找最常見的兩種，套件說的那一行多半不是寫錯的那一行。
-func badSyntax(text string, lines []string) string {
+func badSyntax(text string, lines []string) error {
 	for i, l := range lines {
 		if strings.HasPrefix(strings.TrimLeft(l, " "), "\t") && strings.TrimSpace(l) != "" {
-			return "第 " + strconv.Itoa(i+1) + " 行：前面用了 Tab，要改成空格"
+			return atLine(i+1, lang.Err("縮排不能用 Tab，請改用空格", "indent with spaces, not tabs"))
 		}
 	}
 	if n := crooked(lines); n > 0 {
-		return "第 " + strconv.Itoa(n) + " 行：前面的空格和上下幾行不一樣多，要對齊"
+		return atLine(n, lang.Err("縮排與前後幾行不一致", "indentation doesn't match the lines around it"))
 	}
 	m := reLine.FindStringSubmatch(text)
 	switch {
 	case m == nil:
-		return "寫法不對：" + text
+		return lang.Err("YAML 格式錯誤：%s", "Invalid YAML: %s", text)
 	case strings.HasPrefix(m[2], "mapping values are not allowed"):
-		return "第 " + m[1] + " 行：文字裡有「: 」的話，整段要用引號包起來，或寫在 | 的下一行"
+		return &lineError{m[1], lang.Err("文字含有「: 」時，整段需加引號，或寫在 | 的下一行", `text that contains ": " must be in quotes, or on the line after |`)}
 	}
-	return "第 " + m[1] + " 行附近寫法不對，常見的是少了引號、括號或空格 (" + m[2] + ")"
+	return lang.Err("第%s行附近格式錯誤，通常是缺少引號、括號或空格（%s）", "Syntax error near line %s, usually a missing quote, bracket, or space (%s)", m[1], m[2])
 }
 
 // crooked 找第一個沒有對齊的行，都對齊就回傳 0。只在已經知道整份看不懂的時候用，所以不用認得 YAML 的每一種寫法。

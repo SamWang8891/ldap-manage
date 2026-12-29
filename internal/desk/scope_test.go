@@ -10,6 +10,7 @@ import (
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
 	"ldapdesk/internal/labtest"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/loginlog"
 	"ldapdesk/internal/scope"
 	"ldapdesk/internal/secret"
@@ -67,14 +68,14 @@ func TestScopeOfNewService(t *testing.T) {
 	}
 	x, err := d.ServiceAccount("t-scope")
 	l.ok(err)
-	if x.Sees != 1 || x.People < 10 || x.Words != "能用 t-scope 的人：基本資料" || x.Title != "t-scope" {
+	if x.Sees != 1 || x.People < 10 || x.Words != "可登入 t-scope 的使用者：基本資料" || x.Title != "t-scope" {
 		t.Errorf("畫面說 %d / %d %q %q", x.Sees, x.People, x.Words, x.Title)
 	}
 
 	want := scope.Scope{Limited: true, Within: []string{group, "ou=branch," + base}, See: []string{"unix"}}
 	p, err := d.SetScope("t-scope", want)
 	l.ok(err)
-	if len(p.Will) != 2 || !strings.HasPrefix(p.Will[0], "看得到的人從「能用 t-scope 的人」變成「分部的人、能用 t-scope 的人」：") || p.Will[1] != "多看得到：UNIX" {
+	if len(p.Will) != 2 || !strings.HasPrefix(p.Will[0], "可見使用者由「可登入 t-scope 的使用者」改為「分部的使用者、可登入 t-scope 的使用者」（") || p.Will[1] != "新增可讀取：UNIX" {
 		t.Errorf("要說差在哪裡，得到 %q", p.Will)
 	}
 	l.run(p, nil)
@@ -108,7 +109,7 @@ func TestScopeOfNewService(t *testing.T) {
 	if r := l.run(p, nil); r.Undo != nil {
 		t.Error("改回去之後不用再有一個改回去")
 	}
-	if x, err = d.ServiceAccount("t-scope"); err != nil || x.Words != "全部的人：基本資料" {
+	if x, err = d.ServiceAccount("t-scope"); err != nil || x.Words != "所有使用者：基本資料" {
 		t.Errorf("改回去之後是 %q %v", x.Words, err)
 	}
 	if _, err := r.Undo(); !Is(err, NotNow) {
@@ -186,7 +187,7 @@ func TestScopeWarns(t *testing.T) {
 	}
 	p, err := d.SetScope("t-warn", d.smallest("t-warn", true))
 	l.ok(err)
-	if len(p.Warn) != 1 || !strings.Contains(p.Warn[0], "uidNumber") || strings.Contains(p.Warn[0], "homePhone") || strings.Contains(p.Warn[0], "email") {
+	if len(p.Warn) != 1 || !strings.Contains(p.Warn[0], "UID 編號") || strings.Contains(p.Warn[0], "電話") || strings.Contains(strings.ToLower(p.Warn[0]), "email") {
 		t.Errorf("要說會查不到 uidNumber，得到 %q", p.Warn)
 	}
 	l.run(p, nil)
@@ -200,7 +201,7 @@ func TestScopeWarns(t *testing.T) {
 	l.asked("cn=t-warn", time.Now(), "memberof")
 	p, err = d.SetScope("t-warn", d.smallest("t-warn", true))
 	l.ok(err)
-	if !slices.ContainsFunc(p.Warn, func(w string) bool { return strings.Contains(w, "只看得到自己服務的那一個") }) {
+	if !slices.ContainsFunc(p.Warn, func(w string) bool { return strings.Contains(w, "只能看到自己服務的群組") }) {
 		t.Errorf("得到 %q", p.Warn)
 	}
 	x, err = d.ServiceAccount("t-warn")
@@ -210,14 +211,14 @@ func TestScopeWarns(t *testing.T) {
 	}
 	p, err = d.SetScope("t-warn", scope.Scope{Limited: true, Everyone: true, Change: []string{scope.Password}})
 	l.ok(err)
-	if w := strings.Join(p.Warn, ""); !strings.Contains(w, "就能用他登入") {
+	if w := strings.Join(p.Warn, ""); !strings.Contains(w, "即可以該使用者身分登入") {
 		t.Errorf("能改密碼要說清楚，得到 %q", p.Warn)
 	}
 	l.asked("cn=t-warn", time.Now().Add(-10*24*time.Hour), "sshpublickey") // 太久以前的不算
 	if x, err = d.ServiceAccount("t-warn"); err != nil || slices.ContainsFunc(x.Asked, func(a string) bool { return strings.Contains(a, "SSH") }) {
 		t.Errorf("得到 %q %v", x.Asked, err)
 	}
-	if p, err := d.DeleteService("t-warn"); err != nil || len(p.Warn) != 1 || !strings.HasPrefix(p.Warn[0], "還在用：最近一次是 ") {
+	if p, err := d.DeleteService("t-warn"); err != nil || len(p.Warn) != 1 || !strings.HasPrefix(p.Warn[0], "仍在使用，最近一次：") {
 		t.Errorf("還在用要說：%+v %v", p, err)
 	}
 }
@@ -241,18 +242,18 @@ func TestServiceOffAndOn(t *testing.T) {
 	}
 	x, err := d.ServiceAccount("t-off")
 	l.ok(err)
-	if !x.Off || x.OffBy != "admin.wang" || x.Note != "放在 Git 主機" || x.Words != "全部的人：基本資料、UNIX" {
+	if !x.Off || x.OffBy != "admin.wang" || x.Note != "放在 Git 主機" || x.Words != "所有使用者：基本資料、UNIX" {
 		t.Errorf("得到 %+v", x)
 	}
 	if _, err := d.DisableService("t-off"); !Is(err, NotNow) {
 		t.Errorf("已經停用了，得到 %v", err)
 	}
-	if _, err := d.RenameService("t-off", "t-off2", servicePass); !Is(err, NotNow) || !strings.Contains(err.Error(), "先恢復") {
+	if _, err := d.RenameService("t-off", "t-off2", servicePass); !Is(err, NotNow) || !strings.Contains(err.Error(), "請先恢復") {
 		t.Errorf("新的那個一建好就能登入，得到 %v", err)
 	}
 	// 停用中也能改範圍，但是不能因為這樣就恢復
 	l.run(d.SetScope("t-off", scope.Scope{Limited: true, Everyone: true}))
-	if x, err = d.ServiceAccount("t-off"); err != nil || !x.Off || x.Words != "全部的人：基本資料" {
+	if x, err = d.ServiceAccount("t-off"); err != nil || !x.Off || x.Words != "所有使用者：基本資料" {
 		t.Errorf("得到 %+v %v", x, err)
 	}
 	l.run(d.EnableService("t-off"))
@@ -292,11 +293,11 @@ func TestServiceRenameCut(t *testing.T) {
 	l.ok(err)
 	proxy.CutAt(proxy.Count()+1, true)
 	r := plan.Run()
-	if !has(r.Notes, "到「服務帳號」找 t-after，有的話刪掉它，再做一次") || has(r.Notes, "做過的會跳過") {
+	if !has(r.Notes, "請到「服務帳號」檢查 t-after，若存在請刪除後重試") || has(r.Notes, "已完成的步驟會略過") {
 		t.Errorf("得到 %q %q", r.Title, r.Notes)
 	}
 	wang := l.as("admin.wang")
-	if _, err := wang.RenameService("t-before", "t-after", servicePass); !Is(err, BadInput) || !strings.Contains(err.Error(), "刪掉它，再做一次") {
+	if _, err := wang.RenameService("t-before", "t-after", servicePass); !Is(err, BadInput) || !strings.Contains(err.Error(), "刪除後重試") {
 		t.Errorf("得到 %v", err)
 	}
 	p, err := wang.DeleteService("t-after")
@@ -315,13 +316,13 @@ func TestServiceRenameAndDelete(t *testing.T) {
 	l.run(d.SetServiceNote("t-old", "說明"))
 	l.run(d.SetScope("t-old", scope.Scope{Limited: true, Within: []string{"ou=branch," + base}, See: []string{"ssh"}}))
 	second := secret.New("Second-Service-Pass-2")
-	for name, bad := range map[string]string{"": "名字只能用", "Bad Name": "名字只能用", "mantis": "已經有了", "app-gitlab": "已經有別的資料在用"} {
+	for name, bad := range map[string]string{"": "名稱只能使用", "Bad Name": "名稱只能使用", "mantis": "已存在", "app-gitlab": "已由其他資料使用"} {
 		if _, err := d.RenameService("t-old", name, second); err == nil || !strings.Contains(err.Error(), bad) {
 			t.Errorf("%q：得到 %v", name, err)
 		}
 	}
 	r := l.run(d.RenameService("t-old", "t-new.name", second))
-	if n := strings.Join(r.Notes, "\n"); !strings.Contains(n, "account: t-new.name") || !strings.HasSuffix(n, "刪掉 t-old") || strings.Contains(n, "範圍還沒有用") {
+	if n := strings.Join(r.Notes, "\n"); !strings.Contains(n, "account: t-new.name") || !strings.HasSuffix(n, "刪除 t-old") || strings.Contains(n, "可見範圍未生效") {
 		t.Errorf("要說接下來做什麼：%q", r.Notes)
 	}
 	a, err := d.ServiceAccount(old)
@@ -340,7 +341,7 @@ func TestServiceRenameAndDelete(t *testing.T) {
 	}
 	l.ok(p.Typed(" T-old "))
 	r = l.run(p, nil)
-	if n := strings.Join(r.Notes, ""); !strings.Contains(n, "群組 app-t-old 還在") {
+	if n := strings.Join(r.Notes, ""); !strings.Contains(n, "群組 app-t-old 仍保留") {
 		t.Errorf("群組留著要說：%q", r.Notes)
 	}
 	if _, err := d.ServiceAccount(old); !Is(err, NotFound) {
@@ -359,12 +360,12 @@ func TestServiceWithoutGroup(t *testing.T) {
 	account := "cn=t-alone,ou=services," + base
 	t.Cleanup(func() { _ = l.root.Remove(account) })
 	r := l.run(d.CreateService(NewService{Code: "t-alone", NoGroup: true, Note: "報表", Password: servicePass}))
-	if n := strings.Join(r.Notes, "\n"); !strings.Contains(n, "filter：(objectClass=inetOrgPerson)\n") || strings.Contains(n, "加人") || strings.Contains(n, servicePass.Reveal()) {
+	if n := strings.Join(r.Notes, "\n"); !strings.Contains(n, "filter：(objectClass=inetOrgPerson)\n") || strings.Contains(n, "加入成員") || strings.Contains(n, servicePass.Reveal()) {
 		t.Errorf("得到 %q", r.Notes)
 	}
 	x, err := d.ServiceAccount("t-alone")
 	l.ok(err)
-	if x.Words != "全部的人：基本資料" || x.Sees != x.People || x.Group != "" || x.Note != "報表" {
+	if x.Words != "所有使用者：基本資料" || x.Sees != x.People || x.Group != "" || x.Note != "報表" {
 		t.Errorf("得到 %+v", x)
 	}
 	if got := l.sees(account); !slices.Contains(got, "ming.wang") || slices.Contains(got, "sssd-reader") {
@@ -394,7 +395,7 @@ func TestScopeIsReallyTried(t *testing.T) {
 	}
 	// 反過來，少給了也要說
 	l.run(d.SetScope("t-try", scope.Scope{Limited: true}))
-	if err := d.tryAccount(snap, account, servicePass, only, false); err == nil || !strings.Contains(err.Error(), "看不到範圍裡的人") {
+	if err := d.tryAccount(snap, account, servicePass, only, false); err == nil || !strings.Contains(err.Error(), "無法讀取範圍內的使用者") {
 		t.Errorf("得到 %v", err)
 	}
 	if problems, n, err := d.CheckScopes("t-try"); err != nil || n != 1 || len(problems) != 0 {
@@ -440,7 +441,7 @@ func TestServiceAccountsList(t *testing.T) {
 	if x := find("vpn-reader"); x.Title != "VPN" || x.Code != "vpn" || x.Label() != "VPN (vpn-reader)" {
 		t.Errorf("得到 %+v", x)
 	}
-	if x := find("ssp"); x.Title != "ssp" || x.Code != "" || x.Words != "不限制，除了密碼全部都看得到" {
+	if x := find("ssp"); x.Title != "ssp" || x.Code != "" || x.Words != "不限制：密碼以外的所有屬性" {
 		t.Errorf("設定檔沒有的：%+v", x)
 	}
 	if x := find("sssd-reader"); !x.Reader || x != list[len(list)-1] {
@@ -448,7 +449,7 @@ func TestServiceAccountsList(t *testing.T) {
 	}
 	if x := find("nas"); !slices.ContainsFunc(x.Fields, func(f ScopeField) bool { return f.ID == scope.NTHash && f.See }) {
 		t.Errorf("NAS 讀得到 NT hash：%+v", x.Fields)
-	} else if x.Words != "不限制，除了密碼全部都看得到，還有 NT hash" {
+	} else if x.Words != "不限制：密碼以外的所有屬性，含 NT hash" {
 		t.Errorf("NAS 寫的是 %s", x.Words)
 	}
 	if x := find("mantis"); slices.ContainsFunc(x.Fields, func(f ScopeField) bool { return f.ID == scope.NTHash }) {
@@ -465,7 +466,7 @@ func TestScopeWithOldRules(t *testing.T) {
 	account := "cn=t-oldrules,ou=services," + base
 	t.Cleanup(func() { _ = l.root.Remove(account); _ = l.root.Remove(l.cfg.ServiceGroupDN("t-oldrules")) })
 	r := l.run(d.AddService("t-oldrules", servicePass))
-	if n := strings.Join(r.Notes, "\n"); !strings.Contains(n, "範圍還沒有用") || !strings.Contains(n, "第 7 步") {
+	if n := strings.Join(r.Notes, "\n"); !strings.Contains(n, "可見範圍未生效") || !strings.Contains(n, "第 7 步") {
 		t.Errorf("建好了要說範圍沒有用：%q", r.Notes)
 	}
 	before, err := l.root.Entry(account, "l")
@@ -507,10 +508,10 @@ func TestScopeUndo(t *testing.T) {
 	r = l.run(d.SetScope("t-undo", all))
 	all.See = []string{"unix"}
 	l.run(l.as("admin.two").SetScope("t-undo", all))
-	if _, err := r.Undo(); !Is(err, NotNow) || !strings.Contains(err.Error(), "又有人改了") {
+	if _, err := r.Undo(); !Is(err, NotNow) || !strings.Contains(err.Error(), "之後又有變更") {
 		t.Errorf("得到 %v", err)
 	}
-	if words() != "全部的人：基本資料、UNIX" {
+	if words() != "所有使用者：基本資料、UNIX" {
 		t.Errorf("別人改的不見了：%q", words())
 	}
 }
@@ -530,11 +531,11 @@ func TestScopeLocksPeopleOut(t *testing.T) {
 		want   scope.Scope
 		nobody bool
 	}{{d.smallest("t-lock", true), true}, {scope.Scope{Limited: true}, true}, {scope.Scope{Limited: true, Everyone: true}, false}} {
-		if got := warns(x.want, "一個人都看不到"); got != x.nobody {
+		if got := warns(x.want, "範圍內沒有任何使用者"); got != x.nobody {
 			t.Errorf("%+v：有沒有說誰都看不到 %v", x.want, got)
 		}
 	}
-	const nt = "沒有勾 NT hash"
+	const nt = "未勾選 NT hash"
 	all := scope.Scope{Limited: true, Everyone: true}
 	if warns(all, nt) {
 		t.Error("不是用 NT hash 登入的不用說")
@@ -550,7 +551,7 @@ func TestScopeLocksPeopleOut(t *testing.T) {
 
 // 比的時候剛好有人在加減人，不能說成是規則不對，不然他存不了範圍。
 func TestScopeWhilePeopleChange(t *testing.T) {
-	d := &Desk{cfg: labtest.Config(t)}
+	d := &Desk{shared: &shared{}, cfg: labtest.Config(t)}
 	group := dn.Key(d.cfg.ServiceGroupDN("mantis"))
 	entry := func(groups ...string) *directory.Entry {
 		return &directory.Entry{DN: "uid=someone,ou=hq," + base, Attrs: []directory.Attr{{Name: "uid", Values: []string{"someone"}}, {Name: "memberOf", Values: groups}}}
@@ -598,7 +599,7 @@ func TestScopeSeesEverySambaDomain(t *testing.T) {
 	}{{[]string{"samba"}, false, 1}, {[]string{"unix"}, true, 0}} {
 		p, err := d.SetScope("t-samba", scope.Scope{Limited: true, Everyone: true, See: x.see})
 		l.ok(err)
-		if got := strings.Contains(strings.Join(p.Warn, ""), "之後會查不到"); got != x.warn {
+		if got := strings.Contains(strings.Join(p.Warn, ""), "變更後無法讀取"); got != x.warn {
 			t.Errorf("勾 %v 的提醒：%q", x.see, p.Warn)
 		}
 		l.run(p, nil)
@@ -623,7 +624,7 @@ func TestScopeChangeMeansSee(t *testing.T) {
 	l.run(d.SetScope("t-change", scope.Scope{Limited: true, Everyone: true, Change: []string{"contact"}}))
 	x, err := d.ServiceAccount("t-change")
 	l.ok(err)
-	if x.Words != "全部的人：基本資料、職稱和電話。可以改職稱和電話" {
+	if x.Words != "所有使用者：基本資料、職稱與電話。可寫入職稱與電話" {
 		t.Errorf("得到 %s", x.Words)
 	}
 	// 用別的工具寫成只能改的，也要算得對
@@ -644,16 +645,16 @@ func TestServiceWithRole(t *testing.T) {
 	t.Cleanup(func() { _ = l.root.Modify(group, directory.Delete("uniqueMember", account)) })
 	x, err := d.ServiceAccount("t-role")
 	l.ok(err)
-	if x.Roles != "ldap-helpdesk-hq" || !strings.Contains(x.Words, "它在 ldap-helpdesk-hq 裡，所以也能改那個角色能改的") {
+	if x.Roles != "ldap-helpdesk-hq" || !strings.Contains(x.Words, "屬於 ldap-helpdesk-hq，同時擁有該角色的權限") {
 		t.Errorf("得到 %q %s", x.Roles, x.Words)
 	}
 	p, err := d.SetScope("t-role", scope.Scope{Limited: true, Everyone: true})
 	l.ok(err)
-	if w := strings.Join(p.Warn, ""); !strings.Contains(w, "它在 ldap-helpdesk-hq 裡，現在能改那個角色能改的。限制之後就只剩下這裡勾的") {
+	if w := strings.Join(p.Warn, ""); !strings.Contains(w, "此帳號屬於 ldap-helpdesk-hq，目前擁有該角色的權限。限制後只保留此處勾選的權限") {
 		t.Errorf("得到 %q", p.Warn)
 	}
 	l.run(p, nil)
-	if x, err = d.ServiceAccount("t-role"); err != nil || strings.Contains(x.Words, "那個角色") {
+	if x, err = d.ServiceAccount("t-role"); err != nil || strings.Contains(x.Words, "該角色") {
 		t.Errorf("限制了就沒有那些權限：%s %v", x.Words, err)
 	}
 }
@@ -711,7 +712,7 @@ func TestServiceAccountsAnywhere(t *testing.T) {
 		}
 	}
 	for name, account := range map[string]string{"t-flat": flat, "t-deep": deep} { // 在目錄樹刪也一樣要說
-		if p, err := d.RawDelete(account, name); err != nil || !strings.Contains(strings.Join(append(p.Will, p.Warn...), ""), serviceDown) {
+		if p, err := d.RawDelete(account, name); err != nil || !strings.Contains(strings.Join(append(p.Will, p.Warn...), ""), serviceDown(lang.ZH)) {
 			t.Errorf("刪 %s：%+v %v", name, p, err)
 		}
 	}

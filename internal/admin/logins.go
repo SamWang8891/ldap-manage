@@ -1,12 +1,12 @@
 package admin
 
 import (
-	"fmt"
 	"net/url"
 	"strings"
 	"time"
 
 	"ldapdesk/internal/desk"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/loginlog"
 )
 
@@ -23,11 +23,16 @@ type logsView struct {
 	Whom     string // 打的名字找到誰
 	Found    string
 
-	ByPeople bool   // 照人看，不是一筆一筆看
-	Switch   string // 換成另一種看法，條件不變
+	ByPeople bool       // 照人看，不是一筆一筆看
+	Views    []menuItem // 一筆一列，或一個人一列，條件不變
+	Filters  int        // 篩選裡填了幾個
 	Visitors []visitorRow
 	Unseen   string // 這裡看不到哪些登入
 	More     int    // 照人看的時候，還有幾個沒有列
+
+	One      *logRow // 右邊打開的那一筆
+	CloseURL string
+	Similar  []menuItem
 }
 
 // visitorRow 是照人看的一列。
@@ -42,7 +47,7 @@ type visitorRow struct {
 const maxVisitors = 200
 
 // loginsURL 是一個人全部的登入紀錄，直接看結果。
-func loginsURL(who string) string { return "/logins?who=" + url.QueryEscape(who) + "#results" }
+func loginsURL(who string) string { return "/logins?who=" + url.QueryEscape(who) }
 
 // logins 是全部的登入紀錄。
 func (c *call) logins() error {
@@ -53,8 +58,8 @@ func (c *call) logins() error {
 	q := c.r.URL.Query()
 	get := func(name string) string { return strings.TrimSpace(q.Get(name)) }
 	v := &logsView{
-		frame: c.frame(titleOf(get("who"), "登入紀錄"), "/logins"), Name: get("who"), IP: get("ip"), Period: c.period(), Note: b.LogNote(), Unseen: desk.Unseen(c.s.o.Config),
-		Apps: c.appOptions(b, get("app")), Whats: whatOptions(get("what")), ByPeople: get("by") == "people",
+		frame: c.frame(c.titleOf(get("who"), c.t("登入紀錄", "Sign-ins")), "/logins"), Name: get("who"), IP: get("ip"), Period: c.period(), Note: b.LogNote(), Unseen: desk.Unseen(c.s.o.Config),
+		Apps: c.appOptions(b, get("app")), Whats: whatOptions(c.s.o.Config.Lang, get("what")), ByPeople: get("by") == "people",
 	}
 	f := desk.LoginFilter{Who: v.Name, App: get("app"), IP: v.IP, Since: v.Period.since, Until: v.Period.until}
 	if what := get("what"); what == "failed" {
@@ -69,12 +74,13 @@ func (c *call) logins() error {
 	if err != nil {
 		return err
 	}
+	v.Filters = c.filled("app", "what", "ip", "since", "until")
+	v.Views = []menuItem{{Name: c.t("依時間", "By time"), URL: c.logsURL("by", ""), On: !v.ByPeople}, {Name: c.t("依使用者", "By user"), URL: c.logsURL("by", "people"), On: v.ByPeople}}
 	if v.ByPeople {
-		v.Switch = c.logsURL("by", "")
 		c.visitors(v, list, total)
 		return c.show("logins", v)
 	}
-	v.Switch = c.logsURL("by", "people")
+	v.CloseURL = c.rowURL(0)
 	f.Until = v.Period.end()
 	page, next, err := paged(func(limit int) ([]desk.Login, error) {
 		f.Limit = limit
@@ -83,8 +89,27 @@ func (c *call) logins() error {
 	if err != nil {
 		return err
 	}
+	open := c.row()
+	add := func(l desk.Login) logRow {
+		x := c.logRow(l)
+		x.URL, x.On = c.rowURL(l.ID), l.ID == open
+		if x.On {
+			v.One = &x
+			v.Similar = c.similar("/logins", [][3]string{{c.t("此帳號的登入", "Sign-ins by this account"), "who", l.UID}, {c.t("此 IP 的登入", "Sign-ins from this IP"), "ip", l.IP}, {c.t("此服務的登入", "Sign-ins to this service"), "app", l.App}})
+		}
+		return x
+	}
 	for _, l := range page {
-		v.Rows = append(v.Rows, c.logRow(l))
+		v.Rows = append(v.Rows, add(l))
+	}
+	if open > 0 && v.One == nil { // 後來又多了很多筆，不在這一頁了
+		found, err := b.AllLogins(desk.LoginFilter{ID: open})
+		if err != nil {
+			return err
+		}
+		for _, l := range found {
+			add(l)
+		}
 	}
 	v.Older, v.Newest = c.olderURL(next), c.newestURL()
 	v.Found = c.found(len(v.Rows), total, v.Older)
@@ -95,18 +120,19 @@ func (c *call) logins() error {
 func (c *call) logsURL(name, value string) string {
 	q := c.r.URL.Query()
 	q.Del("before")
+	q.Del("row")
 	q.Del("by")
 	if value != "" {
 		q.Set(name, value)
 	}
-	return withQuery("/logins", q) + "#results"
+	return withQuery("/logins", q)
 }
 
 // visitors 填照人看的那幾列。
 func (c *call) visitors(v *logsView, list []desk.Visitor, total int) {
 	v.Found = c.found(total, total, "")
 	if len(list) > 0 {
-		v.Found += fmt.Sprintf("，%d 個帳號", len(list))
+		v.Found = c.t("%s，%d 個帳號", lang.N(len(list), "%s, %d account", "%s, %d accounts"), v.Found, len(list))
 	}
 	if n := len(list) - maxVisitors; n > 0 {
 		v.More, list = n, list[:maxVisitors]
@@ -120,12 +146,12 @@ func (c *call) visitors(v *logsView, list []desk.Visitor, total int) {
 		switch x.Failed {
 		case 0:
 		case x.Times:
-			failed = "全部失敗"
+			failed = c.t("全部失敗", "All failed")
 		default:
-			failed = fmt.Sprintf("%d 筆失敗", x.Failed)
+			failed = c.t("%d 筆失敗", "%d failed", x.Failed)
 		}
 		v.Visitors = append(v.Visitors, visitorRow{
-			Who: who, Times: fmt.Sprintf("%d 筆", x.Times), Failed: failed, Apps: strings.Join(x.Apps, "、"), Last: c.stamp(x.Last), URL: c.logsURL("who", x.UID),
+			Who: who, Times: c.t("%d 筆", lang.N(x.Times, "%d sign-in", "%d sign-ins"), x.Times), Failed: failed, Apps: c.join(x.Apps), Last: c.stamp(x.Last), URL: c.logsURL("who", x.UID),
 		})
 	}
 }

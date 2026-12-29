@@ -24,7 +24,7 @@ func TestAsksBeforeDroppingForm(t *testing.T) {
 		}
 		u.press(x.open...).press(x.fill...)
 		before := u.body()
-		u.press("esc").sees("還沒送出", "1 繼續填", "2 不要了，丟掉")
+		u.press("esc").sees("尚未送出", "1 繼續編輯", "2 放棄")
 		if u.press("1").body() != before {
 			t.Errorf("%s：繼續填之後不一樣了\n%s\n%s", name, before, u.screen())
 		}
@@ -32,7 +32,7 @@ func TestAsksBeforeDroppingForm(t *testing.T) {
 			t.Errorf("%s：丟掉之後沒有關\n%s", name, u.screen())
 		}
 	}
-	u.press("s", "space", "q").sees("還沒送出").press("2") // 沒有在打字的時候 q 也一樣
+	u.press("s", "space", "q").sees("尚未送出").press("2") // 沒有在打字的時候 q 也一樣
 	if u.press("s", "space", "space", "esc"); len(u.m.stack) != 1 {
 		t.Errorf("改了又改回來也問\n%s", u.screen())
 	}
@@ -54,9 +54,9 @@ func TestNewPersonDefaults(t *testing.T) {
 	}
 	u.press("esc")
 
-	u = l.open("admin").press("n").sees("< 還沒選 >", "先選組織") // cn=admin 不在任何組織裡
-	u.press("enter").sees("✗ 先選組織")
-	u.press("right").sees("< 總部 >", "email 會是").press("left").sees("< 分部 >")
+	u = l.open("admin").press("n").sees("< 未選擇 >", "Email 依組織與帳號產生") // cn=admin 不在任何組織裡
+	u.press("enter").sees("✗ 請選擇組織")
+	u.press("right").sees("< 總部 >", "Email：").press("left").sees("< 分部 >")
 }
 
 // 每一項管理權限都要說勾了之後能做什麼，名稱是各地自己取的。
@@ -66,8 +66,8 @@ func TestDutyNotes(t *testing.T) {
 	labRule := l.rule(directory.Attr{Name: "sudoUser", Values: []string{"%maintainer"}}, directory.Attr{Name: "sudoHost", Values: []string{"web1"}},
 		directory.Attr{Name: "sudoCommand", Values: []string{"/usr/bin/systemctl"}})
 	u := l.open("admin.wang").pick(uid).press("g")
-	u.sees("受保護", "只有系統管理員能重設他的密碼、停用他", "能新增、停用總部的人，改他們的姓名和服務", "能幫分部的人解鎖，給新的設密碼連結",
-		"在全部主機可以用 sudo 做任何事", "在 web1 可以用 sudo 執行 /usr/bin/systemctl")
+	u.sees("受保護", "只有系統管理員能重設密碼或停用帳號", "可新增、停用總部的使用者，變更姓名與服務", "可解鎖分部的使用者，產生密碼連結",
+		"可在所有主機以 sudo 執行任何指令", "可在 web1 以 sudo 執行：/usr/bin/systemctl")
 	l.ok(l.root.Remove(labRule))
 }
 
@@ -84,9 +84,9 @@ func TestProtectTogether(t *testing.T) {
 		u.press("space")
 	}
 	tick("group:sudo-admins")
-	u.press("enter").sees("y 改管理權限", "p 一起加進受保護").misses("加入 受保護")
-	u.press("p").sees("受保護", "sudo-admins", "y 改管理權限").misses("p 一起加進受保護")
-	u.press("y").sees("權限改好了")
+	u.press("enter").sees("y 變更管理權限", "p 同時設為受保護").misses("加入受保護")
+	u.press("p").sees("受保護", "sudo-admins", "y 變更管理權限").misses("p 同時設為受保護")
+	u.press("y").sees("的管理權限已更新")
 	l.t.Cleanup(func() { _ = l.root.Modify(l.cfg.Access.Protected, directory.Delete("uniqueMember", l.look(uid).DN)) })
 	s, err := l.root.Load()
 	l.ok(err)
@@ -96,7 +96,7 @@ func TestProtectTogether(t *testing.T) {
 
 	u.press("enter").pick(other).press("g")
 	tick("helpdesk:hq")
-	u.press("enter").sees("y 改管理權限").misses("p 一起加進受保護") // 沒有主機的權限就不用
+	u.press("enter").sees("y 變更管理權限").misses("p 同時設為受保護") // 沒有主機的權限就不用
 }
 
 // 在群組裡加人、移出，不用回去一個一個找人。
@@ -111,13 +111,13 @@ func TestGroupMembers(t *testing.T) {
 		}
 		return u.press("enter")
 	}
-	u := open(l.open("admin.wang"), "app-mantis").sees("+ 加人")
-	u.press("+", "enter").sees("✗ 要加誰？")
+	u := open(l.open("admin.wang"), "app-mantis").sees("+ 新增")
+	u.press("+", "enter").sees("✗ 請輸入成員")
 	u.typed(name+"甲、"+b+",nobody.here").press("enter").sees("✗", "nobody.here") // 有一個找不到就一個都不加
 	for range len("nobody.here") + 1 {
 		u.press("backspace")
 	}
-	u.press("enter").sees("把 "+name+"甲 ("+a+") 加進 Mantis", b).press("y").sees("可以用 Mantis 了").press("enter")
+	u.press("enter").sees("將"+name+"甲 ("+a+") 加入 Mantis", b).press("y").sees("已將 2 個使用者加入 Mantis").press("enter")
 	if l.services(a) != "mantis" || l.services(b) != "mantis" {
 		t.Errorf("LDAP 裡是 %q %q", l.services(a), l.services(b))
 	}
@@ -126,16 +126,16 @@ func TestGroupMembers(t *testing.T) {
 	for g.on().UID != b {
 		u.press("down")
 	}
-	u.press("x").sees(name+"乙", "移出 Mantis").press("y", "enter")
+	u.press("x").sees(name+"乙", "從 Mantis 移除").press("y", "enter")
 	if l.services(b) != "" || l.services(a) != "mantis" {
 		t.Errorf("移出之後是 %q %q", l.services(a), l.services(b))
 	}
 
 	// 管理權限一次加一個，打姓名找到好幾個就選。只有一個人的群組裡移出最後一個也可以
 	u.press("esc", "esc")
-	open(u, "maintainer").press("+").typed(name).press("enter").sees("是哪一位？", "1 "+name+"甲 ("+a+")", "2 "+name+"乙")
-	u.press("2").sees("maintainer", "y 改管理權限", "p 一起加進受保護").press("y").sees("權限改好了").press("enter").sees(b).misses(a)
-	u.press("+").typed("nobody.here").press("enter").sees("✗ 名單裡沒有「nobody.here」").press("esc", "2")
+	open(u, "maintainer").press("+").typed(name).press("enter").sees("選擇使用者", "1 "+name+"甲 ("+a+")", "2 "+name+"乙")
+	u.press("2").sees("maintainer", "y 變更管理權限", "p 同時設為受保護").press("y").sees("的管理權限已更新").press("enter").sees(b).misses(a)
+	u.press("+").typed("nobody.here").press("enter").sees("✗ 找不到「nobody.here」").press("esc", "2")
 
 	// sudo 規則不能在這裡改
 	u.press("esc", "end", "enter")

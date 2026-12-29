@@ -10,6 +10,7 @@ import (
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/loginlog"
 	"ldapdesk/internal/words"
 )
@@ -123,7 +124,7 @@ func Leftovers(c *config.Config, s *directory.Snapshot) []Leftover {
 	for _, r := range s.Sudo {
 		for _, name := range r.Users {
 			if gone(name) && !NotName(name) {
-				add(name, Place{say("sudo 規則", r.CN), r.CN, r.DN, "sudoUser", name})
+				add(name, Place{sudoRule(c, r), r.CN, r.DN, "sudoUser", name})
 			}
 		}
 	}
@@ -138,23 +139,20 @@ func NotName(v string) bool {
 func (c *serverCheck) leftoverNames() {
 	for _, l := range Leftovers(c.Cfg, c.Snap) {
 		places := l.where(func(p Place) string { return p.Name })
-		in := strings.Join(places, "、")
-		f := Finding{ID: "leftover_names", Who: l.Name, Where: strings.Join(l.where(func(p Place) string { return p.CN }), ",")}
-		if len(places) == 1 {
-			f.Button = say("從", in, "拿掉", l.Name)
-		} else {
-			f.Button = say("把", l.Name, "全部拿掉")
+		in := c.Cfg.Lang.Join(places)
+		f := Finding{
+			ID: "leftover_names", Who: l.Name, Where: strings.Join(l.where(func(p Place) string { return p.CN }), ","),
+			Button: c.t("從%s移除", "Remove from %s", in),
 		}
-		switch {
-		case l.Moved:
-			f.Title = say(l.Name, "不在", in, "記的那個位置了，可能是搬過組織")
-			f.Fix = "把舊的那一筆拿掉。確定是同一個人、而且還需要的話，再把他加進去一次。"
-		default:
-			if len(places) > 1 {
-				in = strconv.Itoa(len(places)) + " 個地方：" + in
-			}
-			f.Title = say(l.Name, "已經不在了，但是名字還留在", in)
-			f.Fix = "把這個名字拿掉。留著的話，以後有同名的人就會直接拿到那裡的權限。"
+		if len(places) > 1 {
+			f.Button = c.t("全部移除", "Remove from all")
+		}
+		if l.Moved {
+			f.Title = c.t("%s的 DN 和%s的紀錄不符，可能移動過組織", "The DN of %s doesn't match the one in %s. The user may have moved", l.Name, in)
+			f.Fix = c.t("移除舊的紀錄。確認是同一個使用者且仍需要後，再重新加入", "Remove the old entry. Add the user again only if it's the same person and still needed")
+		} else {
+			f.Title = c.t("%s已不存在，但仍列在%s", "%s no longer exists but is still listed in %s", l.Name, in)
+			f.Fix = c.t("移除此名稱，否則日後同名的使用者會直接取得這些權限", "Remove this name. Otherwise, a future user with the same name gets this access")
 		}
 		c.add(f)
 	}
@@ -174,8 +172,10 @@ func (c *serverCheck) protectionBroken() {
 			name := groupName(c.Cfg, g)
 			c.add(Finding{
 				ID: "protection_broken", Who: p.UID, DN: p.DN, Where: g.CN,
-				Title: say(nameAndUID(p), "在", name, "裡，但是保護沒有完全生效，", c.Cfg.Labels.Manager, "可能還能停用他，或刪掉他的 SSH key"),
-				Fix:   say("把他移出", name, "，再加一次。"),
+				Title: c.t("%s在「%s」中，但保護未完全生效", `%s is in "%s", but protection isn't fully in effect`, nameAndUID(p), name),
+				Fix: sentences(c.Cfg.Lang,
+					c.t("%s可能仍能停用此帳號或刪除 SSH 金鑰", "Users with the %s role may still be able to disable this account or delete its SSH keys", c.Cfg.Labels.Manager),
+					c.t("從「%s」移除後重新加入", `Remove the user from "%s", then add them again`, name)),
 			})
 		}
 	}
@@ -200,18 +200,19 @@ func (c *serverCheck) adminUnprotected() {
 			has(g.CN, g.CN)
 		}
 		for _, r := range c.Snap.SudoOf(p) {
-			has(say("sudo 規則", r.CN), r.CN)
+			has(sudoRule(c.Cfg, r), r.CN)
 		}
 		if len(powers) == 0 {
 			continue
 		}
 		f := Finding{
 			ID: "admin_unprotected", Who: p.UID, DN: p.DN, Where: strings.Join(where, ","),
-			Title: say(nameAndUID(p), "有", list(powers), "的權限，但是沒有受保護"),
-			Fix:   say("把他加進「受保護」。不然", words.Or(c.Cfg.Labels.Manager, c.Cfg.Labels.Helpdesk), "重設他的密碼，就等於拿到他的管理員權限。"),
+			Title: c.t("%s有管理權限（%s），但未受保護", "%s has admin rights (%s) but isn't protected", nameAndUID(p), c.Cfg.Lang.Join(powers)),
+			Fix: c.t("加入「受保護」。否則%s重設密碼後，即可取得這些管理權限", `Add the user to "Protected". Otherwise, users with the %s role can reset the password and get these admin rights`,
+				words.Or(c.Cfg.Lang, c.Cfg.Labels.Manager, c.Cfg.Labels.Helpdesk)),
 		}
 		if !p.PasswordOff(c.Now) { // 停用中的人是停用沒收乾淨，保護他沒有用
-			f.Button = "加進受保護"
+			f.Button = c.t("加入受保護", "Add to Protected")
 		}
 		c.add(f)
 	}
@@ -223,8 +224,9 @@ func (c *serverCheck) reservedName() {
 		if c.Cfg.IsReserved(p.UID) && !p.PasswordOff(c.Now) {
 			c.add(Finding{
 				ID: "reserved_name", Who: p.UID, DN: p.DN, Where: p.Org,
-				Title: say(p.UID, "這個名字是保留的，可能和主機本機的帳號同名。同名的話，他的 SSH key 和密碼都登得進那個本機帳號"),
-				Fix:   "幫他建一個別的名字的帳號，再停用這一個。在那之前，每台主機都要設定成不理 LDAP 裡的這個名字，做法在 setup 產生的 README.md。",
+				Title: c.t("%s為保留名稱，可能和主機的本機帳號同名", "%s is a reserved name and may match a local account on a host", p.UID),
+				Fix: c.t("若同名，此使用者的密碼和 SSH 金鑰可登入該本機帳號。請以其他名稱建立帳號，再停用此帳號；完成前，每台主機都要設定忽略此名稱，做法見 setup 產生的 README.md",
+					"If it does, this user's password and SSH keys can sign in to that local account. Create an account with another name, then disable this one. Until then, set every host to ignore this name, as described in the README.md that setup creates"),
 			})
 		}
 	}
@@ -242,27 +244,27 @@ func (c *serverCheck) duplicateValues() {
 			slices.Sort(ous)
 			c.add(Finding{
 				ID: "duplicate_values", Who: uid, Where: strings.Join(ous, ","),
-				Title: say("有", strconv.Itoa(len(ous)), "個", uid, "，在", list(ous)),
-				Fix:   "用 ldapmodrdn 把其中一個換成別的帳號。服務是用帳號找人的，找到兩個就不知道是誰，兩個人都可能登不進去，這裡也分不出要改哪一個。",
+				Title: c.t("帳號%s重複，位於%s", "Duplicate username %s in %s", uid, c.list(ous)),
+				Fix:   c.t("以 ldapmodrdn 變更其中一個帳號。服務無法分辨同名的帳號，可能都無法登入", "Rename one of them with ldapmodrdn. Services can't tell them apart, so none of them may be able to sign in"),
 			})
 		}
+	}
+	number := func(n int) string {
+		if n == 0 {
+			return ""
+		}
+		return strconv.Itoa(n)
 	}
 	for _, x := range []struct {
 		what, fix string
 		value     func(p *directory.Person) string
 	}{
-		{"使用者編號", "把其中一個人換成新的編號。編號一樣的話，主機會把他們當成同一個人。", func(p *directory.Person) string {
-			if p.UIDNumber == 0 {
-				return ""
-			}
-			return strconv.Itoa(p.UIDNumber)
-		}},
-		{"email", "改掉其中一個。有些服務用 email 認人，一樣的話可能會登入到別人的帳號。", func(p *directory.Person) string {
-			return strings.ToLower(p.Mail)
-		}},
-		{"SID", "換掉其中一個人的 SID。一樣的話，用 NT hash 登入的服務會把他們當成同一個人。", func(p *directory.Person) string {
-			return strings.ToUpper(p.SambaSID)
-		}},
+		{"uidNumber", c.t("變更其中一個。主機會將相同 uidNumber 視為同一個使用者", "Change one of them. Hosts treat the same uidNumber as one user"),
+			func(p *directory.Person) string { return number(p.UIDNumber) }},
+		{"email", c.t("變更其中一個。以 email 識別使用者的服務，可能會登入到他人的帳號", "Change one of them. Services that identify users by email may sign them in to someone else's account"),
+			func(p *directory.Person) string { return strings.ToLower(p.Mail) }},
+		{"SID", c.t("變更其中一個。使用 NT hash 的服務會將相同 SID 視為同一個使用者", "Change one of them. Services that use NT hashes treat the same SID as one user"),
+			func(p *directory.Person) string { return strings.ToUpper(p.SambaSID) }},
 	} {
 		same := map[string][]string{}
 		for _, p := range everyone {
@@ -278,7 +280,7 @@ func (c *serverCheck) duplicateValues() {
 			groups[strconv.Itoa(g.GIDNumber)] = append(groups[strconv.Itoa(g.GIDNumber)], c.Snap.PosixName(g))
 		}
 	}
-	c.duplicate("gidNumber", "把其中一個群組換成新的編號。編號一樣的話，主機會把它們當成同一個群組。", groups)
+	c.duplicate("gidNumber", c.t("變更其中一個。主機會將相同 gidNumber 視為同一個群組", "Change one of them. Hosts treat the same gidNumber as one group"), groups)
 }
 
 // duplicate 找出有兩個以上名字的值。
@@ -288,7 +290,7 @@ func (c *serverCheck) duplicate(what, fix string, names map[string][]string) {
 			slices.Sort(same)
 			c.add(Finding{
 				ID: "duplicate_values", Who: strings.Join(same, ","), Where: v,
-				Title: say(list(same), "的", what, "一樣，都是", v), Fix: fix,
+				Title: c.t("%s重複：%s都是%s", "Duplicate %s: %s have %s", what, c.list(same), v), Fix: fix,
 			})
 		}
 	}
@@ -304,36 +306,36 @@ func (c *serverCheck) policyMismatch() {
 		key, what    string
 		server, ours int
 	}{
-		{"lockout.max_failure", "密碼錯幾次會被鎖", server.MaxFailure, ours.MaxFailure},
-		{"lockout.count_interval", "打錯的次數幾秒後不算（0 是一直算）", server.CountInterval, ours.CountInterval},
-		{"lockout.duration", "被鎖住幾秒後自己解開", server.Duration, ours.Duration},
+		{"lockout.max_failure", c.t("鎖定前的失敗次數", "Failures before lockout"), server.MaxFailure, ours.MaxFailure},
+		{"lockout.count_interval", c.t("失敗次數重置秒數（0 為不重置）", "Seconds until failures reset (0 means never)"), server.CountInterval, ours.CountInterval},
+		{"lockout.duration", c.t("自動解鎖秒數", "Seconds until unlock"), server.Duration, ours.Duration},
 	} {
 		if x.server == x.ours {
 			continue
 		}
-		onServer, inConfig := strconv.Itoa(x.server), strconv.Itoa(x.ours)
 		if x.key == "lockout.max_failure" && x.server == 0 {
 			c.add(Finding{
 				ID: "policy_mismatch", Who: x.key, Where: policy, Urgent: true,
-				Title: "server 沒有打開鎖定，密碼打錯幾次都不會鎖",
-				Fix:   say("在 server 的密碼政策", policy, "裡設 pwdLockout: TRUE 和 pwdMaxFailure: "+inConfig+"。不開的話，誰都可以一直猜密碼。"),
+				Title: c.t("Server 未啟用鎖定，密碼可無限次嘗試", "Lockout is off on the server, so passwords can be guessed without limit"),
+				Fix:   c.t("在密碼政策%s設定 pwdLockout: TRUE 和 pwdMaxFailure: %d", "In password policy %s, set pwdLockout: TRUE and pwdMaxFailure: %d", policy, x.ours),
 			})
 			continue
 		}
-		fix := say("把設定檔的", x.key, "改成", onServer, "，或把 server 的改成", inConfig, "。不一樣的話，誰被鎖住、幾點解開都會算錯。")
+		fix := c.t("將設定檔的%s改為%d，或將 server 改為%d。不一致時，鎖定狀態和解鎖時間會顯示錯誤", "Set %s to %d in the config file, or set the server to %d. Until they match, lock status and unlock times are wrong", x.key, x.server, x.ours)
 		if x.key == "lockout.count_interval" && x.server == 0 {
-			fix = "照 setup 產生的 README.md 第 5 步做。不做的話打錯的次數會一直累積，存著舊密碼的程式就算很久才試一次，也會把人鎖住。"
+			fix = c.t("依 setup 產生的 README.md 第 5 步處理。否則失敗次數會持續累積，間隔很久的舊密碼重試也會鎖定帳號",
+				"Follow step 5 in the README.md that setup creates. Otherwise, failures keep adding up, and even rare retries with an old password lock the account")
 		}
 		c.add(Finding{
 			ID: "policy_mismatch", Who: x.key, Where: policy,
-			Title: say(x.what, "：server 是", onServer, "，設定檔寫", inConfig), Fix: fix,
+			Title: c.t("%s不一致：server 為%d，設定檔為%d", "%s: server has %d, config file has %d", x.what, x.server, x.ours), Fix: fix,
 		})
 	}
 	if n := c.Cfg.Password.MinLength; n < server.MinLength {
 		c.add(Finding{
 			ID: "policy_mismatch", Who: "password.min_length", Where: policy,
-			Title: say("密碼至少要幾個字：server 是", strconv.Itoa(server.MinLength), "個，設定檔只寫", strconv.Itoa(n), "個"),
-			Fix:   say("把設定檔的 password.min_length 改成", strconv.Itoa(server.MinLength), "。不然使用者照著說明設的密碼會被退回。"),
+			Title: c.t("密碼最少字元數不一致：server 為%d，設定檔為%d", "Minimum password length: server has %d, config file has %d", server.MinLength, n),
+			Fix:   c.t("將設定檔的 password.min_length 改為%d，否則 server 會拒絕過短的新密碼", "Set password.min_length to %d in the config file. Otherwise, the server rejects new passwords that are too short", server.MinLength),
 		})
 	}
 }
@@ -343,14 +345,13 @@ func (c *serverCheck) hashReadable() {
 	if c.Hashes <= 0 {
 		return
 	}
-	n := strconv.Itoa(c.Hashes)
+	title := c.t("目前登入的帳號可讀取%d 個使用者的 NT hash", lang.N(c.Hashes, "Your account can read the NT hash of %d user", "Your account can read the NT hashes of %d users"), c.Hashes)
 	if c.MoreHashes {
-		n = "至少 " + n
+		title = c.t("目前登入的帳號可讀取至少%d 個使用者的 NT hash", "Your account can read the NT hashes of at least %d users", c.Hashes)
 	}
 	c.add(Finding{
-		ID: "hash_readable", Who: "NT-hash", Urgent: true,
-		Title: say("你的帳號讀得到", n, "個人的 NT hash，拿到它就能登入", c.Cfg.SambaName()),
-		Fix:   "權限規則還沒換。照 setup 產生的 README.md 第 7 步套用 06-acl.ldif。",
+		ID: "hash_readable", Who: "NT-hash", Urgent: true, Title: title,
+		Fix: c.t("取得 NT hash 即可登入%s。依 setup 產生的 README.md 第 7 步套用 06-acl.ldif", "Anyone with an NT hash can sign in to %s. Apply 06-acl.ldif, as described in step 7 of the README.md that setup creates", c.Cfg.SambaName()),
 	})
 }
 
@@ -362,17 +363,16 @@ func (c *serverCheck) servicePolicy() {
 		}
 		_, right := dn.First(c.Cfg.LDAP.ServicePolicy)
 		_, where := dn.First(dn.Parent(entry))
-		f := Finding{ID: "service_policy", Who: name, Where: where}
+		title := c.t("%s需先變更密碼，在此之前無法查詢 LDAP", "%s must change its password before it can query LDAP", name)
+		var fix, clear string
 		if wrong {
-			f.Title = say(name, "沒有用服務帳號的密碼政策")
-			f.Fix = say("把它的密碼政策改成", right, "那一份。不改的話，密碼錯幾次它就會被鎖住，靠它的服務或主機會全部登不進去。")
-		} else {
-			f.Title = say(name, "被設成要先改密碼，在那之前什麼都查不到")
+			title = c.t("%s未使用服務帳號的密碼政策", "%s doesn't use the service account password policy", name)
+			fix = c.t("將密碼政策改為%s。否則密碼錯誤數次後就會鎖定，使用此帳號的服務或主機將全部無法登入", "Change its password policy to %s. Otherwise, a few wrong passwords lock it, and no one can sign in to the services or hosts that use it", right)
 		}
 		if reset {
-			f.Fix += "拿掉它「要先改密碼」的設定。"
+			clear = c.t("移除 pwdReset", "Remove pwdReset")
 		}
-		c.add(f)
+		c.add(Finding{ID: "service_policy", Who: name, Where: where, Title: title, Fix: sentences(c.Cfg.Lang, fix, clear)})
 	}
 	for _, a := range c.Snap.Accounts {
 		check(a.CN, a.DN, a.Policy, a.PwdReset)
@@ -391,26 +391,26 @@ func (c *serverCheck) missingEntry() {
 		_, name := dn.First(d)
 		f := Finding{
 			ID: "missing_entry", Who: name,
-			Title: say("設定檔寫了", name, "，但是 LDAP 裡找不到"),
-			Fix:   c.build(d) + "，或把設定檔改對。",
+			Title: c.t("設定檔的%s不在 LDAP 中", "%s is in the config file but not in LDAP", name),
+			Fix:   c.build(d),
 		}
 		if up := dn.Parent(d); up != dn.Key(c.Cfg.LDAP.Base) {
 			_, f.Where = dn.First(up)
 		}
 		for _, o := range c.Cfg.Orgs {
 			if dn.Equal(o.OU, d) {
-				f.Title = say("設定檔有", o.Name, "這個組織，但是 LDAP 裡沒有它的 OU") + " (" + name + ")"
+				f.Title = c.t("組織%s的 OU（%s）不在 LDAP 中", "The OU for organization %s (%s) isn't in LDAP", o.Name, name)
 			}
 		}
 		if code != "" {
-			f.Title = say("設定檔的角色裡有", code, "這個服務，但是 LDAP 裡沒有")
-			f.Fix = c.withoutPrefix(code, say("用 ldapdesk service add", code, "建起來，或把它從設定檔的 roles 拿掉。"))
+			f.Title = c.t("設定檔 roles 的服務%s不在 LDAP 中", "Service %s is in roles in the config file but not in LDAP", code)
+			f.Fix = c.withoutPrefix(code, c.t("執行 ldapdesk service add%s，或從設定檔的 roles 移除", "Run ldapdesk service add %s, or remove it from roles in the config file", code))
 		}
 		c.add(f)
 	}
 }
 
-// build 是少的那一筆要怎麼建。setup 的第 6 步只建組織、組織的角色和受保護的名單，別的照著做也不會有。
+// build 是少的那一筆要怎麼建。setup 的第 6 步只建組織、組織的角色和受保護的群組，別的照著做也不會有。
 func (c *serverCheck) build(entry string) string {
 	made := []string{c.Cfg.Access.Protected, c.Cfg.Access.Admins}
 	for _, o := range c.Cfg.Orgs {
@@ -419,11 +419,11 @@ func (c *serverCheck) build(entry string) string {
 	attr, _ := dn.First(entry)
 	switch {
 	case slices.ContainsFunc(made, func(d string) bool { return dn.Equal(d, entry) }):
-		return "照 setup 產生的 README.md 第 6 步把它建起來"
+		return c.t("依 setup 產生的 README.md 第 6 步建立，或修正設定檔", "Create it with step 6 in the README.md that setup creates, or fix the config file")
 	case attr == "ou":
-		return "到管理網頁的「進階」→「目錄樹」，在它的上一層按「在這底下新增」，選「單位 (OU)」"
+		return c.t("在管理網站的「進階」→「目錄樹」，於上一層新增 OU，或修正設定檔", `In the admin console, go to "Advanced" → "Directory tree" and add the OU under its parent, or fix the config file`)
 	}
-	return "先在 LDAP 裡把它建起來"
+	return c.t("在 LDAP 中建立，或修正設定檔", "Create it in LDAP, or fix the config file")
 }
 
 func (c *serverCheck) serviceDenied() {
@@ -443,8 +443,9 @@ func (c *serverCheck) serviceDenied() {
 		name := strings.TrimPrefix(uid, "cn=")
 		c.add(Finding{
 			ID: "service_denied", Who: name, Where: e.IP, Urgent: true, Logins: uid,
-			Title: say("服務帳號", name, "登不進 LDAP，最近一次是", c.clock(e.At), "，之後還沒看到它成功過"),
-			Fix:   "看一下用這個帳號的服務或主機：設定裡的密碼對不對，有沒有用加密連線，是不是有人一直打錯把它鎖住了。不修的話，大家都會登不進去。修好之後，這一條最多會再留一天。",
+			Title: c.t("服務帳號%s登入 LDAP 失敗，最近一次：%s", "Service account %s failed to sign in to LDAP. Last attempt: %s", name, c.clock(e.At)),
+			Fix: c.t("檢查使用此帳號的服務或主機：密碼設定、加密連線，以及是否因密碼錯誤而鎖定。修正前，所有人都無法登入該服務或主機。修正後，此項最多再顯示一天",
+				"On the service or host that uses this account, check the password, the encrypted connection, and whether wrong passwords locked the account. Until it's fixed, no one can sign in there. This may stay here for up to a day after the fix"),
 		})
 	}
 }
@@ -461,7 +462,7 @@ func (c *serverCheck) adminDenied() {
 		}
 		at := e.IP
 		if name := c.Cfg.Logins.KnownIPs[e.IP]; name != "" {
-			at += " (" + name + ")"
+			at = c.t("%s（%s）", "%s (%s)", e.IP, name)
 		}
 		if at != "" && !slices.Contains(from, at) {
 			from = append(from, at)
@@ -470,18 +471,14 @@ func (c *serverCheck) adminDenied() {
 	if n == 0 {
 		return
 	}
-	look := "看登入紀錄是哪個服務"
-	switch len(from) {
-	case 0:
-	case 1:
-		look = "去看那台機器：" + from[0]
-	default:
-		look = "去看這幾台機器：" + strings.Join(from, "、")
+	look := c.t("若都不是，從登入紀錄確認是哪個服務", "If not, find the service in the sign-ins")
+	if len(from) > 0 {
+		look = c.t("若都不是，檢查來源主機：%s", "If not, check where they came from: %s", c.Cfg.Lang.Join(from))
 	}
 	c.add(Finding{
 		ID: "admin_denied", Who: "admin", Where: last.IP, Urgent: true, Logins: loginlog.AdminUID,
-		Title: say("有人用管理帳號 admin 登入失敗", strconv.Itoa(n), "次，最近一次是", c.clock(last.At)),
-		Fix:   say("先問其他", c.Cfg.Labels.Admin, "是不是自己打錯。都不是的話，"+look+"。"),
+		Title: c.t("admin 登入失敗%d 次，最近一次：%s", lang.N(n, "%d failed sign-in as admin. Last attempt: %s", "%d failed sign-ins as admin. Last attempt: %s"), n, c.clock(last.At)),
+		Fix:   sentences(c.Cfg.Lang, c.t("先詢問其他%s是否為本人操作", "First ask if it was someone else with the %s role", c.Cfg.Labels.Admin), look),
 	})
 }
 
@@ -497,8 +494,8 @@ func (c *serverCheck) restarted() {
 	}
 	c.add(Finding{
 		ID: "restarted", Who: "slapd", Urgent: true,
-		Title: say("LDAP 在 24 小時內重開了", strconv.Itoa(n), "次，最近一次是", c.clock(last.At)),
-		Fix:   "如果不是有人在維護，就是它自己當掉的。看 slapd 的 log 找原因。",
+		Title: c.t("LDAP 在 24 小時內重新啟動%d 次，最近一次：%s", "LDAP restarted %d times in 24 hours. Last restart: %s", n, c.clock(last.At)),
+		Fix:   c.t("若不是維護作業，可能是當機。請查看 slapd 的 log", "If this wasn't maintenance, slapd may have crashed. Check its log"),
 	})
 }
 
@@ -511,34 +508,35 @@ func (c *serverCheck) logStale() {
 	}
 	c.add(Finding{
 		ID: "log_stale", Who: "slapd.log", Urgent: true,
-		Title: say("登入紀錄停在", c.clock(c.LogAt), "，之後的都看不到"),
-		Fix:   "看 ldapdesk collect 有沒有在跑，slapd 有沒有繼續寫 log。放 log 的資料夾整個換過的話 (例如還原了 LDAP 的備份)，要重開 collect。",
+		Title: c.t("登入紀錄停在%s", "No sign-in records since %s", c.clock(c.LogAt)),
+		Fix: c.t("確認 ldapdesk collect 正在執行，且 slapd 持續寫入 log。若 log 的資料夾曾整個更換，例如還原備份，需重新啟動 collect",
+			"Make sure ldapdesk collect is running and slapd is writing its log. If the whole log folder was replaced, such as by restoring a backup, restart collect"),
 	})
 }
 
 // Checked 是檢查過、沒有問題的項目，一項一句話。found 是 Server 找到的。沒辦法檢查的不寫，不然會以為看過了。
 func Checked(in ServerInput, found []Finding) []string {
-	logs := !in.LogAt.IsZero() && !in.stale()
+	c, logs := in.Cfg, !in.LogAt.IsZero() && !in.stale()
 	var out []string
 	for _, x := range []struct {
 		id  string
 		can bool
 		ok  string
 	}{
-		{"service_denied", logs, "服務帳號都登得進 LDAP"},
-		{"restarted", logs, "LDAP 沒有一直重開"},
-		{"admin_denied", logs, "最近 24 小時沒有人用管理帳號 admin 登入失敗"},
-		{"log_stale", logs, say("登入紀錄收到", words.Clock(in.Cfg, in.LogAt, in.Now))},
-		{"hash_readable", in.Hashes >= 0, "你的帳號讀不到別人的 NT hash"},
-		{"password_plain", in.Snap.KindsKnown(), "檢查過的密碼都有加密"},
-		{"policy_mismatch", in.Snap.Policy != nil, "鎖定和密碼的規則和設定檔一樣"},
-		{"service_policy", true, "服務帳號用的密碼政策都對，不會被鎖住"},
-		{"admin_unprotected", true, "有管理員權限的人，只有系統管理員能重設他們的密碼"},
-		{"protection_broken", true, "受保護的人，保護都有生效"},
-		{"leftover_names", true, "群組和 sudo 規則裡沒有已經不在的人"},
-		{"duplicate_values", true, "帳號、email、編號都沒有重複"},
-		{"reserved_name", true, "沒有人用到保留給系統的名字"},
-		{"missing_entry", true, "設定檔寫的組織、群組和服務，LDAP 裡都有"},
+		{"service_denied", logs, c.T("服務帳號都能登入 LDAP", "Service accounts can sign in to LDAP")},
+		{"restarted", logs, c.T("LDAP 沒有反覆重新啟動", "LDAP isn't restarting repeatedly")},
+		{"admin_denied", logs, c.T("24 小時內 admin 沒有登入失敗", "No failed sign-ins as admin in the last 24 hours")},
+		{"log_stale", logs, c.T("登入紀錄更新至%s", "Sign-in log is current as of %s", words.Clock(c, in.LogAt, in.Now))},
+		{"hash_readable", in.Hashes >= 0, c.T("目前登入的帳號無法讀取他人的 NT hash", "Your account can't read other users' NT hashes")},
+		{"password_plain", in.Snap.KindsKnown(), c.T("檢查過的密碼都已雜湊", "All checked passwords are hashed")},
+		{"policy_mismatch", in.Snap.Policy != nil, c.T("鎖定和密碼規則與設定檔一致", "Lockout and password rules match the config file")},
+		{"service_policy", true, c.T("服務帳號的密碼政策都正確", "Service accounts use the right password policy")},
+		{"admin_unprotected", true, c.T("有管理權限的使用者，只有%s能重設密碼", "Only users with the %s role can reset passwords for users with admin rights", c.Labels.Admin)},
+		{"protection_broken", true, c.T("受保護的使用者都已生效", "Protection is in effect for all protected users")},
+		{"leftover_names", true, c.T("群組和 sudo 規則沒有已不存在的使用者", "No deleted users left in groups or sudo rules")},
+		{"duplicate_values", true, c.T("帳號、email 和編號沒有重複", "No duplicate usernames, email addresses, or ID numbers")},
+		{"reserved_name", true, c.T("沒有使用保留名稱的帳號", "No accounts use reserved names")},
+		{"missing_entry", true, c.T("設定檔的組織、群組和服務都在 LDAP 中", "Organizations, groups, and services in the config file are all in LDAP")},
 	} {
 		if x.can && !slices.ContainsFunc(found, func(f Finding) bool { return f.ID == x.id }) {
 			out = append(out, x.ok)

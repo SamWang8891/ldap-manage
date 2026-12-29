@@ -13,7 +13,7 @@ import (
 // 名單分成幾段，照這個順序：自己能處理的、要請別人處理的、其他人。系統管理員什麼都能處理，所以沒有第二段。
 func TestListParts(t *testing.T) {
 	l := newLab(t)
-	const mine, others, rest = "需要處理", "要請別人處理", "其他人"
+	const mine, others, rest = "待處理", "需轉交", "其他使用者"
 	name := "分段" + l.person("hq", "") // 只看這個測試建的人，別的測試也會建人
 	person := func() string { return l.person("hq", name, "gitlab") }
 	fine, locked, half, class := person(), person(), person(), person()
@@ -49,16 +49,16 @@ func TestFine(t *testing.T) {
 	l := newLab(t)
 	uid, locked := l.person("hq", "", "gitlab"), l.person("hq", "", "gitlab")
 	l.lock("hq", locked)
-	const again, blind = "他的帳號沒有問題。他說的服務如果不在可以用的服務裡，就是沒有權限。在的話，請他現在再試一次", "看得到的都沒有問題"
+	const again, blind = "帳號正常。仍無法登入時，請確認已有該服務的權限，再請使用者重試", "未發現問題"
 	u := l.open("mgr.mei").pick(uid)
 	u.size(160, 40)
 	u.sees(again)
-	u.pick(locked).sees("被鎖住了").misses("他的帳號沒有問題")
+	u.pick(locked).sees("✗ 已鎖定").misses("帳號正常")
 
 	l.store = nil
 	u = l.open("mgr.mei").pick(uid)
 	u.size(160, 40)
-	u.sees(blind).misses("再試一次")
+	u.sees(blind).misses("再請使用者重試")
 }
 
 // NAS 和 SSH key 的登入不會出現在登入紀錄裡，有在用的人要寫出來，不然會以為他沒有失敗。
@@ -66,16 +66,16 @@ func TestUnseenLogins(t *testing.T) {
 	l := newLab(t)
 	plain, nas, both := l.person("hq", "", "gitlab"), l.person("hq", "", "gitlab", "nas"), l.person("hq", "", "nas")
 	l.ok(l.root.Modify(l.cfg.PersonDN(l.cfg.Org("hq"), both), directory.Add("sshPublicKey", "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE0T6XgpZ3XX3yX0cbA7Ygkj4m1RZZ0y5m6k2oY0n1qW both@laptop")))
-	const unseen = "的登入這裡看不到。帳號鎖住的時候，還是能用"
+	const unseen = "登入不經過 LDAP，不會列在這裡，帳號鎖定時仍可使用"
 	for _, user := range []string{"admin.wang", "desk.lee"} {
 		u := l.open(user)
 		u.size(200, 40)
-		u.pick(nas).sees("NAS " + unseen).misses("SSH key")
-		u.pick(both).sees("NAS 和 SSH key " + unseen)
+		u.pick(nas).sees("NAS " + unseen).misses("SSH 金鑰")
+		u.pick(both).sees("NAS 和 SSH 金鑰" + unseen)
 		u.pick(plain).misses(unseen)
 	}
 	l.store = nil // 這台什麼登入都看不到，最上面已經寫了
-	l.open("admin.wang").pick(both).sees("這台看不到登入紀錄").misses(unseen)
+	l.open("admin.wang").pick(both).sees("這台沒有登入紀錄").misses(unseen)
 }
 
 // 連著的、一樣的成功合成一列，時間是最近的那一次。失敗的每一次都要看得到。
@@ -91,8 +91,8 @@ func TestSameLoginsTogether(t *testing.T) {
 		want = append(want, text)
 	}
 	add(loginlog.OK, "成功 (3 次)", 1, 2, 3)
-	add(loginlog.Denied, "密碼錯", 4)
-	add(loginlog.Denied, "密碼錯", 5)
+	add(loginlog.Denied, "密碼錯誤", 4)
+	add(loginlog.Denied, "密碼錯誤", 5)
 	add(loginlog.OK, "成功", 6)
 
 	u := l.open("admin.wang").pick(uid)

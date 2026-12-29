@@ -1,25 +1,18 @@
-/* 目錄樹和欄位總表。別頁也有的樣子在 base.css 和 admin.css，這個檔案比它們先讀，所以要寫得比較具體才蓋得過去 */
+/* 目錄樹和 schema。別頁也有的樣子在 base.css 和 admin.css，這個檔案比它們先讀，所以要寫得比較具體才蓋得過去 */
 
 .icons { display: none; }
 
-.icon {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
+.tree .icon { width: 20px; height: 20px; stroke-width: 1.5; }
 
 /* 左邊：樹 */
 
-.tree > .list { flex: 1 1 340px; gap: 8px; padding-top: 16px; }
-
 .tree-find { display: flex; flex: none; gap: 8px; min-width: 0; }
 
-.tree .tree-find { position: sticky; top: -16px; z-index: 1; padding: 8px 20px 8px 0; background: var(--page); } /* 樹很長，找東西的那一格一直看得到 */
+.tree .tree-find { position: sticky; top: 0; z-index: 1; padding: 12px 14px 8px; background: var(--surface); } /* 樹很長，找東西的那一格一直看得到 */
+
+.tree :is(.branches, .twigs) { padding-left: 6px; }
+
+.tree .twigs .twigs, .branches > .twigs { padding-left: 8px; }
 
 .tree-find input[type="search"], .twig-find input[type="search"] {
   flex: 1 1 auto;
@@ -32,7 +25,7 @@
   background: var(--surface);
 }
 
-.tree-find input[aria-invalid] { border: 2px solid var(--warn); }
+.tree-find input[aria-invalid] { border: 2px solid var(--bad); }
 
 .tree-find .button, .twig-find .button { flex: none; padding: 6px 14px; }
 
@@ -44,7 +37,7 @@
 
 .node { display: flex; align-items: stretch; border-radius: var(--radius) 0 0 var(--radius); }
 
-.node.on { background: var(--surface); }
+.node.on { background: var(--info-back); }
 
 .fork { display: flex; flex: none; align-items: center; justify-content: center; width: 28px; min-height: 36px; color: var(--ink-weak); }
 
@@ -60,7 +53,7 @@
 
 .leaf:focus-visible, .fork:focus-visible { outline-offset: -2px; } /* 樹自己會捲，框畫在外面會被切掉 */
 
-.node.on .leaf { font-weight: 700; }
+.node.on .leaf { font-weight: 600; }
 
 .leaf-name { min-width: 0; }
 
@@ -68,27 +61,25 @@
 
 .leaf-where { display: block; color: var(--ink-weak); }
 
-.twig-find { padding: 4px 20px 8px 8px; color: var(--ink-weak); }
+.twig-find { padding: 4px 14px 8px 8px; color: var(--ink-weak); }
 
 .twig-find form { display: flex; gap: 8px; }
 
 .found-tree + .twigs .fork { display: none; }
 
-.found-tree { display: flex; flex-direction: column; padding-right: 20px; }
+.found-tree { display: flex; flex-direction: column; padding: 0 14px; }
 
 .tree .links { flex: none; }
 
-.tree-links { padding-top: 8px; }
+.tree-links { padding: 8px 14px 14px; }
 
 /* 右邊：一筆 */
 
 .person .kind { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-weak); }
 
-.tree .person { gap: 20px; }
+.tree .person { gap: 16px; padding: 18px var(--gutter) 28px; background: var(--surface); }
 
-.tree .fold > :not(summary) { margin-inline: 0; }
-
-.tree .fold > summary { padding-inline: 0; }
+.nobody { align-items: center; justify-content: center; }
 
 .tree .save { background: var(--surface); }
 
@@ -133,15 +124,11 @@
 .terms a { padding: 10px 0; }
 
 @media (max-width: 900px) {
-  .tree > .list { padding-top: 12px; }
-
   .fork { width: 44px; min-height: 44px; }
 
   .leaf { padding: 10px 8px 10px 0; }
 
   .tree .tree-find { position: static; }
-
-  .tree .tree-find, .found-tree, .twig-find { padding-right: 0; }
 
   .twigs .twigs, .branches > .twigs { margin-left: 21px; padding-left: 0; }
 

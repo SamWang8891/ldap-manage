@@ -8,9 +8,9 @@ import (
 	"ldapdesk/internal/words"
 )
 
-// saved 是這些服務的舊密碼存在哪裡，接在「清掉」後面。設定檔有寫處理步驟的服務，密碼是存在電腦裡，不是瀏覽器裡。
+// saved 是這些服務的舊密碼存在哪裡。設定檔有寫處理步驟的服務，密碼是存在電腦裡，不是瀏覽器裡。
 func saved(c *config.Config, apps ...string) string {
-	var stored, where []string
+	var stored []string
 	browser := false
 	for _, app := range apps {
 		if name := words.App(c, app); c.Service(app).Steps == "" {
@@ -19,13 +19,13 @@ func saved(c *config.Config, apps ...string) string {
 			stored = append(stored, name)
 		}
 	}
-	if len(stored) > 0 {
-		where = append(where, say("電腦裡存的", list(stored), "密碼"))
+	switch {
+	case len(stored) == 0:
+		return c.T("使用者的瀏覽器或手機", "The user's browser or phone")
+	case !browser:
+		return c.T("使用者的電腦", "The user's computer")
 	}
-	if browser {
-		where = append(where, "瀏覽器和手機裡存的密碼")
-	}
-	return strings.Join(where, "，還有")
+	return c.T("使用者的電腦（%s）、瀏覽器或手機", "The user's computer (%s), browser, or phone", c.Lang.Join(stored))
 }
 
 // StepsFor 是給使用者自己照著做的步驟，純文字，可以直接貼給他。app 是服務代號，不知道是哪個就空的。
@@ -34,8 +34,14 @@ func saved(c *config.Config, apps ...string) string {
 func StepsFor(c *config.Config, app string) string {
 	do := words.Plain(strings.TrimSpace(c.Service(app).Steps))
 	if do == "" {
-		do = "看一下瀏覽器和手機 app 有沒有存著舊密碼，有的話換成現在的密碼。"
+		do = c.T("請檢查瀏覽器和手機 app 是否儲存了舊密碼，有的話請更新為目前的密碼。",
+			"Check whether your browser or phone apps still have the old password saved. If so, update it to your current password.")
 	}
-	return say("有程式一直用你的舊密碼登入", words.App(c, app), "，這樣你的帳號可能會被鎖住。請照下面做：") + "\n\n" +
-		do + "\n\n做完還是不行的話，再跟我說。"
+	why := c.T("有程式持續用你的舊密碼登入，可能導致帳號鎖定。請依照以下步驟處理：",
+		"An app keeps signing in with your old password, which can lock your account. Please follow these steps:")
+	if app != "" {
+		why = c.T("有程式持續用你的舊密碼登入%s，可能導致帳號鎖定。請依照以下步驟處理：",
+			"An app keeps signing in to %s with your old password, which can lock your account. Please follow these steps:", words.App(c, app))
+	}
+	return why + "\n\n" + do + "\n\n" + c.T("如果仍有問題，請與我聯絡。", "If that doesn't help, let me know.")
 }

@@ -57,7 +57,7 @@ func TestLoginTexts(t *testing.T) {
 		}
 		return out
 	}
-	want := []string{"GitLab 密碼錯，從這次開始鎖", "放服務的主機 他現在不在那個組織", "沒有這個帳號", "web-1 成功", "web-1 密碼對，但要先改密碼", "GitLab 成功"}
+	want := []string{"GitLab 密碼錯誤，從這次開始鎖", "放服務的主機 使用者不在該組織", "帳號不存在", "web-1 成功", "web-1 密碼正確，須先變更密碼", "GitLab 成功"}
 	if got := list("admin.wang"); !slices.Equal(got, want) {
 		t.Errorf("得到\n%q\n應該是\n%q", got, want)
 	}
@@ -71,7 +71,7 @@ func TestLoginTexts(t *testing.T) {
 		{ID: 91, At: off, UID: uid, DN: mine, App: "gitlab", What: loginlog.Denied, Locks: true},
 	}}, store.Position{LastLine: off}))
 	got := strings.Join(list("admin.wang"), "\n")
-	if strings.Count(got, "GitLab 帳號停用中") != 1 || strings.Count(got, "GitLab 帳號停用中，") != 0 || strings.Count(got, "GitLab 密碼錯") != 2 {
+	if strings.Count(got, "GitLab 帳號已停用") != 1 || strings.Count(got, "GitLab 帳號已停用，") != 0 || strings.Count(got, "GitLab 密碼錯誤") != 2 {
 		t.Errorf("只有停用之後的才是帳號停用中，而且不能說是鎖住：\n%s", got)
 	}
 	b, err := l.asVia("admin.wang", &config).Load()
@@ -118,10 +118,10 @@ func TestAuditNotWritten(t *testing.T) {
 	manager, admin := l.as("mgr.mei"), l.as("admin.wang")
 	l.ok(l.store.Close())
 	last := func(r *Report) string { return r.Notes[len(r.Notes)-1] }
-	if got := last(l.run(manager.NewLink(uid))); got != "這次的操作紀錄沒有寫進去，請系統管理員看一下" {
+	if got := last(l.run(manager.NewLink(uid))); got != "操作紀錄寫入失敗，請聯絡系統管理員" {
 		t.Errorf("組織管理員看到 %q", got)
 	}
-	if got := last(l.run(admin.NewLink(uid))); !strings.HasPrefix(got, "這次的操作紀錄沒有寫進去：") || !strings.Contains(got, "closed") {
+	if got := last(l.run(admin.NewLink(uid))); !strings.HasPrefix(got, "操作紀錄寫入失敗：") || !strings.Contains(got, "closed") {
 		t.Errorf("系統管理員看到 %q", got)
 	}
 }
@@ -133,9 +133,9 @@ func TestWhoSetThePassword(t *testing.T) {
 		app, by, title string
 		attention      bool
 	}{
-		{"ldapdesk-admin", "mgr.mei", "設密碼的連結過期了", true},
-		{"", "cn=admin", "還沒換成自己的密碼", false},
-		{"沒有紀錄", "", "還沒換成自己的密碼", false},
+		{"ldapdesk-admin", "mgr.mei", "密碼連結已過期", true},
+		{"", "cn=admin", "需變更密碼", false},
+		{"沒有紀錄", "", "需變更密碼", false},
 	} {
 		uid := l.person("hq", "gitlab")
 		giver := l.as("mgr.mei")
@@ -176,7 +176,7 @@ func TestHostNotes(t *testing.T) {
 	l.save()
 	b, err := admin.Load()
 	l.ok(err)
-	for uid, want := range map[string]string{plain: "NAS 的登入這裡看不到", keyed: "SSH key 的登入這裡看不到"} {
+	for uid, want := range map[string]string{plain: "NAS 登入不經過 LDAP", keyed: "SSH 金鑰登入不經過 LDAP"} {
 		if v, err := b.View(uid); err != nil || !strings.HasPrefix(v.Unseen, want) {
 			t.Errorf("%s：得到 %q %v，應該是 %q", uid, v.Unseen, err, want)
 		}
@@ -200,11 +200,11 @@ func TestHostNotes(t *testing.T) {
 	}
 	plan, err := admin.Restore(plain)
 	l.ok(err)
-	if warn := strings.Join(plan.Warn, "\n"); !strings.Contains(warn, "帳號被盜才停用的話，先請管各服務的人把他登出") { // 恢復之後才說就來不及了
+	if warn := strings.Join(plan.Warn, "\n"); !strings.Contains(warn, "帳號若因遭盜用而停用，請先由各服務的管理員登出此使用者") { // 恢復之後才說就來不及了
 		t.Errorf("恢復之前：%v", plan.Warn)
 	}
 	r = l.run(plan, nil)
-	if notes := strings.Join(r.Notes, "\n"); !strings.Contains(notes, "GitLab：第一次要先用網頁登入") || !strings.Contains(notes, "那個服務也把他停用了") {
+	if notes := strings.Join(r.Notes, "\n"); !strings.Contains(notes, "GitLab：第一次要先用網頁登入") || !strings.Contains(notes, "該服務也停用了帳號") {
 		t.Errorf("恢復：%v", r.Notes)
 	}
 }
@@ -221,14 +221,14 @@ func TestFine(t *testing.T) {
 		return v
 	}
 	l.save()
-	if v := view(good); len(v.Problems) > 0 || !strings.Contains(v.Fine, "請他現在再試一次") {
+	if v := view(good); len(v.Problems) > 0 || !strings.Contains(v.Fine, "再請使用者重試") {
 		t.Errorf("%v %q", v.Problems, v.Fine)
 	}
 	if v := view(bad); len(v.Problems) == 0 || v.Fine != "" {
 		t.Errorf("有問題的人不用寫：%v %q", v.Problems, v.Fine)
 	}
 	l.ok(l.store.Save(loginlog.Batch{}, store.Position{LastLine: time.Now().Add(-time.Hour)})) // 登入紀錄停住了，再試也看不到
-	if v := view(good); v.LogNote == "" || v.Fine == "" || strings.Contains(v.Fine, "再試一次") {
+	if v := view(good); v.LogNote == "" || v.Fine == "" || strings.Contains(v.Fine, "重試") {
 		t.Errorf("%q %q", v.LogNote, v.Fine)
 	}
 }
@@ -252,10 +252,10 @@ func TestQuietNight(t *testing.T) {
 
 	d = l.as("mgr.mei")
 	last(time.Now().Add(-time.Hour))
-	if note, took := note(); !strings.HasPrefix(note, "登入紀錄停在") || took < logWait {
+	if note, took := note(); !strings.HasPrefix(note, "登入紀錄停在 ") || took < logWait {
 		t.Errorf("真的停了：%v 之後得到 %q", took, note)
 	}
-	if note, took := note(); !strings.HasPrefix(note, "登入紀錄停在") || took >= logWait {
+	if note, took := note(); !strings.HasPrefix(note, "登入紀錄停在 ") || took >= logWait {
 		t.Errorf("剛剛才等過，不用每一頁都等：%v 之後得到 %q", took, note)
 	}
 }

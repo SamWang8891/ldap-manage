@@ -13,10 +13,10 @@
 {{- end}}
 {{- if .New}}
 <fieldset>
-<legend>誰能用</legend>
+<legend>{{t "存取權限" "Access"}}</legend>
 <div class="roles">
-<label class="role"><input type="radio" name="group" value="yes"{{if ne .Group "no"}} checked{{end}}><span>加進群組的人 <span class="hint">會一起建群組，它只看得到群組裡的人</span></span></label>
-<label class="role"><input type="radio" name="group" value="no"{{if eq .Group "no"}} checked{{end}}><span>不用群組 <span class="hint">它看得到全部的人，例如查通訊錄的</span></span></label>
+<label class="role"><input type="radio" name="group" value="yes"{{if ne .Group "no"}} checked{{end}}><span>{{t "群組成員" "Group members"}} <span class="hint">{{t "同時建立群組，可見範圍僅限成員" "Also creates a group. The service sees only its members"}}</span></span></label>
+<label class="role"><input type="radio" name="group" value="no"{{if eq .Group "no"}} checked{{end}}><span>{{t "無群組" "No group"}} <span class="hint">{{t "可見範圍為所有使用者" "The service sees all users"}}</span></span></label>
 </div>
 </fieldset>
 {{- end}}

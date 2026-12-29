@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"ldapdesk/internal/config"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/labtest"
 	"ldapdesk/internal/secret"
@@ -27,17 +28,17 @@ func TestTitles(t *testing.T) {
 		notes   []string
 	}{
 		{"都好了", []step{{run: ok}, {run: ok}}, "許大同 (dt.xu) 好了", false, []string{"做完要提醒的"}},
-		{"第一步就不行", []step{{run: fail(no)}, {run: ok}}, "什麼都沒有改", true, nil},
+		{"第一步就不行", []step{{run: fail(no)}, {run: ok}}, "未變更", true, nil},
 		{"做了一步才不行", []step{{run: ok}, {run: fail(no)}}, "許大同 (dt.xu) 只做了一半", false, []string{"按那個接著做"}},
-		{"跳過的不算有做", []step{{run: func() (State, string, error) { return Skipped, "", nil }}, {run: fail(no)}}, "什麼都沒有改", true, nil},
+		{"跳過的不算有做", []step{{run: func() (State, string, error) { return Skipped, "", nil }}, {run: fail(no)}}, "未變更", true, nil},
 		{"第一步改到一半才不行", []step{{run: fail(partly{no})}, {run: ok}}, "許大同 (dt.xu) 只做了一半", false, []string{"按那個接著做"}},
-		{"改完讀回來的時候斷線", []step{{run: fail(partly{gone})}}, "不知道「停用許大同 (dt.xu)」有沒有做好", false, []string{"和 LDAP 斷線了", "再做一次就好，做過的會跳過"}},
-		{"第一步斷線，不知道有沒有做到", []step{{run: fail(gone)}, {run: ok}}, "不知道「停用許大同 (dt.xu)」有沒有做好", false, []string{"和 LDAP 斷線了", "再做一次就好，做過的會跳過"}},
-		{"先試過才不行，還沒動到", []step{{run: ok, look: true}, {run: fail(no)}}, "什麼都沒有改", true, nil},
-		{"先試過才斷線", []step{{run: ok, look: true}, {run: fail(gone)}}, "不知道「停用許大同 (dt.xu)」有沒有做好", false, []string{"和 LDAP 斷線了", "再做一次就好，做過的會跳過"}},
-		{"做了一步才斷線", []step{{run: ok}, {run: fail(gone)}}, "許大同 (dt.xu) 只做了一半", false, []string{"和 LDAP 斷線了", "按那個接著做"}},
+		{"改完讀回來的時候斷線", []step{{run: fail(partly{gone})}}, "無法確認「停用許大同 (dt.xu)」是否完成", false, []string{"LDAP 連線中斷", "請再執行一次"}},
+		{"第一步斷線，不知道有沒有做到", []step{{run: fail(gone)}, {run: ok}}, "無法確認「停用許大同 (dt.xu)」是否完成", false, []string{"LDAP 連線中斷", "請再執行一次"}},
+		{"先試過才不行，還沒動到", []step{{run: ok, look: true}, {run: fail(no)}}, "未變更", true, nil},
+		{"先試過才斷線", []step{{run: ok, look: true}, {run: fail(gone)}}, "無法確認「停用許大同 (dt.xu)」是否完成", false, []string{"LDAP 連線中斷", "請再執行一次"}},
+		{"做了一步才斷線", []step{{run: ok}, {run: fail(gone)}}, "許大同 (dt.xu) 只做了一半", false, []string{"LDAP 連線中斷", "按那個接著做"}},
 	} {
-		d := &Desk{o: Options{Now: time.Now}}
+		d := &Desk{cfg: &config.Config{}, shared: &shared{}, o: Options{Now: time.Now}}
 		p, err := d.plan(func() (*Plan, error) {
 			return &Plan{Title: "停用許大同 (dt.xu)", done: "許大同 (dt.xu) 好了", notDone: "許大同 (dt.xu) 只做了一半", goOn: "按那個接著做", notes: []string{"做完要提醒的"}, steps: x.steps}, nil
 		})
@@ -74,7 +75,7 @@ func TestPlanChanged(t *testing.T) {
 		{"依據變了", look{basis: list("密碼 1")}, look{basis: list("密碼 2")}, true},
 		{"多了順便做的", look{will: list("給連結")}, look{will: list("給連結", "順便解鎖"), aside: list("順便解鎖")}, false},
 	} {
-		d, builds, did := &Desk{o: Options{Now: time.Now}}, 0, false
+		d, builds, did := &Desk{cfg: &config.Config{}, shared: &shared{}, o: Options{Now: time.Now}}, 0, false
 		p, err := d.plan(func() (*Plan, error) {
 			l := x.now
 			if builds++; builds == 1 {
@@ -106,7 +107,7 @@ func TestTwoPeopleAtOnce(t *testing.T) {
 	time.Sleep(1100 * time.Millisecond) // pwdChangedTime 只到秒
 	c := l.open(l.run(one, nil))
 	r := two.Run()
-	if !Is(r.Err, Changed) || !r.Nothing || !r.Link.Empty() || r.Err.Error() != "剛剛有人改過，請再看一次" {
+	if !Is(r.Err, Changed) || !r.Nothing || !r.Link.Empty() || r.Err.Error() != "資料剛有變更，請重新確認" {
 		t.Errorf("連結：後按的得到 %+v", r)
 	}
 	if ok, _ := l.can(uid, c.Password); !ok {
@@ -114,7 +115,7 @@ func TestTwoPeopleAtOnce(t *testing.T) {
 	}
 	again, err := wang.NewLink(uid)
 	l.ok(err)
-	if warn := strings.Join(again.Warn, "\n"); !strings.Contains(warn, "mgr.mei 在 ") || !strings.Contains(warn, "才給過他連結，還沒用") || strings.Contains(warn, "現在的密碼") {
+	if warn := strings.Join(again.Warn, "\n"); !strings.Contains(warn, "mgr.mei 於 ") || !strings.Contains(warn, "產生的連結尚未使用") || strings.Contains(warn, "目前密碼") {
 		t.Errorf("再看一次要說誰才給過：%q", again.Warn)
 	}
 	time.Sleep(1100 * time.Millisecond)
@@ -131,11 +132,11 @@ func TestTwoPeopleAtOnce(t *testing.T) {
 	two, err = wang.Disable(uid)
 	l.ok(err)
 	l.run(one, nil)
-	if r := two.Run(); r.Title != "什麼都沒有改" || !r.Nothing || r.Err.Error() != "測試"+uid+" ("+uid+") 已經停用了，不用再做" {
+	if r := two.Run(); r.Title != "未變更" || !r.Nothing || r.Err.Error() != "測試"+uid+" ("+uid+") 已停用" {
 		t.Errorf("停用：後按的得到 %q %v", r.Title, r.Err)
 	}
 
-	// 別人先恢復又加了服務，看到的「把停用做完」已經不是同一件事
+	// 別人先恢復又加了服務，看到的「完成停用」已經不是同一件事
 	half := l.person("hq", "gitlab")
 	l.run(mei.Disable(half))
 	_, p := l.look(half)
@@ -144,7 +145,7 @@ func TestTwoPeopleAtOnce(t *testing.T) {
 	l.ok(err)
 	l.run(wang.Restore(half))
 	if r := finish.Run(); !Is(r.Err, Changed) {
-		t.Errorf("停用到一半的人被恢復了，再按「把停用做完」得到 %+v", r)
+		t.Errorf("停用到一半的人被恢復了，再按「完成停用」得到 %+v", r)
 	}
 	if _, p := l.look(half); !p.PwdEnd.IsZero() {
 		t.Error("剛恢復的人又被停用了")
@@ -237,7 +238,7 @@ func TestTitleAfterWrite(t *testing.T) {
 		if plan.steps[last].run = func() (State, string, error) { return 0, "", partly{no} }; name == "欄位" && last == 0 {
 			t.Fatal("加人之後要確認他生效")
 		}
-		if r := d.work(plan); r.Nothing || strings.Contains(r.Title, "沒有改") || r.Title == "" {
+		if r := d.work(plan); r.Nothing || strings.Contains(r.Title, "未變更") || r.Title == "" {
 			t.Errorf("%s：得到 %q", name, r.Title)
 		}
 	}
@@ -265,7 +266,7 @@ func TestRestoreRemembersKeys(t *testing.T) {
 	half()
 	l.run(mei.Disable(uid)) // 沒恢復完又停用一次，也不能忘記
 	half()
-	if r := l.run(l.as("admin.wang").Continue(uid)); !has(r.Notes, "他的 SSH key 停用的時候刪掉了，請他自己到自助頁重新加") {
+	if r := l.run(l.as("admin.wang").Continue(uid)); !has(r.Notes, "SSH 金鑰已在停用時刪除，不會還原。使用者需到自助網站重新新增") {
 		t.Errorf("得到 %q", r.Notes)
 	}
 }

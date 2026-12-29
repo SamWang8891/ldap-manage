@@ -2,18 +2,19 @@
 package dn
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/go-ldap/ldap/v3"
+
+	"ldapdesk/internal/lang"
 )
 
 // Norm 把 DN 整理成固定的寫法：小寫、逗號後面沒有空白、該跳脫的跳脫。看不懂的回傳錯誤。
 func Norm(s string) (string, error) {
 	d, err := ldap.ParseDN(s)
 	if err != nil {
-		return "", fmt.Errorf("DN 的格式不對：%q", s)
+		return "", lang.Err("DN 格式錯誤：%q", "Invalid DN: %q", s)
 	}
 	return format(d.RDNs), nil
 }
@@ -22,7 +23,7 @@ func Norm(s string) (string, error) {
 func Tidy(s string) (string, error) {
 	d, err := ldap.ParseDN(s)
 	if err != nil {
-		return "", fmt.Errorf("DN 的格式不對：%q", s)
+		return "", lang.Err("DN 格式錯誤：%q", "Invalid DN: %q", s)
 	}
 	return join(d.RDNs, func(s string) string { return s }), nil
 }

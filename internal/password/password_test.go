@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"ldapdesk/internal/config"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/secret"
 )
 
@@ -18,45 +19,45 @@ func TestCheck(t *testing.T) {
 	}
 	for _, x := range []struct{ name, pw, want string }{ // want 是原因裡要有的字，空的代表這個密碼可以用
 		{"剛好 10 個字", "Abcdef123-", ""},
-		{"只有 9 個字", "Abcdef12-", "至少要 10 個字"},
-		{"沒有打", "", "至少要 10 個字"},
+		{"只有 9 個字", "Abcdef12-", "至少需要 10 個字元"},
+		{"沒有打", "", "至少需要 10 個字元"},
 		{"中文字一個算一個", "密碼密碼密碼Aa1-", ""},
-		{"中文 9 個字，位元組早就超過 10", "密碼密碼密Aa1-", "至少要 10 個字"},
+		{"中文 9 個字，位元組早就超過 10", "密碼密碼密Aa1-", "至少需要 10 個字元"},
 		{"剛好 256 個字", "Aa1-" + strings.Repeat("密", 252), ""},
-		// server 算 NT hash 只看前 256 個字，別的服務都能登入，只有 NAS 不行
-		{"有 257 個字", "Aa1-" + strings.Repeat("x", 253), "最多 256 個字"},
+		// server 算 NT hash 只看前 256 個字，別的服務都能登入，只有 Samba 不行
+		{"有 257 個字", "Aa1-" + strings.Repeat("x", 253), "最多 256 個字元"},
 
-		{"沒有大寫", "abcdef123-", "還要有大寫"},
-		{"沒有小寫", "ABCDEF123-", "還要有小寫"},
-		{"沒有數字", "Abcdefghi-", "還要有數字"},
-		{"沒有符號", "Abcdef1234", "還要有符號"},
-		{"少好幾種就一次講完", "abcdefghij", "還要有大寫、數字和符號"},
-		{"中文和空白不算符號", "密碼 密碼 密碼Aa1", "還要有符號"},
-		{"全形字不算大寫和數字", "ＡＢＣabcde１２-", "還要有大寫和數字"},
+		{"沒有大寫", "abcdef123-", "缺少：大寫"},
+		{"沒有小寫", "ABCDEF123-", "缺少：小寫"},
+		{"沒有數字", "Abcdefghi-", "缺少：數字"},
+		{"沒有符號", "Abcdef1234", "缺少：符號"},
+		{"少好幾種就一次講完", "abcdefghij", "缺少：大寫、數字、符號"},
+		{"中文和空白不算符號", "密碼 密碼 密碼Aa1", "缺少：符號"},
+		{"全形字不算大寫和數字", "ＡＢＣabcde１２-", "缺少：大寫、數字"},
 
-		{"裡面有帳號，大小寫不一樣", "1-Zh.Xu-aBcd", "帳號"},
+		{"裡面有帳號，大小寫不一樣", "1-Zh.Xu-aBcd", "不能包含帳號名稱"},
 		{"裡面有不能用的字，大小寫不一樣", "1-ExAmple-x", "example"},
 		{"設定檔裡的字寫成大寫也一樣", "1-password-Xy", "PassWord"},
 
-		{"帳號打成全形", "Aa1-ｚｈ．ｘｕ-xy", "帳號"},
+		{"帳號打成全形", "Aa1-ｚｈ．ｘｕ-xy", "不能包含帳號名稱"},
 		{"不能用的字打成全形", "Aa1-ｅｘａｍｐｌｅ", "example"},
 
-		{"開頭有空白", " Abcdef123-", "開頭和結尾"},
-		{"結尾有空白", "Abcdef123- ", "開頭和結尾"},
-		{"結尾有全形空白", "Abcdef123-\u3000", "開頭和結尾"},
-		{"貼上時多了換行", "Abcdef123-\n", "開頭和結尾"},
+		{"開頭有空白", " Abcdef123-", "前後不能有空白"},
+		{"結尾有空白", "Abcdef123- ", "前後不能有空白"},
+		{"結尾有全形空白", "Abcdef123-\u3000", "前後不能有空白"},
+		{"貼上時多了換行", "Abcdef123-\n", "前後不能有空白"},
 		{"中間可以有空白", "Abc def 123-", ""},
 
-		{"中間有 Tab", "Abcdef\t123-", "不能用的字"},
-		{"中間有 NUL", "Abcdef\x00123-", "不能用的字"},
-		{"中間有看不見的零寬空白", "Abcdef\u200b123-", "不能用的字"},
-		{"結尾有看不見的韓文字母", "Abcdef123-\u3164", "不能用的字"},
+		{"中間有 Tab", "Abcdef\t123-", "不支援的字元"},
+		{"中間有 NUL", "Abcdef\x00123-", "不支援的字元"},
+		{"中間有看不見的零寬空白", "Abcdef\u200b123-", "不支援的字元"},
+		{"結尾有看不見的韓文字母", "Abcdef123-\u3164", "不支援的字元"},
 		// 手機打的愛心後面多一個看不見的字，換個輸入法打就沒有，看起來一樣卻登不進去
-		{"愛心後面有看不見的字", "Abcdef123-❤\ufe0f", "不能用的字"},
+		{"愛心後面有看不見的字", "Abcdef123-❤\ufe0f", "不支援的字元"},
 		{"只有愛心，看得見也打得出來", "Abcdef123-❤", ""},
-		{"不是 UTF-8", "Abcdef123-\xff", "不能用的字"},
-		// server 會把這種字的 NT hash 算錯，別的服務都能登入，只有 NAS 不行
-		{"有表情符號", "Abcdef123-😀", "不能用的字"},
+		{"不是 UTF-8", "Abcdef123-\xff", "不支援的字元"},
+		// server 會把這種字的 NT hash 算錯，別的服務都能登入，只有 Samba 不行
+		{"有表情符號", "Abcdef123-😀", "不支援的字元"},
 	} {
 		t.Run(x.name, func(t *testing.T) {
 			err := Check(rules, "zh.xu", secret.New(x.pw))
@@ -76,6 +77,26 @@ func TestCheck(t *testing.T) {
 				t.Error("原因裡不能有密碼本身")
 			}
 		})
+	}
+}
+
+func TestEnglish(t *testing.T) {
+	rules := config.Password{MinLength: 10, Require: []string{"upper", "lower", "digit"}, ForbidUsername: true, ForbiddenWords: []string{"example", "password"}}
+	const says = "10+ characters with uppercase, lowercase, a number. Can't contain the username, \"example\", or \"password\""
+	if got := Describe(lang.EN, rules); got != says {
+		t.Errorf("說明是 %s", got)
+	}
+	for pw, want := range map[string]string{
+		"Abc12": "Password must be at least 10 characters", "abcdefghij": "Password needs: uppercase, a number", " Abcdefg123": "Password can't start or end with a space",
+		"1-Zh.Xu-aBcd": "Password can't contain the username", "1-ExAmple-Xy": `Password can't contain "example"`,
+		"Abcdef\t1234": "Password has unsupported characters, such as emoji or hidden characters", "Aa1" + strings.Repeat("x", 300): "Password can be at most 256 characters",
+	} {
+		if got := lang.EN.Err(Check(rules, "zh.xu", secret.New(pw))); got != want {
+			t.Errorf("%.20q：得到 %q，要 %q", pw, got, want)
+		}
+	}
+	if got := ForPage(lang.EN, rules, "zh.xu"); regexp.MustCompile(`\p{Han}`).MatchString(got) {
+		t.Errorf("給網頁的規則是 %s", got)
 	}
 }
 
@@ -123,16 +144,16 @@ func TestDescribe(t *testing.T) {
 		rules config.Password
 		want  string
 	}{
-		{config.Password{MinLength: 10, Require: []string{"upper", "lower", "digit"}}, "至少 10 個字，要有大寫、小寫和數字"},
-		{config.Password{MinLength: 12, Require: []string{"symbol", "digit", "lower", "upper"}}, "至少 12 個字，要有大寫、小寫、數字和符號"},
-		{config.Password{MinLength: 8, Require: []string{"symbol", "upper", "upper"}}, "至少 8 個字，要有大寫和符號"},
-		{config.Password{MinLength: 8, Require: []string{"digit"}}, "至少 8 個字，要有數字"},
-		{config.Password{MinLength: 8}, "至少 8 個字"},
-		{config.Password{MinLength: 8, ForbidUsername: true}, "至少 8 個字。不能有你的帳號"},
-		{config.Password{MinLength: 8, ForbiddenWords: []string{"", "密碼"}}, "至少 8 個字。不能有「密碼」"},
-		{config.Password{MinLength: 10, Require: []string{"digit"}, ForbidUsername: true, ForbiddenWords: []string{"example", "password"}}, "至少 10 個字，要有數字。不能有你的帳號、「example」或「password」"},
+		{config.Password{MinLength: 10, Require: []string{"upper", "lower", "digit"}}, "10 字元以上，需有大寫、小寫、數字"},
+		{config.Password{MinLength: 12, Require: []string{"symbol", "digit", "lower", "upper"}}, "12 字元以上，需有大寫、小寫、數字、符號"},
+		{config.Password{MinLength: 8, Require: []string{"symbol", "upper", "upper"}}, "8 字元以上，需有大寫、符號"},
+		{config.Password{MinLength: 8, Require: []string{"digit"}}, "8 字元以上，需有數字"},
+		{config.Password{MinLength: 8}, "8 字元以上"},
+		{config.Password{MinLength: 8, ForbidUsername: true}, "8 字元以上。不能包含帳號名稱"},
+		{config.Password{MinLength: 8, ForbiddenWords: []string{"", "密碼"}}, "8 字元以上。不能包含「密碼」"},
+		{config.Password{MinLength: 10, Require: []string{"digit"}, ForbidUsername: true, ForbiddenWords: []string{"example", "password"}}, "10 字元以上，需有數字。不能包含帳號名稱、「example」或「password」"},
 	} {
-		if got := Describe(x.rules); got != x.want {
+		if got := Describe(lang.ZH, x.rules); got != x.want {
 			t.Errorf("%+v 的說明是 %q，應該是 %q", x.rules, got, x.want)
 		}
 	}

@@ -130,7 +130,7 @@ func TestCompose(t *testing.T) {
 			continue
 		}
 		if name == "tui" {
-			if vars := slices.Sorted(maps.Keys(g.Environment)); !slices.Equal(vars, []string{"COLORTERM", "LDAPDESK_ORG", "LDAPDESK_THEME", "LDAPDESK_USER", "NO_COLOR", "TERM"}) {
+			if vars := slices.Sorted(maps.Keys(g.Environment)); !slices.Equal(vars, []string{"COLORTERM", "LANG", "LC_ALL", "LC_MESSAGES", "LDAPDESK_LANG", "LDAPDESK_ORG", "LDAPDESK_THEME", "LDAPDESK_USER", "NO_COLOR", "TERM"}) {
 				t.Errorf("tui 拿到的環境變數是 %q", vars)
 			}
 			g.Environment = nil

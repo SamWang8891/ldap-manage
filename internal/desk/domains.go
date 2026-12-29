@@ -12,6 +12,7 @@ import (
 
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 )
 
 // SambaPage 是 Samba 網域，和加入網域的電腦。
@@ -74,9 +75,9 @@ func (g gate) domains() ([]SambaDomain, error) {
 		x.Used = len(names)
 		switch {
 		case x.Used > 0:
-			x.Why = say("還有", strconv.Itoa(x.Used), "個人、群組或電腦用它的 SID："+short(names))
+			x.Why = d.t("仍有%d個使用者、群組或電腦使用其 SID：%s", lang.N(x.Used, "Its SID is still used by %d user, group, or computer: %s", "Its SID is still used by %d users, groups, or computers: %s"), x.Used, short(d.cfg.Lang, names))
 		case x.SID == d.cfg.Account.SambaSID:
-			x.Why = "設定檔的 account.samba_sid 寫的就是它，新增的使用者都會用"
+			x.Why = d.t("設定檔的 account.samba_sid 使用此網域，新使用者都會用到", "account.samba_sid in the config file uses this domain for new users")
 		}
 		out = append(out, x)
 	}
@@ -125,10 +126,10 @@ func (d *Desk) CreateDomain(name, sid string) (*Plan, error) {
 		}
 		name, sid := strings.TrimSpace(name), strings.TrimSpace(sid)
 		if !reNetBIOS.MatchString(name) {
-			return nil, badInput("name", "名稱只能有英文、數字和 -，最多 15 個字")
+			return nil, wrongInput("name", "名稱只能使用英文、數字和 -，最多 15 個字元", "Use only letters, numbers, and -, up to 15 characters")
 		}
 		if !domainSID(sid) {
-			return nil, badInput("sid", "SID 要像 S-1-5-21-111-222-333，後面是三個 0 到 4294967295 的數字")
+			return nil, wrongInput("sid", "SID 格式為 S-1-5-21-111-222-333，後三段為 0 到 4294967295", "Use the format S-1-5-21-111-222-333. The last three numbers are 0 to 4294967295")
 		}
 		have, err := d.domains()
 		if err != nil {
@@ -137,17 +138,17 @@ func (d *Desk) CreateDomain(name, sid string) (*Plan, error) {
 		for _, x := range have {
 			switch {
 			case strings.EqualFold(x.Name, name):
-				return nil, badInput("name", "已經有這個網域了："+x.Name)
+				return nil, wrongInput("name", "網域已存在：%s", "Domain already exists: %s", x.Name)
 			case x.SID == sid:
-				return nil, badInput("sid", "這個 SID 已經是 "+x.Name+" 的了")
+				return nil, wrongInput("sid", "此 SID 已由%s使用", "This SID is already used by %s", x.Name)
 			}
 		}
 		entry := d.DomainDN(name)
 		plan := &Plan{
-			Title: say("建立 Samba 網域", name), Button: "建立網域", action: "建立 Samba 網域", target: name,
-			Will: []string{say("多一個網域", name, "，SID 是", sid)}, done: say("網域", name, "建好了"),
-			notes: []string{"密碼多久要換、打錯幾次就鎖住，還沒有設就是不限制"},
-			steps: []step{{text: say("建立網域", name), run: func() (State, string, error) {
+			Title: d.t("建立 Samba 網域%s", "Create Samba domain %s", name), Button: d.t("建立網域", "Create domain"), action: actDomain, target: name,
+			Will: []string{d.t("建立網域%s，SID 為%s", "Create domain %s with SID %s", name, sid)}, done: d.t("已建立網域%s", "Domain %s created", name),
+			notes: []string{d.t("密碼效期與鎖定次數未設定，目前不限制", "Password age and lockout aren't set, so there's no limit")},
+			steps: []step{{text: d.t("建立網域%s", "Create domain %s", name), run: func() (State, string, error) {
 				return Done, "", write(func() error {
 					return d.conn.Create(entry, directory.Attr{Name: "objectClass", Values: []string{"sambaDomain"}},
 						directory.Attr{Name: "sambaDomainName", Values: []string{name}}, directory.Attr{Name: "sambaSID", Values: []string{sid}})
@@ -155,7 +156,7 @@ func (d *Desk) CreateDomain(name, sid string) (*Plan, error) {
 			}}},
 		}
 		if sid != d.cfg.Account.SambaSID {
-			plan.Warn = append(plan.Warn, "設定檔的 account.samba_sid 是別的："+d.cfg.Account.SambaSID+"。新增的使用者會用設定檔的，不會用這一個，在這個網域就登入不了")
+			plan.Warn = append(plan.Warn, d.t("設定檔的 account.samba_sid 不同：%s。新使用者會使用設定檔的 SID，無法登入此網域", "account.samba_sid in the config file is different: %s. New users get that SID and can't sign in to this domain", d.cfg.Account.SambaSID))
 		}
 		return plan, nil
 	})
@@ -189,16 +190,17 @@ func (g gate) deleteDomain(entry string) (*Plan, error) {
 	case err != nil:
 		return nil, err
 	case x == nil:
-		return nil, notNow("沒有這個網域，可能已經刪掉了")
+		return nil, refuse(NotNow, "找不到此網域，可能已刪除", "Domain not found. It may already be deleted")
 	case x.Why != "":
-		return nil, notNow(x.Why)
+		return nil, refuse(NotNow, "%s", "%s", x.Why)
 	}
+	d := g.d
 	return &Plan{
-		Title: say("刪掉 Samba 網域", x.Name), Button: "刪掉網域", action: "刪除 Samba 網域", target: x.Name,
-		Will:  []string{say("網域", x.Name, "會不見，裡面的密碼規則也是")},
-		Warn:  []string{noReturn + "。還有 Samba 用這個名稱的話，它會接不上 LDAP。SID 是 " + x.SID + "，之後可能還會用到的話先記下來"},
-		done:  say("網域", x.Name, "刪掉了"),
-		steps: []step{{text: say("刪掉網域", x.Name), run: g.d.remove(x.DN)}},
+		Title: d.t("刪除 Samba 網域%s", "Delete Samba domain %s", x.Name), Button: d.t("刪除網域", "Delete domain"), action: actDomainDelete, target: x.Name,
+		Will:  []string{d.t("刪除網域%s與其密碼規則", "Delete domain %s and its password rules", x.Name)},
+		Warn:  []string{d.t("%s。仍使用此名稱的 Samba 將無法連線到 LDAP。日後可能需要 SID，請先記下：%s", "%s. Samba servers that still use this name can't connect to LDAP. Write down the SID in case you need it later: %s", noReturn(d.cfg.Lang), x.SID)},
+		done:  d.t("已刪除網域%s", "Domain %s deleted", x.Name),
+		steps: []step{{text: d.t("刪除網域%s", "Delete domain %s", x.Name), run: g.d.remove(x.DN)}},
 	}, nil
 }
 

@@ -2,18 +2,18 @@ package desk
 
 import (
 	"cmp"
-	"fmt"
 	"slices"
 	"strings"
 
 	"ldapdesk/internal/directory"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/loginlog"
 )
 
 // Names 是一格「誰」裡打的字找到的人。
 type Names struct {
 	UIDs []string // 帳號、email 和 DN，服務帳號是它的名字，都用來找紀錄
-	Note string   // 要寫在結果上面的話，例如「陳怡君有 2 位：yj.chen、yc.chen，都列出來了」。沒有就是空的
+	Note string   // 要寫在結果上面的話，例如「「陳怡君」符合 2 個使用者，已全部列出：yj.chen、yc.chen」。沒有就是空的
 }
 
 // Who 用姓名、帳號或 email 找人，和名單一樣的找法。登入紀錄和操作紀錄的每一格「誰」都用這個。
@@ -31,8 +31,8 @@ func (b *Board) who(typed string) (Names, []*directory.Person) {
 	mine := slices.DeleteFunc(slices.Clone(b.Snap.People), func(p *directory.Person) bool { return b.d.rights.In(p.Org) == None })
 	found := exactly(mine, typed)
 	if len(found) == 0 {
-		if names, what := b.notPerson(typed); what != "" {
-			return Names{names, say(typed, "是", what) + "，不是使用者"}, nil
+		if names, what := b.notPerson(typed); names != nil {
+			return Names{names, b.d.t("%s是%s，不是使用者", "%s is %s, not a user", typed, what)}, nil
 		}
 		for _, p := range mine {
 			if (Item{Find: findable(p)}).Match(typed) {
@@ -51,19 +51,20 @@ func (b *Board) who(typed string) (Names, []*directory.Person) {
 	}
 	n.UIDs = union(n.UIDs, []string{strings.ToLower(typed)})
 	const some = 10
+	list, all := b.d.cfg.Lang.Join(uids[:min(len(uids), some)]), len(found)
 	switch {
 	case len(found) == 0:
 		n.UIDs = union(n.UIDs, []string{typed}) // 可能是 DN，照原本的大小寫
-		n.Note = "名單裡沒有「" + typed + "」"
+		n.Note = b.d.t("找不到使用者「%s」", `No user matches "%s"`, typed)
 		if uids, note := b.d.whoWas(typed); note != "" {
 			n.UIDs, n.Note = union(n.UIDs, uids), note
 		}
 	case len(found) == 1 && !slices.Contains([]string{found[0].UID, sameLook(found[0].Mail)}, sameLook(typed)): // 打的不是帳號，說一下是誰
-		n.Note = say("找的是", who(found[0]))
-	case len(found) > some:
-		n.Note = say(typed, fmt.Sprintf("有 %d 位：%s…，都列出來了", len(found), strings.Join(uids[:some], "、")))
-	case len(found) > 1:
-		n.Note = say(typed, fmt.Sprintf("有 %d 位：%s，都列出來了", len(found), strings.Join(uids, "、")))
+		n.Note = b.d.t("搜尋對象：%s", "Showing %s", who(found[0]))
+	case all > some:
+		n.Note = b.d.t("「%s」符合 %d 個使用者，已全部列出：%s…", `"%s" matches %d users, all included: %s…`, typed, all, list)
+	case all > 1:
+		n.Note = b.d.t("「%s」符合 %d 個使用者，已全部列出：%s", `"%s" matches %d users, all included: %s`, typed, all, list)
 	}
 	return n, found
 }
@@ -94,15 +95,15 @@ func exactly(people []*directory.Person, typed string) (found []*directory.Perso
 	return found
 }
 
-// notPerson 找不是使用者、但是紀錄裡會有的：cn=admin、服務、主機用來查人的帳號、群組和 sudo 規則。what 是那是什麼。
-func (b *Board) notPerson(typed string) (names []string, what string) {
+// notPerson 找不是使用者、但是紀錄裡會有的：cn=admin、服務、主機用來查人的帳號、群組和 sudo 規則。what 是那是什麼，不是這些的話 names 是 nil。
+func (b *Board) notPerson(typed string) (names []string, what lang.Text) {
 	c, s := b.d.cfg, b.Snap
 	if !b.d.rights.Admin {
-		return nil, ""
+		return nil, what
 	}
 	name := strings.TrimPrefix(sameLook(typed), "cn=")
 	if name == AdminUID {
-		return []string{AdminUID, loginlog.AdminUID, c.LDAP.AdminDN}, "管理帳號"
+		return []string{AdminUID, loginlog.AdminUID, c.LDAP.AdminDN}, lang.Text{ZH: "管理帳號", EN: "an admin account"}
 	}
 	codes := s.Services()
 	for _, a := range s.Accounts {
@@ -111,26 +112,26 @@ func (b *Board) notPerson(typed string) (names []string, what string) {
 	for _, code := range codes {
 		account := cmp.Or(c.Service(code).Account, code)
 		if slices.Contains([]string{code, account, sameLook(c.ServiceName(code)), c.Services.Prefix + code}, name) {
-			return []string{code, account, "cn=" + account, b.d.serviceDN(code), c.ServiceGroupDN(code)}, "服務"
+			return []string{code, account, "cn=" + account, b.d.serviceDN(code), c.ServiceGroupDN(code)}, lang.Text{ZH: "服務", EN: "a service"}
 		}
 	}
 	if c.IsNotPerson(name) {
-		return []string{name}, "設定檔 not_people 裡的帳號"
+		return []string{name}, lang.Text{ZH: "設定檔 not_people 中的帳號", EN: "an account in not_people in the config file"}
 	}
 	for _, g := range s.Groups {
 		if sameLook(g.CN) == name {
-			return []string{g.DN}, "群組"
+			return []string{g.DN}, lang.Text{ZH: "群組", EN: "a group"}
 		}
 	}
 	for _, g := range s.Posix {
 		if sameLook(g.CN) == name {
-			return []string{g.DN}, "群組"
+			return []string{g.DN}, lang.Text{ZH: "群組", EN: "a group"}
 		}
 	}
 	for _, r := range s.Sudo {
 		if sameLook(r.CN) == name {
-			return []string{r.DN}, "sudo 規則"
+			return []string{r.DN}, lang.Text{ZH: "sudo 規則", EN: "a sudo rule"}
 		}
 	}
-	return nil, ""
+	return nil, what
 }

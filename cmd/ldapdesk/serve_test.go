@@ -57,7 +57,7 @@ func (h *host) start(args ...string) (stop func() result) {
 	p := &started{command: "ldapdesk " + strings.Join(args, " ")}
 	h.started = append(h.started, p)
 	env := maps.Clone(h.env)
-	a := &app{in: strings.NewReader(""), out: &p.out, err: &p.errs, env: func(k string) string { return env[k] }, now: h.now}
+	a := &app{in: strings.NewReader(""), out: &p.out, err: &p.errs, env: inChinese(env), now: h.now}
 	done := make(chan int, 1)
 	go func() { done <- a.run(ctx, args) }()
 	return func() result {
@@ -117,11 +117,11 @@ func (h *host) events() []string {
 // 不能 t.Parallel：同時在跑的測試會開別的程式，剛開的那一瞬間還拿著 collect.lock，下一次就會以為還有人在跑。
 func TestCollectOnce(t *testing.T) {
 	h := newHost(t)
-	h.run("collect", "--once").want(2, "", "打不開資料庫 "+h.path("data/ldapdesk.db")+"：沒有資料夾 "+h.path("data"))
+	h.run("collect", "--once").want(2, "", "無法開啟資料庫（"+h.path("data/ldapdesk.db")+"）：找不到資料夾（"+h.path("data")+"）：")
 	h.withData()
-	h.run("collect", "--once").want(2, "", "讀不到放 log 的資料夾")
+	h.run("collect", "--once").want(2, "", "無法讀取 log 的資料夾：open "+h.path("logs"))
 	h.ok(os.Mkdir(h.path("logs"), 0o700))
-	h.run("collect", "--once").want(2, "", "還沒有 "+h.path("logs/slapd.log"))
+	h.run("collect", "--once").want(2, "", "log 檔尚未建立："+h.path("logs/slapd.log"))
 
 	b, err := os.ReadFile(filepath.Join(labtest.Root(), "testdata", "slapd-sample.log"))
 	h.ok(err)
@@ -159,11 +159,11 @@ func TestCollectKeepsReading(t *testing.T) {
 
 	stop := h.start("collect") // log 還不存在就等，不會結束
 	h.soon("資料庫", func() bool { _, err := os.Stat(h.path("data/ldapdesk.db")); return err == nil })
-	h.soon("它說在等 log", func() bool { return strings.Contains(h.printed(), "還沒有 "+h.path("slapd.log")) })
-	h.soon("第二個被擋下來", func() bool { return strings.Contains(h.run("collect", "--once").err, "已經有一個 collect 在跑") })
+	h.soon("它說在等 log", func() bool { return strings.Contains(h.printed(), "log 檔尚未建立："+h.path("slapd.log")) })
+	h.soon("第二個被擋下來", func() bool { return strings.Contains(h.run("collect", "--once").err, "另一個 collect 正在執行") })
 	h.write("slapd.log", string(b))
-	h.soon("登入紀錄", func() bool { return strings.Contains(h.as("admin.wang", "logins", "ming.wang").out, "鎖住中") })
-	stop().want(0, "還沒有 "+h.path("slapd.log")+"。會一直再試", "")
+	h.soon("登入紀錄", func() bool { return strings.Contains(h.as("admin.wang", "logins", "ming.wang").out, "已鎖定") })
+	stop().want(0, "log 檔尚未建立："+h.path("slapd.log")+"。將持續重試", "")
 	h.soon("換別人跑", func() bool { return h.run("collect", "--once").code == 0 })
 }
 
@@ -188,11 +188,11 @@ func TestSites(t *testing.T) {
 			t.Parallel()
 			h := newLabHost(t)
 			h.withData()
-			h.run(name).want(2, "", "讀不到 secrets.link_key_file 寫的檔案")
+			h.run(name).want(2, "", "secrets.link_key_file：無法讀取檔案（")
 			h.withKey()
 			l, addr := listen(t)
 			h.edit(name+":\n    listen: 127.0.0.1:0", name+":\n    listen: "+addr) // 只改這個網站的，用到另一個的就會開在別的地方
-			if r := h.run(name); r.code != 2 || !strings.Contains(r.err, "不能在 "+addr+" 開網站") {
+			if r := h.run(name); r.code != 2 || !strings.Contains(r.err, "無法啟動網站：listen tcp "+addr) {
 				t.Errorf("port 被別人用掉了要說，得到 %d %q", r.code, r.err)
 			}
 			h.ok(l.Close())
@@ -220,7 +220,7 @@ func TestSites(t *testing.T) {
 			}
 			h.ok(os.RemoveAll(h.path("data")))
 			if name == "admin" {
-				h.run(name).want(2, "", "沒有資料夾 "+h.path("data"))
+				h.run(name).want(2, "", "找不到資料夾（"+h.path("data")+"）：")
 			}
 		})
 	}
@@ -243,13 +243,13 @@ func TestTUIBeforeTheScreen(t *testing.T) {
 	h := newHost(t)
 	h.env["LDAPDESK_THEME"] = "pink"
 	h.run("tui").want(2, "", "--theme 只能是 auto、light 或 dark")
-	h.run("tui", "--theme", "Light").want(2, "", "連不到 ldap://127.0.0.1:1 (設定檔的 ldap.url)") // 參數比環境變數優先
+	h.run("tui", "--theme", "Light").want(2, "", "無法連線到 LDAP：ldap://127.0.0.1:1。請檢查設定檔的 ldap.url") // 參數比環境變數優先
 	if len(h.asked) > 0 {
 		t.Errorf("連不到就不用問，問了 %q", h.asked)
 	}
 
 	h = newLabHost(t)
 	h.types = []string{"wrong-password-1", "wrong-password-2", "wrong-password-3"}
-	h.run("tui", "--user", "admin.two", "--org", "hq").want(2, "", "帳號或密碼不對")
-	h.as("ming.wang", "tui").want(2, "", "這裡是管理用的")
+	h.run("tui", "--user", "admin.two", "--org", "hq").want(2, "", "帳號或密碼錯誤")
+	h.as("ming.wang", "tui").want(2, "", "此帳號沒有管理權限")
 }

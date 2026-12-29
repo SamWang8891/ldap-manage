@@ -2,7 +2,6 @@ package desk
 
 import (
 	"errors"
-	"fmt"
 	"math"
 	"slices"
 	"strconv"
@@ -13,6 +12,7 @@ import (
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
 	"ldapdesk/internal/fields"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/sshkey"
 )
 
@@ -26,7 +26,7 @@ func (d *Desk) edit(e EntryEdit) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	x.layout = append(x.schema.Layout(x.sort, fields.Chosen(d.cfg, x.sort)), x.schema.Layout(x.sort, fields.Everything(x.sort))...)
+	x.layout = append(x.schema.Layout(x.sort, fields.Chosen(d.cfg, x.sort)), x.schema.Layout(x.sort, fields.Everything(d.cfg.Lang, x.sort))...)
 	c := &changing{sheet: x, now: map[string][]string{}}
 	plan := x.plan()
 	for _, class := range e.Add {
@@ -47,27 +47,31 @@ func (d *Desk) edit(e EntryEdit) (*Plan, error) {
 		return nil, err
 	}
 	if len(c.will) == 0 {
-		return nil, notNow("沒有要改的")
+		return nil, noChange("未變更", "No changes")
 	}
 	plan.Will, plan.Warn, plan.notes = c.will, append(plan.Warn, c.warn...), c.notes
 	c.moveFirst(plan)
-	plan.steps = append(append(plan.steps, c.save(strings.Join(c.will, "；"))), c.confirm...)
+	plan.steps = append(append(plan.steps, c.save(d.oneLine(c.will))), c.confirm...)
 	return plan, nil
 }
 
 // plan 是改這筆資料的確認頁都一樣的部分。
 func (x *sheet) plan() *Plan {
-	p := &Plan{Button: "寫入", action: "改欄位", target: x.entry.DN, notDone: "沒有全部改好"}
+	d := x.d
+	p := &Plan{Button: d.t("儲存", "Save"), action: actFields, target: x.entry.DN, done: d.t("已更新", "Updated"), notDone: d.t("部分變更未儲存", "Some changes weren't saved")}
 	name := RawName(x.entry.DN)
 	if x.person != nil {
 		p.target, name = x.person.UID, who(x.person)
-		if x.d.me(x.person) {
-			p.Warn = append(p.Warn, "這是你自己的帳號，改錯的話你可能會進不來")
+		if d.me(x.person) {
+			p.Warn = append(p.Warn, d.t("這是你的帳號，設定錯誤可能導致無法登入", "This is your own account. A wrong setting can lock you out"))
 		}
 	}
-	p.Title, p.done = say("改", name, "的欄位"), say(name, "改好了")
+	p.Title = d.t("編輯%s", "Edit %s", name)
 	return p
 }
+
+// oneLine 把幾件要做的事寫成一步。
+func (d *Desk) oneLine(will []string) string { return strings.Join(will, d.t("；", "; ")) }
 
 // save 是真的寫進去的那一步。
 func (c *changing) save(text string) step {
@@ -75,7 +79,7 @@ func (c *changing) save(text string) step {
 	var also []also
 	for attr, now := range c.now {
 		before := c.values(attr)
-		also = append(also, moved(c.snap, c.entry.DN, attr, minus(before, now), minus(now, before))...)
+		also = append(also, moved(c.d.cfg.Lang, c.snap, c.entry.DN, attr, minus(before, now), minus(now, before))...)
 	}
 	return step{text: text, also: also, run: func() (State, string, error) {
 		return Done, "", write(func() error { return c.d.conn.Modify(c.entry.DN, mods...) }, c.written)
@@ -83,7 +87,7 @@ func (c *changing) save(text string) step {
 }
 
 // moved 是一個群組或 sudo 規則的成員欄位加減了哪些人。別的欄位是空的。
-func moved(s *directory.Snapshot, group, attr string, gone, made []string) (out []also) {
+func moved(l lang.Lang, s *directory.Snapshot, group, attr string, gone, made []string) (out []also) {
 	find := s.ByDN
 	switch strings.ToLower(attr) {
 	case "memberuid":
@@ -100,15 +104,17 @@ func moved(s *directory.Snapshot, group, attr string, gone, made []string) (out 
 	default:
 		return nil
 	}
-	add := func(verb string, list []string) {
-		for _, v := range list {
-			if p := find(v); p != nil {
-				out = append(out, also{p.UID, say("把", who(p), verb, RawName(group))})
-			}
+	name := RawName(group)
+	for _, v := range gone {
+		if p := find(v); p != nil {
+			out = append(out, also{p.UID, l.T("將%s從%s移除", "Remove %s from %s", who(p), name)})
 		}
 	}
-	add("移出", gone)
-	add("加進", made)
+	for _, v := range made {
+		if p := find(v); p != nil {
+			out = append(out, also{p.UID, l.T("將%s加入%s", "Add %s to %s", who(p), name)})
+		}
+	}
 	return out
 }
 
@@ -138,7 +144,7 @@ func (c *changing) after(attr string) []string {
 func (c *changing) addClass(name string) {
 	if name = c.schema.Class(name).Name; !hasFold(c.entry.All("objectClass"), name) && !hasFold(c.add, name) {
 		c.add = append(c.add, name)
-		c.will = append(c.will, "加上 "+name)
+		c.will = append(c.will, c.d.t("新增 objectClass%s", "Add objectClass %s", name))
 	}
 }
 
@@ -149,15 +155,15 @@ func (c *changing) dropClass(name string) error {
 	}
 	c.drop, c.classes = name, left
 	c.must, c.may = c.schema.Allowed(left)
-	c.will = append(c.will, "拿掉 "+name)
+	c.will = append(c.will, c.d.t("移除 objectClass%s", "Remove objectClass %s", name))
 	for _, attr := range gone {
 		f := c.field(attr)
-		c.will = append(c.will, "刪掉"+named(f.Label)+"："+short(c.said(f, c.values(attr))))
+		c.will = append(c.will, c.d.t("刪除%s：%s", "Delete %s: %s", named(c.d.cfg.Lang, f.Label), short(c.d.cfg.Lang, c.said(f, c.values(attr)))))
 		c.now[attr] = nil
 		c.edited = append(c.edited, f)
 	}
 	if len(gone) > 0 {
-		c.warn = append(c.warn, "刪掉的值不會留著，之後要用得重新填")
+		c.warn = append(c.warn, c.d.t("刪除的值不會保留，之後需要時須重新輸入", "Deleted values aren't kept. If you need them later, you'll have to enter them again"))
 	}
 	return nil
 }
@@ -177,22 +183,44 @@ func (x *sheet) field(key string) *fields.Field {
 func (c *changing) change(i CellEdit) error {
 	f := c.field(i.Key)
 	if f == nil || isSecret(f.Attr()) || strings.EqualFold(f.Attr(), "objectClass") {
-		return notNow("不能在這裡改 " + i.Key)
+		return refuse(NotNow, "無法在這裡編輯%s", "%s can't be edited here", i.Key)
 	}
 	if seen(i.Form) == i.Seen {
 		return nil
 	}
 	if why, _ := c.fixed(f); why != "" {
-		return notNow("不能在這裡改" + named(f.Label) + "。" + why)
+		return refuse(NotNow, "無法在這裡編輯%s。%s", "%s can't be edited here. %s", named(c.d.cfg.Lang, f.Label), why)
 	}
 	if !c.can(f) {
-		return notNow("這筆資料不能有" + named(f.Label))
+		return refuse(NotNow, "此資料不能有%s", "This entry can't have %s", named(c.d.cfg.Lang, f.Label))
 	}
 	old := c.values(f.Attr())
 	if !hush(f) && seen(f.Form(c.world, old)) != i.Seen { // 不顯示的那幾種，他沒有看到舊的
-		return &Error{Kind: Changed, Field: f.Key, Text: "剛剛有別人改了" + named(f.Label) + "，現在是 " + short(f.Say(c.world, old)) + "。什麼都還沒寫進去，看過再決定要不要改"}
+		return wrong(f.Key, Changed, "%s剛由其他人變更，目前為%s。尚未儲存任何變更，請確認後再決定", "Someone else just changed %s. It's now %s. Nothing has been saved, so review it before you decide", named(c.d.cfg.Lang, f.Label), short(c.d.cfg.Lang, f.Say(c.world, old)))
 	}
 	return c.set(f, func(now []string) ([]string, error) { return f.Parse(c.world, i.Form, now) })
+}
+
+// badCell 是某一個欄位填的不能用：哪一欄、為什麼。欄位的名稱畫面上已經有了的，只說 why，看 reason。
+type badCell struct {
+	label string
+	why   error
+}
+
+func (b badCell) In(l lang.Lang) string { return l.T("%s：%s", "%s: %s", b.label, b.why) }
+
+func wrongCell(f *fields.Field, why error) error {
+	return &Error{Kind: BadInput, Field: f.Key, says: badCell{f.Label, why}}
+}
+
+// reason 是 err 去掉欄位名稱的那一段。
+func reason(err error) error {
+	if e, ok := errors.AsType[*Error](err); ok {
+		if b, ok := e.says.(badCell); ok {
+			return b.why
+		}
+	}
+	return err
 }
 
 // set 記下一個欄位的新值，並檢查會不會弄壞東西。
@@ -201,7 +229,7 @@ func (c *changing) set(f *fields.Field, value func(now []string) ([]string, erro
 	before := c.after(attr)
 	now, err := value(before)
 	if err != nil {
-		return badInput(f.Key, f.Label+"："+err.Error())
+		return wrongCell(f, err)
 	}
 	if sameValues(now, before) {
 		return nil
@@ -212,7 +240,7 @@ func (c *changing) set(f *fields.Field, value func(now []string) ([]string, erro
 	c.will = append(c.will, c.describe(f, before, now))
 	off := f.Kind == fields.Switch && len(f.Form(c.world, now)) == 0 // 提醒的是打開會怎樣，關掉不用說
 	if f.Warn != "" && (len(before) > 0 || f.WarnNew) && !off {
-		c.warn = union(c.warn, []string{f.Label + "：" + f.Warn})
+		c.warn = union(c.warn, []string{c.d.t("%s：%s", "%s: %s", f.Label, f.Warn)})
 	}
 	c.now[attr] = now
 	c.edited = append(c.edited, f)
@@ -221,10 +249,10 @@ func (c *changing) set(f *fields.Field, value func(now []string) ([]string, erro
 
 // check 擋掉寫得進去、但是會弄壞別的東西的值。
 func (c *changing) check(f *fields.Field, before, now []string) error {
-	bad := func(text string) error { return badInput(f.Key, f.Label+"："+text) }
+	bad := func(why error) error { return wrongCell(f, why) }
 	added := minus(now, before)
 	if err := numberOK(f.Attr(), added); err != nil {
-		return bad(err.Error())
+		return bad(err)
 	}
 	switch attr := f.Attr(); attr {
 	case "uidNumber", "sambaSID":
@@ -252,7 +280,7 @@ func (c *changing) check(f *fields.Field, before, now []string) error {
 		return c.members(attr, before, now, bad)
 	}
 	if slices.ContainsFunc(added, func(v string) bool { return fields.Marked(f.Key, v) }) {
-		return bad("ldapdesk: 開頭的是這個工具自己用的，換個寫法")
+		return bad(lang.Err("以 ldapdesk: 開頭的值保留給 ldapdesk，請改用其他內容", "Values that start with ldapdesk: are reserved. Use something else"))
 	}
 	return nil
 }
@@ -265,14 +293,14 @@ func numberOK(attr string, numbers []string) error {
 	for _, v := range numbers {
 		n, err := strconv.ParseInt(v, 10, 64)
 		if (err == nil || errors.Is(err, strconv.ErrRange)) && (n < 1 || n > math.MaxInt32) {
-			return badInput(attr, fmt.Sprintf("編號要是 1 到 %d，%s 不能用。0 是 root 的", math.MaxInt32, v))
+			return wrongInput(attr, "編號須為 1 到 %d", "Enter a number from 1 to %d", math.MaxInt32)
 		}
 	}
 	return nil
 }
 
 // free 說這些編號有沒有別人在用。兩個人同一個編號的話，在主機上就是同一個人。
-func (c *changing) free(attr string, added []string, bad func(string) error) error {
+func (c *changing) free(attr string, added []string, bad func(error) error) error {
 	for _, v := range added {
 		filter := "(" + attr + "=" + ldap.EscapeFilter(v) + ")"
 		if attr == "gidNumber" { // 人也有這一欄，那是他的主要群組
@@ -283,14 +311,14 @@ func (c *changing) free(attr string, added []string, bad func(string) error) err
 			return err
 		}
 		if i := slices.IndexFunc(same, func(e *directory.Entry) bool { return !dn.Equal(e.DN, c.entry.DN) }); i >= 0 {
-			return bad(v + " 已經是 " + RawName(same[i].DN) + " 的了")
+			return bad(lang.Err("%s已由%s使用", "%s is already used by %s", v, RawName(same[i].DN)))
 		}
 		if attr == "uidNumber" {
 			switch owner, err := c.d.ownerBefore(v); {
 			case err != nil:
 				return err
 			case owner != "":
-				return bad(v + " 是 " + owner + " 的，他的帳號刪掉了，但是檔案可能還在主機上。換一個")
+				return bad(lang.Err("%s曾屬於已刪除的使用者%s，主機上可能仍有其檔案。請改用其他編號", "%s belonged to deleted user %s, whose files may still be on hosts. Use another number", v, owner))
 			}
 		}
 	}
@@ -298,17 +326,17 @@ func (c *changing) free(attr string, added []string, bad func(string) error) err
 }
 
 // owned 說這個 email 或 SSH key 是不是別人的。
-func (c *changing) owned(attr string, added []string, bad func(string) error) error {
+func (c *changing) owned(attr string, added []string, bad func(error) error) error {
 	for _, p := range c.snap.People {
 		if dn.Equal(p.DN, c.entry.DN) {
 			continue
 		}
 		for _, v := range added {
 			if attr == "mail" && strings.EqualFold(p.Mail, v) {
-				return bad("已經有人用了：" + who(p))
+				return bad(lang.Err("已由%s使用", "Already used by %s", who(p)))
 			}
 			if key := sshkey.Read(v); attr == "sshPublicKey" && slices.ContainsFunc(p.SSHKeys, func(k string) bool { return key.Same(sshkey.Read(k)) }) {
-				return bad("這把 key 已經是 " + who(p) + " 的了。同一把給兩個人用，就分不出是誰登入")
+				return bad(lang.Err("此金鑰已由%s使用。共用金鑰將無法分辨登入者", "This key is already used by %s. With a shared key, there's no way to tell who signed in", who(p)))
 			}
 		}
 	}
@@ -317,8 +345,10 @@ func (c *changing) owned(attr string, added []string, bad func(string) error) er
 
 // renumber 是改群組編號的時候，主要群組是它的人要怎麼辦。
 func (c *changing) renumber(before, now string) error {
-	if before == strconv.Itoa(c.d.cfg.Account.GIDNumber) {
-		c.warn = append(c.warn, "新帳號的主要群組是它，寫在設定檔的 account.gid_number。那裡也要改成 "+now+"，LDAP 的權限規則也要照新的設定檔重新產生，不然不能新增使用者")
+	d := c.d
+	if before == strconv.Itoa(d.cfg.Account.GIDNumber) {
+		c.warn = append(c.warn, d.t("這是新帳號的主要群組。設定檔的 account.gid_number 也須改為%s，並依新的設定檔重新產生 LDAP ACL，否則無法新增使用者",
+			"This is the primary group for new accounts. Also change account.gid_number to %s in the config file and regenerate the LDAP ACLs from it, or you won't be able to create users", now))
 	}
 	if before == "" {
 		return nil
@@ -329,8 +359,9 @@ func (c *changing) renumber(before, now string) error {
 	}
 	if c.follow {
 		c.movers = list
-	} else if len(list) > 0 {
-		c.warn = append(c.warn, fmt.Sprintf("有 %d 個人的主要群組是 %s，他們不會跟著改，會變成沒有主要群組", len(list), before))
+	} else if n := len(list); n > 0 {
+		c.warn = append(c.warn, d.t("%d 個使用者的主要群組是%s，不會一併變更，之後將沒有主要群組",
+			lang.N(n, "%d user has %s as their primary group. They won't be changed and will be left without a primary group", "%d users have %s as their primary group. They won't be changed and will be left without a primary group"), n, before))
 	}
 	return nil
 }
@@ -347,7 +378,7 @@ func (c *changing) moveFirst(plan *Plan) {
 		if p != nil {
 			name = who(p)
 		}
-		text := say(name, "的主要群組換成", number)
+		text := c.d.t("將%s的主要群組改為%s", "Change the primary group of %s to %s", name, number)
 		if p != nil {
 			to = []also{{p.UID, text}}
 		}
@@ -361,7 +392,7 @@ func (c *changing) moveFirst(plan *Plan) {
 			})
 		}})
 	}
-	plan.notDone = "沒有全部換完，群組自己的編號還沒改。再做一次會接下去"
+	plan.notDone = c.d.t("部分使用者未變更，群組編號也尚未變更。再執行一次即可繼續", "Some users weren't changed, and the group still has its old number. Run it again to continue")
 }
 
 // primary 是主要群組是這個編號的人。
@@ -370,11 +401,11 @@ func (x *sheet) primary(number string) ([]*directory.Entry, error) {
 }
 
 // members 檢查群組加減的人。服務和角色的群組和「可以用的服務」「管理權限」是同一份資料，規則也要一樣。
-func (c *changing) members(attr string, before, now []string, bad func(string) error) error {
-	added, gone := minus(now, before), minus(before, now)
-	warn, err := c.d.gate(c.snap).members(c.entry, attr, added, gone)
+func (c *changing) members(attr string, before, now []string, bad func(error) error) error {
+	d, added, gone := c.d, minus(now, before), minus(before, now)
+	warn, err := d.gate(c.snap).members(c.entry, attr, added, gone)
 	if e, ok := errors.AsType[*Error](err); ok {
-		return bad(e.Text)
+		return bad(e)
 	} else if err != nil {
 		return err
 	}
@@ -386,14 +417,14 @@ func (c *changing) members(attr string, before, now []string, bad func(string) e
 		p := find(v)
 		switch {
 		case p != nil && g != nil:
-			c.confirm = append(c.confirm, c.settled(say("確認", who(p), "生效"), func() (State, string, error) { return c.d.join(g.DN, p.DN) }))
+			c.confirm = append(c.confirm, c.settled(d.t("確認%s已加入", "Check that %s was added", who(p)), func() (State, string, error) { return c.d.join(g.DN, p.DN) }))
 		case p == nil && !dn.Equal(v, c.world.Holder) && !slices.ContainsFunc(c.world.People, func(n fields.Name) bool { return n.ID == v || dn.Equal(n.DN, v) }):
-			c.warn = append(c.warn, "LDAP 裡沒有 "+v+" 這個人。沒有打錯的話再繼續")
+			c.warn = append(c.warn, d.t("LDAP 中找不到使用者%s，繼續前請確認沒有輸入錯誤", "No user %s in LDAP. Check for typos before you continue", v))
 		}
 	}
 	for _, v := range gone {
 		if p := find(v); p != nil && g != nil {
-			c.confirm = append(c.confirm, c.settled(say("確認", who(p), "移出了"), func() (State, string, error) { return c.d.leave(g.DN, p.DN) }))
+			c.confirm = append(c.confirm, c.settled(d.t("確認%s已移除", "Check that %s was removed", who(p)), func() (State, string, error) { return c.d.leave(g.DN, p.DN) }))
 		}
 	}
 	c.warn = append(c.warn, warn...)
@@ -420,35 +451,31 @@ func (c *changing) complete() error {
 			continue
 		}
 		f := c.field(attr)
-		return badInput(f.Key, f.Label+"：一定要有，不能空著")
+		return wrongCell(f, lang.Err("必填", "Required"))
 	}
 	return nil
 }
 
 // describe 用一句話說這個欄位會變成怎樣。
 func (c *changing) describe(f *fields.Field, before, now []string) string {
-	label, old, new := named(f.Label), c.said(f, before), c.said(f, now)
-	if f.Kind == fields.Switch {
-		if new[0] == "是" {
-			return "打開" + label
-		}
-		return "關掉" + label
-	}
+	l := c.d.cfg.Lang
+	label, old, new := named(l, f.Label), c.said(f, before), c.said(f, now)
 	gone, more := minus(old, new), minus(new, old)
 	switch {
 	case len(new) == 0:
-		return "清掉" + label + "，原本是 " + short(old)
-	case len(old) == 0:
-		return label + "填上 " + short(new)
-	case hush(f): // 新的和舊的寫起來一樣，比不出來
-		return label + "換成 " + short(new)
+		return l.T("清除%s，原為%s", "Clear %s, which was %s", label, short(l, old))
+	case len(old) == 0, f.Kind == fields.Switch, hush(f): // 不能寫出來的，新的和舊的寫起來一樣，比不出來
+		return l.T("%s設為%s", "Set %s to %s", label, short(l, new))
 	case f.Many && len(gone) == 0:
-		return label + "加上 " + short(more)
+		return l.T("%s新增%s", "Add to %s: %s", label, short(l, more))
 	case f.Many && len(more) == 0:
-		return label + "拿掉 " + short(gone)
+		return l.T("%s移除%s", "Remove from %s: %s", label, short(l, gone))
 	}
-	return label + "從 " + short(gone) + " 改成 " + short(more)
+	return l.T("%s由%s改為%s", "Change %s from %s to %s", label, short(l, gone), short(l, more))
 }
+
+// on 說一個開關是不是開著。
+func on(f *fields.Field, w *fields.World, values []string) bool { return len(f.Form(w, values)) > 0 }
 
 // mods 是要送出的改動。能指定值的就指定，中間有別人改過的話 LDAP 會整個拒絕，不會蓋掉他的。
 func (c *changing) mods() []directory.Mod {
@@ -496,14 +523,15 @@ func (c *changing) written() (bool, error) {
 	return !slices.ContainsFunc(c.add, func(n string) bool { return !hasFold(have, n) }) && (c.drop == "" || !hasFold(have, c.drop)), nil
 }
 
-func named(s string) string { return "「" + s + "」" }
+// named 是句子裡的名稱，例如欄位的。
+func named(l lang.Lang, s string) string { return l.T("「%s」", `"%s"`, s) }
 
 // short 把值接成一句，太長的截掉。確認頁和操作紀錄用的，完整的在欄位裡看。
-func short(values []string) string {
+func short(l lang.Lang, values []string) string {
 	const most = 120
-	s := strings.Join(values, "、")
+	s := l.Join(values)
 	if r := []rune(s); len(r) > most {
-		return fmt.Sprintf("%s… (共 %d 個字)", string(r[:most]), len(r))
+		return l.T("%s… (共 %d 個字元)", "%s… (%d characters)", string(r[:most]), len(r))
 	}
 	return s
 }

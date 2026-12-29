@@ -1,8 +1,6 @@
 package desk
 
 import (
-	"errors"
-	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -12,6 +10,7 @@ import (
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
 	"ldapdesk/internal/fields"
+	"ldapdesk/internal/lang"
 )
 
 // mostRecords 是一次最多匯入幾筆。每一筆都要先讀出來對照，再多的話等不到畫面，要分幾次。
@@ -39,7 +38,7 @@ func (d *Desk) ImportLDIF(text string) (*Plan, error) {
 		if err != nil {
 			return nil, err
 		}
-		if err := noSecrets(text); err != nil {
+		if err := d.noSecrets(text); err != nil {
 			return nil, err
 		}
 		records, err := parseLDIF(text)
@@ -47,12 +46,13 @@ func (d *Desk) ImportLDIF(text string) (*Plan, error) {
 			return nil, err
 		}
 		if len(records) > mostRecords {
-			return nil, badInput("ldif", fmt.Sprintf("裡面有 %d 筆，一次最多 %d 筆。分成幾份再匯入", len(records), mostRecords))
+			return nil, wrongInput("ldif", "共%d筆，一次最多%d筆，請分批匯入", "%d entries is over the limit of %d per import. Split the file", len(records), mostRecords)
 		}
 		x := &importing{d: d, snap: s, after: map[string]*directory.Entry{}, listed: map[string]bool{}, plan: &Plan{
-			Button: "匯入", action: "匯入", target: d.cfg.LDAP.Base, done: "匯入好了", notDone: "匯入到一半停下來了，後面的沒有做",
+			Button: d.act(actImport), action: actImport, target: d.cfg.LDAP.Base,
+			done: d.t("已匯入", "Imported"), notDone: d.t("匯入中斷，後續資料未匯入", "Import stopped. The remaining entries weren't imported"),
 			// 整份再匯入一次不一定行：建好之後又改過、改過名的，會和檔案前面寫的不一樣
-			goOn: "把檔案裡它前面的都拿掉，那些已經做好了。它有寫錯的話改好，再匯入一次",
+			goOn: d.t("請從檔案刪除出錯那筆之前的內容（已匯入），修正後重新匯入", "Remove everything before the failed entry from the file (already imported), fix the entry, then import again"),
 		}}
 		if x.schema, err = d.schemaOf(); err != nil {
 			return nil, err
@@ -60,12 +60,12 @@ func (d *Desk) ImportLDIF(text string) (*Plan, error) {
 		for i := range records { // 整份先看過，別名和編號換成真的名稱之後還是密碼的，也不收
 			x.spell(&records[i])
 			if attr := records[i].secret(); attr != "" {
-				return nil, secretAt(records[i].line, attr)
+				return nil, d.secretAt(records[i].line, attr)
 			}
 		}
 		for _, r := range records {
 			if err := x.record(r); Is(err, BadInput) { // 這一筆的值不能用，和別的一起說是第幾行
-				x.wrong.add(r.line, "%s", err)
+				x.wrong.add(r.line, err)
 			} else if err != nil {
 				return nil, err
 			}
@@ -78,40 +78,40 @@ func (d *Desk) ImportLDIF(text string) (*Plan, error) {
 }
 
 // noSecrets 擋掉寫著密碼的檔案。整份都不收，不然他會以為密碼也匯進去了。
-func noSecrets(text string) error {
+func (d *Desk) noSecrets(text string) error {
 	line, attr := ldifSecret(text)
 	if line == 0 {
 		return nil
 	}
-	return secretAt(line, attr)
+	return d.secretAt(line, attr)
 }
 
-func secretAt(line int, attr string) error {
+func (d *Desk) secretAt(line int, attr string) error {
 	if strings.Trim(attr, "0123456789.") == "" {
-		return badInput("secret", fmt.Sprintf("第 %d 行的欄位寫的是編號 (%s)，看不出是不是密碼，所以整份都沒有收。改成寫名稱再試一次", line, attr))
+		return wrongInput("secret", "第%d行使用屬性 OID（%s），無法判斷是否為密碼，整份未匯入。請改用屬性名稱", "Line %d uses an attribute OID (%s), which may be a password. Nothing was imported. Use the attribute name instead", line, attr)
 	}
-	return badInput("secret", fmt.Sprintf("第 %d 行的 %s 是密碼或金鑰，不能匯入，所以整份都沒有收。拿掉那幾行再試一次。要換密碼的話，用「產生設密碼連結」", line, attr))
+	return wrongInput("secret", "第%d行的%s是密碼或金鑰，整份未匯入。請移除後重試，變更密碼請用「%s」", `Line %d contains a password or key (%s). Nothing was imported. Remove it and try again. To change a password, use "%s"`, line, attr, d.act(actLink))
 }
 
 func (x *importing) finish(total int) (*Plan, error) {
-	p := x.plan
+	p, t := x.plan, x.d.t
 	if len(p.steps) == 0 {
-		return nil, badInput("ldif", fmt.Sprintf("裡面的 %d 筆，LDAP 現在就是這樣了，不用匯入", total))
+		return nil, wrongInput("ldif", "%d筆資料皆與 LDAP 相同，不需匯入", lang.N(total, "%d entry already matches LDAP. Nothing to import", "All %d entries already match LDAP. Nothing to import"), total)
 	}
-	p.Title = fmt.Sprintf("匯入 %d 筆", len(p.steps))
+	p.Title = t("匯入%d筆", lang.N(len(p.steps), "Import %d entry", "Import %d entries"), len(p.steps))
 	if x.same > 0 {
-		note := fmt.Sprintf("另外 %d 筆現在就是這樣了，會跳過", x.same)
+		note := t("略過%d筆相同的資料", lang.N(x.same, "Skip %d unchanged entry", "Skip %d unchanged entries"), x.same)
 		p.Will, p.aside = append(p.Will, note), []string{note}
 	}
 	if len(x.kept) > 0 {
-		p.Warn = append(p.Warn, "這些是 LDAP 自己記的，不會照檔案裡的寫："+strings.Join(x.kept, "、"))
+		p.Warn = append(p.Warn, t("系統屬性由 LDAP 管理，不會匯入：%s", "System attributes are managed by LDAP and aren't imported: %s", x.d.cfg.Lang.Join(x.kept)))
 	}
 	if x.stillLate(); len(x.late) > 0 {
-		p.Warn = append(p.Warn, "檔案裡群組寫在裡面的人前面："+short(x.late)+"。LDAP 不會在後來才建的人身上記 memberOf，看 memberOf 的服務會不讓他們登入。把群組移到檔案的最後面再匯入")
+		p.Warn = append(p.Warn, t("檔案中群組排在成員之前：%s。這些成員不會有 memberOf，檢查 memberOf 的服務會拒絕登入。請將群組移到檔案最後再匯入", "Groups come before these members in the file: %s. They won't get memberOf, so services that check it will reject their sign-ins. Move the groups to the end of the file, then import", short(x.d.cfg.Lang, x.late)))
 	}
 	p.after = func(r *Report) {
 		if i := slices.IndexFunc(r.Steps, func(s Step) bool { return s.State == Failed }); i >= 0 {
-			r.Notes = append([]string{fmt.Sprintf("出錯的那一筆從檔案的第 %d 行開始", x.lines[i])}, r.Notes...)
+			r.Notes = append([]string{t("出錯的資料從第%d行開始", "The failed entry starts at line %d", x.lines[i])}, r.Notes...)
 		}
 	}
 	return p, nil
@@ -159,10 +159,10 @@ func (x *importing) search(filter string, is func(*directory.Entry) bool, attrs 
 	return list, nil
 }
 
-// refused 是這一筆不能做的原因。別的錯誤 (連不到) 照樣往上丟，整份不做。
-func (x *importing) refused(r ldifRecord, what string, err error) error {
-	if e, ok := errors.AsType[*Error](err); ok && e.Kind == NotNow {
-		x.wrong.add(r.line, "%s：%s", what, e.Text)
+// refused 是這一筆不能做的原因，what 是要做什麼。別的錯誤 (連不到) 照樣往上丟，整份不做。
+func (x *importing) refused(r ldifRecord, what, err error) error {
+	if Is(err, NotNow) {
+		x.wrong.add(r.line, lang.Err("%s：%s", "%s: %s", what, err))
 		return nil
 	}
 	return err
@@ -239,7 +239,7 @@ func (x *importing) now(entry string) (*directory.Entry, error) {
 func (x *importing) record(r ldifRecord) error {
 	base := x.d.cfg.LDAP.Base
 	if !dn.Equal(r.dn, base) && !dn.Under(r.dn, base) {
-		x.wrong.add(r.line, "%s 不在 %s 底下", r.dn, base)
+		x.wrong.add(r.line, lang.Err("%s不在%s底下", "%s isn't under %s", r.dn, base))
 		return nil
 	}
 	now, err := x.now(r.dn)
@@ -247,7 +247,7 @@ func (x *importing) record(r ldifRecord) error {
 		return err
 	}
 	if now != nil && !dn.Equal(now.DN, r.dn) { // LDAP 說是同一筆，我們認不出來的話，後面的檢查都不算數
-		x.wrong.add(r.line, "這一筆在 LDAP 裡寫的是 %s，要照那樣寫", now.DN)
+		x.wrong.add(r.line, lang.Err("LDAP 中的 DN 是%s，請使用相同寫法", "The DN in LDAP is %s. Write it the same way", now.DN))
 		return nil
 	}
 	switch r.change {
@@ -268,7 +268,7 @@ func (x *importing) create(r ldifRecord, now *directory.Entry) error {
 	if now != nil {
 		for _, a := range attrs {
 			if len(without(a.Values, now.All(a.Name))) > 0 {
-				x.wrong.add(r.line, "已經有 %s 了，%s 不一樣。要改它的話，加一行 changetype: modify", r.dn, a.Name)
+				x.wrong.add(r.line, lang.Err("%s已存在，但%s不同。若要修改，請加上 changetype: modify", "%s already exists with a different %s. To change it, add changetype: modify", r.dn, a.Name))
 				return nil
 			}
 		}
@@ -278,7 +278,7 @@ func (x *importing) create(r ldifRecord, now *directory.Entry) error {
 	if up, err := x.now(dn.Parent(r.dn)); err != nil {
 		return err
 	} else if up == nil {
-		x.wrong.add(r.line, "上一層 %s 不存在", dn.Parent(r.dn))
+		x.wrong.add(r.line, noParent(dn.Parent(r.dn)))
 		return nil
 	}
 	if !x.fits(r, attrs) {
@@ -289,21 +289,21 @@ func (x *importing) create(r ldifRecord, now *directory.Entry) error {
 	made := &directory.Entry{DN: r.dn, Attrs: attrs}
 	p, err := x.gate().create(made)
 	if err != nil {
-		return x.refused(r, "不能建 "+r.dn, err)
+		return x.refused(r, lang.Err("無法新增%s", "Can't create %s", r.dn), err)
 	}
-	x.plan.take(RawName(r.dn)+"：", p)
+	x.plan.take(p, x.about(r.dn))
 	var also []also
 	for _, a := range attrs {
-		parts = append(parts, a.Name+" "+short([]string{rawText(a.Name, a.Values)}))
+		parts = append(parts, a.Name+" "+short(x.d.cfg.Lang, []string{rawText(x.d.cfg.Lang, a.Name, a.Values)}))
 		all = append(all, rawChange{attr: a.Name, made: a.Values})
-		also = append(also, moved(x.snap, r.dn, a.Name, nil, a.Values)...)
+		also = append(also, moved(x.d.cfg.Lang, x.snap, r.dn, a.Name, nil, a.Values)...)
 		x.list(a.Name, a.Values)
 	}
 	if x.listed[dn.Key(r.dn)] {
 		x.late = append(x.late, r.dn)
 	}
 	x.put(r.dn, made)
-	x.add(r, "新增 "+r.dn+"："+strings.Join(parts, "；"), nil, func() (State, string, error) {
+	x.add(r, x.d.t("新增%s：%s", "Create %s: %s", r.dn, strings.Join(parts, x.d.t("；", "; "))), nil, func() (State, string, error) {
 		err := write(func() error { return x.d.conn.Create(r.dn, attrs...) }, func() (bool, error) {
 			e, err := x.d.conn.Entry(r.dn, "*")
 			if err != nil {
@@ -317,12 +317,9 @@ func (x *importing) create(r ldifRecord, now *directory.Entry) error {
 	return nil
 }
 
-// about 在每一句前面寫是哪一筆。一次匯入很多筆，不寫的話分不出來。
-func about(entry string, list []string) (out []string) {
-	for _, s := range list {
-		out = append(out, RawName(entry)+"："+s)
-	}
-	return out
+// about 在一句話前面寫是哪一筆。一次匯入很多筆，不寫的話分不出來。
+func (x *importing) about(entry string) func(string) string {
+	return func(s string) string { return x.d.t("%s：%s", "%s: %s", RawName(entry), s) }
 }
 
 // list 記下檔案裡的群組寫了哪些成員。
@@ -372,12 +369,12 @@ func (x *importing) fits(r ldifRecord, attrs []directory.Attr) bool {
 	e := &directory.Entry{Attrs: attrs}
 	classes := e.All("objectClass")
 	if len(classes) == 0 {
-		x.wrong.add(r.line, "少了 objectClass")
+		x.wrong.add(r.line, lang.Err("缺少 objectClass", "Missing objectClass"))
 		return false
 	}
 	for _, c := range classes {
 		if x.schema.Class(c) == nil {
-			x.wrong.add(r.line, "這台 LDAP 沒有 %s 這種 objectClass", c)
+			x.wrong.add(r.line, lang.Err("LDAP 沒有 objectClass：%s", "LDAP doesn't have this objectClass: %s", c))
 		}
 	}
 	must, may := x.schema.Allowed(classes)
@@ -386,14 +383,14 @@ func (x *importing) fits(r ldifRecord, attrs []directory.Attr) bool {
 		name, _, _ := strings.Cut(a.Name, ";")
 		switch {
 		case !x.schema.Knows(name):
-			x.wrong.add(r.line, "LDAP 不認識 %s 這個欄位", a.Name)
+			x.wrong.add(r.line, noAttr(a.Name))
 		case !x.schema.Hidden(name) && !slices.ContainsFunc(allowed, func(n string) bool { return x.schema.Same(n, name) }):
-			x.wrong.add(r.line, "不能有 %s 這個欄位，它的 objectClass 不允許", a.Name)
+			x.wrong.add(r.line, lang.Err("objectClass 不允許屬性%s", "The objectClass doesn't allow attribute %s", a.Name))
 		}
 	}
 	for _, m := range must {
 		if !slices.ContainsFunc(attrs, func(a directory.Attr) bool { name, _, _ := strings.Cut(a.Name, ";"); return x.schema.Same(name, m) }) {
-			x.wrong.add(r.line, "少了 %s 這個欄位", m)
+			x.wrong.add(r.line, lang.Err("缺少必填屬性%s", "Missing required attribute %s", m))
 		}
 	}
 	return len(x.wrong) == before
@@ -401,24 +398,25 @@ func (x *importing) fits(r ldifRecord, attrs []directory.Attr) bool {
 
 func (x *importing) modify(r ldifRecord, now *directory.Entry) error {
 	if now == nil {
-		x.wrong.add(r.line, "沒有 %s 這一筆", r.dn)
+		x.wrong.add(r.line, noEntry(r.dn))
 		return nil
 	}
 	for _, m := range r.mods {
 		if f := x.schema.Field(fields.AnythingElse, m.Attr); f == nil {
-			x.wrong.add(r.line, "LDAP 不認識 %s 這個欄位", m.Attr)
+			x.wrong.add(r.line, noAttr(m.Attr))
 			return nil
 		} else if f.System {
-			x.wrong.add(r.line, "%s 是 LDAP 自己記的，不能改", m.Attr)
+			x.wrong.add(r.line, lang.Err("%s是系統屬性，無法修改", "%s is a system attribute and can't be changed", m.Attr))
 			return nil
 		}
 	}
 	mods, kept := x.keepOwn(now, r.mods)
-	changes, err := rawChanges(now, mods)
-	if err != nil {
-		x.wrong.add(r.line, "%s", "要拿掉的值不在裡面。"+strings.Replace(err.Error(), "剛剛被別人改過了，", "", 1))
+	changes, old := rawChanges(now, mods)
+	if old != nil {
+		x.wrong.add(r.line, lang.Err("%s沒有要移除的值。%s", "%s doesn't have the value to remove. %s", old.attr, old))
 		return nil
 	}
+	l := x.d.cfg.Lang
 	if len(changes) == 0 {
 		x.same++
 		return nil
@@ -427,12 +425,12 @@ func (x *importing) modify(r ldifRecord, now *directory.Entry) error {
 	var did, warn []string
 	var also []also
 	if kept {
-		warn = about(r.dn, []string{"說明裡有這個工具自己記的 (服務帳號的範圍、停用的人原本有的服務)，檔案沒有寫到，所以會留著"})
+		warn = []string{x.d.t("保留說明中 ldapdesk 的紀錄（服務帳號的可見範圍、停用前的服務），檔案未包含這些內容", "Keeps ldapdesk's records in the description (service account scope, services before disabling). The file doesn't include them")}
 	}
 	next := &directory.Entry{DN: now.DN, Attrs: slices.Clone(now.Attrs)}
 	for _, c := range changes {
-		send, did = append(send, c.mods...), append(did, c.text(""))
-		also = append(also, moved(x.snap, r.dn, c.attr, c.gone, c.made)...)
+		send, did = append(send, c.mods...), append(did, c.text(l))
+		also = append(also, moved(x.d.cfg.Lang, x.snap, r.dn, c.attr, c.gone, c.made)...)
 		next.Attrs = slices.DeleteFunc(next.Attrs, func(a directory.Attr) bool { return strings.EqualFold(a.Name, c.attr) })
 		next.Attrs = append(next.Attrs, directory.Attr{Name: c.attr, Values: append(without(now.All(c.attr), c.gone), c.made...)})
 		same, err := x.d.sameNumber(x.search, r.dn, c.attr, c.made, isPosixGroup(now.All("objectClass")))
@@ -441,23 +439,26 @@ func (x *importing) modify(r ldifRecord, now *directory.Entry) error {
 		}
 		more, err := x.gate().members(now, c.attr, c.made, c.gone)
 		if err != nil {
-			return x.refused(r, "不能改 "+r.dn, err)
+			return x.refused(r, lang.Err("無法修改%s", "Can't change %s", r.dn), err)
 		}
-		warn = slices.Concat(warn, about(r.dn, same), about(r.dn, more))
+		warn = slices.Concat(warn, same, more)
 		x.list(c.attr, c.made)
 		if own := x.d.ownLines(c.attr, c.gone); len(own) > 0 {
-			x.plan.heed(RawName(r.dn) + "：" + unmarked(own))
+			x.plan.heed(x.about(r.dn)(unmarked(l, own)))
 		}
 	}
 	x.put(r.dn, next)
-	x.add(r, "改 "+r.dn+"："+strings.Join(did, "；"), warn, func() (State, string, error) {
+	for i, s := range warn {
+		warn[i] = x.about(r.dn)(s)
+	}
+	x.add(r, l.T("編輯%s：%s", "Edit %s: %s", r.dn, strings.Join(did, l.T("；", "; "))), warn, func() (State, string, error) {
 		err := write(func() error { return x.d.conn.Modify(r.dn, send...) }, func() (bool, error) {
 			e, err := x.d.conn.Entry(r.dn, "*", "+")
 			if err != nil {
 				return false, err
 			}
-			left, err := rawChanges(e, send)
-			return err == nil && len(left) == 0, nil
+			left, old := rawChanges(e, send)
+			return old == nil && len(left) == 0, nil
 		})
 		return Done, "", x.d.rawError(r.dn, changes, err)
 	})
@@ -502,7 +503,15 @@ func (x *importing) below(entry string) (bool, error) {
 	return false, nil
 }
 
-var errBelow = notNow("底下還有別的資料")
+var errBelow = refuse(NotNow, "底下還有資料", "Entry has children")
+
+func noEntry(entry string) error {
+	return lang.Err("找不到資料：%s", "Entry not found: %s", entry)
+}
+
+func noAttr(attr string) error {
+	return lang.Err("LDAP 沒有屬性%s", "LDAP doesn't have attribute %s", attr)
+}
 
 func (x *importing) remove(r ldifRecord, now *directory.Entry) error {
 	if now == nil {
@@ -517,16 +526,17 @@ func (x *importing) remove(r ldifRecord, now *directory.Entry) error {
 		}
 	}
 	if err == nil && len(p.steps) > 1 { // 一筆紀錄只動一筆。別筆也要動的 (電腦要先離開群組)，要他自己寫清楚
-		err = notNow("要先" + strings.Join(p.Will[1:], "、") + "。在它自己的頁面刪的話會一起做")
+		err = refuse(NotNow, "需先完成：%s。從該筆資料的頁面刪除會一併處理", "Do this first: %s. Deleting from the entry's own page handles it too", x.d.cfg.Lang.Join(p.Will[1:]))
 	}
 	if err != nil {
-		return x.refused(r, "不能刪 "+r.dn, err)
+		return x.refused(r, lang.Err("無法刪除%s", "Can't delete %s", r.dn), err)
 	}
 	x.put(r.dn, nil)
-	x.plan.Warn = union(x.plan.Warn, []string{"刪掉的不能復原"})
-	p.Warn = slices.DeleteFunc(append(p.Will[1:], p.Warn...), func(s string) bool { return s == noReturn })
-	x.plan.take(RawName(r.dn)+"：", p)
-	x.add(r, "刪掉 "+r.dn, nil, func() (State, string, error) {
+	gone := noReturn(x.d.cfg.Lang)
+	x.plan.Warn = union(x.plan.Warn, []string{gone})
+	p.Warn = slices.DeleteFunc(append(p.Will[1:], p.Warn...), func(s string) bool { return s == gone })
+	x.plan.take(p, x.about(r.dn))
+	x.add(r, x.d.t("刪除%s", "Delete %s", r.dn), nil, func() (State, string, error) {
 		_, _, err := x.d.remove(r.dn)()
 		return Done, "", x.d.rawError(r.dn, nil, err)
 	})
@@ -543,13 +553,13 @@ func (x *importing) rename(r ldifRecord, now *directory.Entry) error {
 	if err != nil {
 		return err
 	}
-	what := "不能把 " + r.dn + " 改成 " + to
+	what := lang.Err("無法將%s改為%s", "Can't change %s to %s", r.dn, to)
 	switch {
 	case now == nil && there == nil:
-		x.wrong.add(r.line, "沒有 %s 這一筆", r.dn)
+		x.wrong.add(r.line, noEntry(r.dn))
 		return nil
 	case now != nil && there != nil && !dn.Equal(r.dn, to):
-		x.wrong.add(r.line, "已經有 %s 了", to)
+		x.wrong.add(r.line, lang.Err("%s已存在", "%s already exists", to))
 		return nil
 	case now != nil:
 		p, err := x.gate().rename(now, to)
@@ -562,13 +572,13 @@ func (x *importing) rename(r ldifRecord, now *directory.Entry) error {
 		if err == nil {
 			var up *directory.Entry
 			if up, err = x.now(parent); err == nil && up == nil {
-				err = notNow(say("上一層", parent, "不存在"))
+				err = noParent(parent)
 			}
 		}
 		if err != nil {
 			return x.refused(r, what, err)
 		}
-		x.plan.take(RawName(r.dn)+"：", p)
+		x.plan.take(p, x.about(r.dn))
 	}
 	marks, err := x.d.mentions(x.search, r.dn)
 	if err != nil {
@@ -578,9 +588,9 @@ func (x *importing) rename(r ldifRecord, now *directory.Entry) error {
 		x.same++
 		return nil
 	}
-	will := r.dn + " 改成 " + to
+	will := x.d.t("%s改為%s", "Change %s to %s", r.dn, to)
 	if len(marks) > 0 {
-		will += "。這幾筆寫著它，會一起換成新的：" + short(rawNames(marks))
+		will = x.d.t("%s。同步更新引用此 DN 的資料：%s", "%s. Update entries that refer to it: %s", will, short(x.d.cfg.Lang, rawNames(marks)))
 	}
 	for _, m := range marks { // 後面的紀錄看到的要是換過的
 		e, err := x.now(m.DN)

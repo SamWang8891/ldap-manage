@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/netip"
 	"os"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -18,6 +19,7 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 )
 
 type Config struct {
@@ -39,9 +41,39 @@ type Config struct {
 	DataDir      string       `yaml:"data_dir"`
 	Secrets      Secrets      `yaml:"secrets"`
 
+	Lang lang.Lang `yaml:"-"` // 畫面用哪一種語言。要換用 In，不要直接改
+
+	other   *Config  // 設定檔裡有 {zh: …, en: …} 的時候，另一種語言的那一份
+	written struct { // 設定檔裡寫的，還沒補上預設的名稱
+		labels Labels
+		scope  ServiceScope
+	}
 	uidPattern *regexp.Regexp
 	location   *time.Location
 }
+
+// In 是同一份設定，換成另一種語言。
+func (c *Config) In(l lang.Lang) *Config {
+	if c.Lang == l {
+		return c
+	}
+	o := *c
+	if c.other != nil {
+		o = *c.other
+		o.uidPattern, o.location = c.uidPattern, c.location
+	} else {
+		o.Labels, o.Services.Scope = c.written.labels, c.written.scope
+	}
+	o.fill(l)
+	o.other = c
+	return &o
+}
+
+// T 用這份設定的語言說，寫法看 lang.T。
+func (c *Config) T(zh, en string, args ...any) string { return c.Lang.T(zh, en, args...) }
+
+// Err 是這個錯誤要給人看的字。
+func (c *Config) Err(err error) string { return c.Lang.Err(err) }
 
 type LDAP struct {
 	URL           string `yaml:"url"`
@@ -55,11 +87,21 @@ type LDAP struct {
 type Labels struct {
 	Admin    string `yaml:"admin"`    // 管全部
 	Manager  string `yaml:"manager"`  // 管一個組織
-	Helpdesk string `yaml:"helpdesk"` // 只能幫一個組織的人解鎖、產生設密碼連結
+	Helpdesk string `yaml:"helpdesk"` // 只能幫一個組織的人解鎖、產生密碼連結
 }
 
-// DefaultLabels 是設定檔沒寫的時候用的稱呼。
-var DefaultLabels = Labels{Admin: "系統管理員", Manager: "組織管理員", Helpdesk: "helpdesk"}
+// defaultLabels 是設定檔沒寫的時候用的稱呼。
+func defaultLabels(l lang.Lang) Labels {
+	return Labels{Admin: l.T("系統管理員", "Administrator"), Manager: l.T("組織管理員", "Organization manager"), Helpdesk: l.T("Helpdesk", "Helpdesk")}
+}
+
+// LabelsIn 是這種語言怎麼稱呼三種角色。c 可以是 nil，那就是預設的稱呼。
+func (c *Config) LabelsIn(l lang.Lang) Labels {
+	if c == nil {
+		return defaultLabels(l)
+	}
+	return c.In(l).Labels
+}
 
 // Org 是一個組織，對應一個 OU。
 type Org struct {
@@ -69,7 +111,7 @@ type Org struct {
 	MailDomain string `yaml:"mail_domain"`
 	Managers   string `yaml:"managers"`
 	Helpdesk   string `yaml:"helpdesk"`
-	Contact    string `yaml:"contact"` // 自助頁叫人去找組織管理員的時候，後面寫的聯絡方式，例如「分機 1234」。可以不寫
+	Contact    string `yaml:"contact"` // 自助網站叫人去找組織管理員的時候，後面寫的聯絡方式，例如「分機 1234」。可以不寫
 }
 
 type Account struct {
@@ -161,7 +203,7 @@ type Web struct {
 	Portal         Site      `yaml:"portal"`
 }
 
-// AdminSite 是管理網頁的設定。
+// AdminSite 是管理網站的設定。
 type AdminSite struct {
 	Site      `yaml:",inline"`
 	LDAPAdmin bool `yaml:"ldap_admin"` // 可不可以用 cn=admin 登入，沒寫就是可以
@@ -182,7 +224,7 @@ type Secrets struct {
 func Load(path string, parts ...Part) (*Config, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("讀不到設定檔 %s：%w", path, err)
+		return nil, lang.Err("無法讀取設定檔：%s", "Can't read the config file: %s", err)
 	}
 	c, err := Parse(b)
 	if err == nil {
@@ -192,35 +234,59 @@ func Load(path string, parts ...Part) (*Config, error) {
 		return c, nil
 	}
 	if n := strings.Count(err.Error(), "\n"); n > 0 {
-		return nil, fmt.Errorf("設定檔 %s 有 %d 個地方要改：\n%w", path, n+1, err)
+		return nil, lang.Err("設定檔有%[2]d 項錯誤（%[1]s）：\n%[3]s", "%[2]d errors in the config file (%[1]s):\n%[3]s", path, n+1, err)
 	}
-	return nil, fmt.Errorf("設定檔 %s：%w", path, err)
+	return nil, lang.Err("設定檔錯誤（%s）：%s", "Error in the config file (%s): %s", path, err)
 }
 
 // Parse 只看格式和欄位名稱，內容對不對由 Check 檢查。
+//
+// 任何一段文字都可以寫成 {zh: 系統管理員, en: Administrator}，兩種語言的畫面就各用各的。
 func Parse(b []byte) (*Config, error) {
+	c, err := parse(b, lang.ZH)
+	if err != nil {
+		return nil, err
+	}
+	other, err := parse(b, lang.EN)
+	if err != nil {
+		return nil, err
+	}
+	if !reflect.DeepEqual(c, other) { // 沒有寫兩種語言的，一份就夠
+		c.other = other
+	}
+	c.fill(lang.ZH)
+	return c, nil
+}
+
+// fill 補上設定檔沒寫的名稱，那些要看是哪一種語言。
+func (c *Config) fill(l lang.Lang) {
+	c.Lang = l
+	c.written.labels, c.written.scope = c.Labels, c.Services.Scope
+	d := defaultLabels(l)
+	c.Labels = Labels{cmp.Or(c.Labels.Admin, d.Admin), cmp.Or(c.Labels.Manager, d.Manager), cmp.Or(c.Labels.Helpdesk, d.Helpdesk)}
+	c.Services.Scope.fill(l)
+}
+
+func parse(b []byte, l lang.Lang) (*Config, error) {
 	c := new(Config)
+	b = pick(b, l)
 	c.Web.Admin.LDAPAdmin = true
 	d := yaml.NewDecoder(bytes.NewReader(b))
 	d.KnownFields(true)
 	if err := d.Decode(c); err != nil {
 		if errors.Is(err, io.EOF) {
-			return nil, errors.New("是空的")
+			return nil, lang.Err("沒有內容", "file is empty")
 		}
 		return nil, plainYAMLError(err, string(b))
 	}
 	if err := d.Decode(new(yaml.Node)); !errors.Is(err, io.EOF) {
-		return nil, errors.New("只能有一份設定，不要用 --- 分成好幾份")
+		return nil, lang.Err("只能有一份設定，不能用 --- 分隔", "can only have one YAML document. Remove the --- separator")
 	}
 	for _, d := range c.dns() {
 		if n, err := dn.Tidy(*d); err == nil {
 			*d = n
 		}
 	}
-	c.Labels.Admin = cmp.Or(c.Labels.Admin, DefaultLabels.Admin)
-	c.Labels.Manager = cmp.Or(c.Labels.Manager, DefaultLabels.Manager)
-	c.Labels.Helpdesk = cmp.Or(c.Labels.Helpdesk, DefaultLabels.Helpdesk)
-	c.Services.Scope.fill()
 	return c, nil
 }
 
@@ -262,7 +328,7 @@ func (c *Config) ValidNewUID(uid string) bool {
 
 // NameRule 是帳號要怎麼取，接在「帳號」後面。設定檔沒有寫的話，我們不會猜，直接寫出 uid_pattern。
 func (c *Config) NameRule() string {
-	return cmp.Or(strings.TrimSpace(c.Account.UIDRule), "要符合 "+c.Account.UIDPattern)
+	return cmp.Or(strings.TrimSpace(c.Account.UIDRule), c.T("需符合 ", "must match ")+c.Account.UIDPattern)
 }
 
 func (c *Config) IsReserved(uid string) bool { return slices.Contains(c.Account.Reserved, uid) }
@@ -293,13 +359,17 @@ func (c *Config) OrgOf(personDN string) *Org {
 	return nil
 }
 
+// Role 用名稱找角色，沒有就回傳 nil。另一種語言的名稱也找得到：表單可能是換語言之前打開的。
 func (c *Config) Role(name string) *Role {
-	for i := range c.Roles {
-		if c.Roles[i].Name == name {
-			return &c.Roles[i]
-		}
+	at := func(c *Config) int { return slices.IndexFunc(c.Roles, func(r Role) bool { return r.Name == name }) }
+	i := at(c)
+	if i < 0 && name != "" {
+		i = at(c.In(c.Lang.Other()))
 	}
-	return nil
+	if i < 0 {
+		return nil
+	}
+	return &c.Roles[i]
 }
 
 func (c *Config) PersonDN(o *Org, uid string) string { return dn.Join("uid", uid, o.OU) }
@@ -385,7 +455,7 @@ func (c *Config) NTHashReaders() []string {
 	return out
 }
 
-// SambaName 是用 NT hash 登入的東西在畫面上的名稱，例如「NAS」。
+// SambaName 是用 NT hash 登入的東西在畫面上的名稱，例如「Samba」。
 func (c *Config) SambaName() string {
 	var names []string
 	for _, s := range c.Services.List {
@@ -393,7 +463,7 @@ func (c *Config) SambaName() string {
 			names = append(names, s.Name)
 		}
 	}
-	return cmp.Or(strings.Join(names, "、"), "Samba")
+	return cmp.Or(c.Lang.Join(names), "Samba")
 }
 
 // SambaSID 是這個 uidNumber 對應的 SID。
@@ -411,7 +481,7 @@ func (w Web) Proxies() ([]netip.Prefix, error) {
 		if err != nil {
 			a, err2 := netip.ParseAddr(s)
 			if err2 != nil {
-				return nil, fmt.Errorf("web.trusted_proxies 的 %q 不是網段", s)
+				return nil, lang.Err("web.trusted_proxies：%q 不是有效的 IP 或網段", "web.trusted_proxies: %q isn't a valid IP address or CIDR range", s)
 			}
 			p = netip.PrefixFrom(a, a.BitLen())
 		}

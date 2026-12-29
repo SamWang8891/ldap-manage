@@ -1,10 +1,12 @@
-// 用假的頁面跑一次 portal.js，看它做了什麼。script_test.go 會用 node 執行，參數是 portal.js 的位置。
+// 用假的頁面跑一次 portal.js，看它做了什麼。script_test.go 會用 node 執行，參數是 portal.js 和 theme.js 的位置。
 "use strict";
 const assert = require("node:assert");
 const { readFileSync } = require("node:fs");
 const vm = require("node:vm");
 
-const source = readFileSync(process.argv[2], "utf8");
+// t 在 theme.js 裡，兩支都是整頁共用的
+const [say] = readFileSync(process.argv[3], "utf8").match(/^const t = .*$/m);
+const source = say + "\n" + readFileSync(process.argv[2], "utf8");
 
 // 只有 portal.js 用得到的那些
 class Node {
@@ -25,8 +27,8 @@ class Node {
   submit() { this.page.submitted = this; }
 }
 
-// open 打開一頁。forms 是上面的表單，回傳這一頁和它做過的事。
-function open(path, { dataset = {}, forms = [] } = {}) {
+// open 打開一頁。forms 是上面的表單，lang 是頁面的語言。回傳這一頁和它做過的事。
+function open(path, { dataset = {}, forms = [], lang = "zh-Hant-TW" } = {}) {
   const url = new URL(path, "https://password.example.org");
   const page = new Node("body", { dataset, addresses: [], timers: [], now: 0, ids: {}, forms });
   const make = (tag, props) => new Node(tag, { page, ...props });
@@ -45,7 +47,7 @@ function open(path, { dataset = {}, forms = [] } = {}) {
   }
   const location = { pathname: url.pathname, hash: url.hash, replace: (to) => (page.wentTo = to), reload: () => (page.reloaded = true) };
   const document = {
-    body: page, forms,
+    body: page, forms, documentElement: { lang },
     getElementById: (name) => page.ids[name] ?? null,
     createElement: (tag) => make(tag),
     querySelector: () => null,
@@ -102,13 +104,16 @@ const password = (old, fresh, again) => new Node("form", {
   button: new Node("button", { textContent: "變更密碼" }),
   show: new Node("label", { hidden: true, box: new Node("input", { checked: false }) }),
 });
-for (const [fresh, again, at, text] of [
-  ["short", "short", "new", "密碼太短，至少要 10 個字"],
-  ["the-old-one", "the-old-one", "new", "新密碼和目前的一樣，換一個"],
-  ["the-new-one", "the-new-on", "again", "兩次打的不一樣"],
+for (const [fresh, again, at, text, lang] of [
+  ["short", "short", "new", "密碼至少需要 10 個字元"],
+  ["the-old-one", "the-old-one", "new", "新密碼不能與目前密碼相同"],
+  ["the-new-one", "the-new-on", "again", "兩次輸入的密碼不一致"],
+  ["short", "short", "new", "Password must be at least 10 characters", "en-US"],
+  ["the-old-one", "the-old-one", "new", "New password can't be the same as the current one", "en-US"],
+  ["the-new-one", "the-new-on", "again", "Passwords don't match", "en-US"],
 ]) {
   const form = password("the-old-one", fresh, again);
-  const page = open("/", { forms: [form] });
+  const page = open("/", { forms: [form], lang });
   assert.ok(form.fire("submit").defaultPrevented, text + "：不能送出去");
   assert.equal(page.focused, form.inputs[at], text + "：游標要在那一格");
   const [error] = form.inputs[at].next;
@@ -122,7 +127,7 @@ for (const [fresh, again, at, text] of [
   const form = password("the-old-one", "the-new-one", "the-new-one");
   const page = open("/", { forms: [form], dataset: { left: "600", over: "/login?why=idle" } });
   form.inputs.new.fire("input");
-  assert.equal(form.inputs.new.parentElement.children[0].textContent, "這個密碼可以用");
+  assert.equal(form.inputs.new.parentElement.children[0].textContent, "符合密碼規則");
 
   assert.ok(!form.show.hidden, "有 JavaScript 才有顯示密碼");
   form.show.box.checked = true;
@@ -131,7 +136,7 @@ for (const [fresh, again, at, text] of [
   assert.ok(!form.fire("submit").defaultPrevented);
   assert.equal(form.inputs.old.type, "password", "送出去之前要變回密碼，不然瀏覽器會記成一般的字");
 
-  assert.deepEqual([form.button.textContent, page.ids.sending.textContent], ["處理中…", "已經送出了，請等一下"]);
+  assert.deepEqual([form.button.textContent, page.ids.sending.textContent], ["處理中…", "已送出，處理中"]);
   assert.ok(form.fire("submit").defaultPrevented, "按兩下只能送一次");
   const [timer] = page.timers;
   assert.equal(timer.wait, 10000);

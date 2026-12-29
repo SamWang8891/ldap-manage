@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 
@@ -47,35 +48,52 @@ func (s *scroll) cut(m *model, lines []string, w, h int) []string {
 	}
 	out := append([]string(nil), lines[s.top:s.top+h]...)
 	if left := s.total - s.top - h; left > 0 {
-		out[h-1] = m.look.row(w, Line{Dim, fmt.Sprintf("↓ 還有 %d 行，按 ↓ 往下看", left+1)})
+		out[h-1] = m.look.row(w, Line{Dim, m.t("↓ 還有%d 行", "↓ %d more lines", left+1)})
 	}
 	return out
 }
 
-// page 是只能看的一頁，例如 ? 和整台檢查。
+// page 是 ?：一個畫面能按的每一個鍵。每次畫都重算，因為寬度和語言會變。
 type page struct {
 	scroll
-	title string
-	lines func(w int) []Line // 寬度變了要重新折行，所以每次畫都重算
-	help  bool               // 就是 ? 的那一頁
+	of screen // 說的是哪一個畫面
 }
 
 func (p *page) press(_ *model, k tea.KeyPressMsg) (tea.Cmd, bool) { return nil, p.scroll.press(k) }
 
 func (p *page) keys(m *model) []key { return m.pageKeys(&p.scroll) }
 
+func (p *page) lines(m *model, w int) []Line {
+	list := p.of.keys(m)
+	wide := 0
+	for _, k := range list {
+		if k.text != "" || k.long != "" {
+			wide = max(wide, Width(k.name()))
+		}
+	}
+	var out []Line
+	for _, k := range list {
+		if say := cmp.Or(k.long, k.text); say != "" {
+			out = append(out, text(Plain, "  "+Fit(k.name(), wide)+"   ", say, w)...)
+		}
+	}
+	return out
+}
+
 func (p *page) draw(m *model, w, h int) []string {
-	return titled(m, p.title, w, h, func(h int) []string { return p.cut(m, m.look.lines(w, p.lines(w)), w, h) })
+	return titled(m, m.t("按鍵說明", "Keyboard shortcuts"), w, h, func(h int) []string { return p.cut(m, m.look.lines(w, p.lines(m, w)), w, h) })
 }
 
 // pageKeys 是只能看的畫面的按鍵。
 func (m *model) pageKeys(s *scroll) []key {
 	var out []key
 	if s.more() {
-		out = append(out, key{on: "up down", show: "↑ ↓", text: "捲動", long: "捲動，PgUp PgDn 一次一頁"})
+		out = append(out, key{on: "up down", show: "↑ ↓", text: m.scrollText(), long: m.t("捲動，PgUp PgDn 整頁", "Scroll, PgUp and PgDn by page")})
 	}
-	return append(append(out, key{on: "esc enter", do: m.back}), m.common("回去")...)
+	return append(append(out, key{on: "esc enter", do: m.back}), m.common(m.backText())...)
 }
+
+func (m *model) scrollText() string { return m.t("捲動", "Scroll") }
 
 // titled 是小畫面共同的樣子：標題、空一行、內容。
 func titled(m *model, title string, w, h int, body func(h int) []string) []string {
@@ -103,30 +121,11 @@ func limit(list []Line, most int) []Line {
 	return list
 }
 
-// help 是 ?：現在這個畫面能按的每一個鍵。再按一次就關掉。
+// help 是 ?。再按一次就關掉。
 func (m *model) help() tea.Cmd {
-	if p, ok := m.top().(*page); ok && p.help {
+	if _, ok := m.top().(*page); ok {
 		return m.back()
 	}
-	list := m.top().keys(m)
-	wide := 0
-	for _, k := range list {
-		if k.text != "" || k.long != "" {
-			wide = max(wide, Width(k.name()))
-		}
-	}
-	m.push(&page{title: "全部按鍵", help: true, lines: func(w int) []Line {
-		var out []Line
-		for _, k := range list {
-			say := k.long
-			if say == "" {
-				say = k.text
-			}
-			if say != "" {
-				out = append(out, text(Plain, "  "+Fit(k.name(), wide)+"   ", say, w)...)
-			}
-		}
-		return out
-	}})
+	m.push(&page{of: m.top()})
 	return nil
 }

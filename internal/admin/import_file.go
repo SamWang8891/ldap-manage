@@ -4,9 +4,9 @@ import (
 	"bytes"
 	"encoding/csv"
 	"errors"
-	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -18,21 +18,38 @@ import (
 
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/desk"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/words"
 )
 
-// 讀「一次新增很多人」的檔案。這裡只看得懂不懂：欄位的名稱、組織、角色和服務。
+// 讀匯入使用者的檔案。這裡只看得懂不懂：欄位的名稱、組織、角色和服務。
 // 帳號能不能用這些，和單獨新增一樣由 desk 說。
 
-// importColumns 是檔案可以有的欄位，順序就是範本的順序。field 和 desk.LineError 的一樣。
-var importColumns = []struct {
-	field, label, attr string
-}{{"uid", "帳號", "uid"}, {"sn", "姓", "sn"}, {"given_name", "名", "givenName"}, {"org", "組織", "org"}, {"role", "角色", "role"}, {"services", "服務", "services"}}
+// fileColumn 是檔案可以有的一欄。field 和 desk.LineError 的一樣，label 是範本裡寫的。
+type fileColumn struct {
+	field, attr string
+	label       lang.Text
+}
 
-func columnLabel(field string) string {
+// importColumns 的順序就是範本的順序。
+var importColumns = []fileColumn{
+	{"uid", "uid", lang.Text{ZH: "帳號", EN: "Username"}},
+	{"sn", "sn", lang.Text{ZH: "姓", EN: "Last name"}},
+	{"given_name", "givenName", lang.Text{ZH: "名", EN: "First name"}},
+	{"org", "org", lang.Text{ZH: "組織", EN: "Organization"}},
+	{"role", "role", lang.Text{ZH: "角色", EN: "Role"}},
+	{"services", "services", lang.Text{ZH: "服務", EN: "Services"}},
+}
+
+// named 說檔案裡寫的是不是這一欄。兩種語言的都收，換了語言，以前存的檔案還能用。
+func (c fileColumn) named(typed string) bool {
+	return slices.ContainsFunc([]string{c.label.ZH, c.label.EN, c.attr, c.field}, func(name string) bool { return alike(typed, name) })
+}
+
+func columnLabel(l lang.Lang, field string) string {
 	for _, c := range importColumns {
 		if c.field == field {
-			return c.label
+			return c.label.In(l)
 		}
 	}
 	return ""
@@ -40,11 +57,19 @@ func columnLabel(field string) string {
 
 // importChoices 是檔案裡可以寫的組織、角色和服務。
 type importChoices struct {
+	Lang     lang.Lang
 	Orgs     []config.Org
 	Roles    []config.Role
 	Services []option // Value 是代號
 	Rule     string   // 帳號要怎麼取
 	UID      string   // 範例裡的帳號
+
+	configs []*config.Config // 每一種語言的設定檔。名稱寫成哪一種語言都收
+}
+
+// named 說檔案裡寫的是不是這個名稱。name 是設定檔裡怎麼叫它。
+func (can importChoices) named(typed string, name func(*config.Config) string) bool {
+	return slices.ContainsFunc(can.configs, func(c *config.Config) bool { return alike(typed, name(c)) })
 }
 
 // columns 是這台用得到的欄位。只有一個組織就不用寫組織，沒有設定角色、沒有服務就不用寫角色和服務。
@@ -69,13 +94,13 @@ type peopleFile struct {
 
 	at   map[string]int   // 欄位 → 第幾格
 	rows map[int][]string // 第幾行 → 原本的格子。0 是欄位的名稱
-	skip []int            // 他說要跳過的那幾行
+	skip []int            // 他說要略過的那幾行
 }
 
 // decodeText 把檔案換成 UTF-8。Excel 直接存的 CSV 在繁體中文的 Windows 是 Big5。
-func decodeText(data []byte) (string, error) {
+func decodeText(l lang.Lang, data []byte) (string, error) {
 	if bytes.HasPrefix(data, []byte("PK\x03\x04")) || bytes.HasPrefix(data, []byte("\xd0\xcf\x11\xe0")) {
-		return "", &desk.Error{Kind: desk.BadInput, Text: "這是 Excel 的檔案。先在 Excel 另存新檔，類型選「CSV UTF-8」，再選那個檔案"}
+		return "", &desk.Error{Kind: desk.BadInput, Text: l.T("這是 Excel 檔案。請在 Excel 另存為「CSV UTF-8」後重新選取", `This is an Excel file. In Excel, save it as "CSV UTF-8", then select the new file`)}
 	}
 	var from encoding.Encoding = encoding.Nop
 	if !utf8.Valid(data) {
@@ -83,7 +108,7 @@ func decodeText(data []byte) (string, error) {
 	}
 	text, _, err := transform.Bytes(encoded.BOMOverride(from.NewDecoder()), data)
 	if err != nil || bytes.ContainsRune(text, utf8.RuneError) || bytes.ContainsRune(text, 0) {
-		return "", &desk.Error{Kind: desk.BadInput, Text: "檔案裡的字看不懂。存檔的時候類型選「CSV UTF-8」，再選一次"}
+		return "", &desk.Error{Kind: desk.BadInput, Text: l.T("無法辨識檔案編碼。請另存為「CSV UTF-8」後重新選取", `Unknown text encoding. Save the file as "CSV UTF-8", then select it again`)}
 	}
 	return string(text), nil
 }
@@ -100,7 +125,7 @@ func readPeople(text string, can importChoices) *peopleFile {
 			return f
 		}
 		if e, ok := errors.AsType[*csv.ParseError](err); ok {
-			f.stop(e.StartLine, `有單獨一個 " 的引號，從這裡開始讀不下去。拿掉它，或前後都要有`)
+			f.stop(e.StartLine, can.Lang.T("引號 \" 未成對，無法讀取這一行之後的內容", "Unmatched quotation mark. Nothing after this line can be read"))
 			return f
 		}
 		n, _ := r.FieldPos(0)
@@ -139,23 +164,21 @@ func separator(text string) rune {
 	return ','
 }
 
-// readHead 讀欄位的名稱。中文和 LDAP 的名稱都可以，順序隨便。
+// readHead 讀欄位的名稱。中文、英文和 LDAP 的名稱都可以，順序隨便。
 func (f *peopleFile) readHead(line int, row []string, can importChoices) {
 	f.at, f.rows[0] = map[string]int{}, row
 	for i, x := range row {
 		if x = strings.TrimSpace(x); x == "" {
 			continue
 		}
-		j := slices.IndexFunc(importColumns, func(c struct{ field, label, attr string }) bool {
-			return alike(x, c.label) || alike(x, c.attr) || alike(x, c.field)
-		})
+		j := slices.IndexFunc(importColumns, func(c fileColumn) bool { return c.named(x) })
 		if j < 0 {
 			f.unused = append(f.unused, x)
 			continue
 		}
 		field := importColumns[j].field
 		if _, ok := f.at[field]; ok {
-			f.stop(line, "有兩欄都是「"+importColumns[j].label+"」，留一欄")
+			f.stop(line, can.Lang.T("欄位「%s」重複", `Duplicate column "%s"`, importColumns[j].label))
 			return
 		}
 		f.at[field] = i
@@ -163,11 +186,11 @@ func (f *peopleFile) readHead(line int, row []string, can importChoices) {
 	var missing []string
 	for _, field := range []string{"uid", "sn", "given_name"} {
 		if _, ok := f.at[field]; !ok {
-			missing = append(missing, "「"+columnLabel(field)+"」")
+			missing = append(missing, columnLabel(can.Lang, field))
 		}
 	}
 	if len(missing) > 0 {
-		f.stop(line, "第一行要是欄位的名稱，少了"+strings.Join(missing, "、"))
+		f.stop(line, can.Lang.T("第一行需為欄位名稱，缺少：%s", "Line 1 must be column names. Missing: %s", can.Lang.Join(missing)))
 	}
 }
 
@@ -178,16 +201,19 @@ func (f *peopleFile) readLine(line int, row []string, can importChoices) {
 		}
 		return ""
 	}
+	l := can.Lang
 	bad := func(field, why string) {
 		f.wrong = append(f.wrong, desk.LineError{Line: line, Field: field, Text: why})
 	}
 	x := desk.NewLine{Line: line, NewPerson: desk.NewPerson{UID: get("uid"), SN: get("sn"), GivenName: get("given_name")}}
 	if head := len(f.rows[0]); len(row) > head && slices.ContainsFunc(row[head:], func(x string) bool { return strings.TrimSpace(x) != "" }) {
-		bad("", "比第一行多了幾格。好幾個服務之間要用頓號「、」，不要用逗號")
+		bad("", l.T("欄位數超過第一行。多個服務請以「、」分隔，不要用逗號", "More columns than line 1. Separate services with semicolons, not commas"))
 	}
 
 	org := get("org")
-	i := slices.IndexFunc(can.Orgs, func(o config.Org) bool { return alike(org, o.Name) || alike(org, o.ID) })
+	i := slices.IndexFunc(can.Orgs, func(o config.Org) bool {
+		return alike(org, o.Name) || alike(org, o.ID) || can.named(org, func(c *config.Config) string { return c.Org(o.ID).Name })
+	})
 	switch {
 	case i >= 0:
 		x.Org = can.Orgs[i].ID
@@ -198,30 +224,37 @@ func (f *peopleFile) readLine(line int, row []string, can importChoices) {
 		for _, o := range can.Orgs {
 			names = append(names, o.Name)
 		}
-		why := "不能寫「" + org + "」"
+		why := l.T("找不到「%s」", `"%s" not found`, org)
 		if org == "" {
-			why = "沒有寫"
+			why = l.T("未填寫", "Required")
 		}
-		bad("org", why+"。可以寫 "+strings.Join(names, "、"))
+		bad("org", l.T("%s。可填%s", "%s. Use %s", why, words.Or(l, names...)))
 	}
 
 	if role := get("role"); role != "" {
 		i := slices.IndexFunc(can.Roles, func(r config.Role) bool { return alike(role, r.Name) })
+		for j := range can.Roles { // 別的語言的名稱
+			if i < 0 && can.named(role, func(c *config.Config) string { return c.Roles[j].Name }) {
+				i = j
+			}
+		}
 		if i >= 0 {
 			x.Services = slices.Clone(can.Roles[i].Services)
 		} else {
-			bad("role", "沒有「"+role+"」這個角色")
+			bad("role", l.T("找不到角色「%s」", `Role "%s" not found`, role))
 		}
 	}
-	for _, s := range strings.FieldsFunc(get("services"), func(r rune) bool { return strings.ContainsRune("、,，;；\n", r) }) {
+	for _, s := range strings.FieldsFunc(get("services"), func(r rune) bool { return strings.ContainsRune("、,，;；\n", r) }) { // lang:same
 		if s = strings.TrimSpace(s); s == "" {
 			continue
 		}
-		i := slices.IndexFunc(can.Services, func(o option) bool { return alike(s, o.Name) || alike(s, o.Value) })
+		i := slices.IndexFunc(can.Services, func(o option) bool {
+			return alike(s, o.Name) || alike(s, o.Value) || can.named(s, func(c *config.Config) string { return c.ServiceName(o.Value) })
+		})
 		if i >= 0 {
 			x.Services = append(x.Services, can.Services[i].Value)
 		} else {
-			bad("services", "沒有「"+s+"」這個服務")
+			bad("services", l.T("找不到服務「%s」", `Service "%s" not found`, s))
 		}
 	}
 	f.people = append(f.people, x)
@@ -257,29 +290,42 @@ func (f *peopleFile) badLines() []int {
 	return out
 }
 
-// skipped 是「第 3、8 行有問題，」再加上 what。沒有跳過的是空的。
-func (f *peopleFile) skipped(what string) string {
+// lines 是略過的那幾行：「3、8」。沒有略過的是空的。
+func (f *peopleFile) lines(l lang.Lang) string {
+	var out []string
+	for _, n := range f.skip {
+		out = append(out, strconv.Itoa(n))
+	}
+	return l.Join(out)
+}
+
+// skipping 是確認的時候，說哪幾行這次不會建。沒有是空的。
+func (c *call) skipping(f *peopleFile) string {
 	if len(f.skip) == 0 {
 		return ""
 	}
-	var lines []string
-	for _, n := range f.skip {
-		lines = append(lines, fmt.Sprint(n))
+	return c.t("第%s行有錯誤，這次不會建立，完成後可繼續修改", lang.N(len(f.skip), "Line %s has errors and won't be created now. You can fix it afterward", "Lines %s have errors and won't be created now. You can fix them afterward"), f.lines(c.s.o.Config.Lang))
+}
+
+// skipped 是做完的時候說的。
+func (c *call) skipped(f *peopleFile) string {
+	if len(f.skip) == 0 {
+		return ""
 	}
-	return "第 " + strings.Join(lines, "、") + " 行有問題，" + what
+	return c.t("已略過有錯誤的第%s行", lang.N(len(f.skip), "Skipped line %s, which has errors", "Skipped lines %s, which have errors"), f.lines(c.s.o.Config.Lang))
 }
 
 // unusedText 說哪幾欄不會用到。不說的話，他會以為部門、電話也一起填好了。
-// 只有系統管理員有「全部欄位」，別人要請他填。leader 是系統管理員在這裡叫什麼。
-func (f *peopleFile) unusedText(admin bool, leader string) string {
+// 只有系統管理員能改「屬性」，別人要請他填。
+func (c *call) unusedText(f *peopleFile) string {
 	if len(f.unused) == 0 {
 		return ""
 	}
-	text := "這幾欄不會用到：" + strings.Join(f.unused, "、") + "。"
-	if !admin {
-		return text + words.Say("要填的話，請", leader, "填。")
+	text := c.t("未使用的欄位：%s", "Unused columns: %s", c.join(f.unused))
+	if !c.d.Rights().Admin {
+		return c.then(text, c.t("如需填寫請聯絡%s", "To fill them in, contact your %s", c.s.o.Config.Labels.Admin))
 	}
-	return text + "人建好之後，可以到「全部欄位」或表格填。"
+	return c.then(text, c.t("建立後可在「屬性」或「批次編輯」填寫", `After the users are created, fill them in under "Attributes" or "Bulk edit"`))
 }
 
 // rest 是還沒有建的那些行，整理成一個新的檔案。沒有剩下是空的。

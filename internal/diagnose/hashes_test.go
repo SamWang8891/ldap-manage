@@ -22,55 +22,58 @@ func (w *world) lockedElsewhere() {
 
 const sambaIsOff = "[DU         ]"
 
-// 密碼被別的工具鎖住。NAS 也停用的就是有人把他鎖起來了，放一邊；只鎖一半的才要處理。
+// 密碼已由其他工具鎖定。Samba 也停用的就是有人特地鎖的，放一邊；只鎖一半的才要處理。
 func TestLockedElsewhere(t *testing.T) {
-	const undo = "設新的密碼就會解開，所以不要給他設密碼連結。要換成這個工具的停用方式就把停用做完，以後他回來的話，按一下就能恢復。"
+	const (
+		title = "密碼和 Samba 已由其他工具鎖定"
+		undo  = "請勿產生密碼連結，設定新密碼會解除鎖定。完成停用後，日後可直接恢復帳號"
+	)
 	for _, x := range []struct {
 		name          string
 		set           func(w *world)
 		id            ID
 		title, short  string
-		detail        string
+		facts, detail string
 		fixes         []Fix
 		attention     bool
-		password, nas string // 檢查表的那兩列，都要看得到
+		samba         string // 檢查表的 Samba 那一列。密碼那一列都要寫已鎖定
 	}{
-		{"密碼和 NAS 都鎖了", func(w *world) { w.p.SambaFlags = sambaIsOff; w.lockedElsewhere() }, LockedElsewhere,
-			"已經鎖住了，密碼和 NAS 都不能登入", "已鎖住", "是用別的工具鎖的，不用處理。" + undo, []Fix{FinishDisable}, false, "被別的工具鎖住了", "已停用"},
+		{"密碼和 Samba 都鎖了", func(w *world) { w.p.SambaFlags = sambaIsOff; w.lockedElsewhere() }, LockedElsewhere,
+			title, "外部鎖定", "", undo, []Fix{FinishDisable}, false, "已停用"},
 		{"server 記成要先改密碼，也一樣", func(w *world) {
 			w.p.SambaFlags = sambaIsOff
 			w.setByOther(time.Hour, "", "cn=admin")
 			w.lockedElsewhere()
-		}, LockedElsewhere, "已經鎖住了，密碼和 NAS 都不能登入", "已鎖住", "是用別的工具鎖的，不用處理。" + undo, []Fix{FinishDisable}, false, "被別的工具鎖住了", "已停用"},
+		}, LockedElsewhere, title, "外部鎖定", "", undo, []Fix{FinishDisable}, false, "已停用"},
 		{"SSH key 還在，要說", func(w *world) {
 			w.p.SambaFlags, w.p.SSHKeys = sambaIsOff, []string{edKey}
 			w.lockedElsewhere()
-		}, LockedElsewhere, "已經鎖住了，密碼和 NAS 都不能登入", "已鎖住",
-			"是用別的工具鎖的，不用處理。他的 SSH key 還在，主機可能還進得去。" + undo, []Fix{FinishDisable}, false, "被別的工具鎖住了", "已停用"},
-		{"沒有 NAS 的欄位", func(w *world) { w.noSamba(); w.lockedElsewhere() }, LockedElsewhere,
-			"密碼已經鎖住了", "已鎖住", "是用別的工具鎖的，不用處理。" + undo, []Fix{FinishDisable}, false, "被別的工具鎖住了", ""},
+		}, LockedElsewhere, title, "外部鎖定",
+			"SSH 金鑰：未移除，可能仍可登入主機", undo, []Fix{FinishDisable}, false, "已停用"},
+		{"沒有 Samba 屬性", func(w *world) { w.noSamba(); w.lockedElsewhere() }, LockedElsewhere,
+			"密碼已由其他工具鎖定", "外部鎖定", "", undo, []Fix{FinishDisable}, false, ""},
 		{"只鎖了密碼", (*world).lockedElsewhere, HalfDisabled,
-			"密碼被鎖住了，但是 NAS 沒有停用", "NAS 沒停用",
-			"有人用別的工具鎖了他的密碼，但是 NAS 是另外管的，還能登入。這個帳號不用了就把停用做完；還要用的話，給他新的設密碼連結，他設好就解開了。",
-			[]Fix{FinishDisable, NewLink}, true, "被別的工具鎖住了", "還能登入"},
+			"密碼已鎖定，Samba 未停用", "Samba 未停用",
+			"密碼：已由其他工具鎖定 | Samba：仍可登入", "不再使用請完成停用；仍需使用請產生密碼連結，設定新密碼後會解除鎖定",
+			[]Fix{FinishDisable, NewLink}, true, "仍可登入"},
 	} {
 		t.Run(x.name, func(t *testing.T) {
 			w := newWorld(t)
 			w.saw(loginlog.Denied, "gitlab", ago(time.Minute)) // 鎖住的人登入失敗，和打錯密碼長得一樣，不能當成別的問題
 			x.set(w)
 			ps := w.check()
-			if len(ps) != 1 || ps[0].ID != x.id || ps[0].Title != x.title || ps[0].Short != x.short || ps[0].Detail != x.detail ||
+			if len(ps) != 1 || ps[0].ID != x.id || ps[0].Title != x.title || ps[0].Short != x.short || ps[0].Detail != x.detail || facts(ps[0]) != x.facts ||
 				!slices.Equal(ps[0].Fixes, x.fixes) || ps[0].NeedsAttention() != x.attention {
 				t.Errorf("得到 %+v", ps)
 			}
-			row := func(label string) string {
+			row := func(id RowID) string {
 				rows := Rows(w.Input, w.p)
-				if i := slices.IndexFunc(rows, func(r Row) bool { return r.Label == label }); i >= 0 {
+				if i := slices.IndexFunc(rows, func(r Row) bool { return r.ID == id }); i >= 0 {
 					return rows[i].Text
 				}
 				return ""
 			}
-			if a, b := row("密碼"), row("NAS 密碼"); a != x.password || b != x.nas {
+			if a, b := row(RowPassword), row(RowSamba); a != "已由其他工具鎖定" || b != x.samba {
 				t.Errorf("檢查表寫 %q 和 %q", a, b)
 			}
 			if bad := broken(w); bad != "" {
@@ -80,38 +83,38 @@ func TestLockedElsewhere(t *testing.T) {
 	}
 }
 
-// 看過密碼沒有鎖，才能說「只有」NAS 被停用。
+// 看過密碼沒有鎖，才能說沒有停用。沒看過的要說無法確認。
 func TestOnlySambaOff(t *testing.T) {
 	for _, x := range []struct {
-		name  string
-		set   func(w *world)
-		title string
+		name string
+		set  func(w *world)
+		want string
 	}{
-		{"看過，沒有鎖", func(w *world) { w.stored("SSHA") }, "只有 NAS 被停用"},
-		{"看過，沒有鎖，密碼是別人設的", func(w *world) { w.setByOther(time.Hour, "", "cn=admin"); w.stored("SSHA") }, "只有 NAS 被停用"},
-		{"沒看過", func(w *world) {}, "NAS 被停用"},
-		{"看過之後改過密碼", func(w *world) { w.stored("SSHA"); w.p.PwdChanged = ago(time.Hour) }, "NAS 被停用"},
+		{"看過，沒有鎖", func(w *world) { w.stored("SSHA") }, "未停用，停用可能未完成"},
+		{"看過，沒有鎖，密碼是別人設的", func(w *world) { w.setByOther(time.Hour, "", "cn=admin"); w.stored("SSHA") }, "未停用，停用可能未完成"},
+		{"沒看過", func(w *world) {}, "未停用，無法確認是否由其他工具鎖定。以 admin 登入一次即可檢查"},
+		{"看過之後改過密碼", func(w *world) { w.stored("SSHA"); w.p.PwdChanged = ago(time.Hour) }, "未停用，無法確認是否由其他工具鎖定。以 admin 登入一次即可檢查"},
 	} {
 		w := newWorld(t)
 		w.p.SambaFlags = sambaIsOff
 		x.set(w)
-		if p := find(t, w.check(), HalfDisabled); p.Title != x.title || !p.NeedsAttention() || strings.Contains(p.Detail, "看不出來") == (x.title == "只有 NAS 被停用") {
+		if p := find(t, w.check(), HalfDisabled); p.Title != "Samba 已停用" || !p.NeedsAttention() || p.Facts[0] != (Fact{"密碼", x.want}) {
 			t.Errorf("%s：得到 %+v", x.name, p)
 		}
 	}
 }
 
 func TestPasswordPlain(t *testing.T) {
-	const why = "base64 也一樣，誰都能還原。看得到 LDAP 的資料庫或備份的人，就知道"
+	const link = "產生密碼連結，讓使用者設定新密碼"
 	for _, x := range []struct {
 		name   string
 		set    func(w *world)
 		detail string // 空的是沒有這個問題
 		fixes  []Fix
 	}{
-		{"沒有加密", func(w *world) { w.stored(directory.NotHashed) }, why + "他的密碼。給他新的設密碼連結，他換過密碼就好。", []Fix{NewLink}},
-		{"好幾個密碼，其中一個沒有加密", func(w *world) { w.stored("ARGON2", directory.NotHashed) }, why + "他的密碼。給他新的設密碼連結，他換過密碼就好。", []Fix{NewLink}},
-		{"是登入的人自己", func(w *world) { w.stored(directory.NotHashed); w.Me = w.p.UID }, why + "你的密碼。到自助頁改一次密碼就好。", nil},
+		{"沒有加密", func(w *world) { w.stored(directory.NotHashed) }, link, []Fix{NewLink}},
+		{"好幾個密碼，其中一個沒有加密", func(w *world) { w.stored("ARGON2", directory.NotHashed) }, link, []Fix{NewLink}},
+		{"是登入的人自己", func(w *world) { w.stored(directory.NotHashed); w.Me = w.p.UID }, "到自助網站變更密碼", nil},
 		{"有加密", func(w *world) { w.stored("ARGON2") }, "", nil},
 		{"弱的不算", func(w *world) { w.stored("MD5") }, "", nil},
 		{"看過之後改過密碼", func(w *world) { w.stored(directory.NotHashed); w.p.PwdChanged = ago(time.Hour) }, "", nil},
@@ -128,7 +131,7 @@ func TestPasswordPlain(t *testing.T) {
 			continue
 		}
 		p := find(t, ps, PasswordPlain)
-		if p.Title != "密碼沒有加密，存成看得懂的字" || p.Detail != x.detail || !slices.Equal(p.Fixes, x.fixes) || !p.NeedsAttention() {
+		if p.Title != "密碼以明文儲存" || p.Detail != x.detail || facts(p) != "影響：可讀取 LDAP 資料庫或備份的人都能看到密碼。base64 只是編碼，不是加密" || !slices.Equal(p.Fixes, x.fixes) || !p.NeedsAttention() {
 			t.Errorf("%s：得到 %+v", x.name, p)
 		}
 		if bad := broken(w); bad != "" {
@@ -141,7 +144,7 @@ func TestStored(t *testing.T) {
 	w := newWorld(t)
 	want := func(name, want string) {
 		t.Helper()
-		if got := Stored(w.Snap, w.p); got != want {
+		if got := Stored(w.Cfg, w.Snap, w.p); got != want {
 			t.Errorf("%s：得到 %q，要 %q", name, got, want)
 		}
 	}
@@ -150,10 +153,12 @@ func TestStored(t *testing.T) {
 	want("檢查過", "ARGON2")
 	w.stored("ARGON2", "MD5")
 	want("有兩個密碼", "ARGON2、MD5")
+	w.stored(directory.NotHashed, directory.UnknownKind)
+	want("不是 hash 的也要有名字", "明文、未知格式")
 	w.p.PwdChanged = ago(time.Minute)
-	want("之後改過密碼", "改過密碼之後還沒檢查")
+	want("之後改過密碼", "變更後未檢查")
 	w.Snap.KeepKinds([]directory.PasswordKind{{DN: "uid=else," + hq, Kinds: []string{"SSHA"}}})
-	want("檢查過之後才建的人", "還沒檢查")
+	want("檢查過之後才建的人", "未檢查")
 	w.p.PwdChanged = time.Time{}
 	want("還沒有密碼", "")
 }
@@ -180,13 +185,13 @@ func TestStoredCounts(t *testing.T) {
 		set   func(w *world)
 		want  string
 	}{
-		{"都一樣", []string{"ARGON2", "ARGON2"}, nil, "密碼的存法：ARGON2 2"},
-		{"多的在前，弱的會換掉", []string{"SSHA", "MD5", "ARGON2", "ARGON2"}, nil, "密碼的存法：ARGON2 2、MD5 1、SSHA 1。MD5 比較弱，下次改密碼就會換掉"},
-		{"最近一次改的也是弱的，不能說會換掉", []string{"ARGON2", "MD5"}, nil, "密碼的存法：ARGON2 1、MD5 1。MD5 比較弱"},
-		{"最近一次改的沒有加密，也不能說", []string{"SHA", directory.NotHashed}, nil, "密碼的存法：SHA 1、沒有加密 1。SHA 比較弱"},
-		{"一個人有兩個密碼，都算", []string{"CRYPT (DES)+ARGON2", "ARGON2"}, nil, "密碼的存法：ARGON2 2、CRYPT (DES) 1。CRYPT (DES) 比較弱，下次改密碼就會換掉"},
-		{"改過密碼的還沒檢查", []string{"ARGON2", "ARGON2"}, func(w *world) { w.p.PwdChanged = ago(time.Second) }, "密碼的存法：ARGON2 1，1 個改過密碼之後還沒檢查"},
-		{"停用的不算", []string{"MD5", "ARGON2"}, func(w *world) { w.disable() }, "密碼的存法：ARGON2 1"},
+		{"都一樣", []string{"ARGON2", "ARGON2"}, nil, "密碼雜湊：ARGON2 2"},
+		{"多的在前，弱的會換掉", []string{"SSHA", "MD5", "ARGON2", "ARGON2"}, nil, "密碼雜湊：ARGON2 2、MD5 1、SSHA 1。強度不足：MD5，下次變更密碼時會更換"},
+		{"最近一次改的也是弱的，不能說會換掉", []string{"ARGON2", "MD5"}, nil, "密碼雜湊：ARGON2 1、MD5 1。強度不足：MD5"},
+		{"最近一次改的沒有加密，也不能說", []string{"SHA", directory.NotHashed}, nil, "密碼雜湊：SHA 1、明文 1。強度不足：SHA"},
+		{"一個人有兩個密碼，都算", []string{"CRYPT (DES)+ARGON2", "ARGON2"}, nil, "密碼雜湊：ARGON2 2、CRYPT (DES) 1。強度不足：CRYPT (DES)，下次變更密碼時會更換"},
+		{"改過密碼的還沒檢查", []string{"ARGON2", "ARGON2"}, func(w *world) { w.p.PwdChanged = ago(time.Second) }, "密碼雜湊：ARGON2 1。1 個變更後未檢查"},
+		{"停用的不算", []string{"MD5", "ARGON2"}, func(w *world) { w.disable() }, "密碼雜湊：ARGON2 1"},
 	} {
 		w := newWorld(t)
 		in := stock(w, x.kinds...)
@@ -200,7 +205,7 @@ func TestStoredCounts(t *testing.T) {
 		}
 	}
 	w := newWorld(t)
-	if got := StoredCounts(ServerInput{Cfg: w.Cfg, Snap: w.Snap, Now: w.Now}); !strings.Contains(got, "還沒檢查過") || clumsy(got, true) != "" {
+	if got := StoredCounts(ServerInput{Cfg: w.Cfg, Snap: w.Snap, Now: w.Now}); !strings.Contains(got, "尚未檢查") || clumsy(got, true) != "" {
 		t.Errorf("還沒檢查過：%s", got)
 	}
 }
@@ -233,12 +238,12 @@ func TestPasswordPlainOnServer(t *testing.T) {
 		}
 		return fs[0]
 	}
-	if f := one(); f.Who != "ming.wang" || f.DN != w.p.DN || f.Title != "ming.wang 的密碼沒有加密，存成看得懂的字" || strings.Contains(f.Fix, "服務帳號") {
+	if f := one(); f.Who != "ming.wang" || f.DN != w.p.DN || f.Title != "密碼以明文儲存：ming.wang" || strings.Contains(f.Fix, "服務帳號") {
 		t.Errorf("一個人：%+v", f)
 	}
 	kinds(w.p.DN, w.Snap.Accounts[0].DN, r.DN)
-	if f := one(); f.Who != "ming.wang,sssd-reader,vpn-reader" || f.DN != "" || !strings.Contains(f.Fix, "到他的頁面給他新的設密碼連結") ||
-		!strings.Contains(f.Fix, "服務帳號 vpn-reader：用 ldapdesk service passwd 換掉") || !strings.Contains(f.Fix, "sssd-reader 不是人的帳號") {
+	if f := one(); f.Who != "ming.wang,sssd-reader,vpn-reader" || f.DN != "" || !strings.Contains(f.Fix, "到使用者頁面產生密碼連結") ||
+		!strings.Contains(f.Fix, "服務帳號 vpn-reader：執行 ldapdesk service passwd") || !strings.Contains(f.Fix, "主機使用的帳號 sssd-reader：以 ldappasswd 變更") {
 		t.Errorf("人、服務帳號、主機用的帳號在同一條：%+v", f)
 	}
 	var many []string
@@ -246,14 +251,14 @@ func TestPasswordPlainOnServer(t *testing.T) {
 		many = append(many, w.person("m"+string(rune('a'+i)), hq).DN)
 	}
 	kinds(many...)
-	if f := one(); f.Title != "ma、mb、mc 等 12 個帳號的密碼沒有加密，存成看得懂的字" || strings.Count(f.Who, ",") != 11 {
+	if f := one(); f.Title != "密碼以明文儲存：ma、mb、mc 等 12 個" || strings.Count(f.Who, ",") != 11 {
 		t.Errorf("很多人：%+v", f)
 	}
-	if got := Checked(in, Server(in)); slices.Contains(got, "檢查過的密碼都有加密") {
+	if got := Checked(in, Server(in)); slices.Contains(got, "檢查過的密碼都已雜湊") {
 		t.Error("有問題就不能說沒有")
 	}
 	in = stock(w, "ARGON2")
-	if got := Checked(in, Server(in)); !slices.Contains(got, "檢查過的密碼都有加密") {
+	if got := Checked(in, Server(in)); !slices.Contains(got, "檢查過的密碼都已雜湊") {
 		t.Errorf("沒有問題要說檢查過：%q", got)
 	}
 }

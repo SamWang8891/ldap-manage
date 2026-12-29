@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"crypto/rand"
 	"errors"
-	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -17,7 +16,7 @@ import (
 
 // 對表格裡勾起來的做同一件事，網址是 /table/change，後面帶著那張表格的條件，做完才回得去：
 //
-//	POST             從表格送來：勾了哪些、要做什麼。加減群組直接到確認頁，改欄位先問要改成什麼
+//	POST             從表格送來：勾了哪些、要做什麼。加減群組直接到確認頁，變更屬性先問要改成什麼
 //	GET  ?pick=…     問要改成什麼
 //	POST ?pick=…     填好了，到確認頁
 //
@@ -25,7 +24,7 @@ import (
 
 func (c *call) tableChange() error {
 	query := c.tableQuery()
-	home := menuItem{Name: "回到表格", URL: tableURL("/table", query, c.pageNumber())}
+	home := menuItem{Name: c.t("返回批次編輯", "Back to bulk edit"), URL: tableURL("/table", query, c.pageNumber())}
 	c.back = home
 	if c.asked() {
 		return c.answer()
@@ -53,11 +52,11 @@ func (c *call) tableChange() error {
 	print := c.r.PostForm.Has("print")
 	switch n := len(b.DNs); {
 	case n == 0:
-		wrong = "還沒有勾。先勾要改哪幾" + unitOf(query.Of) + "，或選「全部找到的」"
+		wrong = c.t("尚未選取。請勾選要變更的項目，或選「%s」", `Nothing selected. Select what to change, or choose "%s"`, c.t("全部", "All"))
 	case n > desk.MostAtOnce:
-		wrong = fmt.Sprintf("一次最多 %d %s，現在有 %d %s。先找少一點，分幾次做", desk.MostAtOnce, unitOf(query.Of), n, unitOf(query.Of))
+		wrong = c.t("一次最多%s，目前選取 %d。請縮小範圍，分次執行", "Up to %s at a time, but %d are selected. Do it in smaller batches", c.many(query.Of, desk.MostAtOnce), n)
 	case !print && what == "":
-		wrong = "先選要做什麼"
+		wrong = c.t("請選擇動作", "Choose an action")
 	}
 	if wrong != "" {
 		return c.tablePage(b.DNs, wrong)
@@ -74,21 +73,19 @@ func (c *call) tableChange() error {
 	b.Group, b.Leave = what, verb == "leave"
 	err := c.proposeMany(b, home)
 	if desk.Is(err, desk.BadInput, desk.NotNow) {
-		return c.tablePage(b.DNs, explain(err).text)
+		return c.tablePage(b.DNs, c.why(err))
 	}
 	return err
 }
 
 func (c *call) proposeMany(b desk.Bulk, home menuItem) error {
-	d := c.d
-	target := fmt.Sprintf("%d %s", len(b.DNs), unitOf(b.Of))
-	return c.propose(&ask{target: target, on: "/table", home: home, danger: b.Leave || b.How == desk.ClearValue, look: true, bulk: &b,
-		build: func() (*desk.Plan, error) { return d.Many(b) }})
+	return c.propose(&ask{target: c.many(b.Of, len(b.DNs)), on: "/table", home: home, danger: b.Leave || b.How == desk.ClearValue, look: true, bulk: &b,
+		build: func(d *desk.Desk) (*desk.Plan, error) { return d.Many(b) }})
 }
 
 type valueView struct {
 	frame
-	Count string // 「3 位」
+	Count string // 「3 個使用者」
 	Names []string
 	Now   []nowView
 	Hows  []option
@@ -126,32 +123,31 @@ func (c *call) valuePage(a *ask, home menuItem) error {
 	if err != nil {
 		return err
 	}
-	unit := unitOf(b.Of)
 	v := &valueView{
-		Count: fmt.Sprintf("%d %s", len(b.DNs), unit), Names: pickedNames(snap.Snap, b.DNs), Cell: c.bulkCell(f, b, wrong),
+		Count: c.many(b.Of, len(b.DNs)), Names: pickedNames(snap.Snap, b.DNs), Cell: c.bulkCell(f, b, wrong),
 		Mine: b.Of == fields.APerson && (f.Kind == fields.Text || f.Kind == fields.Address), People: f.People, Back: home,
 	}
-	v.frame = c.frame("改 "+v.Count+"的「"+f.Label+"」", "/table")
+	v.frame = c.frame(c.t("變更%s的%s", "Change %[2]s for %[1]s", v.Count, f.Label), "/table")
 	for _, n := range f.Now {
-		v.Now = append(v.Now, nowView{cmp.Or(n.Say, "沒有填"), fmt.Sprintf("%d %s", n.Count, unit)})
+		v.Now = append(v.Now, nowView{cmp.Or(n.Say, c.t("未設定", "Not set")), c.many(b.Of, n.Count)})
 	}
-	v.Hows, v.How = howOptions(f, b.How), string(desk.SetValue)
+	v.Hows, v.How = c.howOptions(f, b.How), string(desk.SetValue)
 	code := http.StatusOK
 	if wrong != nil {
 		code = http.StatusUnprocessableEntity
 		if v.Cell.Error == "" {
-			v.Error = wrong.Text
+			v.Error = c.err(wrong)
 		}
 	}
 	c.s.write(c.w, code, "table_change", v)
 	return nil
 }
 
-// bulkCell 是和「全部欄位」一樣的輸入框，先填好剛剛打的，或大家都一樣的值。
+// bulkCell 是和「所有屬性」一樣的輸入框，先填好剛剛打的，或大家都一樣的值。
 func (c *call) bulkCell(f *desk.BulkForm, b desk.Bulk, wrong *desk.Error) cellView {
 	cell := f.Cell
 	if cell.Kind == fields.Switch { // 一個勾分不出來是「否」還是「沒有要改」，所以用選的
-		cell.Options, cell.Must = []fields.Pick{{Value: "1", Text: "是"}, {Value: "0", Text: "否"}}, true
+		cell.Options, cell.Must = []fields.Pick{{Value: "1", Text: c.t("是", "Yes")}, {Value: "0", Text: c.t("否", "No")}}, true
 		field := *cell.Field
 		field.Kind, field.Many = fields.Choice, false
 		cell.Field = &field
@@ -166,13 +162,16 @@ func (c *call) bulkCell(f *desk.BulkForm, b desk.Bulk, wrong *desk.Error) cellVi
 }
 
 // howOptions 是要怎麼改。是或否的只有一種改法，不用問。
-func howOptions(f *desk.BulkForm, now desk.How) []option {
+func (c *call) howOptions(f *desk.BulkForm, now desk.How) []option {
 	if f.Kind == fields.Switch {
 		return nil
 	}
-	hows := []option{{Value: string(desk.SetValue), Name: "換成"}, {Value: string(desk.ClearValue), Name: "清掉"}}
+	hows := []option{{Value: string(desk.SetValue), Name: c.t("變更為", "Set to")}, {Value: string(desk.ClearValue), Name: c.t("清除", "Clear")}}
 	if f.Many {
-		hows = []option{{Value: string(desk.SetValue), Name: "全部換成"}, {Value: string(desk.AddValue), Name: "加上，原本的留著"}, {Value: string(desk.DropValue), Name: "只拿掉"}, {Value: string(desk.ClearValue), Name: "全部清掉"}}
+		hows = []option{
+			{Value: string(desk.SetValue), Name: c.t("全部取代為", "Replace all with")}, {Value: string(desk.AddValue), Name: c.t("新增，保留原有的值", "Add, keeping existing values")},
+			{Value: string(desk.DropValue), Name: c.t("僅移除", "Remove only")}, {Value: string(desk.ClearValue), Name: c.t("全部清除", "Clear all")},
+		}
 	}
 	for i := range hows {
 		hows[i].On = hows[i].Value == string(cmp.Or(now, desk.SetValue))

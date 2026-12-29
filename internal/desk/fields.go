@@ -13,9 +13,10 @@ import (
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
 	"ldapdesk/internal/fields"
+	"ldapdesk/internal/lang"
 )
 
-// 「全部欄位」：任何一筆資料，分成幾段、有中文名稱，改的時候說得出會變成怎樣。
+// 「所有屬性」：任何一筆資料，分成幾段、有看得懂的名稱，改的時候說得出會變成怎樣。
 // 權限和 raw.go 一樣，只有系統管理員，而且最後是 LDAP 決定。
 
 // Sheet 是一筆資料的全部欄位，照畫面的樣子分好段。
@@ -119,7 +120,7 @@ func (d *Desk) schemaOf() (*fields.Schema, error) {
 		}
 		d.schema = fields.NewSchema(attrs, classes)
 	}
-	return d.schema, nil
+	return d.schema.In(d.cfg.Lang), nil
 }
 
 // SambaDomains 是放密碼規則和 SID 的那幾筆資料，平常只有一筆。
@@ -140,7 +141,7 @@ func (d *Desk) SambaDomains() ([]string, error) {
 }
 
 // fieldsFine 是設定檔的 fields 都沒有寫錯的時候說的。
-const fieldsFine = "設定檔寫的欄位，LDAP 都認得"
+var fieldsFine = lang.Text{ZH: "設定檔 fields 的屬性皆存在於 LDAP", EN: "All attributes under fields in the config file exist in LDAP"}
 
 // unknownFields 是設定檔 fields 裡寫了、但是這台 LDAP 不認得的欄位。沒有寫 fields 的話不用問 server。
 func (d *Desk) unknownFields() (out []diagnose.Finding, fine string, err error) {
@@ -154,11 +155,11 @@ func (d *Desk) unknownFields() (out []diagnose.Finding, fine string, err error) 
 	for _, m := range s.Mistakes(d.cfg) {
 		out = append(out, diagnose.Finding{
 			ID: "unknown_field", Who: "-", Where: "-", Title: m,
-			Fix: "這個欄位不會出現在「全部欄位」。名稱打錯的話，在設定檔裡改；這台 LDAP 真的沒有的話，從設定檔拿掉。改完要重新開 ldapdesk。",
+			Fix: d.t("此屬性不會顯示。請在設定檔中修正名稱，若 LDAP 沒有此屬性則移除，再重新啟動 ldapdesk", "This attribute isn't shown. Correct its name in the config file, or remove it if LDAP doesn't have it, then restart ldapdesk"),
 		})
 	}
 	if len(out) == 0 {
-		fine = fieldsFine
+		fine = fieldsFine.In(d.cfg.Lang)
 	}
 	return out, fine, nil
 }
@@ -166,7 +167,7 @@ func (d *Desk) unknownFields() (out []diagnose.Finding, fine string, err error) 
 // read 讀一筆資料。add 是當作已經加上去的 object class。
 func (d *Desk) read(entry string, add []string) (*sheet, error) {
 	if _, err := dn.Norm(entry); err != nil {
-		return nil, &Error{Kind: NotFound, Text: "沒有這筆資料，DN 可能打錯了"}
+		return nil, refuse(NotFound, "找不到這筆資料，請確認 DN", "Entry not found. Check the DN")
 	}
 	snap, err := d.rawAllowed(nil)
 	if err != nil {
@@ -187,7 +188,7 @@ func (d *Desk) read(entry string, add []string) (*sheet, error) {
 	for _, name := range add {
 		c := schema.Class(name)
 		if c == nil || !c.Auxiliary {
-			return nil, notNow("這台 LDAP 沒有 " + name + "，或是它不能另外加上去")
+			return nil, refuse(NotNow, "LDAP 沒有%s，或它不是 auxiliary object class", "LDAP doesn't have %s, or it isn't an auxiliary object class", name)
 		}
 		x.classes = union(x.classes, []string{c.Name})
 	}
@@ -206,7 +207,7 @@ func (d *Desk) world(snap *directory.Snapshot) (*fields.World, error) {
 	if err != nil {
 		return nil, err
 	}
-	w := &fields.World{Zone: d.cfg.Location(), Now: d.o.Now(), Holder: d.cfg.LDAP.AdminDN}
+	w := &fields.World{Lang: d.cfg.Lang, Zone: d.cfg.Location(), Now: d.o.Now(), Holder: d.cfg.LDAP.AdminDN}
 	for _, p := range slices.Concat(snap.People, snap.Readers) {
 		w.People = append(w.People, fields.Name{ID: p.Spelled(), Text: p.DisplayName, DN: p.DN})
 	}
@@ -215,7 +216,7 @@ func (d *Desk) world(snap *directory.Snapshot) (*fields.World, error) {
 		w.Groups = append(w.Groups, fields.Name{ID: g.Get("gidNumber"), Text: g.Get("cn"), DN: g.DN})
 	}
 	if !slices.ContainsFunc(w.Groups, func(g fields.Name) bool { return g.ID == usual }) {
-		w.Groups = append(w.Groups, fields.Name{ID: usual, Text: "新帳號預設的"})
+		w.Groups = append(w.Groups, fields.Name{ID: usual, Text: d.t("新帳號的預設群組", "default for new accounts")})
 	}
 	return w, nil
 }
@@ -242,7 +243,7 @@ func (d *Desk) Sheet(entry string, all bool, add []string) (*Sheet, error) {
 	everything := all || len(chosen) == 0
 	x.layout = x.schema.Layout(x.sort, chosen)
 	if everything {
-		x.layout = x.schema.Layout(x.sort, fields.Everything(x.sort))
+		x.layout = x.schema.Layout(x.sort, fields.Everything(x.d.cfg.Lang, x.sort))
 	}
 	if x.sort == fields.AGroup && x.entry.Get("gidNumber") != "" {
 		list, err := x.primary(x.entry.Get("gidNumber"))
@@ -282,7 +283,7 @@ func (d *Desk) Sheet(entry string, all bool, add []string) (*Sheet, error) {
 	for _, name := range order {
 		out.Missing = append(out.Missing, SheetClass{Name: name, Fields: missing[name]})
 	}
-	others := SheetSection{Title: "其他欄位"}
+	others := SheetSection{Title: d.t("其他屬性", "Other attributes")}
 	for _, name := range x.others() {
 		if everything {
 			if i := x.cell(x.schema.Field(x.sort, name)); !i.idle() {
@@ -391,7 +392,7 @@ func (x *sheet) others() []string {
 func (x *sheet) cell(f *fields.Field) Cell {
 	now := x.values(f.Attr())
 	i := Cell{Field: f, Must: x.required(f.Attr()), Say: x.said(f, now)}
-	i.Filled = f.Secret || len(now) > 0 && !(f.Kind == fields.Switch && i.Say[0] == "否")
+	i.Filled = f.Secret || len(now) > 0 && !(f.Kind == fields.Switch && !on(f, x.world, now))
 	if f.Kind == fields.Members || f.Kind == fields.MemberDN { // 空的群組有佔位用的，不用擋
 		i.Must = false
 	}
@@ -405,9 +406,10 @@ func (x *sheet) cell(f *fields.Field) Cell {
 	}
 	if hush(f) { // 現在的值不能送到畫面上，只說有幾個
 		g := *f
-		g.Note = "看名字是密碼或金鑰，寫進去之後不會再顯示"
-		if len(now) > 0 {
-			g.Note = fmt.Sprintf("看名字是密碼或金鑰，所以不顯示。現在有 %d 個值，填了會整個換掉，空著就不動", len(now))
+		g.Note = x.d.t("可能是密碼或金鑰，儲存後不會再顯示", "This may be a password or key. It won't be shown after you save it")
+		if n := len(now); n > 0 {
+			g.Note = x.d.t("可能是密碼或金鑰，因此不顯示。目前有 %d 個值，輸入後會全部取代，留白則不變",
+				lang.N(n, "This may be a password or key, so it's hidden. It has %d value. Anything you enter replaces it. Leave it blank to keep it", "This may be a password or key, so it's hidden. It has %d values. Anything you enter replaces all of them. Leave it blank to keep them"), n)
 		}
 		i.Field, i.Seen, i.Options, i.Hidden = &g, seen(nil), f.Options(x.world, ""), true
 		return i
@@ -422,13 +424,13 @@ func (x *sheet) cell(f *fields.Field) Cell {
 }
 
 // hush 說這個欄位的值不能寫出來：密碼，和看名字可能是別的程式放的密碼、金鑰的 (unsaid)。
-// 我們認得的不用看名字猜，sambaBadPasswordCount 只是打錯幾次。
+// 我們認得的不用看名字猜，sambaBadPasswordCount 只是密碼錯了幾次。
 func hush(f *fields.Field) bool { return f.Secret || f.Plain && unsaid(f.Attr()) }
 
 // said 是給人看的值，也會寫進操作紀錄，所以不能寫出來的只說有幾個。
 func (x *sheet) said(f *fields.Field, values []string) []string {
 	if hush(f) && len(values) > 0 {
-		return []string{rawText(f.Attr(), values)}
+		return []string{rawText(x.d.cfg.Lang, f.Attr(), values)}
 	}
 	return f.Say(x.world, values)
 }
@@ -469,36 +471,36 @@ func (x *sheet) suggest(key string) string {
 // fixed 說這個欄位為什麼不能在這裡改。單獨改了會只做一半的，要去該去的地方。
 func (x *sheet) fixed(f *fields.Field) (why string, to Way) {
 	name, _ := dn.First(x.entry.DN)
-	person := x.person != nil
+	d, person := x.d, x.person != nil
 	switch {
 	case f.Secret && person:
-		return "密碼不會顯示。要換的話，最好給他設密碼連結，讓他自己設", ToPassword
+		return d.t("密碼不會顯示。建議改用密碼連結，由使用者自行設定", "Passwords aren't shown. A password link is better, since the user sets their own"), ToPassword
 	case f.Secret:
-		return "密碼不會顯示，也不能在這裡改", Nowhere
+		return d.t("密碼不會顯示，也無法在這裡變更", "Passwords aren't shown and can't be changed here"), Nowhere
 	case strings.EqualFold(f.Key, "memberOf") && person:
-		return "服務和權限在他的頁面改", ToPerson
+		return d.t("服務與管理權限請在使用者頁面變更", "Change services and admin rights on the user's page"), ToPerson
 	case f.System:
-		return "LDAP 自己記的", Nowhere
+		return d.t("由 LDAP 維護", "Maintained by LDAP"), Nowhere
 	case x.schema.Same(f.Attr(), name) && person:
-		if err := x.d.canRename(x.person); err != nil {
-			return err.Error(), Nowhere
+		if err := d.canRename(x.person); err != nil {
+			return d.cfg.Err(err), Nowhere
 		}
-		return "要一起改群組和 sudo 規則裡的名字，所以分開做", ToRename
+		return d.t("須一併更新群組與 sudo 規則，請分開變更", "Groups and sudo rules have to be updated too, so change it separately"), ToRename
 	case x.schema.Same(f.Attr(), name) && x.renamable():
-		return "要一起改 sudo 規則裡的名稱，所以分開做", ToRename
+		return d.t("須一併更新 sudo 規則，請分開變更", "Sudo rules have to be updated too, so change it separately"), ToRename
 	case x.schema.Same(f.Attr(), name):
-		return "這是這筆資料的名字，不能在這裡改", Nowhere
+		return d.t("這是此資料的 RDN，無法在這裡變更", "This is the entry's RDN and can't be changed here"), Nowhere
 	case person && (f.Key == "pwdEndTime" || f.Key == "sambaAcctFlags.D"):
-		return "停用和恢復要一起改好幾個地方，在他的頁面做", ToPerson
+		return d.t("停用與恢復請在使用者頁面操作", "Disable or restore the account on the user's page"), ToPerson
 	case hush(f) && !f.Fits(x.world, x.values(f.Attr())):
-		return "看名字是密碼或金鑰，又不是文字，所以不顯示，也不能在這裡改", Nowhere
+		return d.t("可能是密碼或金鑰且不是文字，因此不顯示，也無法在這裡變更", "This may be a password or key and isn't text, so it's hidden and can't be changed here"), Nowhere
 	case f.Kind == fields.Picture || f.Kind == fields.Binary:
-		return "這是檔案", ToFile
+		return d.t("這是檔案", "This is a file"), ToFile
 	case !f.Fits(x.world, x.values(f.Attr())):
 		if slices.ContainsFunc(x.values(f.Attr()), func(v string) bool { return !fields.Readable(v) }) {
-			return "裡面不是文字", ToFile
+			return d.t("內容不是文字", "The value isn't text"), ToFile
 		}
-		return "看不懂現在的值，怕改壞", Nowhere
+		return d.t("無法解析目前的值，因此不開放變更", "The current value can't be parsed, so it can't be changed here"), Nowhere
 	}
 	return "", Nowhere
 }
@@ -522,11 +524,11 @@ func (x *sheet) without(class string) (gone []string, left []string, err error) 
 	have := x.entry.All("objectClass")
 	switch {
 	case !hasFold(have, class):
-		return nil, nil, notNow("這筆資料沒有 " + class)
+		return nil, nil, refuse(NotNow, "此資料沒有%s", "This entry doesn't have %s", class)
 	case c == nil || !c.Auxiliary:
-		return nil, nil, notNow(class + " 是這筆資料的基礎，不能拿掉")
+		return nil, nil, refuse(NotNow, "%s不是 auxiliary object class，無法移除", "%s isn't an auxiliary object class and can't be removed", class)
 	case x.person != nil && hasFold(x.d.cfg.Account.ObjectClasses, class):
-		return nil, nil, notNow("每個使用者都要有 " + class + "，拿掉會有服務登不進去")
+		return nil, nil, refuse(NotNow, "所有使用者都需要%s，移除後將無法登入部分服務", "Every user needs %s. Without it, sign-in to some services fails", class)
 	}
 	left = slices.DeleteFunc(slices.Clone(have), func(n string) bool { return strings.EqualFold(n, class) })
 	must, may := x.schema.Allowed(left)
@@ -537,7 +539,7 @@ func (x *sheet) without(class string) (gone []string, left []string, err error) 
 			continue
 		}
 		if isSecret(attr) {
-			return nil, nil, notNow("裡面有密碼，不能在這裡拿掉")
+			return nil, nil, refuse(NotNow, "其中含有密碼，無法在這裡移除", "It holds a password and can't be removed here")
 		}
 		gone = append(gone, a.Name)
 	}

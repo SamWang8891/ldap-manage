@@ -60,7 +60,7 @@ func TestNoSecretsLeft(t *testing.T) {
 	x := l.terminal()
 	go func() { // 印出連結之後會等他按 Enter，兩次都要按
 		for n := range 2 {
-			for strings.Count(x.out(), "按 Enter 回去") <= n {
+			for strings.Count(x.out(), "按 Enter 返回") <= n {
 				time.Sleep(5 * time.Millisecond)
 			}
 			x.press("\r")()

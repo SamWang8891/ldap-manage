@@ -49,6 +49,7 @@ func (w *window) send(method, path string, form url.Values) *window {
 	w.h.t.Helper()
 	r, err := http.NewRequest(method, w.base+path, strings.NewReader(form.Encode()))
 	w.h.ok(err)
+	r.Header.Set("Accept-Language", "zh-TW")
 	if method == "POST" {
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
@@ -102,7 +103,7 @@ func (w *window) login(uid, pw string) *window {
 }
 
 // press 在確認頁按下去，看到結果。
-func (w *window) press() *window { w.h.t.Helper(); return w.post(w.at).says("做好了") }
+func (w *window) press() *window { w.h.t.Helper(); return w.post(w.at).says("個步驟已完成") }
 
 // link 是做完之後那一頁上的連結，回傳 # 後面那一段。
 func (w *window) link(key *link.Key) (token string) {
@@ -195,7 +196,7 @@ func TestNoSecretsOnTheSites(t *testing.T) {
 
 	// 組織管理員建帳號，拿到連結
 	mei := h.window(admin)
-	mei.login("mgr.mei", wrongMei).says("帳號或密碼不對")
+	mei.login("mgr.mei", wrongMei).says("帳號或密碼錯誤")
 	mei.login("mgr.mei", labtest.People.Reveal())
 	mei.post("/people/new", "org", "hq", "sn", "流", "given_name", "程", "uid", uid, "role", "", "service", "gitlab", "service", "nas").says(uid + "@example.org")
 	token := mei.press().link(key)
@@ -203,37 +204,37 @@ func TestNoSecretsOnTheSites(t *testing.T) {
 
 	// 他打開連結設密碼
 	me := h.window(portal)
-	me.start(token[:len(token)-9]).says("這個連結不完整")
-	me.start(token).says("設定你的密碼")
-	me.set(first, second).says("兩次打的不一樣")
-	me.set(short, short).says("至少 10 個字")
-	me.set(first, first).says("密碼設好了")
-	me.set(first, first).says("這個連結用過了")
-	me.start(token).says("這個連結用過了")
+	me.start(token[:len(token)-9]).says("連結不完整")
+	me.start(token).says("連結只能使用一次，有效至")
+	me.set(first, second).says("兩次輸入的密碼不一致")
+	me.set(short, short).says("至少需要 10 個字元")
+	me.set(first, first).says("密碼已設定")
+	me.set(first, first).says("連結已使用")
+	me.start(token).says("連結已使用")
 	hashes()
 
 	// 登入，改密碼，放 SSH key。先貼成私鑰
-	me.login(uid, wrongMe).says("帳號或密碼不對")
+	me.login(uid, wrongMe).says("帳號或密碼錯誤")
 	me.login(uid, first).says("變更密碼")
-	me.post("/password", "old", wrongMe, "new", second, "again", second).says("目前的密碼不對")
-	me.post("/password", "old", first, "new", short, "again", short).says("至少 10 個字")
-	me.post("/password", "old", first, "new", second, "again", second).says("密碼改好了")
+	me.post("/password", "old", wrongMe, "new", second, "again", second).says("目前密碼錯誤")
+	me.post("/password", "old", first, "new", short, "again", short).says("至少需要 10 個字元")
+	me.post("/password", "old", first, "new", second, "again", second).says("密碼已變更").says("此網站不需重新登入")
 	hashes()
-	me.post("/keys", "key", "-----BEGIN OPENSSH PRIVATE KEY-----\n"+private+"\n-----END OPENSSH PRIVATE KEY-----").says("私鑰")
-	me.post("/keys", "key", "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE0T6XgpZ3XX3yX0cbA7Ygkj4m1RZZ0y5m6k2oY0n1qW flow@laptop").says("SSH key 新增好了")
+	me.post("/keys", "key", "-----BEGIN OPENSSH PRIVATE KEY-----\n"+private+"\n-----END OPENSSH PRIVATE KEY-----").says("這是私鑰")
+	me.post("/keys", "key", "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE0T6XgpZ3XX3yX0cbA7Ygkj4m1RZZ0y5m6k2oY0n1qW flow@laptop").says("已新增 SSH 金鑰：")
 
 	// 忘記密碼：再給一個連結
 	token = mei.open("/people/" + uid + "/link").press().link(key)
 	hashes()
-	me.start(token).set(third, third).says("密碼設好了")
+	me.start(token).set(third, third).says("密碼已設定")
 	hashes()
 
 	// 停用，再恢復
 	mei.open("/people/" + uid + "/disable").press()
-	h.window(portal).login(uid, third).says("已經停用")
+	h.window(portal).login(uid, third).says("帳號已鎖定或已停用")
 	token = mei.open("/people/" + uid + "/restore").press().link(key)
 	hashes()
-	me.start(token).set(first, first).says("密碼設好了")
+	me.start(token).set(first, first).says("密碼已設定")
 	hashes()
 
 	// 有一個人的密碼沒有加密。cn=admin 看得到 hash，但是只能說是哪一種
@@ -243,15 +244,15 @@ func TestNoSecretsOnTheSites(t *testing.T) {
 	h.ok(c.Modify(personDN(open), directory.Replace("userPassword", "{CLEARTEXT}"+plain)))
 	boss := h.window(admin)
 	boss.login("admin", labtest.Admin.Reveal())
-	boss.open("/people/" + uid).says("密碼的存法")
-	boss.open("/people/" + open).says("密碼沒有加密")
-	boss.open("/server").says("密碼的存法：")
+	boss.open("/people/" + uid).says("雜湊")
+	boss.open("/people/" + open).says("密碼以明文儲存")
+	boss.open("/server").says("密碼雜湊：")
 
 	// 系統管理員到處看，指令也看
 	wang := h.window(admin)
 	wang.login("admin.wang", labtest.People.Reveal())
-	wang.open("/people/" + open).says("密碼沒有加密")
-	h.soon("他改密碼的紀錄", func() bool { return strings.Contains(wang.open("/logins?who="+uid).body, "他自己改了密碼") })
+	wang.open("/people/" + open).says("密碼以明文儲存")
+	h.soon("他改密碼的紀錄", func() bool { return strings.Contains(wang.open("/logins?who="+uid).body, "由使用者變更密碼") })
 	for _, path := range []string{"/people", "/people/" + uid, "/people/" + uid + "/edit", "/groups", "/logins", "/audit", "/server"} {
 		wang.open(path)
 	}
@@ -288,5 +289,5 @@ func TestNoSecretsOnTheSites(t *testing.T) {
 	forAdmin, forPortal, forCollect := stop() // 停下來的時候會找它們印的字
 	forAdmin.want(0, "target="+uid, "")
 	forPortal.want(0, "uid="+uid, "")
-	forCollect.want(0, "開始讀 log", "")
+	forCollect.want(0, "開始讀取 log", "")
 }

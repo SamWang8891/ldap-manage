@@ -10,11 +10,12 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"regexp"
 	"strings"
 
 	"golang.org/x/crypto/ssh"
+
+	"ldapdesk/internal/lang"
 )
 
 // MaxPerPerson 是每個人最多可以放幾把。
@@ -29,14 +30,14 @@ const (
 )
 
 // ErrPrivateKey 是貼到了私鑰。和其他錯誤分開，畫面才能特別大聲，也才知道不要把他貼的內容放回輸入框。
-var ErrPrivateKey = errors.New("這是私鑰，不能給任何人！這把已經不安全了，請不要再用，重新產生一把，再貼新的 .pub 檔的內容")
+var ErrPrivateKey = lang.Err("這是私鑰，不能提供給任何人。請停用這把金鑰，產生新的金鑰後貼上新的 .pub 檔內容", "This is a private key. Never share it. Stop using this key, create a new one, and paste the new .pub file")
 
 // 清單上也會用這幾句，所以只說哪裡不對。貼上來的時候要說接下來怎麼做，在 advise。
 var (
-	errOneLine    = errors.New("只能有一行，一次放一把 key")
-	errIncomplete = errors.New("這把 key 不完整，要是 .pub 檔裡的一整行")
-	errKind       = fmt.Errorf("這不是可以用的公鑰，只收 ed25519、ecdsa、sk 和 %d 位元以上的 RSA", minRSA)
-	errOptions    = errors.New("前面有 command= 之類的設定，只能有 key 本身")
+	errOneLine    = lang.Err("只能有一行，一次一把金鑰", "Only one key at a time, on a single line")
+	errIncomplete = lang.Err("金鑰不完整，需為 .pub 檔的一整行", "Incomplete key. It must be the whole line from the .pub file")
+	errKind       = lang.Err("不支援的公鑰，只接受 ed25519、ecdsa、sk 和%d 位元以上的 RSA", "Unsupported public key. Only ed25519, ecdsa, sk, and RSA with at least %d bits are accepted", minRSA)
+	errOptions    = lang.Err("金鑰前面不能有 command= 等選項", "Options such as command= aren't allowed in front of the key")
 )
 
 var (
@@ -64,7 +65,7 @@ type Key struct {
 	Comment     string
 	Fingerprint string // 和 ssh-keygen -l 印的一樣，SHA256: 開頭
 	Stored      string // LDAP 裡的值，刪除的時候要用一模一樣的
-	Problem     string // 為什麼建議刪除，沒問題就是空的
+	Problem     error  // 為什麼建議刪除，沒問題就是 nil
 }
 
 // Parse 檢查要新增的 key。Stored 是整理好、可以直接寫進 LDAP 的一行。
@@ -72,7 +73,7 @@ type Key struct {
 func Parse(input string) (Key, error) {
 	text := strings.ReplaceAll(strings.Trim(input, blank), "\t", " ") // 有的 .pub 檔是用 tab 分開的
 	if text == "" {
-		return Key{}, errors.New("請貼上 .pub 檔裡的那一行")
+		return Key{}, lang.Err("請貼上 .pub 檔的內容", "Paste the contents of the .pub file")
 	}
 	k, err := find(text)
 	if err == nil {
@@ -83,16 +84,16 @@ func Parse(input string) (Key, error) {
 		return Key{}, err
 	// 要比其他原因先說。多了看不見的字也會變成看不懂，只說不是可以用的公鑰的話，他會以為是類型不對
 	case strings.Contains(text, "AAAA") && strings.ContainsFunc(text, notPlain):
-		return Key{}, errors.New("只能有英文、數字、空白和一般符號，註解不能用中文。看起來都符合的話，可能是多了看不見的字，請從 .pub 檔重新複製")
+		return Key{}, lang.Err("只能有英文、數字、空格和一般符號，註解不能用中文。內容若無異常，可能含有隱藏字元，請從 .pub 檔重新複製", "Only English letters, numbers, spaces, and common symbols are allowed, including in the comment. If the key looks right, it may have hidden characters. Copy it from the .pub file again")
 	case err != nil:
 		return Key{}, advise(text, k, err)
 	// 每把 key 的內容都是 AAAA 開頭，所以這是第二把變成了註解。主機只看第一把，收下的話他會以為兩把都加好了
 	case strings.Contains(k.Comment, " AAAA"):
 		return Key{}, errOneLine
 	case len(k.Comment) > maxComment:
-		return Key{}, fmt.Errorf("註解太長，最多 %d 個字", maxComment)
+		return Key{}, lang.Err("註解最多%d 個字元", "The comment can be at most %d characters", maxComment)
 	case len(k.Stored) > maxLine:
-		return Key{}, errors.New("這把 key 太長了，不能用")
+		return Key{}, lang.Err("金鑰過長，無法使用", "Key is too long")
 	}
 	return k, nil
 }
@@ -136,23 +137,23 @@ func find(text string) (Key, error) {
 
 // advise 把「為什麼不收」換成他接下來可以做的事。
 func advise(text string, k Key, err error) error {
-	const again = "請用 `ssh-keygen -t ed25519` 做一把新的，再貼新的 .pub 檔的內容"
+	again := lang.Text{ZH: "請執行 `ssh-keygen -t ed25519` 產生新的金鑰，再貼上新的 .pub 檔內容", EN: "Run `ssh-keygen -t ed25519` to create a new key, then paste the new .pub file"}
 	kind, rest, _ := strings.Cut(text, " ")
 	switch {
 	case errors.Is(err, errOptions), errors.Is(err, errIncomplete):
 		return err
 	case k.Type == ssh.KeyAlgoRSA:
-		return fmt.Errorf("這把 RSA 只有 %d 位元，不夠安全。%s", k.Bits, again)
+		return lang.Err("RSA 只有%d 位元，安全性不足。%s", "This RSA key has only %d bits, which isn't secure. %s", k.Bits, again)
 	case strings.HasPrefix(strings.TrimSpace(rest), "AAAA") && strings.Contains(kind, "-"):
-		return errors.New("這種 key 不收。" + again)
+		return lang.Err("不支援這種金鑰。%s", "This type of key isn't supported. %s", again)
 	case strings.Contains(text, "BEGIN SSH2 PUBLIC KEY"):
-		return errors.New("這是 PuTTY 的格式。請用 PuTTYgen 打開 key，複製上面那一格 ssh- 開頭的整段")
+		return lang.Err("這是 PuTTY 格式。請用 PuTTYgen 開啟金鑰，複製上方 ssh- 開頭的整段文字", "This is in PuTTY format. Open the key in PuTTYgen and copy all of the text at the top that starts with ssh-")
 	case reMark.MatchString(text):
-		return errors.New("這是 key 的指紋，不是 key。請貼 .pub 檔裡的那一整行")
+		return lang.Err("這是指紋，不是金鑰。請貼上 .pub 檔的一整行", "This is a fingerprint, not a key. Paste the whole line from the .pub file")
 	case rePath.MatchString(text):
-		return errors.New("這是檔案的位置，不是內容。請在終端機執行 `cat ~/.ssh/id_ed25519.pub`，再貼印出來的那一行")
+		return lang.Err("這是檔案路徑，不是內容。請在終端機執行 `cat ~/.ssh/id_ed25519.pub`，再貼上輸出的那一行", "This is a file path, not the key. Run `cat ~/.ssh/id_ed25519.pub` in a terminal and paste the line it prints")
 	}
-	return errors.New("看不出這是 SSH key。要貼的是 .pub 檔裡的一整行，開頭是 ssh-ed25519")
+	return lang.Err("這不是 SSH 金鑰。請貼上 .pub 檔的一整行，開頭是 ssh-ed25519", "This isn't an SSH key. Paste the whole line from the .pub file, which starts with ssh-ed25519")
 }
 
 // Named 換成他自己取的名字，存在註解。沒有取就留著原本的。
@@ -164,9 +165,9 @@ func (k Key) Named(name string) (Key, error) {
 	case isPrivate(name):
 		return Key{}, ErrPrivateKey
 	case strings.ContainsFunc(name, notPlain):
-		return Key{}, errors.New("名字只能用英文、數字和一般符號，例如 work-laptop")
+		return Key{}, lang.Err("名稱只能有英文、數字和一般符號，例如 work-laptop", "The name can only have English letters, numbers, and common symbols, such as work-laptop")
 	case len(name) > maxComment:
-		return Key{}, fmt.Errorf("名字太長，最多 %d 個字", maxComment)
+		return Key{}, lang.Err("名稱最多%d 個字元", "The name can be at most %d characters", maxComment)
 	}
 	return Parse(strings.TrimSuffix(k.Stored, k.Comment) + " " + name)
 }
@@ -197,7 +198,7 @@ func CanShow(input string) bool {
 func Read(stored string) Key {
 	k, err := look(strings.Trim(stored, blank))
 	if err != nil {
-		k.Problem = err.Error()
+		k.Problem = err
 	}
 	k.Stored = stored
 	return k
@@ -238,7 +239,7 @@ func look(line string) (Key, error) {
 	case len(options) > 0:
 		return k, errOptions
 	case k.Type == ssh.KeyAlgoRSA && size < minRSA:
-		return k, fmt.Errorf("RSA 只有 %d 位元，太弱了，至少要 %d 位元", size, minRSA)
+		return k, lang.Err("RSA 只有%d 位元，至少需要%d 位元", "RSA key has only %d bits. At least %d are required", size, minRSA)
 	}
 	return k, nil
 }

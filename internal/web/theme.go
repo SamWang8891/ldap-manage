@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"ldapdesk/internal/lang"
 )
 
 // Theme 是這個瀏覽器選的亮暗。
@@ -50,13 +52,14 @@ func (t Theme) Scheme() string {
 // ThemeChoice 是畫面上的一個按鈕。
 type ThemeChoice struct {
 	Theme Theme
-	Name  string
+	Name  lang.Text
 	On    bool
 }
 
 // Choices 是畫面上那三個按鈕，t 是現在用的。
 func (t Theme) Choices() []ThemeChoice {
-	return []ThemeChoice{{Auto, "自動", t != Light && t != Dark}, {Light, "亮色", t == Light}, {Dark, "暗色", t == Dark}}
+	return []ThemeChoice{{Auto, lang.Text{ZH: "跟隨系統", EN: "System theme"}, t != Light && t != Dark},
+		{Light, lang.Text{ZH: "淺色", EN: "Light theme"}, t == Light}, {Dark, lang.Text{ZH: "深色", EN: "Dark theme"}, t == Dark}}
 }
 
 // SetTheme 處理 POST /theme：記住選了哪個，再回到原本那一頁。沒有登入也可以用。
@@ -68,7 +71,7 @@ func SetTheme(w http.ResponseWriter, r *http.Request) {
 	case Auto:
 		c.MaxAge = -1 // 沒有 cookie 就是自動
 	default:
-		http.Error(w, "沒有這種畫面，只有自動、亮色、暗色。", http.StatusBadRequest)
+		http.Error(w, LangOf(r).T("沒有這個主題", "Unknown theme"), http.StatusBadRequest)
 		return
 	}
 	http.SetCookie(w, c)

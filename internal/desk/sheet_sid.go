@@ -6,7 +6,7 @@ import (
 
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/fields"
-	"ldapdesk/internal/words"
+	"ldapdesk/internal/lang"
 )
 
 var reMemberSID = regexp.MustCompile(`^(S-1-5-21-\d+-\d+-\d+)-\d+$`)
@@ -29,20 +29,20 @@ func (x *sheet) findSIDs() error {
 			continue
 		}
 		if name := e.Get("displayName"); name != "" && name != n.Text {
-			n.Text = words.Say(name, "("+n.Text+")")
+			n.Text = name + " (" + n.Text + ")"
 		}
 		w.SIDs = append(w.SIDs, n)
 	}
-	w.GroupSIDs = groupSIDs(w.Domain, groups)
+	w.GroupSIDs = groupSIDs(w.Lang, w.Domain, groups)
 	return nil
 }
 
 // groupSIDs 把網域本來就有的群組加進來。LDAP 裡已經有同一個的話，兩個名字寫在一起。
-func groupSIDs(domain string, groups []fields.Name) []fields.Name {
+func groupSIDs(l lang.Lang, domain string, groups []fields.Name) []fields.Name {
 	out := slices.Clone(groups)
 	for _, g := range fields.DomainGroups(domain) {
 		if i := slices.IndexFunc(out, func(n fields.Name) bool { return n.ID == g.ID }); i >= 0 {
-			out[i].Text += "，" + g.Text
+			out[i].Text = l.T("%s，%s", "%s, %s", out[i].Text, g.Text)
 		} else {
 			out = append(out, g)
 		}

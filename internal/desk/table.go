@@ -9,10 +9,11 @@ import (
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
 	"ldapdesk/internal/fields"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/words"
 )
 
-// 表格：很多筆資料放在一起看。有哪幾欄看設定檔的 table，名稱和值怎麼寫和「全部欄位」一樣。
+// 表格：很多筆資料放在一起看。有哪幾欄看設定檔的 table，名稱和值怎麼寫和「所有屬性」一樣。
 
 // TableQuery 是要看哪一張表格、找什麼、照哪一欄排。
 type TableQuery struct {
@@ -77,13 +78,13 @@ func (d *Desk) TableOrgs() []config.Org {
 func (d *Desk) tableAllowed(of fields.Sort) error {
 	switch {
 	case of != fields.APerson && of != fields.AGroup && of != fields.AHost:
-		return &Error{Kind: NotFound, Text: "沒有這種表格"}
+		return refuse(NotFound, "找不到此表格", "Table not found")
 	case d.rights.Admin || of == fields.APerson && len(d.TableOrgs()) > 0:
 		return nil
 	case of == fields.APerson:
-		return noRight(say("表格要", d.cfg.Labels.Manager, "才能看"))
+		return refuse(NoRight, "需要%s權限", "%s access required", d.cfg.Labels.Manager)
 	}
-	return d.onlyAdmin("能看這張表格")
+	return d.onlyAdmin()
 }
 
 // Table 找出要看的那幾筆。
@@ -95,6 +96,11 @@ func (d *Desk) Table(q TableQuery) (*Table, error) {
 	if err != nil {
 		return nil, err
 	}
+	return d.table(snap, q)
+}
+
+// table 是同一件事，用已經讀好的資料。
+func (d *Desk) table(snap *directory.Snapshot, q TableQuery) (*Table, error) {
 	schema, err := d.schemaOf()
 	if err != nil {
 		return nil, err
@@ -130,7 +136,7 @@ func (d *Desk) Table(q TableQuery) (*Table, error) {
 	for _, c := range t.columns {
 		out.Columns = append(out.Columns, c.TableColumn)
 	}
-	out.find(q.Find)
+	out.find(d.cfg.Lang, q.Find)
 	out.order(q.By, q.Desc)
 	return out, nil
 }
@@ -156,7 +162,7 @@ func (t *tabling) add(f *fields.Field) {
 	t.columns = append(t.columns, tableField{TableColumn{Key: f.Key, Label: f.Label, Mono: f.Mono && f.Kind != fields.Entry}, []*fields.Field{f}})
 }
 
-// tellApart 讓名稱一樣的兩欄分得出來。在「全部欄位」裡它們在不同段，這裡沒有段。
+// tellApart 讓名稱一樣的兩欄分得出來。在「所有屬性」裡它們在不同段，這裡沒有段。
 func (t *tabling) tellApart() {
 	count := map[string]int{}
 	for _, c := range t.columns {
@@ -164,7 +170,7 @@ func (t *tabling) tellApart() {
 	}
 	for i, c := range t.columns {
 		if count[c.Label] > 1 {
-			t.columns[i].Label = say(c.Label, "("+c.Key+")")
+			t.columns[i].Label = c.Label + " (" + c.Key + ")"
 		}
 	}
 }
@@ -206,13 +212,17 @@ func (t *tabling) people(out *Table, q TableQuery) error {
 		if many {
 			row.put(names[p.Org])
 		}
-		row.put(map[bool]string{true: "停用中", false: "使用中"}[row.Off])
+		state := d.t("使用中", "Active")
+		if row.Off {
+			state = d.t("已停用", "Disabled")
+		}
+		row.put(state)
 		out.Rows = append(out.Rows, row)
 	}
 	if many {
-		t.columns = append(t.columns, tableField{TableColumn: TableColumn{Key: orgColumn, Label: "組織"}})
+		t.columns = append(t.columns, tableField{TableColumn: TableColumn{Key: orgColumn, Label: d.t("組織", "Organization")}})
 	}
-	t.columns = append(t.columns, tableField{TableColumn: TableColumn{Key: stateColumn, Label: "狀態"}})
+	t.columns = append(t.columns, tableField{TableColumn: TableColumn{Key: stateColumn, Label: d.t("狀態", "Status")}})
 	return nil
 }
 
@@ -255,7 +265,7 @@ func (t *tabling) row(e *directory.Entry) TableRow {
 		if sort == nil {
 			sort = text
 		}
-		r.Say, r.sort = append(r.Say, text), append(r.sort, sameLook(strings.Join(sort, "、")))
+		r.Say, r.sort = append(r.Say, text), append(r.sort, sameLook(t.d.cfg.Lang.Join(sort)))
 	}
 	return r
 }
@@ -294,14 +304,14 @@ func (t *Table) column(key string) int {
 }
 
 // find 只留下每一欄都找得到的。好幾個字用空白隔開，每一個都要有。
-func (t *Table) find(want map[string]string) {
+func (t *Table) find(l lang.Lang, want map[string]string) {
 	for key, typed := range want {
 		i, parts := t.column(key), strings.Fields(sameLook(typed))
 		if i < 0 || len(parts) == 0 {
 			continue
 		}
 		t.Rows = slices.DeleteFunc(t.Rows, func(r TableRow) bool {
-			text := sameLook(strings.Join(r.Say[i], "、"))
+			text := sameLook(l.Join(r.Say[i])) // 照畫面上的寫法，複製那一格來貼也找得到
 			if len(parts) == 1 && parts[0] == Bare {
 				return text != ""
 			}

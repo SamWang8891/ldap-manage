@@ -6,6 +6,7 @@ import (
 
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/fields"
+	"ldapdesk/internal/lang"
 )
 
 // SID 用選的：網域本來就有的群組、LDAP 裡有 SID 的群組，成員還可以是人。
@@ -22,7 +23,7 @@ func TestSIDs(t *testing.T) {
 	for _, o := range l.cell(d, who, "sambaPrimaryGroupSID").Options {
 		options[o.Value] = o.Text
 	}
-	if options[sid+"-513"] != "Domain Users 網域使用者 (513)" || options[sid+"-8003"] != "t-sid-group (8003)" || options[p.SambaSID] != "" {
+	if options[sid+"-513"] != "Domain Users (513)" || options[sid+"-8003"] != "t-sid-group (8003)" || options[p.SambaSID] != "" {
 		t.Errorf("主要群組可以選的不對：%q", options)
 	}
 	l.run(d.EditEntry(EntryEdit{DN: who, Cells: []CellEdit{l.fill(d, who, "sambaPrimaryGroupSID", sid+"-513")}}))
@@ -51,8 +52,8 @@ func TestSIDs(t *testing.T) {
 
 // 這台 LDAP 有一個群組就是 Domain Users 的話，兩個名字都要認得出來，而且只有一個。
 func TestSIDSameAsDomainGroup(t *testing.T) {
-	got := groupSIDs("S-1-5-21-1-2-3", []fields.Name{{ID: "S-1-5-21-1-2-3-513", Text: "staff"}, {ID: "S-1-5-21-1-2-3-9001", Text: "x"}})
-	if len(got) != 10 || got[0].Text != "staff，Domain Users 網域使用者" || got[1].Text != "x" {
+	got := groupSIDs(lang.ZH, "S-1-5-21-1-2-3", []fields.Name{{ID: "S-1-5-21-1-2-3-513", Text: "staff"}, {ID: "S-1-5-21-1-2-3-9001", Text: "x"}})
+	if len(got) != 10 || got[0].Text != "staff，Domain Users" || got[1].Text != "x" {
 		t.Errorf("得到 %+v", got)
 	}
 }

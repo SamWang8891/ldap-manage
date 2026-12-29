@@ -2,18 +2,18 @@
 <h1>{{.Title}}</h1>
 <form class="card slim" method="post">
 <div class="field">
-<label for="who">要加的人</label>
-<span class="hint" id="who-hint">一行一個，姓名、帳號或 email 都可以。下一頁會先列出是哪些人，再按一次才加。</span>
+<label for="who">{{t "使用者" "Users"}}</label>
+<span class="hint" id="who-hint">{{t "每行一個姓名、帳號或 email" "One name, username, or email per line"}}</span>
 <textarea id="who" name="who" rows="8" autocomplete="off" autocapitalize="none" spellcheck="false" autofocus aria-describedby="who-hint{{if .Error}} who-note{{end}}"{{if .Error}} aria-invalid="true"{{end}}>{{.Typed}}</textarea>
 {{- with .Error}}
 <span class="error" id="who-note">{{.}}</span>
 {{- end}}
 </div>
-<div class="actions"><button class="button primary">看會加哪些人</button> <a class="button" href="{{.Back.URL}}">{{.Back.Name}}</a></div>
+<div class="actions"><button class="button primary">{{t "預覽" "Review"}}</button> <a class="button" href="{{.Back.URL}}">{{.Back.Name}}</a></div>
 </form>
 {{- if .Members}}
 <details class="slim did">
-<summary>已經可以用 {{.Name}} 的 {{len .Members}} 位</summary>
+<summary>{{t "目前的成員（%d）" "Current members (%d)" (len .Members)}}</summary>
 {{template "members" .Members}}
 </details>
 {{- end}}

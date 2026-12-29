@@ -323,23 +323,23 @@ func TestLoadKey(t *testing.T) {
 			t.Errorf("%s：錯誤訊息裡有金鑰檔的內容", name)
 		}
 	}
-	// 檔案在，只是讀不到。這時候說「要寫檔案的位置」會讓人找錯地方
+	// 檔案在，只是讀不到。這時候說「需填檔案路徑」會讓人找錯地方
 	locked := file(b64)
 	if err := os.Chmod(locked, 0); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := LoadKey(locked); os.Getuid() != 0 && (err == nil || !strings.Contains(err.Error(), "沒有權限讀") || strings.Contains(err.Error(), "檔案的位置")) {
+	if _, err := LoadKey(locked); os.Getuid() != 0 && (err == nil || !strings.Contains(err.Error(), "讀取權限") || strings.Contains(err.Error(), "檔案路徑")) {
 		t.Errorf("沒有權限讀：得到 %v", err)
 	}
-	// 設定檔那一項寫成金鑰本身的話，「讀不到這個檔」的訊息會把金鑰當成路徑印到 log 裡
+	// 設定檔那一項寫成金鑰本身的話，「無法讀取檔案」的訊息會把金鑰當成路徑印到 log 裡
 	for name, key := range map[string]string{
 		"openssl 產生的": b64,
 		"少複製了最後的 =":   strings.TrimRight(b64, "="),
 		"十六進位":        fmt.Sprintf("%x", rawKey(1)),
 	} {
 		_, err := LoadKey(key)
-		if err == nil || !strings.Contains(err.Error(), "link_key_file") || !strings.Contains(err.Error(), "檔案的位置") {
-			t.Errorf("%s：要說那一項該寫檔案的位置", name)
+		if err == nil || !strings.Contains(err.Error(), "link_key_file") || !strings.Contains(err.Error(), "檔案路徑") {
+			t.Errorf("%s：要說那一項該填檔案路徑", name)
 		}
 		if err != nil && strings.Contains(err.Error(), key) {
 			t.Errorf("%s：印出了金鑰", name)

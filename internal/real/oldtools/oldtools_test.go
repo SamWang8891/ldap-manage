@@ -89,7 +89,7 @@ func (w *world) records(t *testing.T) {
 			t.Errorf("「%s」沒有寫從哪裡來", e.Text)
 		}
 	}
-	if want := []string{"密碼錯", "成功", "他自己改了密碼"}; !slices.Equal(got, want) {
+	if want := []string{"密碼錯誤", "成功", "由使用者變更密碼"}; !slices.Equal(got, want) {
 		t.Errorf("登入紀錄是 %v，應該是 %v", got, want)
 	}
 }

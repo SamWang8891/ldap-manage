@@ -5,11 +5,13 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+
+	"ldapdesk/internal/lang"
 )
 
-const hidden = "[隱藏]"
+func hidden() string { return lang.Default.T("[隱藏]", "[hidden]") }
 
-// String 不管用什麼方式印出來都只會是「[隱藏]」，要用真正的內容得呼叫 Reveal。
+// String 不管用什麼方式印出來都只會是 hidden，要用真正的內容得呼叫 Reveal。
 //
 // 裡面是指標：放在別的 struct 的私有欄位時，fmt 不能呼叫下面這些方法，會直接印欄位的內容，
 // 是指標的話只會印出位址。所以也不能用 == 比內容。
@@ -27,15 +29,15 @@ func (s String) Reveal() string {
 
 func (s String) Empty() bool { return s.Reveal() == "" }
 
-func (s String) String() string { return hidden }
+func (s String) String() string { return hidden() }
 
-func (s String) GoString() string { return hidden }
+func (s String) GoString() string { return hidden() }
 
 // Format 蓋掉所有的格式化動詞，不然 %#v、%x、%q 會把裡面的欄位印出來。
-func (s String) Format(f fmt.State, _ rune) { _, _ = io.WriteString(f, hidden) }
+func (s String) Format(f fmt.State, _ rune) { _, _ = io.WriteString(f, hidden()) }
 
-func (s String) MarshalText() ([]byte, error) { return []byte(hidden), nil }
+func (s String) MarshalText() ([]byte, error) { return []byte(hidden()), nil }
 
-func (s String) MarshalJSON() ([]byte, error) { return []byte(`"` + hidden + `"`), nil }
+func (s String) MarshalJSON() ([]byte, error) { return []byte(`"` + hidden() + `"`), nil }
 
-func (s String) LogValue() slog.Value { return slog.StringValue(hidden) }
+func (s String) LogValue() slog.Value { return slog.StringValue(hidden()) }

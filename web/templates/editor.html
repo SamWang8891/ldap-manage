@@ -1,15 +1,15 @@
-{{/* 一筆資料的全部欄位，哪一頁都可以放：{{template "editor" .Editor}}。資料是 internal/admin/fields.go 的 editor */}}
+{{/* 一筆資料的所有屬性，哪一頁都可以放：{{template "editor" .Editor}}。資料是 internal/admin/fields.go 的 editor */}}
 
 {{define "editor"}}<div class="editor" id="editor">
 {{- with .Error}}
 <div class="warning" role="alert"><p>{{.}}</p></div>
 {{- end}}
 {{- if .Adding}}
-<p class="info" role="status">正要加上 {{range $i, $x := .Adding}}{{if $i}}、{{end}}<span class="mono">{{$x}}</span>{{end}}，還沒寫進去。要填的填好，再按「看看會改什麼」</p>
+<p class="info" role="status">{{t "尚未儲存的 object class：" "Unsaved object classes: "}}{{range $i, $x := .Adding}}{{if $i}}{{t "、" ", "}}{{end}}<span class="mono">{{$x}}</span>{{end}}{{t "。請填寫必填屬性後預覽" ". Fill in the required attributes, then review"}}</p>
 {{- end}}
 <div class="field look" id="field-look" hidden>
-<label for="find-field">找欄位</label>
-<input type="search" id="find-field" placeholder="例如 shell、電話、到期" autocomplete="off" autocapitalize="none" spellcheck="false">
+<label for="find-field">{{t "搜尋屬性" "Search attributes"}}</label>
+<input type="search" id="find-field" placeholder="{{t "名稱或值" "Name or value"}}" autocomplete="off" autocapitalize="none" spellcheck="false">
 <span class="hint" id="no-field" role="status"></span>
 </div>
 <form id="fields" method="post" action="{{.Action}}" novalidate>
@@ -25,7 +25,7 @@
 </details>
 {{- end}}
 <div class="save">
-<button class="button primary" id="look-first">看看會改什麼</button>
+<button class="button primary" id="look-first">{{t "預覽" "Review"}}</button>
 <a class="button" href="{{.Back.URL}}">{{.Back.Name}}</a>
 </div>
 </form>
@@ -44,41 +44,41 @@
 </datalist>
 {{- end}}
 {{- if .Hidden}}
-<p class="muted">設定檔沒有要顯示、但是有值的欄位：{{.Hidden}} 個。<a href="{{.AllURL}}">這次全部顯示</a></p>
+<p class="muted">{{t "依設定檔隱藏%d 個有值的屬性" (n .Hidden "%d attribute with a value is hidden by the config file" "%d attributes with values are hidden by the config file") .Hidden}} <a href="{{.AllURL}}">{{t "全部顯示" "Show all"}}</a></p>
 {{- end}}
 {{- if .Missing}}
 <details class="fold">
-<summary><span class="fold-title">還沒有的欄位</span> <span class="fold-names">{{range $i, $x := .Missing}}{{if $i}}、{{end}}{{.Name}}{{end}}</span></summary>
-<p class="hint">按「加上」只是把欄位列出來讓你填，還不會寫進去。</p>
+<summary><span class="fold-title">{{t "可新增的 object class" "Available object classes"}}</span> <span class="fold-names">{{range $i, $x := .Missing}}{{if $i}}{{t "、" ", "}}{{end}}{{.Name}}{{end}}</span></summary>
+<p class="hint">{{t "新增後可填寫其屬性，儲存前不會寫入 LDAP" "Add one to fill in its attributes. Nothing is written to LDAP until you save"}}</p>
 <ul class="kinds">
 {{- range .Missing}}
-<li><span class="what"><span class="mono">{{.Name}}</span> <span class="hint">{{range $i, $x := .Fields}}{{if $i}}、{{end}}{{$x}}{{end}}</span></span> <button class="button" form="fields" name="add" value="{{.Name}}">加上<span class="visually-hidden"> {{.Name}}</span></button></li>
+<li><span class="what"><span class="mono">{{.Name}}</span> <span class="hint">{{range $i, $x := .Fields}}{{if $i}}{{t "、" ", "}}{{end}}{{$x}}{{end}}</span></span> <button class="button" form="fields" name="add" value="{{.Name}}">{{t "新增" "Add"}}<span class="visually-hidden"> {{.Name}}</span></button></li>
 {{- end}}
 </ul>
 </details>
 {{- end}}
 <details class="fold">
-<summary><span class="fold-title">object class</span> <span class="fold-names">這筆資料可以有哪些欄位，由它決定</span></summary>
+<summary><span class="fold-title">object class</span> <span class="fold-names">{{t "決定可用的屬性" "Determines which attributes are available"}}</span></summary>
 <ul class="kinds">
 {{- range .Classes}}
-<li><span class="mono">{{.Name}}</span>{{if .Drop}} <button class="button" form="fields" name="drop" value="{{.Name}}">拿掉<span class="visually-hidden"> {{.Name}}</span></button>{{end}}</li>
+<li><span class="mono">{{.Name}}</span>{{if .Drop}} <button class="button" form="fields" name="drop" value="{{.Name}}">{{t "移除" "Remove"}}<span class="visually-hidden"> {{.Name}}</span></button>{{end}}</li>
 {{- end}}
 </ul>
 {{- if .More}}
 <div class="add-kind">
 <div class="field">
-<label for="class">加上其他的</label>
+<label for="class">{{t "其他 object class" "Other object classes"}}</label>
 <select id="class" name="class" class="mono" form="fields">
 {{- range .More}}
 <option value="{{.}}">{{.}}</option>
 {{- end}}
 </select>
 </div>
-<button class="button" form="fields" name="add" value="">加上</button>
+<button class="button" form="fields" name="add" value="">{{t "新增" "Add"}}</button>
 </div>
 {{- end}}
 {{- if .Unknown}}
-<p class="hint">這台 LDAP 沒有 {{range $i, $x := .Unknown}}{{if $i}}、{{end}}<span class="mono">{{$x}}</span>{{end}}，所以它們的欄位沒有列出來。</p>
+<p class="hint">{{t "schema 未定義，屬性未列出：" "Not defined in the schema, attributes not listed: "}}{{range $i, $x := .Unknown}}{{if $i}}{{t "、" ", "}}{{end}}<span class="mono">{{$x}}</span>{{end}}</p>
 {{- end}}
 </details>
 </div>{{end}}
@@ -90,9 +90,9 @@
 {{- range .Say}}
 <p{{if $.Mono}} class="mono"{{end}}>{{.}}</p>
 {{- else}}{{if not .Secret}}
-<p class="muted">沒有</p>
+<p class="muted">{{t "未設定" "Not set"}}</p>
 {{- end}}{{end}}
-<p class="hint{{if .System}} beside{{end}}">{{.Fixed}}{{if .Link.URL}}。<a href="{{.Link.URL}}">{{.Link.Name}}</a>{{end}}</p>
+<p class="hint{{if .System}} beside{{end}}">{{.Fixed}}{{if .Link.URL}}{{t "。" ". "}}<a href="{{.Link.URL}}">{{.Link.Name}}</a>{{end}}</p>
 {{- with .Hint}}
 <p class="hint">{{.}}</p>
 {{- end}}
@@ -120,12 +120,12 @@
 {{define "said"}}{{if .Error}} aria-invalid="true" aria-describedby="{{.ID}}-note"{{else if .Hint}} aria-describedby="{{.ID}}-hint"{{end}}{{end}}
 
 {{define "input"}}{{if eq .Input "switch" -}}
-<label class="check"><input type="checkbox" id="{{.ID}}" name="{{.Key}}" value="1"{{if .On}} checked{{end}}{{template "said" .}}>是</label>
+<label class="check"><input type="checkbox" id="{{.ID}}" name="{{.Key}}" value="1"{{if .On}} checked{{end}}{{template "said" .}}>{{t "是" "Yes"}}</label>
 {{- else if eq .Input "select" -}}
 <select id="{{.ID}}" name="{{.Key}}"{{template "said" .}}>
 {{- $now := index .Typed 0}}
 {{- if or (not .Must) (not $now)}}
-<option value="">沒有設</option>
+<option value="">{{t "未設定" "Not set"}}</option>
 {{- end}}
 {{- range .Options}}
 <option value="{{.Value}}"{{if eq .Value $now}} selected{{end}}>{{.Text}}</option>
@@ -135,7 +135,7 @@
 <details class="week">
 <summary>{{.Summary}}</summary>
 <table class="hours">
-<thead><tr><td></td>{{range (index .Week 0).Days}}<th scope="col">{{slice .Name 6 9}}</th>{{end}}</tr></thead>
+<thead><tr><td></td>{{range .Days}}<th scope="col">{{.}}</th>{{end}}</tr></thead>
 <tbody>
 {{- range .Week}}
 <tr><th scope="row">{{.Name}}</th>{{range .Days}}<td><label><input type="checkbox" name="{{$.Key}}" value="{{.Value}}"{{if .On}} checked{{end}}><span class="visually-hidden">{{.Name}}</span></label></td>{{end}}</tr>
@@ -152,19 +152,19 @@
 </div>
 {{- end}}
 {{- range $i, $x := .Typed}}
-<input {{if $i}}aria-label="{{$.Label}}，再加一個"{{else}}id="{{$.ID}}" placeholder="{{$.Adding}}"{{template "said" $}}{{end}} name="{{$.Key}}" value="{{$x}}" class="mono" list="{{$.List}}" autocomplete="off" autocapitalize="none" spellcheck="false">
+<input {{if $i}}aria-label="{{t "%s：再新增" "%s: add another" $.Label}}"{{else}}id="{{$.ID}}" placeholder="{{$.Adding}}"{{template "said" $}}{{end}} name="{{$.Key}}" value="{{$x}}" class="mono" list="{{$.List}}" autocomplete="off" autocapitalize="none" spellcheck="false">
 {{- end}}
 {{- else if eq .Input "lines" -}}
 {{- range $i, $x := .Typed}}
-<textarea {{if $i}}aria-label="{{$.Label}}，再加一個"{{else}}id="{{$.ID}}"{{template "said" $}}{{end}} name="{{$.Key}}" rows="3">
+<textarea {{if $i}}aria-label="{{t "%s：再新增" "%s: add another" $.Label}}"{{else}}id="{{$.ID}}"{{template "said" $}}{{end}} name="{{$.Key}}" rows="3">
 {{$x}}</textarea>
 {{- end}}
 {{- else -}}
 {{- range $i, $x := .Typed}}
-<input {{if $i}}aria-label="{{$.Label}}，再加一個"{{else}}id="{{$.ID}}"{{template "said" $}}{{end}} name="{{$.Key}}" value="{{$x}}"
+<input {{if $i}}aria-label="{{t "%s：再新增" "%s: add another" $.Label}}"{{else}}id="{{$.ID}}"{{template "said" $}}{{end}} name="{{$.Key}}" value="{{$x}}"
 {{- if eq $.Input "moment"}} type="datetime-local"
 {{- else if eq $.Input "day"}} type="date"
-{{- else}}{{if eq $.Input "number"}} inputmode="numeric"{{end}}{{if eq $.Input "person"}} list="people"{{end}}{{if or $.Mono (eq $.Input "number")}} class="mono" autocapitalize="none" spellcheck="false"{{end}}{{with $.Example}} placeholder="例如 {{.}}"{{end}} autocomplete="off"
+{{- else}}{{if eq $.Input "number"}} inputmode="numeric"{{end}}{{if eq $.Input "person"}} list="people"{{end}}{{if or $.Mono (eq $.Input "number")}} class="mono" autocapitalize="none" spellcheck="false"{{end}}{{with $.Example}} placeholder="{{t "例如：%s" "Example: %s" .}}"{{end}} autocomplete="off"
 {{- end}}>
 {{- end}}
 {{- end}}{{end}}

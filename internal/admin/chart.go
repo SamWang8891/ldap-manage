@@ -8,6 +8,7 @@ import (
 
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/desk"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/loginlog"
 	"ldapdesk/internal/words"
 )
@@ -25,7 +26,7 @@ type chart struct {
 
 type chartRow struct {
 	Name       string
-	Often      string // 「每 6 分鐘一次」，不是規律重試就空的
+	Often      string // 「每 6 分鐘」，不是規律重試就空的
 	Fails, OKs []*mark
 	failed     []time.Time
 }
@@ -50,7 +51,7 @@ func newChart(cfg *config.Config, v *desk.View, now time.Time) *chart {
 	from := now.Add(-chartSpan)
 	place := func(t time.Time) float64 { return 100 * float64(t.Sub(from)) / float64(chartSpan) }
 	percent := func(f float64) string { return fmt.Sprintf("%.2f%%", f) }
-	clock := func(t time.Time) string { return t.In(cfg.Location()).Format("15:04") }
+	clock := func(t time.Time) string { return words.Clock(cfg, t, t) } // 只有兩小時，不用寫日期
 
 	rows := map[string]*chartRow{}
 	var keys []string
@@ -65,7 +66,7 @@ func newChart(cfg *config.Config, v *desk.View, now time.Time) *chart {
 		}
 		row := rows[key]
 		if row == nil {
-			row = &chartRow{Name: where(l)}
+			row = &chartRow{Name: where(cfg.Lang, l)}
 			rows[key], keys = row, append(keys, key)
 		}
 		if good {
@@ -87,32 +88,35 @@ func newChart(cfg *config.Config, v *desk.View, now time.Time) *chart {
 	for _, key := range keys {
 		row := rows[key]
 		if p, ok := loginlog.FindRetry(row.failed, now); ok && p.Every > 0 {
-			row.Often = words.Every(p.Every) + "一次"
+			row.Often = words.Every(cfg.Lang, p.Every)
 		}
 		var parts []string
 		for _, x := range []struct {
-			name, often string
-			marks       []*mark
-		}{{"失敗", row.Often, row.Fails}, {"成功", "", row.OKs}} {
+			one, many, all lang.Text // 一次、同一分鐘好幾次、總共
+			often          string
+			marks          []*mark
+		}{
+			{lang.Text{ZH: "%s失敗", EN: "%s, failed"}, lang.Text{ZH: "%s失敗 %d 次", EN: "%s, %d failed"}, lang.Text{ZH: "失敗 %d 次", EN: "%d failed"}, row.Often, row.Fails},
+			{lang.Text{ZH: "%s成功", EN: "%s, succeeded"}, lang.Text{ZH: "%s成功 %d 次", EN: "%s, %d succeeded"}, lang.Text{ZH: "成功 %d 次", EN: "%d succeeded"}, "", row.OKs},
+		} {
 			total := 0
 			for _, m := range x.marks {
 				total += m.count
-				m.Tip = clock(m.at) + " " + x.name
-				if m.count > 1 {
-					m.Tip += fmt.Sprintf(" %d 次", m.count)
+				if m.Tip = cfg.T(x.one.ZH, x.one.EN, clock(m.at)); m.count > 1 {
+					m.Tip = cfg.T(x.many.ZH, x.many.EN, clock(m.at), m.count)
 				}
 			}
 			if total == 0 {
 				continue
 			}
-			part := fmt.Sprintf("%s %d 次", x.name, total)
+			part := cfg.T(x.all.ZH, x.all.EN, total)
 			if x.often != "" {
-				part += "，" + x.often
+				part = cfg.T("%s，%s", "%s, %s", part, x.often)
 			}
-			parts = append(parts, part+"，最後一次 "+clock(x.marks[len(x.marks)-1].at))
+			parts = append(parts, cfg.T("%s，最後一次%s", "%s, last at %s", part, clock(x.marks[len(x.marks)-1].at)))
 		}
 		c.Rows = append(c.Rows, row)
-		text = append(text, row.Name+"："+strings.Join(parts, "；")+"。")
+		text = append(text, cfg.T("%s：%s", "%s: %s", row.Name, strings.Join(parts, cfg.T("；", "; "))))
 	}
 
 	var locked []string
@@ -120,15 +124,15 @@ func newChart(cfg *config.Config, v *desk.View, now time.Time) *chart {
 		if !s.To.After(from) || s.From.After(now) {
 			continue
 		}
-		when := clock(s.From) + " 到 " + clock(s.To)
+		when := cfg.T("%s到%s", "%s to %s", clock(s.From), clock(s.To))
 		locked = append(locked, when)
 		start, end := max(place(s.From), 0), min(place(s.To), 100)
-		c.Locked = append(c.Locked, block{X: percent(start), Width: percent(end - start), Tip: "鎖住 " + when})
+		c.Locked = append(c.Locked, block{X: percent(start), Width: percent(end - start), Tip: cfg.T("已鎖定%s", "Locked %s", when)})
 	}
 	if len(locked) > 0 {
-		text = append(text, "帳號鎖住的時間："+strings.Join(locked, "、")+"。")
+		text = append(text, cfg.T("帳號鎖定時間：%s", "Account locked: %s", cfg.Lang.Join(locked)))
 	}
-	c.Text = strings.Join(text, "")
+	c.Text = strings.Join(text, cfg.T("。", ". "))
 
 	at := from.In(cfg.Location())
 	for t := time.Date(at.Year(), at.Month(), at.Day(), at.Hour(), 0, 0, 0, at.Location()); !t.After(now); t = t.Add(30 * time.Minute) {
@@ -140,12 +144,12 @@ func newChart(cfg *config.Config, v *desk.View, now time.Time) *chart {
 			break
 		}
 		x := tick{X: percent(p), Text: clock(t), Anchor: "middle", Half: t.Minute() != 0 || p > 72}
-		if p < 5 {
+		if p < 8 {
 			x.Anchor = "start"
 		}
 		c.Ticks = append(c.Ticks, x)
 	}
-	c.Ticks = append(c.Ticks, tick{X: "100%", Text: "現在", Anchor: "end"})
+	c.Ticks = append(c.Ticks, tick{X: "100%", Text: cfg.T("現在", "Now"), Anchor: "end"})
 	return c
 }
 

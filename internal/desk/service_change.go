@@ -2,7 +2,6 @@ package desk
 
 import (
 	"cmp"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -10,14 +9,15 @@ import (
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/scope"
 	"ldapdesk/internal/secret"
 )
 
 // account 重新讀一次，找出這個服務帳號。
-func (d *Desk) account(name, can string) (*directory.Snapshot, *ServiceAccount, error) {
+func (d *Desk) account(name string) (*directory.Snapshot, *ServiceAccount, error) {
 	if !d.rights.Admin {
-		return nil, nil, d.onlyAdmin(can)
+		return nil, nil, d.onlyAdmin()
 	}
 	s, err := d.load()
 	if err != nil {
@@ -46,9 +46,9 @@ func (x *ServiceAccount) target() string { return cmp.Or(x.Code, x.Name) }
 func (d *Desk) recently(x *ServiceAccount) string {
 	switch {
 	case !x.Used.IsZero() && d.o.Now().Sub(x.Used) < AskedDays*24*time.Hour:
-		return "還在用：最近一次是 " + x.UsedAt
+		return d.t("仍在使用，最近一次：%s", "Still in use. Last seen: %s", x.UsedAt)
 	case x.LogNote != "":
-		return x.LogNote + "，不知道它是不是還在用"
+		return d.t("%s，無法確認是否仍在使用", "%s. Can't tell whether it's still in use", x.LogNote)
 	}
 	return ""
 }
@@ -68,28 +68,28 @@ func (d *Desk) cleanScope(s *directory.Snapshot, x *ServiceAccount, want scope.S
 			known = known || dn.Key(o.OU) == w
 		}
 		if !known {
-			return want, badInput("who", "沒有 "+w+" 這個組織或服務")
+			return want, wrongInput("who", "找不到組織或服務：%s", "Organization or service not found: %s", w)
 		}
 	}
-	// 改得了就讀得到，規則也是這樣，所以「看」一起勾。勾了「看」還會看到群組那些的不行，那是多給的
+	// 可寫入就可讀取，ACL 也是這樣，所以讀取一起勾。勾了讀取還會看到群組那些的不行，那是多給的
 	for _, f := range d.cfg.Services.Scope.Fields {
 		if want.CanChange(f.ID) && len(f.See) > 0 && len(f.Entries) == 0 && !want.CanSee(f.ID) {
 			want.See = append(slices.Clone(want.See), f.ID)
 		}
 	}
 	fields := d.scopeFields(want, x.nt, nil)
-	pick := func(ids []string, may func(ScopeField) bool, what string) error {
+	pick := func(ids []string, may func(ScopeField) bool, bad lang.Text) error {
 		for _, id := range ids {
 			if !slices.ContainsFunc(fields, func(f ScopeField) bool { return f.ID == id && may(f) }) {
-				return badInput("fields", what+id)
+				return wrongInput("fields", bad.ZH, bad.EN, id)
 			}
 		}
 		return nil
 	}
-	if err := pick(want.See, func(f ScopeField) bool { return f.MaySee && (f.ID != scope.NTHash || x.nt) }, "不能勾「看」的欄位："); err != nil {
+	if err := pick(want.See, func(f ScopeField) bool { return f.MaySee && (f.ID != scope.NTHash || x.nt) }, lang.Text{ZH: "無法設為可讀取：%s", EN: "Can't be made readable: %s"}); err != nil {
 		return want, err
 	}
-	return want, pick(want.Change, func(f ScopeField) bool { return f.MayChange }, "不能勾「改」的欄位：")
+	return want, pick(want.Change, func(f ScopeField) bool { return f.MayChange }, lang.Text{ZH: "無法設為可寫入：%s", EN: "Can't be made writable: %s"})
 }
 
 // SetScope 改服務帳號看得到誰、看得到和改得了什麼。
@@ -100,7 +100,7 @@ func (d *Desk) SetScope(name string, want scope.Scope) (*Plan, error) {
 // setScope 的 from 是要改回去的時候，剛剛改成的樣子。現在已經不是那樣的話就不能改回去，那會蓋掉別人改的。
 func (d *Desk) setScope(name string, want scope.Scope, from *scope.Scope) (*Plan, error) {
 	return d.plan(func() (*Plan, error) {
-		s, x, err := d.account(name, "能改服務帳號的範圍")
+		s, x, err := d.account(name)
 		if err != nil {
 			return nil, err
 		}
@@ -108,38 +108,42 @@ func (d *Desk) setScope(name string, want scope.Scope, from *scope.Scope) (*Plan
 			return nil, err
 		}
 		if from != nil && !from.Equal(x.Scope) {
-			return nil, notNow("剛剛改過之後又有人改了，不能直接改回去。先看它現在的樣子")
+			return nil, refuse(NotNow, "可見範圍之後又有變更，無法復原。請先確認目前設定", "The scope has changed since, so this can't be undone. Check the current settings first")
 		}
 		if want.Equal(x.Scope) {
-			return nil, notNow("和現在一樣，沒有東西要改")
+			return nil, noChange("未變更", "No changes")
 		}
 		p := &Plan{
-			Title: say("改", x.Label(), "看得到什麼"), Button: "改成這樣", action: "改服務帳號的範圍", target: x.target(),
+			Title: d.t("變更%s的可見範圍", "Change scope of %s", x.Label()), Button: d.t("套用", "Apply"), action: actServiceScope, target: x.target(),
 			Will: d.scopeChanges(s, x.Scope, want), basis: slices.Clone(x.values),
-			done: say(x.Label(), "改好了"), nothing: "範圍沒有改", Light: from != nil,
+			done: d.t("已變更%s的可見範圍", "Scope changed for %s", x.Label()), nothing: d.t("可見範圍未變更", "Scope not changed"), Light: from != nil,
 		}
 		if from == nil {
 			old := x.Scope
 			p.undo = func() (*Plan, error) { return d.setScope(x.DN, old, &want) }
-			p.notes = []string{"下一次查就照新的。用那個服務登入一次看看，不對的話可以馬上改回去"}
+			p.notes = []string{d.t("下次查詢起生效。請用該服務登入測試，有問題可立即復原", "Applies from the next query. Sign in to the service to test it. You can undo this right away")}
 		}
 		if len(p.Will) == 0 { // 只差在畫面上看不到的，例如服務的群組後來才建
-			p.Will = []string{"更新它自己的服務是哪一個"}
+			p.Will = []string{d.t("更新所屬服務的群組", "Update the group of its own service")}
 		}
 		p.aside = p.Will // 人數會自己變。原本的範圍有沒有被改過，看 basis
 		if err := d.warnScope(p, s, x, want); err != nil {
 			return nil, err
 		}
 		if want.Limited {
-			p.steps = append(p.steps, step{text: "先用臨時帳號試，看得到的真的和這裡寫的一樣", look: true, run: func() (State, string, error) {
+			p.steps = append(p.steps, step{text: d.t("用臨時帳號驗證可見範圍", "Verify the scope with a temporary account"), look: true, run: func() (State, string, error) {
 				return Done, "", d.tryScope(s, want)
 			}})
 		}
-		p.steps = append(p.steps, step{text: "改成「" + d.scopeWords(want) + "」", run: func() (State, string, error) {
+		p.steps = append(p.steps, step{text: d.setScopeTo(want), run: func() (State, string, error) {
 			return Done, "", d.writeScope(x, want, x.offMark())
 		}})
 		return p, nil
 	})
+}
+
+func (d *Desk) setScopeTo(s scope.Scope) string {
+	return d.t("可見範圍設為「%s」", `Set scope to "%s"`, d.scopeWords(s))
 }
 
 func (d *Desk) warnScope(p *Plan, s *directory.Snapshot, x *ServiceAccount, want scope.Scope) error {
@@ -148,27 +152,27 @@ func (d *Desk) warnScope(p *Plan, s *directory.Snapshot, x *ServiceAccount, want
 		return err
 	}
 	if len(gone) > 0 {
-		p.Warn = append(p.Warn, fmt.Sprintf("它最近 %d 天查過%s，之後會查不到", AskedDays, strings.Join(gone, "、")))
+		p.Warn = append(p.Warn, d.t("最近%d天查詢過%s，變更後無法讀取", "Queried in the last %d days and no longer readable: %s", AskedDays, d.cfg.Lang.Join(gone)))
 	}
 	if holds(x.asked, "memberOf") && d.seesGroups(x.Scope) && !d.seesGroups(want) && len(want.Own)+len(want.Within) > 0 {
-		p.Warn = append(p.Warn, "它會看每個人在哪些群組，之後只看得到自己服務的那一個")
+		p.Warn = append(p.Warn, d.t("此帳號會讀取 memberOf，變更後只能看到自己服務的群組", "This account reads memberOf. It will only see its own service's group"))
 	}
 	if x.AsksAll && !x.Scope.Limited && want.Limited {
-		p.Warn = append(p.Warn, "它查的時候沒有說要哪些欄位，看不出少了哪個會出問題。改完馬上試一次")
+		p.Warn = append(p.Warn, d.t("查詢時未指定屬性，無法判斷缺少哪些會出錯。變更後請立即測試", "Its queries don't name attributes, so there's no telling which missing ones will break it. Test right after the change"))
 	}
 	if x.Roles != "" && !x.Scope.Limited && want.Limited {
-		p.heed("它在 " + x.Roles + " 裡，現在能改那個角色能改的。限制之後就只剩下這裡勾的")
+		p.heed(d.t("此帳號屬於%s，目前擁有該角色的權限。限制後只保留此處勾選的權限", "This account is in %s and has that role's rights. Once limited, it keeps only what's selected here", x.Roles))
 	}
 	if x.nt && want.Limited && !want.CanSee(scope.NTHash) && (!x.Scope.Limited || x.Scope.CanSee(scope.NTHash)) {
-		p.heed("它是用 NT hash 登入的。沒有勾 NT hash 的話，大家都會登不進去")
+		p.heed(d.t("此服務以 NT hash 驗證密碼，未勾選 NT hash 會導致所有使用者無法登入", "This service checks passwords with the NT hash. Without it, no one can sign in"))
 	}
 	if want.Limited && len(inScope(s, want)) == 0 {
-		p.heed("它會一個人都看不到，用它的服務誰都登不進去")
+		p.heed(d.t("範圍內沒有任何使用者，使用此帳號的服務將無人可登入", "No users are in scope. No one can sign in to services that use this account"))
 	}
 	if more := without(want.Change, x.Scope.Change); len(more) > 0 {
-		text := "拿到它密碼的人，就能改它看得到的人的" + strings.Join(d.fieldNames(more), "、")
+		text := d.t("取得此帳號密碼的人可變更範圍內使用者的%s", "Anyone with this account's password can change these for users in scope: %s", d.cfg.Lang.Join(d.fieldNames(more)))
 		if slices.Contains(more, scope.Password) {
-			text += "。改了別人的密碼就能用他登入"
+			text = d.t("%s。變更密碼後即可以該使用者身分登入", "%s. After changing a password, they can sign in as that user", text)
 		}
 		p.heed(text)
 	}
@@ -215,21 +219,24 @@ func (d *Desk) hasValues(entry, attr string, want []string) func() (bool, error)
 func (d *Desk) SetServiceNote(name, note string) (*Plan, error) {
 	note = strings.TrimSpace(note)
 	return d.plan(func() (*Plan, error) {
-		_, x, err := d.account(name, "能改服務帳號的說明")
+		_, x, err := d.account(name)
 		if err != nil {
 			return nil, err
 		}
 		if strings.HasPrefix(strings.ToLower(note), scope.Prefix) || strings.ContainsAny(note, "\r\n") {
-			return nil, badInput("note", "說明只能有一行，不能用 "+scope.Prefix+" 開頭")
+			return nil, badNote()
 		}
 		if note == x.Note {
-			return nil, notNow("和現在一樣，沒有東西要改")
+			return nil, noChange("未變更", "No changes")
 		}
 		p := &Plan{
-			Title: say("改", x.Label(), "的說明"), Button: "存說明", action: "改服務帳號的說明", target: x.target(), Light: true,
-			Will: []string{"說明改成：" + cmp.Or(note, "(空的)")}, done: "說明改好了",
+			Title: d.t("變更%s的說明", "Change description of %s", x.Label()), Button: d.t("儲存", "Save"), action: actServiceNote, target: x.target(), Light: true,
+			Will: []string{d.t("說明改為「%s」", `Set description to "%s"`, note)}, done: d.t("已儲存說明", "Description saved"),
 		}
-		p.steps = []step{{text: "改說明", run: func() (State, string, error) {
+		if note == "" {
+			p.Will = []string{d.t("清除說明", "Clear the description")}
+		}
+		p.steps = []step{{text: d.t("變更說明", "Change description"), run: func() (State, string, error) {
 			old, err := d.conn.Entry(x.DN, "description")
 			if err != nil {
 				return 0, "", err
@@ -247,22 +254,23 @@ func (d *Desk) SetServiceNote(name, note string) (*Plan, error) {
 // DisableService 讓它登不進去，開著的連線也馬上什麼都看不到。範圍會留著，恢復的時候放回去。
 func (d *Desk) DisableService(name string) (*Plan, error) {
 	return d.plan(func() (*Plan, error) {
-		_, x, err := d.account(name, "能停用服務帳號")
+		_, x, err := d.account(name)
 		if err != nil {
 			return nil, err
 		}
 		if x.offMark() != nil { // 只有 pwdEndTime 的是別的工具停的，開著的連線還看得到東西
-			return nil, notNow(say(x.Label(), "已經停用了"))
+			return nil, refuse(NotNow, "%s已停用", "%s is already disabled", x.Label())
 		}
 		p := &Plan{
-			Title: say("停用", x.Label()), Button: "停用", action: "停用服務帳號", target: x.target(),
-			Will: []string{"它不能再登入，開著的連線也馬上什麼都看不到", "用它的服務，大家都會登不進去"}, basis: slices.Clone(x.values),
-			done: say(x.Label(), "停用了"), notes: []string{"隨時可以恢復，密碼和範圍都還在"},
+			Title: d.t("停用%s", "Disable %s", x.Label()), Button: d.t("停用", "Disable"), action: actServiceDisable, target: x.target(),
+			Will:  []string{d.t("此帳號無法登入，已開啟的連線立即失去讀取權限", "This account can't sign in, and open connections lose read access immediately"), serviceDown(d.cfg.Lang)},
+			basis: slices.Clone(x.values), done: d.t("已停用%s", "%s disabled", x.Label()),
+			notes: []string{d.t("可隨時恢復，密碼與可見範圍會保留", "You can restore it anytime. The password and scope are kept")},
 		}
 		if w := d.recently(x); w != "" {
 			p.Warn = append(p.Warn, w)
 		}
-		p.steps = []step{{text: "停用", run: func() (State, string, error) {
+		p.steps = []step{{text: p.Button, run: func() (State, string, error) {
 			now := d.o.Now()
 			return Done, "", d.writeScope(x, x.Scope, &scope.Off{At: now, By: d.uid}, directory.Replace("pwdEndTime", directory.FormatTime(now.Add(-time.Minute))))
 		}}}
@@ -273,18 +281,18 @@ func (d *Desk) DisableService(name string) (*Plan, error) {
 // EnableService 恢復成停用之前的樣子。
 func (d *Desk) EnableService(name string) (*Plan, error) {
 	return d.plan(func() (*Plan, error) {
-		_, x, err := d.account(name, "能恢復服務帳號")
+		_, x, err := d.account(name)
 		if err != nil {
 			return nil, err
 		}
 		if !x.Off {
-			return nil, notNow(say(x.Label(), "沒有停用"))
+			return nil, refuse(NotNow, "%s未停用", "%s isn't disabled", x.Label())
 		}
 		p := &Plan{
-			Title: say("恢復", x.Label()), Button: "恢復", action: "恢復服務帳號", target: x.target(), Light: true, basis: slices.Clone(x.values),
-			Will: []string{"用原本的密碼就能登入", "範圍和停用之前一樣：" + x.Words}, done: say(x.Label(), "恢復了"),
+			Title: d.t("恢復%s", "Restore %s", x.Label()), Button: d.t("恢復", "Restore"), action: actServiceRestore, target: x.target(), Light: true, basis: slices.Clone(x.values),
+			Will: []string{d.t("可用原密碼登入", "The original password works again"), d.t("可見範圍恢復為「%s」", `Set scope back to "%s"`, x.Words)}, done: d.t("已恢復%s", "%s restored", x.Label()),
 		}
-		p.steps = []step{{text: "恢復", run: func() (State, string, error) {
+		p.steps = []step{{text: p.Button, run: func() (State, string, error) {
 			return Done, "", d.writeScope(x, x.Scope, nil, directory.Replace("pwdEndTime"))
 		}}}
 		return p, nil
@@ -294,28 +302,28 @@ func (d *Desk) EnableService(name string) (*Plan, error) {
 // DeleteService 刪掉服務帳號。誰能用那個服務的群組會留著。
 func (d *Desk) DeleteService(name string) (*Plan, error) {
 	return d.plan(func() (*Plan, error) {
-		s, x, err := d.account(name, "能刪除服務帳號")
+		s, x, err := d.account(name)
 		if err != nil {
 			return nil, err
 		}
 		if x.Reader {
-			return nil, notNow(x.Name + " 是設定檔 not_people 裡的，用它查人的主機或程式會壞掉，不能在這裡刪")
+			return nil, refuse(NotNow, "%s列在設定檔的 not_people，主機或程式用它查詢使用者，無法在此刪除", "%s is listed in not_people in the config file. Hosts or programs use it to look up users, so it can't be deleted here", x.Name)
 		}
 		p := &Plan{
-			Title: say("刪除", x.Label()), Button: "刪除", Type: x.Name, action: "刪除服務帳號", target: x.target(),
-			Will: []string{"刪掉 " + x.DN + "，刪了就沒有了，密碼和範圍都不能復原", "用它的服務，大家都會登不進去"},
-			done: say(x.Label(), "刪掉了"),
+			Title: d.t("刪除%s", "Delete %s", x.Label()), Button: d.t("刪除", "Delete"), Type: x.Name, action: actServiceDelete, target: x.target(),
+			Will: []string{d.t("刪除%s，密碼與可見範圍無法復原", "Delete %s. Its password and scope can't be recovered", x.DN), serviceDown(d.cfg.Lang)},
+			done: d.t("已刪除%s", "%s deleted", x.Label()),
 		}
 		if w := d.recently(x); w != "" {
 			p.Warn = append(p.Warn, w)
 		}
 		if g := s.Group(x.Group); g != nil {
-			p.notes = append(p.notes, fmt.Sprintf("群組 %s 還在，裡面有 %d 個人", g.CN, len(g.Members)))
+			p.notes = append(p.notes, d.t("群組%s仍保留，有%d個成員", lang.N(len(g.Members), "Group %s is kept, with %d member", "Group %s is kept, with %d members"), g.CN, len(g.Members)))
 		}
 		if x.Code != "" && slices.ContainsFunc(d.cfg.Services.List, func(c config.Service) bool { return cmp.Or(c.Account, c.Code) == x.Name }) {
-			p.notes = append(p.notes, "設定檔的 services.list 還有 "+x.Code+"，服務不用了就把那一段也拿掉")
+			p.notes = append(p.notes, d.t("設定檔的 services.list 仍有%s，不再使用此服務時請一併移除", "services.list in the config file still has %s. Remove it too if the service is no longer used", x.Code))
 		}
-		p.steps = []step{{text: "刪掉服務帳號", run: func() (State, string, error) {
+		p.steps = []step{{text: d.act(actServiceDelete), run: func() (State, string, error) {
 			return Done, "", write(func() error {
 				err := d.conn.Remove(x.DN)
 				if directory.Is(err, directory.NotFound) {
@@ -332,15 +340,15 @@ func (d *Desk) DeleteService(name string) (*Plan, error) {
 func (d *Desk) RenameService(name, now string, pw secret.String) (*Plan, error) {
 	now = strings.ToLower(strings.TrimSpace(now))
 	return d.plan(func() (*Plan, error) {
-		s, x, err := d.account(name, "能改服務帳號的名字")
+		s, x, err := d.account(name)
 		if err != nil {
 			return nil, err
 		}
 		if x.Reader {
-			return nil, notNow(x.Name + " 是設定檔 not_people 裡的，不能在這裡改名")
+			return nil, refuse(NotNow, "%s列在設定檔的 not_people，無法在此重新命名", "%s is listed in not_people in the config file, so it can't be renamed here", x.Name)
 		}
 		if x.Off { // 新的那個一建好就能登入，等於恢復了
-			return nil, notNow(say(x.Label(), "停用中，先恢復才能換名字"))
+			return nil, refuse(NotNow, "%s已停用，請先恢復再重新命名", "%s is disabled. Restore it before renaming", x.Label())
 		}
 		if err := newAccountName(now); err != nil {
 			return nil, err
@@ -349,25 +357,28 @@ func (d *Desk) RenameService(name, now string, pw secret.String) (*Plan, error) 
 			return nil, err
 		}
 		account := dn.Join("cn", now, d.cfg.Services.AccountsBase)
-		again := "到「服務帳號」找 " + now + "，有的話刪掉它，再做一次"
+		again := d.t("請到「服務帳號」檢查%s，若存在請刪除後重試", "Check Service accounts for %s. If it's there, delete it and try again", now)
 		switch e, err := d.conn.Entry(account, "description"); {
 		case directory.Is(err, directory.NotFound):
 		case err != nil:
 			return nil, err
 		case halfMade(e) != "":
-			return nil, badInput("name", now+" 上次只建到一半，還不能用。到「服務帳號」刪掉它，再做一次")
+			return nil, wrongInput("name", "%s建立未完成，無法使用。請到「服務帳號」刪除後重試", "%s was never fully set up and can't be used. Delete it in Service accounts and try again", now)
 		default:
-			return nil, badInput("name", now+" 已經有了")
+			return nil, wrongInput("name", "%s已存在", "%s already exists", now)
 		}
 		if err := d.nameFree("name", account); err != nil {
 			return nil, err
 		}
 		p := &Plan{
-			Title: say("把", x.Label(), "換成新的名字", now), Button: "建新的", action: "改服務帳號的名字", target: x.target(),
-			Will: []string{"建一個新的服務帳號 " + account, "範圍和說明跟 " + x.Name + " 一樣", x.Name + " 先不動，服務不會斷"},
-			done: now + " 建好了", notDone: now + " 沒有建完", goOn: again, unsure: again,
+			Title: d.t("將%s重新命名為%s", "Rename %s to %s", x.Label(), now), Button: d.t("建立新帳號", "Create new account"), action: actServiceName, target: x.target(),
+			Will: []string{
+				d.t("建立服務帳號%s", "Create service account %s", account), d.t("沿用%s的可見範圍與說明", "Copy the scope and description from %s", x.Name),
+				d.t("保留%s，服務不中斷", "Keep %s so the service isn't interrupted", x.Name),
+			},
+			done: d.t("已建立%s", "%s created", now), notDone: d.t("%s建立未完成", "%s setup incomplete", now), goOn: again, unsure: again,
 		}
-		p.tell(d.settingsOf(account, x.Group, ""), d.renamed(x, now)...)
+		d.tell(p, d.settingsOf(account, x.Group, ""), d.renamed(x, now)...)
 		n := newAccount{dn: account, pw: pw, scope: x.Scope, nt: false}
 		if x.Note != "" {
 			n.text = []string{x.Note}
@@ -378,12 +389,12 @@ func (d *Desk) RenameService(name, now string, pw secret.String) (*Plan, error) 
 }
 
 func (d *Desk) renamed(x *ServiceAccount, now string) []string {
-	out := []string{"把那個服務設定裡的帳號和密碼換成新的這一組"}
+	out := []string{d.t("請將該服務設定中的帳號與密碼改為新的", "Update the service's settings with the new account and password")}
 	if x.Code != "" {
-		out = append(out, "設定檔 services.list 的 "+x.Code+" 加上或改成 account: "+now+"，登入紀錄才認得出是它")
+		out = append(out, d.t("請在設定檔 services.list 的%s設定%s，登入紀錄才能辨識", "In the config file, set %[2]s for %[1]s in services.list so sign-ins are recognized", x.Code, "account: "+now))
 	}
 	if x.nt {
-		out = append(out, "它要讀 NT hash，所以改完設定檔還要重新套用一次權限規則 (setup 產生的 README.md 第 7 步)。做完之前不要換過去")
+		out = append(out, d.t("此帳號需讀取 NT hash：修改設定檔後請重新套用 ACL（setup 產生的 README.md 第 7 步），完成前請勿切換", "This account reads the NT hash. After editing the config file, apply the ACL again (step 7 of the README.md that setup generated). Don't switch before that"))
 	}
-	return append(out, "用它登入看看。都好了再回到「服務帳號」刪掉 "+x.Name)
+	return append(out, d.t("確認新帳號可登入後，請到「服務帳號」刪除%s", "Once the new account works, delete %s in Service accounts", x.Name))
 }

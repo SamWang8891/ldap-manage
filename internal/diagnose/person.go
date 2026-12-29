@@ -11,6 +11,7 @@ import (
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/loginlog"
 	"ldapdesk/internal/words"
 )
@@ -73,8 +74,39 @@ func newCheckup(in Input, p *directory.Person) *checkup {
 func (c *checkup) add(p Problem)            { c.found = append(c.found, p) }
 func (c *checkup) clock(t time.Time) string { return words.Clock(c.Cfg, t, c.Now) }
 
+// when 是放在句子裡的時間。英文同一天的用 at，不是的用 on。
+func (c *checkup) when(t time.Time) string {
+	zone := c.Cfg.Location()
+	if t.In(zone).Format(time.DateOnly) == c.Now.In(zone).Format(time.DateOnly) {
+		return c.t("%s", "at %s", c.clock(t))
+	}
+	return c.t("%s", "on %s", c.clock(t))
+}
+
+// 每一種問題都會用到的幾項事實。
+func (c *checkup) cause(text string) Fact    { return Fact{c.t("原因", "Cause"), text} }
+func (c *checkup) from(text string) Fact     { return Fact{c.t("來源", "Source"), text} }
+func (c *checkup) impact(text string) Fact   { return Fact{c.t("影響", "Impact"), text} }
+func (c *checkup) password(text string) Fact { return Fact{c.t("密碼", "Password"), text} }
+
+// did 是誰、什麼時候做的，例如「許美 (mgr.mei)，12/20 10:05」。
+func (c *checkup) did(uid string, at time.Time) string {
+	who := c.who(uid)
+	if uid == c.Me || uid == loginlog.Self { // 帳號不能改大小寫
+		who = capital(who)
+	}
+	return c.by(cmp.Or(who, c.t("不明", "Unknown")), at)
+}
+
+func (c *checkup) by(who string, at time.Time) string {
+	return c.t("%s，%s", "%s, %s", who, c.clock(at))
+}
+
 // who 是做這件事的人，例如「許美 (mgr.mei)」。登入的人自己是「你」，他看不到的人只寫帳號。
 func (c *checkup) who(uid string) string {
+	if uid == loginlog.Self {
+		return c.t("本人", "the user")
+	}
 	uid = strings.TrimPrefix(uid, "cn=")
 	if name := c.Names[uid]; uid != c.Me && name != "" && name != uid {
 		return name + " (" + uid + ")"
@@ -86,17 +118,17 @@ func (c *checkup) who(uid string) string {
 func (c *checkup) name(uid string) string {
 	uid = strings.TrimPrefix(uid, "cn=")
 	if uid != "" && uid == c.Me {
-		return "你"
+		return c.t("你", "you")
 	}
 	return cmp.Or(c.Names[uid], uid)
 }
 
-// ask 是只有系統管理員能做的事。登入的人就是的話，不能叫他去請自己。
+// ask 是只有系統管理員能做的事，do 是祈使句，英文用小寫開頭。登入的人就是的話，不能叫他去請自己。
 func (c *checkup) ask(do string) string {
 	if c.Admin == "" {
 		return do
 	}
-	return say("請", c.Admin, do)
+	return c.t("請%s%s", "ask %s to %s", c.Admin, do)
 }
 
 // disabled 是停用的人：收乾淨了沒有。還剩下哪些，檢查表的「群組」那一列有全部的。
@@ -104,71 +136,73 @@ func (c *checkup) disabled() {
 	l := c.leftover()
 	if l.none() {
 		c.add(Problem{
-			ID: Disabled, Title: "已停用", Short: "已停用",
-			Detail: c.stopped("停用的。") + "他要回來的話可以恢復，會給他新的設密碼連結。",
+			ID: Disabled, Title: c.t("已停用", "Disabled"), Short: c.t("已停用", "Disabled"),
+			Facts:  []Fact{c.stopped()},
+			Detail: c.t("恢復帳號時會產生新的密碼連結", "Restoring the account creates a new password link"),
 			Fixes:  []Fix{Restore},
 		})
 		return
 	}
 	c.outsideOrg()
-	ask := "，不確定就先問他的主管"
+	ask := c.t("不確定請先詢問使用者的主管", "If unsure, ask the user's supervisor first")
 	if m := c.p.Mark; m != nil && m.Kind == directory.Disabled && m.By != "" {
-		ask = say("，不確定就先問", c.name(m.By))
+		ask = c.t("不確定請先詢問%s", "If unsure, ask %s first", c.name(m.By))
 		if m.By == c.Me {
 			ask = ""
 		}
 	}
 	c.add(Problem{
-		ID: HalfDisabled, Title: "停用沒做完，" + l.String(), Short: "停用沒做完",
-		Detail: c.stopped("開始停用，沒有做完。") + "確定要停用就把它做完，停錯了就恢復" + ask + "。",
+		ID: HalfDisabled, Title: c.t("停用未完成", "Partly disabled"), Short: c.t("停用未完成", "Partly disabled"),
+		Facts:  []Fact{{c.t("剩餘存取權", "Remaining access"), l.text(c.Cfg.Lang)}, c.stopped()},
+		Detail: sentences(c.Cfg.Lang, c.t("完成停用，或恢復帳號", "Finish disabling, or restore the account"), ask),
 		Fixes:  []Fix{FinishDisable, Restore},
 	})
 }
 
 // stopped 是誰、什麼時候停用的。要決定做完還是恢復，唯一能問的就是那個人。
-func (c *checkup) stopped(did string) string {
+func (c *checkup) stopped() Fact {
+	who := ""
 	switch m := c.p.Mark; {
 	case m == nil || m.Kind != directory.Disabled:
-		return "看不出是誰停用的，不是用這個工具做的。"
+		who = c.t("不明，不是由 ldapdesk 停用", "Unknown, not disabled with ldapdesk")
 	case m.By == "" || m.At.IsZero():
-		return "看不出是誰停用的。"
+		who = c.t("不明", "Unknown")
 	default:
-		return say(c.who(m.By), "在", c.clock(m.At), did)
+		who = c.did(m.By, m.At)
 	}
+	return Fact{c.t("停用者", "Disabled by"), who}
 }
 
 // leftover 是停用之後還沒收回來的東西。
 type leftover struct {
-	samba  string   // 還能登入的 NAS 叫什麼，已經停用就是空的
-	keys   bool     // SSH key 還在
-	places []string // 還在哪些服務、名單、群組、sudo 規則裡。只有系統管理員能收的在後面
+	samba  bool     // Samba 還能登入
+	keys   bool     // SSH 金鑰還在
+	places []string // 還在哪些服務、角色、群組、sudo 規則裡。只有系統管理員能收的在後面
 }
 
-func (l leftover) none() bool { return l.samba == "" && !l.keys && len(l.places) == 0 }
+func (l leftover) none() bool { return !l.samba && !l.keys && len(l.places) == 0 }
 
-func (l leftover) String() string {
+// text 最多寫三個群組，全部的在檢查表。
+func (l leftover) text(in lang.Lang) string {
 	var out []string
-	if l.samba != "" {
-		out = append(out, say(l.samba, "還能登入"))
-	}
-	if n := len(l.places); n > 2 {
-		out = append(out, say("還在", l.places[0], "等", strconv.Itoa(n), "個地方"))
-	} else if n > 0 {
-		out = append(out, say("還在", list(l.places)))
+	if l.samba {
+		out = append(out, "Samba")
 	}
 	if l.keys {
-		out = append(out, "SSH key 還在")
+		out = append(out, in.T("SSH 金鑰", "SSH keys"))
 	}
-	return strings.Join(out, "、")
+	if n := len(l.places); n > 3 {
+		out = append(out, in.T("%s等%d 個群組或規則", "%s, and others (%d groups or rules)", l.places[0], n))
+	} else {
+		out = append(out, l.places...)
+	}
+	return in.Join(out)
 }
 
-// leftover 不算受保護的名單：停用的人留在裡面，才會維持只有系統管理員能動他。
+// leftover 不算受保護的群組：停用的人留在裡面，才會維持只有系統管理員能動他。
 func (c *checkup) leftover() leftover {
 	p := c.p
-	l := leftover{keys: len(p.SSHKeys) > 0}
-	if p.HasSamba() && !p.SambaOff() {
-		l.samba = c.Cfg.SambaName()
-	}
+	l := leftover{keys: len(p.SSHKeys) > 0, samba: p.HasSamba() && !p.SambaOff()}
 	var codes, others []string
 	for _, g := range c.Snap.Groups {
 		// 服務看的是他自己的資料，不是群組的名單，所以只剩其中一邊也算還在
@@ -192,28 +226,29 @@ func (c *checkup) leftover() leftover {
 	}
 	l.places = append(l.places, others...)
 	for _, g := range c.Snap.PosixOf(p) {
-		l.places = append(l.places, say(g.CN, "群組"))
+		l.places = append(l.places, c.t("主機群組%s", "host group %s", g.CN))
 	}
 	for _, r := range c.Snap.SudoOf(p) {
-		l.places = append(l.places, say("sudo 規則", r.CN))
+		l.places = append(l.places, sudoRule(c.Cfg, r))
 	}
 	return l
 }
 
 // createIncomplete 恢復帳號做到一半也是這個標記，要說是哪一種。
 func (c *checkup) createIncomplete() {
-	title, short, detail := "帳號還沒建完", "還沒建完", "做到一半停住了。"
+	title := c.t("建立未完成", "Setup incomplete")
 	if c.p.Mark.Restore {
-		title, short = "帳號還沒恢復完", "還沒恢復完"
+		title = c.t("恢復未完成", "Restore incomplete")
+	}
+	x := Problem{
+		ID: CreateIncomplete, Title: title, Short: title,
+		Detail: c.t("可繼續完成，已完成的步驟會略過", "Continue where it left off. Finished steps are skipped"),
+		Fixes:  []Fix{Continue},
 	}
 	if m := c.p.Mark; m.By != "" && !m.At.IsZero() {
-		detail = say(c.who(m.By), "在", c.clock(m.At), "開始的，還沒做完。")
+		x.Facts = []Fact{{c.t("操作者", "Started by"), c.did(m.By, m.At)}}
 	}
-	c.add(Problem{
-		ID: CreateIncomplete, Title: title, Short: short,
-		Detail: detail + "可以接著做，已經做好的會跳過。",
-		Fixes:  []Fix{Continue},
-	})
+	c.add(x)
 }
 
 // renameIncomplete 是帳號已經換成新的名字，但是還有地方可能寫著舊的。只留了記號、還沒換的不算，什麼都還沒動。
@@ -223,43 +258,53 @@ func (c *checkup) renameIncomplete() {
 		return
 	}
 	c.add(Problem{
-		ID: RenameIncomplete, Title: "帳號名稱只改了一半", Short: "改名沒做完",
-		Detail: say("從", r.From, "改成", r.To, "，做到一半停住了。主機群組和 sudo 規則裡可能還是舊的名字，那些權限他現在用不到。", c.ask("把它改完"), "，已經做好的會跳過。"),
+		ID: RenameIncomplete, Title: c.t("帳號名稱變更未完成", "Username change incomplete"), Short: c.t("帳號變更未完成", "Rename incomplete"),
+		Facts: []Fact{
+			{c.t("帳號", "Username"), r.From + " → " + r.To},
+			c.impact(c.t("主機群組和 sudo 規則可能仍為舊名稱，相關權限未生效", "Host groups and sudo rules may still have the old name, so those rights aren't in effect")),
+		},
+		Detail: sentences(c.Cfg.Lang, capital(c.ask(c.t("完成變更帳號名稱", "finish changing the username"))), c.t("已完成的步驟會略過", "Finished steps are skipped")),
 		Fixes:  []Fix{FinishRename},
 	})
 }
 
 // wrongName 是在組織底下，但是不叫 uid= 的人。
 func (c *checkup) wrongName() {
-	if note := NameNote(c.p); note != "" && c.Cfg.OrgOf(c.p.DN) != nil {
-		c.add(Problem{ID: WrongName, Title: "他不能登入自助頁和 ldapdesk，因為帳號在 LDAP 裡不是用 uid 取名", Short: "名字不對", Detail: note})
+	if note := NameNote(c.Cfg, c.p); note != "" && c.Cfg.OrgOf(c.p.DN) != nil {
+		c.add(Problem{
+			ID: WrongName, Title: c.t("DN 格式錯誤", "Invalid DN"), Short: c.t("DN 格式錯誤", "Invalid DN"),
+			Facts:  []Fact{c.impact(c.t("無法登入自助網站和 ldapdesk", "Can't sign in to self-service or ldapdesk"))},
+			Detail: note,
+		})
 	}
 }
 
 // NameNote 是帳號不叫 uid= 的時候要說的話，正常是空的。登入時的 DN 是用 uid= 組出來的，找不到他。
-func NameNote(p *directory.Person) string {
+func NameNote(c *config.Config, p *directory.Person) string {
 	attr, value := dn.First(p.DN)
 	if attr == "uid" {
 		return ""
 	}
-	now := "他那一筆"
-	if attr != "" { // 兩個欄位合起來當名字的，太長了不寫
-		now = say(now, "叫", attr+"="+value)
+	want := "uid=" + p.UID
+	fix := c.T("需由 LDAP 管理員以 ldapmodrdn 修改", "Your LDAP server admin must fix it with ldapmodrdn")
+	if attr == "" { // 兩個欄位合起來當名字的，太長了不寫
+		return sentences(c.Lang, c.T("DN 的開頭應為%s", "The DN must start with %s", want), fix)
 	}
-	return say(now+"，不是", "uid="+p.UID, "。這個工具沒辦法改，要請管 LDAP server 的人用 ldapmodrdn 改成", "uid="+p.UID, "。")
+	return sentences(c.Lang, c.T("DN 的開頭為%s，應為%s", "The DN starts with %s, but must start with %s", attr+"="+value, want), fix)
 }
 
 func (c *checkup) outsideOrg() {
 	if c.Cfg.OrgOf(c.p.DN) != nil {
 		return
 	}
-	to := "對的組織"
+	to := c.t("正確的組織", "the right organization")
 	if len(c.Cfg.Orgs) == 1 {
 		to = c.Cfg.Orgs[0].Name
 	}
 	c.add(Problem{
-		ID: OutsideOrg, Title: "帳號建在錯的地方，服務找不到他", Short: "位置不對",
-		Detail: say("他的帳號不在任何組織底下，服務通常只在組織裡找人。把他搬到", to, "就好。"),
+		ID: OutsideOrg, Title: c.t("不屬於任何組織", "Not in an organization"), Short: c.t("無所屬組織", "No organization"),
+		Facts:  []Fact{c.impact(c.t("服務通常只搜尋組織內的帳號，可能找不到此使用者", "Services usually search only inside organizations, so they may not find this user"))},
+		Detail: c.t("將帳號移動到%s", "Move the account to %s", to),
 		Fixes:  []Fix{Move},
 	})
 }
@@ -270,25 +315,30 @@ func (c *checkup) passwordLocked() bool {
 	return locked
 }
 
-// lockedElsewhere 是密碼被別的工具鎖住的人。NAS 也停用的，就是有人把他鎖起來了，不用處理；只鎖了密碼的，NAS 還開著。
+// lockedElsewhere 是密碼由別的工具鎖定的人。Samba 也停用的，就是有人特地鎖的，不用處理；只鎖了密碼的，Samba 還開著。
 func (c *checkup) lockedElsewhere() {
-	name := c.Cfg.SambaName()
 	if c.p.HasSamba() && !c.p.SambaOff() {
 		c.add(Problem{
-			ID: HalfDisabled, Title: say("密碼被鎖住了，但是", name, "沒有停用"), Short: say(name, "沒停用"),
-			Detail: say("有人用別的工具鎖了他的密碼，但是", name, "是另外管的，還能登入。這個帳號不用了就把停用做完；還要用的話，給他新的設密碼連結，他設好就解開了。"),
-			Fixes:  []Fix{FinishDisable, NewLink},
+			ID: HalfDisabled, Title: c.t("密碼已鎖定，Samba 未停用", "Password locked, Samba still active"), Short: c.t("Samba 未停用", "Samba still active"),
+			Facts: []Fact{c.password(c.t("已由其他工具鎖定", "Locked by another tool")), {"Samba", c.t("仍可登入", "Can still sign in")}},
+			Detail: c.t("不再使用請完成停用；仍需使用請產生密碼連結，設定新密碼後會解除鎖定",
+				"If the account isn't needed, finish disabling it. Otherwise, create a password link. Setting a new password removes the lock"),
+			Fixes: []Fix{FinishDisable, NewLink},
 		})
 		return
 	}
-	x := Problem{ID: LockedElsewhere, Title: "密碼已經鎖住了", Short: "已鎖住", Detail: "是用別的工具鎖的，不用處理。", Fixes: []Fix{FinishDisable}}
+	x := Problem{
+		ID: LockedElsewhere, Title: c.t("密碼已由其他工具鎖定", "Password locked by another tool"), Short: c.t("外部鎖定", "Locked externally"),
+		Detail: c.t("請勿產生密碼連結，設定新密碼會解除鎖定。完成停用後，日後可直接恢復帳號",
+			"Don't create a password link. Setting a new password removes the lock. Finish disabling so the account can be restored here later"),
+		Fixes: []Fix{FinishDisable},
+	}
 	if c.p.HasSamba() {
-		x.Title = say("已經鎖住了，密碼和", name, "都不能登入")
+		x.Title = c.t("密碼和 Samba 已由其他工具鎖定", "Password and Samba locked by another tool")
 	}
 	if len(c.p.SSHKeys) > 0 {
-		x.Detail += "他的 SSH key 還在，主機可能還進得去。"
+		x.Facts = []Fact{{c.t("SSH 金鑰", "SSH keys"), c.t("未移除，可能仍可登入主機", "Not removed, may still allow host sign-in")}}
 	}
-	x.Detail += "設新的密碼就會解開，所以不要給他設密碼連結。要換成這個工具的停用方式就把停用做完，以後他回來的話，按一下就能恢復。"
 	c.add(x)
 }
 
@@ -296,41 +346,53 @@ func (c *checkup) sambaOnly() {
 	if !c.p.SambaBlocked() {
 		return
 	}
-	name := c.Cfg.SambaName()
+	state := c.sambaState()
 	x := Problem{
-		ID: HalfDisabled, Title: say("只有", name, "被停用"), Short: say(name, "被停用"),
-		Detail: say("他不能登入", name, "，但是密碼沒有停用，可能是停用只做了一半。先問清楚這個帳號還要不要用，再決定要把停用做完，還是把", name, "打開。"),
-		Fixes:  []Fix{FinishDisable, EnableSamba},
+		ID: HalfDisabled, Title: "Samba " + state, Short: "Samba " + state,
+		Fixes: []Fix{FinishDisable, EnableSamba},
 	}
-	if !c.usesSamba() {
-		x.Detail = say("他的", name, "停用了，但是密碼沒有停用，可能是停用只做了一半。他本來就沒有加進", name, "。先問清楚這個帳號還要不要用，再決定要把停用做完，還是把", name, "打開。")
-	}
-	if !c.p.SambaOff() { // 沒有人停用他。L 是那個服務自己鎖的，N 是被設成不用密碼
-		why := "被設成不用密碼，反而登不進去"
+	if !c.p.SambaOff() { // 沒有人停用他。L 是 Samba 自己鎖的，N 是設成不用密碼
+		why := c.t("設為不需密碼，因此無法登入", "Set to no password, which blocks sign-in")
 		if strings.Contains(c.p.SambaFlags, "L") {
-			why = "那個服務自己把他鎖住了，通常是密碼打錯太多次"
+			why = c.t("由 Samba 自動鎖定，通常是密碼錯誤次數過多", "Locked by Samba itself, usually after too many wrong passwords")
 		}
-		x.Title, x.Short = say(name, "不讓他登入"), say(name, "登不進去")
-		x.Detail, x.Fixes = say("他沒有被停用，是", name, "的帳號"+why+"。把", name, "打開就好。"), []Fix{EnableSamba}
+		x.Facts, x.Fixes = []Fact{c.cause(why)}, []Fix{EnableSamba}
+		x.Detail = c.t("帳號未停用，啟用 Samba 即可登入", "The account isn't disabled. Enable Samba to allow sign-in again")
 		c.add(x)
 		return
 	}
+	password := c.t("未停用，停用可能未完成", "Not disabled, so disabling may be incomplete")
+	x.Detail = c.t("不再使用請完成停用，仍需使用請啟用 Samba", "If the account isn't needed, finish disabling it. Otherwise, enable Samba")
 	set := c.lastChange()
 	_, known := c.Snap.PasswordLocked(c.p)
 	switch {
 	case known || c.ByHand || set != nil && set.Ours(): // 確定沒有鎖
 	case c.p.PwdReset: // 別的工具鎖人的時候會動到密碼，server 就會記成要先改密碼。看不出來是不是鎖住了
-		x.Title = say(name, "被停用，可能整個帳號都被鎖住了")
-		x.Detail = say("他不能登入", name, "，密碼也被別人動過，可能是有人用別的工具把他鎖住了。先問清楚這個帳號還要不要用：不用的話把停用做完，要用的話把", name, "打開，再給他設密碼連結。")
+		x.Title = c.t("Samba 已停用，帳號可能已鎖定", "Samba disabled, account may be locked")
+		password = c.t("由他人變更過，可能已由其他工具鎖定", "Changed by someone else, may be locked by another tool")
+		x.Detail = c.t("不再使用請完成停用；仍需使用請啟用 Samba，再產生密碼連結", "If the account isn't needed, finish disabling it. Otherwise, enable Samba, then create a password link")
 	default:
-		see := ""
+		password = c.t("未停用，無法確認是否由其他工具鎖定", "Not disabled. Can't tell if another tool locked it")
 		if c.Admin == "" {
-			see = "，要用管理帳號 admin 登入一次才會檢查"
+			password = sentences(c.Cfg.Lang, password, c.t("以 admin 登入一次即可檢查", "Sign in once as admin to check"))
 		}
-		x.Title = say(name, "被停用")
-		x.Detail = say("他不能登入", name, "。密碼沒有停用，但是有沒有被別的工具鎖住，這裡看不出來"+see+"。先問清楚這個帳號還要不要用，再決定要把停用做完，還是把", name, "打開。")
+	}
+	x.Facts = []Fact{c.password(password)}
+	if !c.usesSamba() {
+		x.Facts = append(x.Facts, Fact{c.t("服務", "Service"), c.t("未加入%s", "Not a member of %s", c.Cfg.SambaName())})
 	}
 	c.add(x)
+}
+
+// sambaState 是 Samba 不讓他登入的時候，是哪一種。
+func (c *checkup) sambaState() string {
+	switch {
+	case c.p.SambaOff():
+		return c.t("已停用", "disabled")
+	case strings.Contains(c.p.SambaFlags, "L"):
+		return c.t("已鎖定", "locked")
+	}
+	return c.t("無法登入", "blocked")
 }
 
 func (c *checkup) locked() {
@@ -338,86 +400,116 @@ func (c *checkup) locked() {
 	if !locked {
 		return
 	}
-	at, ends := "", "不會自己解開"
+	var ends time.Time // 什麼時候自動解鎖，不會的話是空的
 	if !forever {
-		// 進位到分鐘。14:39:20 才解開的話要寫 14:40，不然照著 14:39 去試還是鎖著
-		at = c.clock(until.Add(time.Minute - 1).Truncate(time.Minute))
-		ends = say(at, "會自動解開")
+		// 進位到分鐘。14:39:20 才解鎖的話要寫 14:40，不然照著 14:39 去試還是鎖著
+		ends = until.Add(time.Minute - 1).Truncate(time.Minute)
 	}
-	x := Problem{ID: Locked, Title: "被鎖住了，" + ends, Short: "被鎖住", Fixes: []Fix{Unlock}}
+	x := Problem{ID: Locked, Short: c.t("已鎖定", "Locked"), Fixes: []Fix{Unlock}}
+	if forever {
+		x.Title = c.t("已鎖定，不會自動解鎖", "Locked, won't unlock automatically")
+	} else {
+		x.Title = c.t("已鎖定，%s自動解鎖", "Locked, unlocks %s", c.when(ends))
+	}
 	again := c.relocking()
 	switch {
 	case c.p.LockedNoEnd:
-		x.Detail = "這不是打錯密碼造成的，應該是有人特地鎖的。"
+		x.Facts = append(x.Facts, c.cause(c.t("可能為手動鎖定，不是密碼錯誤造成", "Likely locked on purpose, not by wrong passwords")))
 		if c.Unlock == "" {
-			x.Detail += "先問清楚原因，再解鎖。"
+			x.Detail = c.t("確認鎖定原因後再解鎖", "Find out why it was locked before unlocking")
 		}
 	case len(again) == 0: // 有程式會再把他鎖住的話，先解鎖沒有用
-		app, advice := c.lockedApp(), ""
-		x.Detail = say(c.clock(c.p.Locked), c.during(app), "密碼錯太多次，所以鎖住了。")
-		if advice, x.Fixes = c.lockAdvice(); c.Unlock == "" {
-			x.Detail += advice
-		}
-		if c.Cfg.IsNotPerson(app) { // sshd 不讓一個人登入的時候，會拿假的密碼去問 LDAP
-			x.Detail += "他說沒打錯的話，可能是那台主機不讓他登入：主機擋人的時候，打對的密碼也會算錯。"
-		}
+		c.lockedOnce(&x)
 	}
-	if len(again) > 0 { // 標題換掉了，什麼時候解開要寫在說明裡。先請他清掉，再解鎖，按鈕也照這個順序
-		x.Title, x.Short, x.App, x.Copy = "被鎖住了，解鎖後還會再被鎖", "會一直被鎖", again[0].app, StepsFor(c.Cfg, again[0].app)
+	if len(again) > 0 { // 標題換掉了，什麼時候解鎖要另外寫。先更新密碼，再解鎖，按鈕也照這個順序
+		x.Title, x.Short = c.t("已鎖定，解鎖後會再次鎖定", "Locked, will lock again after unlocking"), c.t("反覆鎖定", "Keeps locking")
+		x.App, x.Copy = again[0].app, StepsFor(c.Cfg, again[0].app)
 		x.Fixes = []Fix{Steps, Unlock}
-		x.Detail = ends + "。" + x.Detail + c.clearFirst(again)
+		old := c.cause(c.t("重複使用舊密碼登入", "Repeated sign-ins with an old password"))
+		if c.p.LockedNoEnd { // 上面已經有一個原因了
+			old.Name = c.t("另有", "Also")
+		}
+		auto := c.t("不會", "Never")
+		if !forever {
+			auto = c.clock(ends)
+		}
+		x.Facts = append(append(append(x.Facts, old), c.retryFacts(again)...), Fact{c.t("自動解鎖", "Unlocks automatically"), auto})
+		switch {
+		case c.Unlock != "":
+			x.Detail = c.t("更新來源儲存的密碼", "Update the password saved at the source")
+		case c.p.LockedNoEnd:
+			x.Detail = c.t("確認鎖定原因並更新來源儲存的密碼後，再解鎖", "Find out why it was locked and update the password saved at the source before unlocking")
+		default:
+			x.Detail = c.t("先更新來源儲存的密碼，再解鎖", "Update the password saved at the source, then unlock")
+		}
+		x.Detail = sentences(c.Cfg.Lang, x.Detail, c.keepsTrying())
 	}
 	if c.Unlock != "" { // 叫他做他做不到的事，他會去找一個不存在的按鈕
-		x.Detail += c.wait(at)
+		x.Detail = sentences(c.Cfg.Lang, x.Detail, c.wait(ends))
 	}
 	c.add(x)
 }
 
-// wait 是登入的人不能幫他解鎖的時候怎麼辦。at 是什麼時候會自己解開，不會的話是空的。
-func (c *checkup) wait(at string) string {
-	if at == "" {
-		return say("你不能幫他解鎖，請找", c.Unlock, "。")
+// lockedOnce 是密碼錯太多次鎖住的，沒有程式會讓它再鎖一次。
+func (c *checkup) lockedOnce(x *Problem) {
+	x.Facts = []Fact{c.cause(c.t("密碼錯誤次數過多", "Too many wrong passwords"))}
+	app, ip := c.lockedAt()
+	if app != "" {
+		x.Facts = append(x.Facts, c.from(c.source(words.App(c.Cfg, app), ip)))
 	}
-	return say("你不能幫他解鎖：請他等到", at, "，急的話找", c.Unlock, "。")
+	x.Facts = append(x.Facts, Fact{c.t("鎖定時間", "Locked at"), c.clock(c.p.Locked)})
+	advice, changed, fixes := c.lockAdvice()
+	if x.Fixes = fixes; changed.Text != "" {
+		x.Facts = append(x.Facts, changed)
+	}
+	if c.Unlock != "" {
+		advice = ""
+	}
+	if c.Cfg.IsNotPerson(app) { // sshd 不讓一個人登入的時候，會拿假的密碼去問 LDAP
+		advice = sentences(c.Cfg.Lang, advice, c.t("若密碼確認無誤，可能是該主機拒絕此使用者登入，此時正確的密碼也會記為錯誤",
+			"If the password is right, the host may be denying this user, which also counts as a wrong password"))
+	}
+	x.Detail = advice
 }
 
-// lockAdvice 是被鎖住之後怎麼辦，和給哪些按鈕。剛換過密碼的話，存著舊密碼的網頁和程式幾分鐘內就會把他鎖住，
+// wait 是登入的人不能幫他解鎖的時候怎麼辦。ends 是什麼時候會自動解鎖，不會的話是空的。
+func (c *checkup) wait(ends time.Time) string {
+	if ends.IsZero() {
+		return c.t("沒有解鎖權限，請聯絡%s", "You can't unlock this account. Contact %s", c.Unlock)
+	}
+	return c.t("沒有解鎖權限，請等到%s，或聯絡%s", "You can't unlock this account. Wait until %s, or contact %s", c.clock(ends), c.Unlock)
+}
+
+// lockAdvice 是鎖定之後怎麼辦、剛剛什麼時候換過密碼、給哪些按鈕。剛換過密碼的話，存著舊密碼的網頁和程式幾分鐘內就會把他鎖住，
 // 這時候再給新的連結，存著的又變成舊的，只會再鎖一次。
-func (c *checkup) lockAdvice() (string, []Fix) {
+func (c *checkup) lockAdvice() (advice string, changed Fact, fixes []Fix) {
 	unlock := []Fix{Unlock}
 	if c.p.PwdReset && c.noLink() { // 別的工具設的，不知道他有沒有拿到
-		return "急著用可以先解鎖。", unlock
+		return c.t("急需使用時可先解鎖", "Unlock now if access is urgent"), Fact{}, unlock
 	}
 	if c.p.PwdReset && (c.LinkLost || c.moved() || !c.Now.Before(c.linkEnds())) {
-		return "解鎖也登不進去，因為他手上沒有能用的連結。給他新的就好，鎖會一起解開。", []Fix{NewLink}
+		return c.t("沒有有效的密碼連結，解鎖後仍無法登入。產生新連結會同時解鎖", "There's no valid password link, so unlocking won't help. Creating a new link also unlocks the account"), Fact{}, []Fix{NewLink}
 	}
 	if ago := c.p.Locked.Sub(c.p.PwdChanged); ago < 0 || ago > fresh {
-		return "急著用可以先解鎖；他忘記密碼的話，給他新的設密碼連結。", []Fix{Unlock, NewLink}
+		return c.t("急需使用時可先解鎖；忘記密碼則產生密碼連結", "Unlock now if access is urgent. If the password is forgotten, create a password link"), Fact{}, []Fix{Unlock, NewLink}
 	}
-	changed, next := say("他", c.clock(c.p.PwdChanged), "才換過密碼"), "重新登入時打新的密碼。"
 	if c.p.PwdReset {
-		changed, next = say(c.clock(c.p.PwdChanged), "才給過他設密碼連結"), "再打開連結。"
+		return c.t("已開啟的網頁或裝置可能仍使用舊密碼。先關閉再解鎖，然後開啟密碼連結", "Browser tabs or devices may still use the old password. Close them, unlock, then open the password link"),
+			Fact{c.t("密碼連結", "Password link"), c.t("%s產生", "Created %s", c.clock(c.p.PwdChanged))}, unlock
 	}
-	return changed + "，可能是開著的網頁，或手機、電腦裡的程式還在用舊的。先請他關掉那些，再解鎖，" + next, unlock
+	return c.t("已開啟的網頁或裝置可能仍使用舊密碼。先關閉再解鎖，然後以新密碼登入", "Browser tabs or devices may still use the old password. Close them, unlock, then sign in with the new password"),
+		c.password(c.t("%s變更", "Changed %s", c.clock(c.p.PwdChanged))), unlock
 }
 
-// lockedApp 是在哪個服務打錯到被鎖住。不知道就空的。
+// lockedAt 是在哪個服務、從哪個 IP 錯到鎖住。不知道就空的。
 // 只看從那次開始鎖的那一筆。鎖住的那幾秒裡，別的服務可能剛好也在試。
-func (c *checkup) lockedApp() string {
+func (c *checkup) lockedAt() (app, ip string) {
 	for _, e := range c.Logins {
 		if e.Locks && e.App != "" && e.At.Sub(c.p.Locked).Abs() <= together {
-			return e.App
+			return e.App, e.IP
 		}
 	}
-	return ""
-}
-
-// during 例如「登入 GitLab 時」。
-func (c *checkup) during(app string) string {
-	if app == "" {
-		return ""
-	}
-	return say("登入", words.App(c.Cfg, app), "時")
+	return "", ""
 }
 
 func (c *checkup) burst() {
@@ -426,29 +518,33 @@ func (c *checkup) burst() {
 		return
 	}
 	end, app, known := c.burstOf(start, ip, n)
-	detail := say("短時間內登入", app, "失敗了", strconv.Itoa(n), "次。")
+	at := c.clock(start)
 	if end.Sub(start) > 10*time.Minute { // 連在一起的都算同一段，可能長達好幾個小時
-		detail = say("到", c.clock(end), "為止，登入", app, "失敗了", strconv.Itoa(n), "次。")
+		at = c.t("%s到%s", "%s to %s", at, c.clock(end))
+	}
+	x := Problem{
+		ID: Burst, Title: c.t("大量登入失敗", "Many failed sign-ins"), Short: c.t("大量失敗", "Many failures"),
+		Facts: []Fact{
+			c.cause(c.t("可能是程式重試，或有人猜測密碼", "Possibly a program retrying, or someone guessing the password")),
+			{c.t("時間", "Time"), at},
+			{c.t("失敗次數", "Failures"), strconv.Itoa(n)},
+			c.from(c.source(app, ip)),
+		},
+		Detail: c.t("先確認使用者當時是否在變更密碼或設定新裝置；若否，%s", "Check if the user was changing their password or setting up a new device. If not, %s",
+			c.ask(c.t("查看登入紀錄", "check the sign-ins"))),
+		Fixes: []Fix{SeeLogins},
 	}
 	if c.ShowIP && ip != "" {
-		where := ip
-		if name := c.Cfg.Logins.KnownIPs[ip]; name != "" {
-			where, known = ip+"（"+name+"）", true
+		what := c.t("服務不明，可能是直接連線到 LDAP", "Unknown service, may be a direct LDAP connection")
+		if known || c.Cfg.Logins.KnownIPs[ip] != "" {
+			what = c.t("服務所在的主機，不是使用者的裝置", "The service's host, not the user's device")
 		}
-		if known {
-			detail += say("是從", where, "來的，那是服務所在的機器，不是他的電腦。")
-		} else {
-			detail += say("是從", where, "來的，不知道那是哪個服務，可能是有人直接連 LDAP。")
-		}
+		x.Facts = append(x.Facts, Fact{"IP", what})
 	}
-	c.add(Problem{
-		ID: Burst, Title: say(c.clock(start), "有大量失敗，可能是程式狂重試，也可能是有人在猜密碼"), Short: "大量失敗",
-		Detail: detail + say("先問他那時候是不是在換密碼或設定新電腦，不是的話", c.ask("看登入紀錄"), "。"),
-		Fixes:  []Fix{SeeLogins},
-	})
+	c.add(x)
 }
 
-// burstOf 是那 n 次失敗到什麼時候為止，還有是哪個服務。不只一個或不知道的話，服務是空的。
+// burstOf 是那 n 次失敗到什麼時候為止，還有是哪個服務。
 // known 是裡面至少有一次知道是哪個服務，也就是那個 IP 上真的有服務。
 func (c *checkup) burstOf(start time.Time, ip string, n int) (end time.Time, app string, known bool) {
 	apps := map[string]bool{}
@@ -459,13 +555,17 @@ func (c *checkup) burstOf(start time.Time, ip string, n int) (end time.Time, app
 			n--
 		}
 	}
-	if len(apps) > 1 {
+	switch {
+	case len(apps) == 1:
+	case apps[""]:
 		app = ""
+	default:
+		app = c.t("多個服務", "Multiple services")
 	}
 	return end, app, known
 }
 
-// linkEnds 是最近一次給的設密碼連結什麼時候過期。給連結的時候會換密碼，所以從換密碼的時間算。
+// linkEnds 是最近一次給的密碼連結什麼時候過期。給連結的時候會換密碼，所以從換密碼的時間算。
 func (c *checkup) linkEnds() time.Time {
 	return c.p.PwdChanged.Add(time.Duration(c.Cfg.PasswordLink.Hours) * time.Hour)
 }
@@ -504,15 +604,19 @@ func (c *checkup) moved() bool {
 	return c.p.PwdReset && !c.ByHand && e != nil && e.Ours() && e.DN != "" && !dn.Equal(e.DN, c.p.DN)
 }
 
-// passwordPlain 只有系統管理員看得到：別人看的時候，Snap 裡沒有密碼的存法。
+// passwordPlain 只有系統管理員看得到：別人看的時候，Snap 裡沒有密碼的格式。
 func (c *checkup) passwordPlain() {
 	if !isPlain(c.Snap, c.p.DN, c.p.PwdChanged) {
 		return
 	}
-	x := Problem{ID: PasswordPlain, Title: plainTitle, Short: "密碼沒加密", Fixes: []Fix{NewLink},
-		Detail: plainWhy + "他的密碼。給他新的設密碼連結，他換過密碼就好。"}
+	x := Problem{
+		ID: PasswordPlain, Title: c.t("密碼以明文儲存", "Password stored in plaintext"), Short: c.t("明文密碼", "Plaintext password"),
+		Facts:  []Fact{c.impact(plainWhy.In(c.Cfg.Lang))},
+		Detail: c.t("產生密碼連結，讓使用者設定新密碼", "Create a password link so the user can set a new password"),
+		Fixes:  []Fix{NewLink},
+	}
 	if c.p.UID == c.Me { // 自己的不用連結
-		x.Detail, x.Fixes = plainWhy+"你的密碼。到自助頁改一次密碼就好。", nil
+		x.Detail, x.Fixes = c.t("到自助網站變更密碼", "Change your password in self-service"), nil
 	}
 	c.add(x)
 }
@@ -521,43 +625,51 @@ func (c *checkup) noPassword() {
 	if !c.p.PwdReset {
 		return
 	}
-	x := Problem{ID: MustChange, Title: "還沒設密碼", Short: "沒設密碼", Fixes: []Fix{NewLink}}
+	x := Problem{ID: MustChange, Title: c.t("未設定密碼", "No password set"), Short: c.t("未設定密碼", "No password set"), Fixes: []Fix{NewLink}}
 	ends := c.linkEnds()
 	expired := !c.Now.Before(ends)
 	if !c.LinkLost && (expired || c.moved()) {
 		x.ID = LinkExpired
 	}
+	// byOther 是密碼不是連結的那一種，要換成自己的
+	byOther := func(set string) {
+		x.Title, x.Short, x.Calm = c.t("需變更密碼", "Password change required"), c.t("需變更密碼", "Must change password"), true
+		x.Facts = []Fact{{c.t("密碼設定者", "Password set by"), set}}
+		x.Fixes, x.Copy = []Fix{Steps, NewLink}, c.changeIt()
+	}
 	switch {
 	case c.LinkOff: // 是有人決定不給他的，不用一直提醒
-		x.Calm, x.Detail = true, "之前的連結已經完全失效，他手上沒有連結。要讓他設密碼的時候，再產生一個傳給他。"
+		x.Calm, x.Detail = true, c.t("密碼連結已撤銷，需要時再產生", "The password link was revoked. Create a new one when needed")
 	case c.LinkLost:
-		x.Detail = "上次產生連結的時候中間斷了，沒有人拿到那個連結。再產生一個傳給他就好。"
+		x.Detail = c.t("上次產生密碼連結時中斷，連結未交付。請重新產生並傳給使用者", "The last password link was interrupted and never delivered. Create a new one and send it to the user")
 	case c.p.PwdChanged.IsZero():
-		x.ID, x.Detail = MustChange, "還沒有給過他設密碼的連結。產生一個傳給他就好。"
+		x.ID, x.Detail = MustChange, c.t("產生密碼連結並傳給使用者", "Create a password link and send it to the user")
 	case c.ByHand:
-		x.ID, x.Title, x.Short, x.Calm = MustChange, "還沒換成自己的密碼", "要改密碼", true
-		x.Detail = say(c.setBy(), "幫他設了密碼，他還沒換成自己的。請他到自助頁改一次就好。")
-		x.Fixes, x.Copy = []Fix{Steps, NewLink}, c.changeIt()
+		x.ID = MustChange
+		byOther(c.setBy())
+		x.Detail = c.t("請使用者到自助網站變更密碼", "Ask the user to change the password in self-service")
 	case c.noLink():
-		x.Title, x.Short, x.Calm = "還沒換成自己的密碼", "要改密碼", true
-		who, ask := "別人幫他設的。", "先問他登不登得進去。"
 		if c.lastChange() == nil && !expired { // 可能是在另一台給的連結
-			who, ask = "別人幫他設的，查不到是誰。", say("給過他設密碼連結的話，到", c.clock(ends), "都能用，請他打開來設。沒有的話，先問他登不登得進去。")
+			byOther(c.by(c.t("不明", "Unknown"), c.p.PwdChanged))
+			x.Facts = append(x.Facts, Fact{c.t("密碼連結", "Password link"), c.t("若曾產生，有效至%s", "If one was created, valid until %s", c.clock(ends))})
+		} else {
+			byOther(c.by(c.t("他人", "Someone else"), c.p.PwdChanged))
 		}
-		x.Detail = say("他現在的密碼是", c.clock(c.p.PwdChanged), who+ask) +
-			"登得進去：請他到自助頁改一次就好。登不進去：先確認不是有人故意鎖住他，再給他新的連結。"
-		x.Fixes = []Fix{Steps, NewLink}
-		x.Copy = c.changeIt()
+		x.Detail = c.t("先確認使用者能否登入。可以登入：請到自助網站變更密碼。無法登入：確認不是刻意鎖定後，再產生密碼連結",
+			"Check if the user can sign in. If so, ask them to change the password in self-service. If not, make sure the account wasn't locked on purpose, then create a password link")
 	case c.moved():
-		x.Title, x.Short = "設密碼的連結不能用了", "連結失效"
-		x.Detail = "他還沒設密碼就搬了組織或改了帳號名稱，之前給的連結跟著失效。產生一個新的傳給他就好。"
+		x.Title, x.Short = c.t("密碼連結已失效", "Password link no longer valid"), c.t("連結已失效", "Link not valid")
+		x.Facts = []Fact{c.cause(c.t("產生連結後，帳號已移動或重新命名", "The account was moved or renamed after the link was created"))}
+		x.Detail = c.t("產生新連結並傳給使用者", "Create a new link and send it to the user")
 		x.Fixes = []Fix{NewLink, ExpireLink}
 	case expired:
-		x.Title, x.Short = "設密碼的連結過期了", "連結過期"
-		x.Detail = say("他還沒設密碼，之前給的連結", c.clock(ends), "就過期了。產生一個新的傳給他就好。")
+		x.Title, x.Short = c.t("密碼連結已過期", "Password link expired"), c.t("連結已過期", "Link expired")
+		x.Facts = []Fact{{c.t("過期時間", "Expired"), c.clock(ends)}}
+		x.Detail = c.t("產生新連結並傳給使用者", "Create a new link and send it to the user")
 		x.Fixes = []Fix{NewLink, ExpireLink}
 	default:
-		x.Short, x.Waiting, x.Detail = "等他設密碼", true, c.hasLink()
+		x.Short, x.Waiting = c.t("等待設定密碼", "Waiting on user"), true
+		x.Facts, x.Detail = c.hasLink()
 	}
 	c.add(x)
 }
@@ -565,29 +677,32 @@ func (c *checkup) noPassword() {
 // expiry 是一個已經過了的到期日。
 type expiry struct{ place, day string }
 
-// expiries 是已經過了的到期日。主機和 NAS 各記各的，可以不一樣。
+// expiries 是已經過了的到期日。主機和 Samba 各記各的，可以不一樣。
 func (c *checkup) expiries() (out []expiry) {
 	past := func(t time.Time) bool { return !t.IsZero() && !t.After(c.Now) }
 	day := func(t time.Time) string {
-		form := "1/2"
+		day, year, hour := "1/2", "2006/1/2", " 15:04"
+		if c.Cfg.Lang == lang.EN {
+			day, year, hour = "Jan 2", "Jan 2, 2006", ", 3:04 PM"
+		}
 		if t.Year() != c.Now.In(c.Cfg.Location()).Year() {
-			form = "2006/1/2"
+			day = year
 		}
 		if t.Hour()+t.Minute() > 0 { // 別的工具設的，不一定從零點開始
-			form += " 15:04"
+			day += hour
 		}
-		return t.Format(form)
+		return t.Format(day)
 	}
 	if t := c.p.HostExpiry; past(t) {
-		out = append(out, expiry{"主機", day(t)}) // 主機用 UTC 算日子，換成這裡的時間會多出早上八點
+		out = append(out, expiry{c.t("主機", "Host"), day(t)}) // 主機用 UTC 算日子，換成這裡的時間會多出早上八點
 	}
 	if t := c.p.SambaExpiry; past(t) && c.p.HasSamba() {
-		out = append(out, expiry{c.Cfg.SambaName(), day(t.In(c.Cfg.Location()))})
+		out = append(out, expiry{"Samba", day(t.In(c.Cfg.Location()))})
 	}
 	return out
 }
 
-// PastExpiry 是哪裡因為到期日過了不讓他進去，例如「到期日過了，主機和 NAS 不讓他進去」。沒有過的是空的。
+// PastExpiry 是哪裡因為到期日過了不讓他登入，例如「主機和 Samba 已過期」。沒有過的是空的。
 func PastExpiry(in Input, p *directory.Person) string {
 	var places []string
 	for _, x := range newCheckup(in, p).expiries() {
@@ -596,7 +711,7 @@ func PastExpiry(in Input, p *directory.Person) string {
 	if len(places) == 0 {
 		return ""
 	}
-	return say("到期日過了，"+list(places), "不讓他進去")
+	return in.Cfg.T("%s存取已過期", "%s access expired", words.List(in.Cfg.Lang, places))
 }
 
 func (c *checkup) expired() {
@@ -604,43 +719,61 @@ func (c *checkup) expired() {
 	if len(past) == 0 {
 		return
 	}
-	since := say("從", past[0].day, "起")
-	if len(past) > 1 && past[0].day != past[1].day {
-		since = say(past[0].place, "從", past[0].day, "起，", past[1].place, "從", past[1].day, "起")
-	}
 	c.add(Problem{
-		ID: Expired, Title: PastExpiry(c.Input, c.p), Short: "到期了",
-		Detail: since + "就不能用，其他服務還是登得進去。" + say("他還要用的話，", c.ask("改到期日"), "；不用了就停用他。"),
-		Fixes:  []Fix{ChangeExpiry},
+		ID: Expired, Title: PastExpiry(c.Input, c.p), Short: c.t("已過期", "Expired"),
+		Facts: []Fact{{c.t("到期日", "Expiration date"), c.days(past)}, c.impact(c.t("其他服務仍可登入", "Other services still allow sign-in"))},
+		Detail: c.t("如需繼續使用，%s；否則停用帳號", "If the account is still needed, %s. Otherwise, disable it",
+			c.ask(c.t("變更到期日", "change the expiration date"))),
+		Fixes: []Fix{ChangeExpiry},
 	})
+}
+
+// days 是哪裡的到期日是哪一天，兩邊一樣的只寫一次。
+func (c *checkup) days(past []expiry) string {
+	if len(past) > 1 && past[0].day == past[1].day {
+		return past[0].day
+	}
+	var out []string
+	for _, x := range past {
+		out = append(out, c.t("%s%s", "%s (%s)", x.place, x.day))
+	}
+	return c.Cfg.Lang.Join(out)
 }
 
 // changeIt 是可以傳給他的話：把別人幫他設的密碼換掉。
 func (c *checkup) changeIt() string {
-	return say("你現在的密碼是別人幫你設的，請換成你自己的。\n\n打開", c.portal(), "，用現在的密碼登入，畫面會請你設新的密碼。\n\n登不進去的話，再跟我說。")
+	return c.t("你目前的密碼由他人設定，請變更為自己的密碼。\n\n請開啟%s，以目前的密碼登入，再依畫面設定新密碼。\n\n如果無法登入，請與我聯絡。",
+		"Your current password was set by someone else. Please change it to one of your own.\n\nOpen %s, sign in with your current password, and follow the prompts to set a new one.\n\nIf you can't sign in, let me know.", c.portal())
 }
 
-// setBy 例如「王小山 (admin.wang) 在 14:26」。
+// setBy 是現在的密碼是誰、什麼時候設的，例如「王小山 (admin.wang)，14:26」。
 func (c *checkup) setBy() string {
-	return say(cmp.Or(c.changedBy(), "有人"), "在", c.clock(c.p.PwdChanged))
+	if e := c.lastChange(); e != nil {
+		return c.did(e.By, c.p.PwdChanged)
+	}
+	return c.by(c.t("不明", "Unknown"), c.p.PwdChanged)
 }
 
-// hasLink 是他手上的連結還能用。寫出誰、什麼時候給的，看的人才不會又給一個，把他剛拿到的弄壞。
-func (c *checkup) hasLink() string {
-	ends, set := c.clock(c.linkEnds()), c.lastChange()
-	_, _, locked := c.p.LockedUntil(c.Cfg.Lockout, c.Now)
-	gave := say(c.clock(c.p.PwdChanged), "給過他連結，到", ends, "都能用")
+// hasLink 是他手上的連結還能用。寫出誰、什麼時候給的，看的人才不會又給一個，讓他剛拿到的失效。
+func (c *checkup) hasLink() ([]Fact, string) {
+	made, set := c.clock(c.p.PwdChanged), c.lastChange()
 	if set.By != "" {
-		gave = say(c.who(set.By), "在", gave)
+		made = c.did(set.By, c.p.PwdChanged)
 	}
-	if locked {
-		return gave + "，但是他現在被鎖住，要先解鎖。"
+	facts := []Fact{
+		{c.t("連結產生者", "Link created by"), made},
+		{c.t("有效期限", "Valid until"), c.clock(c.linkEnds())},
 	}
-	return gave + "。提醒他打開來設就好。"
+	if _, _, locked := c.p.LockedUntil(c.Cfg.Lockout, c.Now); locked {
+		return facts, c.t("帳號已鎖定，須先解鎖才能使用連結", "The account is locked. Unlock it before the link can be used")
+	}
+	return facts, c.t("提醒使用者開啟連結設定密碼", "Remind the user to open the link and set a password")
 }
 
-// portal 是自助頁的網址。設定檔沒寫的話只好用說的。
-func (c *checkup) portal() string { return cmp.Or(c.Cfg.Web.Portal.URL, "自助頁") }
+// portal 是自助網站的網址。設定檔沒寫的話只好用說的。
+func (c *checkup) portal() string {
+	return cmp.Or(c.Cfg.Web.Portal.URL, c.t("自助網站", "the self-service site"))
+}
 
 // brokenRoles 是名單裡有他、但是他自己的資料沒有的角色群組。密碼看的是名單，照樣有保護；
 // 停用、解鎖、SSH key 這些看的是他自己的資料，就沒有保護了。
@@ -702,33 +835,29 @@ func (c *checkup) groupBroken() {
 			services = append(services, name)
 		}
 	}
-	var effects []string
+	x := Problem{
+		ID: GroupBroken, Title: c.t("%s未生效", "%s not in effect", c.list(names)), Short: c.t("memberOf 不一致", "memberOf mismatch"), Fixes: []Fix{Rejoin},
+		Facts: []Fact{c.cause(c.t("群組包含此使用者，但使用者的 memberOf 沒有該群組", "The group lists this user, but the user's memberOf doesn't include the group"))},
+	}
+	if len(names) > 3 {
+		x.Title = c.t("%d 個群組未生效", "%d groups not in effect", len(names))
+	}
 	if len(services) > 0 {
-		effects = append(effects, say(list(services), "看不到他，所以他登不進去"))
+		x.Facts = append(x.Facts, c.impact(c.t("無法登入%s", "Can't sign in to %s", words.Or(c.Cfg.Lang, services...))))
 	}
 	if len(powers) > 0 {
-		effects = append(effects, say("他還沒有", list(powers), "的權限"))
+		x.Facts = append(x.Facts, c.impact(c.t("沒有%s的權限", "No %s rights", c.list(powers))))
 	}
 	if roles {
-		effects = append(effects, say(c.Cfg.Labels.Manager, "可能還能停用他，或刪掉他的 SSH key"))
+		x.Facts = append(x.Facts, c.impact(c.t("%s可能仍能停用此帳號或刪除 SSH 金鑰", "Users with the %s role may still be able to disable this account or delete its SSH keys", c.Cfg.Labels.Manager)))
 	}
-	x := Problem{ID: GroupBroken, Short: "群組沒生效", Fixes: []Fix{Rejoin}}
-	switch {
-	case len(names) > 3:
-		x.Title = say(names[0], "等", strconv.Itoa(len(names)), "個群組沒生效")
-	case roles:
-		x.Title = say(list(names), "沒生效")
-	default:
-		x.Title = say(list(names), "的群組沒生效")
-	}
-	x.Detail = say("名單裡有他，但是", strings.Join(effects, "；"), "。")
-	switch {
+	switch rejoin := c.t("移除後重新加入", "remove the user from the group and add them again"); {
 	case c.Admin == "" || len(admin) == 0:
-		x.Detail += "移出再加一次就好。"
+		x.Detail = capital(rejoin)
 	case len(services) == 0:
-		x.Detail += c.ask("移出再加一次") + "。"
+		x.Detail = capital(c.ask(rejoin))
 	default:
-		x.Detail += say("移出再加一次就好，", list(admin), "要請", c.Admin, "做。")
+		x.Detail = sentences(c.Cfg.Lang, capital(rejoin), c.t("%s需由%s處理", "For %s, contact %s", c.list(admin), c.Admin))
 	}
 	c.add(x)
 }
@@ -750,8 +879,8 @@ func Resettable(s *directory.Snapshot, p *directory.Person, now time.Time) bool 
 	})
 }
 
-// Exposed 是有管理員權限、但是沒有受保護的人。只給系統管理員看他的頁面時用，不算他的帳號有問題，
-// 所以 Person 裡沒有。整台 server 的檢查 (admin_unprotected) 會把這種人全部列出來。
+// Exposed 是有管理權限、但是沒有受保護的人。只給系統管理員看他的頁面時用，不算他的帳號有問題，
+// 所以 Person 裡沒有。系統檢查 (admin_unprotected) 會把這種人全部列出來。
 func Exposed(in Input, p *directory.Person) []Problem {
 	c := newCheckup(in, p)
 	if p.PasswordOff(in.Now) || !Resettable(c.Snap, p, in.Now) || len(c.Snap.GroupsOf(p, directory.AdminRole, directory.ProtectedRole)) > 0 {
@@ -767,14 +896,18 @@ func Exposed(in Input, p *directory.Person) []Problem {
 		powers = append(powers, g.CN)
 	}
 	for _, r := range c.Snap.SudoOf(p) {
-		powers = append(powers, say("sudo 規則", r.CN))
+		powers = append(powers, sudoRule(c.Cfg, r))
 	}
 	if len(powers) == 0 {
 		return nil
 	}
 	return []Problem{{
-		ID: Unprotected, Title: say("他有", list(powers), "的權限，但是沒有受保護"), Short: "沒有受保護",
-		Detail: say(words.Or(c.Cfg.Labels.Manager, c.Cfg.Labels.Helpdesk), "能重設他的密碼，等於也能用他的身分登入。"),
+		ID: Unprotected, Title: c.t("管理權限未受保護", "Admin rights not protected"), Short: c.t("未受保護", "Not protected"),
+		Facts: []Fact{
+			{c.t("管理權限", "Admin rights"), c.Cfg.Lang.Join(powers)},
+			c.impact(c.t("%s可重設此帳號的密碼，並以此帳號登入", "Users with the %s role can reset the password and sign in as this user", words.Or(c.Cfg.Lang, c.Cfg.Labels.Manager, c.Cfg.Labels.Helpdesk))),
+		},
+		Detail: c.t("加入「受保護」", `Add the user to "Protected"`),
 		Fixes:  []Fix{Protect},
 	}}
 }
@@ -795,15 +928,22 @@ func (c *checkup) deniedService() {
 			continue
 		}
 		name := words.App(c.Cfg, app)
-		x := Problem{ID: DeniedService, Title: say("他想登入", name, "，但是沒有權限"), Short: "沒有權限", App: app}
+		x := Problem{
+			ID: DeniedService, Title: c.t("登入%s失敗，沒有權限", "%s sign-in failed, no access", name), Short: c.t("權限不足", "No access"), App: app,
+			Facts: []Fact{c.lastTry(last[app])},
+		}
 		if g == nil {
-			x.Detail = say("最近一次是", c.clock(last[app]), "。", name, "還沒有可以加人的名單，", c.ask("先把它建好"), "。")
+			x.Detail = sentences(c.Cfg.Lang, c.t("%s尚無可加入的群組", "%s has no group to add users to", name), capital(c.ask(c.t("先建立群組", "create the group first"))))
 		} else {
-			x.Detail = say("最近一次是", c.clock(last[app]), "。先確認他需不需要，需要的話再把他加進去。")
+			x.Detail = c.t("確認使用者需要後，加入%s", "Add the user to %s if they need it", name)
 			x.Fixes = []Fix{AddService}
 		}
 		c.add(x)
 	}
+}
+
+func (c *checkup) lastTry(at time.Time) Fact {
+	return Fact{c.t("最近一次", "Last attempt"), c.clock(at)}
 }
 
 func (c *checkup) serviceBlind() {
@@ -821,14 +961,16 @@ func (c *checkup) serviceBlind() {
 			continue
 		}
 		name := words.App(c.Cfg, app)
-		x := Problem{ID: ServiceBlind, Short: "服務找不到他", App: app}
+		x := Problem{ID: ServiceBlind, Title: c.t("%s找不到此使用者", "%s can't find this user", name), Short: c.t("服務查無使用者", "User not found"), App: app}
+		why := c.t("已有權限，可能是%s的 LDAP 設定錯誤", "The user has access, so %s's LDAP settings may be wrong", name)
 		if byEmail(e) {
-			x.Title = say(name, "找不到他，可能是因為他用 email 登入")
-			x.Detail = say("他有", name, "的權限，但是", c.clock(e.At), "用 email 登入時找不到人。先請他改用帳號", c.p.UID, "登入，還是不行再", c.ask(say("檢查", name, "的 LDAP 設定")), "。")
+			why = c.t("已有權限，可能是以 email 登入", "The user has access, but may have signed in with an email address")
+			x.Detail = c.t("請使用者改以帳號%s登入；仍失敗則%s", "Ask the user to sign in as %s. If that fails, %s", c.p.UID,
+				c.ask(c.t("檢查%s的 LDAP 設定", "check %s's LDAP settings", name)))
 		} else {
-			x.Title = say(name, "找不到他，問題在", name, "的 LDAP 設定")
-			x.Detail = say("他有", name, "的權限，但是", c.clock(e.At), "登入時還是找不到他。", c.ask(say("檢查", name, "的搜尋範圍有沒有包含", org.Name)), "。")
+			x.Detail = capital(c.ask(c.t("檢查%s的 search base 是否包含%s", "check that %s's search base includes %s", name, org.Name)))
 		}
+		x.Facts = []Fact{c.cause(why), c.lastTry(e.At)}
 		c.add(x)
 	}
 }
@@ -866,79 +1008,89 @@ func (c *checkup) sambaOld() {
 	if c.p.SambaBlocked() || !c.usesSamba() || !SambaDiffers(c.p) { // 停用中的話登不進去是因為停用，不是因為密碼
 		return
 	}
-	name := c.Cfg.SambaName()
 	if !c.p.HasSamba() {
 		c.add(Problem{
-			ID: SambaOld, Title: say(name, "還沒有密碼"), Short: say(name, "沒密碼"),
-			Detail: say("他還少了", name, "要用的欄位。", c.ask("補上"), "之後請他到自助頁改一次密碼，", name, "才登得進去。"),
-			Fixes:  []Fix{FillFields},
+			ID: SambaOld, Title: c.t("未設定 Samba 密碼", "No Samba password"), Short: c.t("無 Samba 密碼", "No Samba password"),
+			Facts: []Fact{c.cause(c.t("缺少 Samba 屬性", "Missing Samba attributes"))},
+			Detail: c.t("%s，再請使用者到自助網站變更密碼", "%s, then have the user change their password in self-service",
+				capital(c.ask(c.t("補上缺少的屬性", "add the missing attributes")))),
+			Fixes: []Fix{FillFields},
 		})
 		return
 	}
 	if c.p.PwdReset { // 他本來就要去設密碼，設好兩邊就一樣了
 		return
 	}
-	x := Problem{
-		ID: SambaOld, Title: say(name, "還是舊密碼"), Short: say(name, "舊密碼"),
-		Detail: say(name, "的密碼可能沒有跟著登入密碼一起換。請他到自助頁再改一次密碼，兩邊就會一樣。"),
-		Fixes:  []Fix{Steps},
-	}
-	why := say("你的", name, "還在用舊的密碼。")
+	name := c.Cfg.SambaName()
+	why := c.t("Samba 可能仍為舊密碼", "Samba may still have the old password")
+	tell := c.t("%s仍在使用你的舊密碼。", "%s is still using your old password.", name)
 	if c.p.SambaPwdSet.After(c.p.PwdChanged) { // 後來另外改的，不是舊密碼
-		x.Title, x.Short = say(name, "密碼和登入密碼可能不一樣"), say(name, "沒同步")
-		x.Detail = say(name, "的密碼在", c.clock(c.p.SambaPwdSet), "另外改過。請他到自助頁改一次密碼，兩邊就會一樣。")
-		why = say("你的", name, "密碼和登入密碼不一樣。")
+		why = c.t("Samba 密碼在%s另外變更過", "The Samba password was changed separately %s", c.when(c.p.SambaPwdSet))
+		tell = c.t("你的%s密碼和登入密碼不同步。", "Your %s password is out of sync with your sign-in password.", name)
 	}
-	x.Copy = say(why+"\n\n打開", c.portal(), "，登入後在「變更密碼」換一次密碼，兩邊就會一樣。\n\n做完還是不行的話，再跟我說。")
-	c.add(x)
+	c.add(Problem{
+		ID: SambaOld, Title: c.t("Samba 密碼未同步", "Samba password out of sync"), Short: c.t("Samba 未同步", "Samba out of sync"),
+		Facts:  []Fact{c.cause(why)},
+		Detail: c.t("請使用者到自助網站變更密碼，即可同步", "Ask the user to change their password in self-service to sync both"),
+		Fixes:  []Fix{Steps},
+		Copy: tell + c.t("\n\n請開啟%s，登入後在「變更密碼」重新設定，兩邊就會同步。\n\n如果仍無法登入，請與我聯絡。",
+			"\n\nOpen %s, sign in, and use \"Change password\" to set it again. Both will then match.\n\nIf you still can't sign in, let me know.", c.portal()),
+	})
 }
 
 func (c *checkup) missingName() {
 	var missing []string
 	if c.p.SN == "" {
-		missing = append(missing, "「姓」")
+		missing = append(missing, c.t("姓", "last name"))
 	}
 	if c.p.GivenName == "" {
-		missing = append(missing, "「名」")
+		missing = append(missing, c.t("名", "first name"))
 	}
-	detail := ""
-	switch {
-	case c.p.Mail == "" && c.Admin == "":
+	name := len(missing) > 0
+	if c.p.Mail == "" {
 		missing = append(missing, "email")
-	case c.p.Mail == "" && len(missing) == 0:
-		detail = say("還沒有填 email，", c.ask("補上"), "。")
-	case c.p.Mail == "":
-		detail = say("email 也沒有填，", c.ask("補上"), "。")
-	}
-	if len(missing) > 0 {
-		detail = say("還沒有填", list(missing), "，補上就好。") + detail
-	}
-	if detail == "" {
-		return
-	}
-	c.add(Problem{
-		ID: MissingName, Title: "資料不完整，有些服務會建不出他的帳號", Short: "資料不完整",
-		Detail: detail, Fixes: []Fix{EditPerson},
-	})
-}
-
-func (c *checkup) missingClass() {
-	var missing []string
-	// 少了 ldapPublicKey 不用處理，他加第一把 SSH key 的時候會一起補上
-	for _, x := range []struct{ class, use string }{
-		{"posixAccount", "登入主機"},
-		{"sambaSamAccount", c.Cfg.SambaName()},
-	} {
-		if !c.p.HasClass(x.class) {
-			missing = append(missing, x.use)
-		}
 	}
 	if len(missing) == 0 {
 		return
 	}
+	x := Problem{
+		ID: MissingName, Title: c.t("資料不完整", "Incomplete profile"), Short: c.t("資料不完整", "Incomplete profile"),
+		Facts: []Fact{
+			{c.t("缺少", "Missing"), capital(c.Cfg.Lang.Join(missing))},
+			c.impact(c.t("部分服務無法建立此使用者的帳號", "Some services can't create an account for this user")),
+		},
+		Detail: c.t("補上缺少的資料", "Add the missing details"), Fixes: []Fix{EditPerson},
+	}
+	if c.p.Mail == "" && c.Admin != "" { // email 只有系統管理員能改
+		x.Detail = capital(c.ask(c.t("補上 email", "add the email address")))
+		if name {
+			x.Detail = sentences(c.Cfg.Lang, c.t("補上缺少的姓名", "Add the missing name"), x.Detail)
+		}
+	}
+	c.add(x)
+}
+
+func (c *checkup) missingClass() {
+	var classes, places []string
+	// 少了 ldapPublicKey 不用處理，他加第一把 SSH 金鑰的時候會一起補上
+	for _, x := range []struct{ class, use string }{
+		{"posixAccount", c.t("主機", "hosts")},
+		{"sambaSamAccount", "Samba"},
+	} {
+		if !c.p.HasClass(x.class) {
+			classes, places = append(classes, x.class), append(places, x.use)
+		}
+	}
+	if len(classes) == 0 {
+		return
+	}
 	c.add(Problem{
-		ID: MissingClass, Title: say("少了", words.Or(c.Cfg.SambaName(), "SSH"), "需要的欄位"), Short: "少了欄位",
-		Detail: say("少的是", list(missing), "要用的，其他服務不受影響。", c.ask("補上"), "就好。"),
+		ID: MissingClass, Title: c.t("缺少屬性", "Missing attributes"), Short: c.t("缺少屬性", "Missing attributes"),
+		Facts: []Fact{
+			{"objectClass", c.Cfg.Lang.Join(classes)},
+			c.impact(c.t("無法登入%s，其他服務不受影響", "Can't sign in to %s. Other services aren't affected", words.Or(c.Cfg.Lang, places...))),
+		},
+		Detail: capital(c.ask(c.t("補上缺少的屬性", "add the missing attributes"))),
 		Fixes:  []Fix{FillFields},
 	})
 }
@@ -948,8 +1100,8 @@ func (c *checkup) noService() {
 		return
 	}
 	c.add(Problem{
-		ID: NoService, Title: "還不能用任何服務", Short: "沒有服務",
-		Detail: "他還沒有加進任何服務。",
+		ID: NoService, Title: c.t("未加入任何服務", "No services"), Short: c.t("無服務", "No services"),
+		Detail: c.t("選擇使用者需要的服務", "Choose the services this user needs"),
 		Fixes:  []Fix{PickServices},
 	})
 }

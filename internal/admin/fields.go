@@ -3,21 +3,21 @@ package admin
 import (
 	"cmp"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"ldapdesk/internal/desk"
 	"ldapdesk/internal/fields"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/web"
-	"ldapdesk/internal/words"
 )
 
-// 「全部欄位」。任何一筆資料都用同一個編輯器：editEntry 處理網址和表單，樣子在 templates/editor.html，
+// 「所有屬性」。任何一筆資料都用同一個編輯器：editEntry 處理網址和表單，樣子在 templates/editor.html，
 // 哪一頁都可以放：{{template "editor" .Editor}}。
 
 // entryPage 是一頁裡的編輯器。
@@ -63,6 +63,7 @@ type cellView struct {
 	Adding    string // 加一個的時候要打什麼
 	Follow    string // 主要群組是它的人要不要一起換，不用問的是空的
 	Followed  bool
+	Days      []string // 時間表最上面那一列，從星期日開始
 	Week      []hourRow
 	Summary   string // 一星期的時間寫成一句話
 	Changed   bool   // 他改過了，還沒寫進去
@@ -115,17 +116,17 @@ func (c *call) editEntry(p entryPage) error {
 }
 
 func (c *call) proposeEdit(p entryPage, e desk.EntryEdit) error {
-	d, target := c.d, p.uid
+	target := p.uid
 	if target == "" {
 		target = p.dn
 	}
 	home := p.home
 	if home.URL == "" {
-		home = menuItem{Name: "回到全部欄位", URL: c.here()}
+		home = menuItem{Name: c.t("返回所有屬性", "Back to all attributes"), URL: c.here()}
 	}
 	return c.propose(&ask{
 		target: target, on: p.on, danger: e.Drop != "", home: home, edit: &e,
-		build: func() (*desk.Plan, error) { return d.EditEntry(e) },
+		build: func(d *desk.Desk) (*desk.Plan, error) { return d.EditEntry(e) },
 	})
 }
 
@@ -136,7 +137,7 @@ func (c *call) here() string {
 	return withQuery(c.r.URL.EscapedPath(), q)
 }
 
-// moreClass 是他按了「加上」哪一種欄位，沒有按是空的。
+// moreClass 是他按了「新增」哪一種欄位，沒有按是空的。
 func (c *call) moreClass() string {
 	if !c.r.PostForm.Has("add") {
 		return ""
@@ -187,19 +188,19 @@ func (c *call) editor(p entryPage, s *desk.Sheet, typed *desk.EntryEdit, wrong *
 			v.Sided = v.Sided || y.List == "sids"
 			part.Cells = append(part.Cells, y)
 		}
-		part.Names = strings.Join(names, "、")
+		part.Names = c.join(names)
 		switch {
 		case x.New:
-			part.Note = "正要加上"
+			part.Note = c.t("待新增", "Adding")
 		case !slices.ContainsFunc(x.Cells, func(i desk.Cell) bool { return i.Fixed == "" }):
-			part.Note = "只能看"
+			part.Note = c.t("唯讀", "Read-only")
 		case x.Filled == 0:
-			part.Note = "都沒有填"
+			part.Note = c.t("未設定", "Not set")
 		}
 		v.Parts = append(v.Parts, part)
 	}
 	if wrong != nil && !found {
-		v.Error = wrong.Text
+		v.Error = c.err(wrong)
 	}
 	return v
 }
@@ -222,7 +223,7 @@ func (c *call) cell(s *desk.Sheet, cell desk.Cell, typed *desk.EntryEdit, wrong 
 	}
 	had := slices.Clone(cell.Form)
 	if wrong != nil && wrong.Field == cell.Key {
-		v.Error = strings.TrimPrefix(wrong.Text, cell.Label+"：")
+		v.Error = strings.TrimPrefix(c.err(wrong), c.t("%s：", "%s: ", cell.Label)) // 那一格旁邊就有名稱
 	}
 	if typed != nil && !(v.Error != "" && wrong.Kind == desk.Changed) { // 別人改過的那一格要給他看新的值
 		if i := slices.IndexFunc(typed.Cells, func(e desk.CellEdit) bool { return e.Key == cell.Key }); i >= 0 {
@@ -231,7 +232,7 @@ func (c *call) cell(s *desk.Sheet, cell desk.Cell, typed *desk.EntryEdit, wrong 
 				v.Form = had
 			}
 			if cell.Hidden && slices.ContainsFunc(v.Form, func(x string) bool { return x != "" }) {
-				v.Form, v.Error = had, cmp.Or(v.Error, "剛剛填的沒有留著，要再填一次")
+				v.Form, v.Error = had, cmp.Or(v.Error, c.t("基於安全不保留已填的內容，請重新輸入", "For security, what you entered wasn't kept. Enter it again"))
 			}
 		}
 	}
@@ -241,11 +242,12 @@ func (c *call) cell(s *desk.Sheet, cell desk.Cell, typed *desk.EntryEdit, wrong 
 	case fields.Switch:
 		v.Input, v.On = "switch", len(v.Typed) > 0
 	case fields.Hours:
-		v.Input, v.Week, v.Summary = "week", week(v.Form), strings.Join(cell.Say, "、")
+		v.Input, v.Summary = "week", c.join(cell.Say)
+		v.Days, v.Week = week(c.s.o.Config.Lang, v.Form)
 	case fields.Members, fields.MemberDN, fields.SIDs:
-		v.Input, v.List, v.Adding = "members", "people", "加一個人：打帳號"
+		v.Input, v.List, v.Adding = "members", "people", c.t("新增：輸入帳號", "Add a username")
 		if cell.Kind == fields.SIDs {
-			v.List, v.Adding = "sids", "加一個：打帳號或群組名稱"
+			v.List, v.Adding = "sids", c.t("新增：輸入帳號或群組名稱", "Add a username or group name")
 		}
 		for i, x := range had {
 			v.Members = append(v.Members, option{Value: x, Name: cell.Say[i], On: slices.Contains(v.Typed, x)})
@@ -258,7 +260,7 @@ func (c *call) cell(s *desk.Sheet, cell desk.Cell, typed *desk.EntryEdit, wrong 
 		v.Typed = append(v.Typed, "")
 	}
 	if cell.Key == "gidNumber" && s.Followers > 0 {
-		v.Follow, v.Followed = fmt.Sprintf("主要群組是它的 %d 個人一起換成新的編號", s.Followers), typed == nil || typed.Follow
+		v.Follow, v.Followed = c.t("一併更新 %d 個以此為主要群組的使用者", lang.N(s.Followers, "Also update %d user with this primary group", "Also update %d users with this primary group"), s.Followers), typed == nil || typed.Follow
 	}
 	return v
 }
@@ -289,31 +291,45 @@ func (c *call) input(cell desk.Cell, typed []string) string {
 func (c *call) wayTo(s *desk.Sheet, cell desk.Cell) menuItem {
 	switch cell.Go {
 	case desk.ToPerson:
-		return menuItem{Name: "到他的頁面", URL: personURL(s.UID)}
+		return menuItem{Name: c.t("前往使用者頁面", "Go to user page"), URL: personURL(s.UID)}
 	case desk.ToPassword:
-		return menuItem{Name: "直接設定密碼", URL: personURL(s.UID) + "/password"}
+		return menuItem{Name: c.t("設定密碼", "Set password"), URL: personURL(s.UID) + "/password"}
 	case desk.ToRename:
 		if s.UID == "" {
-			return menuItem{Name: "改群組名稱", URL: renameGroupURL(s.DN)}
+			return menuItem{Name: c.t("重新命名群組", "Rename group"), URL: renameGroupURL(s.DN)}
 		}
-		return menuItem{Name: "改帳號名稱", URL: personURL(s.UID) + "/rename"}
+		return menuItem{Name: c.t("變更帳號名稱", "Change username"), URL: personURL(s.UID) + "/rename"}
 	case desk.ToFile:
-		return menuItem{Name: "看或換檔案", URL: fileURL(s.DN, cell.Key)}
+		return menuItem{Name: c.t("檢視或更換檔案", "View or replace file"), URL: fileURL(s.DN, cell.Key)}
 	}
 	return menuItem{}
 }
 
+// weekdays 從星期日開始，和 fields.Hour 一樣。short 放在時間表最上面。
+var weekdays = [7]struct{ full, short lang.Text }{
+	{lang.Text{ZH: "星期日", EN: "Sunday"}, lang.Text{ZH: "日", EN: "Sun"}},
+	{lang.Text{ZH: "星期一", EN: "Monday"}, lang.Text{ZH: "一", EN: "Mon"}},
+	{lang.Text{ZH: "星期二", EN: "Tuesday"}, lang.Text{ZH: "二", EN: "Tue"}},
+	{lang.Text{ZH: "星期三", EN: "Wednesday"}, lang.Text{ZH: "三", EN: "Wed"}},
+	{lang.Text{ZH: "星期四", EN: "Thursday"}, lang.Text{ZH: "四", EN: "Thu"}},
+	{lang.Text{ZH: "星期五", EN: "Friday"}, lang.Text{ZH: "五", EN: "Fri"}},
+	{lang.Text{ZH: "星期六", EN: "Saturday"}, lang.Text{ZH: "六", EN: "Sat"}},
+}
+
 // week 是一星期的時間表，一列是一個小時。直的只有七欄，手機也放得下。
-func week(on []string) []hourRow {
-	rows := make([]hourRow, 24)
-	for h := range rows {
-		rows[h].Name = fmt.Sprintf("%d 點", h)
-		for d, day := range fields.Days {
-			v := fields.Hour(d, h)
-			rows[h].Days = append(rows[h].Days, option{Value: v, Name: "星期" + day + " " + rows[h].Name, On: slices.Contains(on, v)})
-		}
+func week(l lang.Lang, on []string) (days []string, rows []hourRow) {
+	for _, day := range weekdays {
+		days = append(days, day.short.In(l))
 	}
-	return rows
+	for h := range 24 {
+		row := hourRow{Name: lang.Text{ZH: strconv.Itoa(h) + " 點", EN: time.Date(2000, 1, 1, h, 0, 0, 0, time.UTC).Format("3 PM")}.In(l)}
+		for d, day := range weekdays {
+			v := fields.Hour(d, h)
+			row.Days = append(row.Days, option{Value: v, Name: l.T("%s %s", "%s, %s", day.full, row.Name), On: slices.Contains(on, v)})
+		}
+		rows = append(rows, row)
+	}
+	return days, rows
 }
 
 // withParam 在網址後面加一個參數。
@@ -332,16 +348,18 @@ type fieldsView struct {
 	Back   menuItem
 	Links  []menuItem
 	Kept   string // 現在不能刪的原因
+
+	page *peopleView // 是使用者的話，畫在他那一頁裡面
 }
 
-// entryURL 是任何一筆資料的全部欄位。
+// entryURL 是任何一筆資料的所有屬性。
 func entryURL(dn string) string { return withQuery("/entry", url.Values{"dn": {dn}}) }
 
 func fileURL(dn, field string) string {
 	return withQuery("/entry/file", url.Values{"dn": {dn}, "field": {field}})
 }
 
-// personFields 是一個人的全部欄位。
+// personFields 是一個人的所有屬性。
 func (c *call) personFields() error {
 	uid := c.uid()
 	b, err := c.load()
@@ -352,46 +370,47 @@ func (c *call) personFields() error {
 	if err != nil {
 		return err
 	}
-	title, back := words.Say(v.Person.Name(), "的全部欄位"), menuItem{Name: "回到他的頁面", URL: personURL(uid)}
-	if !v.May.Raw && c.r.Method != http.MethodPost { // 不能改的人只能看。硬要送表單的話，desk 會擋
-		return c.personLook(uid, title, back)
+	page, err := c.shell(b, v, tabFields)
+	if err != nil {
+		return err
 	}
-	return c.fields(&fieldsView{UID: uid, DN: v.Person.DN, Back: back}, title, "/people")
+	back := menuItem{Name: c.t("返回使用者頁面", "Back to user page"), URL: c.listURL(personURL(uid))}
+	if !v.May.Raw && c.r.Method != http.MethodPost { // 不能改的人只能看。硬要送表單的話，desk 會擋
+		return c.personLook(page)
+	}
+	return c.fields(&fieldsView{UID: uid, DN: v.Person.DN, Back: back, page: page}, page.Title, "/people")
 }
 
 type lookView struct {
-	frame
 	*desk.Look
 	lookParts
 	Note   string // 要改的話找誰
 	AllURL string // 這次全部顯示
-	Back   menuItem
 }
 
-// personLook 是只能看的全部欄位，給組織管理員。
-func (c *call) personLook(uid, title string, back menuItem) error {
-	look, err := c.d.LookPerson(uid, c.r.URL.Query().Has("all"))
+// personLook 是只能看的所有屬性，給組織管理員。
+func (c *call) personLook(page *peopleView) error {
+	look, err := c.d.LookPerson(page.Person.UID, c.r.URL.Query().Has("all"))
 	if err != nil {
 		return err
 	}
-	v := &lookView{frame: c.frame(title, "/people"), Look: look, lookParts: partsOf(nil, look), Back: back,
-		Note: words.Say("這一頁只能看，要改請找", c.s.o.Config.Labels.Admin)}
+	v := &lookView{Look: look, lookParts: partsOf(nil, look), Note: c.t("唯讀。變更請聯絡%s", "Read-only. To make changes, contact your %s", c.s.o.Config.Labels.Admin)}
 	if look.Hidden > 0 {
 		v.AllURL = withParam(c.here(), "all", "1")
 	}
-	c.s.write(c.w, http.StatusOK, "look", v)
-	return nil
+	page.Person.Look = v
+	return c.show("people", page)
 }
 
-// entry 是其他任何一筆資料的全部欄位：群組、sudo 規則、網域。
+// entry 是其他任何一筆資料的所有屬性：群組、sudo 規則、網域。
 func (c *call) entry() error {
-	c.back = menuItem{Name: "回到群組", URL: "/groups"}
+	c.back = c.toGroups()
 	dn := c.r.URL.Query().Get("dn")
 	if dn == "" {
-		return &desk.Error{Kind: desk.NotFound, Text: "網址裡沒有寫是哪一筆資料"}
+		return &desk.Error{Kind: desk.NotFound, Text: c.t("網址缺少 dn 參數", "The URL has no dn parameter")}
 	}
 	if ofSamba(dn) {
-		c.back = toSamba
+		c.back = c.toSamba()
 	}
 	if c.r.Method != http.MethodPost && !c.asked() { // 是人的話，他有自己的一頁
 		b, err := c.load()
@@ -407,17 +426,23 @@ func (c *call) entry() error {
 
 func (c *call) fields(v *fieldsView, title, on string) error {
 	return c.editEntry(entryPage{dn: v.DN, uid: v.UID, all: c.r.URL.Query().Has("all"), on: on, back: v.Back, show: func(code int, e *editor) error {
-		v.frame, v.Editor, v.Links = c.frame(title, on), e, []menuItem{{Name: "列印", URL: printURL(e.DN)}}
+		v.frame, v.Editor, v.Links = c.frame(title, on), e, []menuItem{{Name: c.t("列印", "Print"), URL: printURL(e.DN)}}
 		if e.UID != "" {
-			v.Links = append(v.Links, menuItem{Name: "直接設定密碼", URL: personURL(e.UID) + "/password"}, menuItem{Name: "設到期日", URL: personURL(e.UID) + "/expiry"})
+			v.Links = append(v.Links, menuItem{Name: c.t("設定密碼", "Set password"), URL: personURL(e.UID) + "/password"}, menuItem{Name: c.t("設定到期日", "Set expiration date"), URL: personURL(e.UID) + "/expiry"})
 		}
 		if e.Rename {
-			v.Links = append(v.Links, menuItem{Name: "改帳號名稱", URL: personURL(e.UID) + "/rename"})
+			v.Links = append(v.Links, menuItem{Name: c.t("變更帳號名稱", "Change username"), URL: personURL(e.UID) + "/rename"})
 		}
 		if e.UID == "" {
 			if err := c.groupLinks(v, e.DN); err != nil {
 				return err
 			}
+		}
+		if v.page != nil {
+			x := v.page.Person
+			x.Editor, x.Links = e, v.Links
+			c.s.write(c.w, code, "people", v.page)
+			return nil
 		}
 		c.s.write(c.w, code, "fields", v)
 		return nil
@@ -431,10 +456,10 @@ func (c *call) groupLinks(v *fieldsView, dn string) error {
 		return err
 	}
 	if may.Rename {
-		v.Links = append(v.Links, menuItem{Name: "改群組名稱", URL: renameGroupURL(dn)})
+		v.Links = append(v.Links, menuItem{Name: c.t("重新命名群組", "Rename group"), URL: renameGroupURL(dn)})
 	}
 	if may.Delete {
-		v.Links = append(v.Links, menuItem{Name: "刪掉這個群組", URL: withQuery("/groups/delete", url.Values{"dn": {dn}})})
+		v.Links = append(v.Links, menuItem{Name: c.t("刪除群組", "Delete group"), URL: withQuery("/groups/delete", url.Values{"dn": {dn}})})
 	}
 	v.Kept = may.Why
 	return nil
@@ -454,11 +479,11 @@ type oneFile struct {
 	URL string
 }
 
-// file 是照片、憑證這種欄位的一頁：看、下載、放新的、拿掉。
+// file 是照片、憑證這種欄位的一頁：看、下載、放新的、刪除。
 func (c *call) file() error {
 	q, d := c.r.URL.Query(), c.d
 	dn, field := q.Get("dn"), q.Get("field")
-	c.back = menuItem{Name: "回到全部欄位", URL: entryURL(dn)}
+	c.back = menuItem{Name: c.t("返回所有屬性", "Back to all attributes"), URL: entryURL(dn)}
 	if c.asked() {
 		return c.answer()
 	}
@@ -468,15 +493,15 @@ func (c *call) file() error {
 	var wrong *desk.Error
 	if c.r.Method == http.MethodPost {
 		id := c.form("remove")
-		build := func() (*desk.Plan, error) { return d.RemoveFile(dn, field, id) }
+		build := func(d *desk.Desk) (*desk.Plan, error) { return d.RemoveFile(dn, field, id) }
 		if id == "" {
 			data, err := c.upload()
 			if err != nil {
 				return err
 			}
-			build = func() (*desk.Plan, error) { return d.AddFile(dn, field, data) }
+			build = func(d *desk.Desk) (*desk.Plan, error) { return d.AddFile(dn, field, data) }
 		}
-		err := c.propose(&ask{target: dn, build: build, home: menuItem{Name: "回到檔案", URL: c.here()}})
+		err := c.propose(&ask{target: dn, build: build, home: menuItem{Name: c.t("返回檔案", "Back to file"), URL: c.here()}})
 		if !desk.Is(err, desk.BadInput) {
 			return err
 		}
@@ -486,14 +511,14 @@ func (c *call) file() error {
 	if err != nil {
 		return err
 	}
-	v := &fileView{frame: c.frame(words.Say(cell.Of, "的", cell.Label), ""), Cell: cell, Action: c.r.URL.RequestURI(), Back: c.back}
+	v := &fileView{frame: c.frame(c.t("%s的%s", "%s: %s", cell.Of, cell.Label), ""), Cell: cell, Action: c.r.URL.RequestURI(), Back: c.back}
 	for _, f := range cell.Files {
 		get := url.Values{"dn": {dn}, "field": {field}, "get": {f.ID}}
 		v.Files = append(v.Files, oneFile{f, withQuery("/entry/file", get)})
 	}
 	code := http.StatusOK
 	if wrong != nil {
-		code, v.Error = http.StatusUnprocessableEntity, wrong.Text
+		code, v.Error = http.StatusUnprocessableEntity, c.err(wrong)
 	}
 	c.s.write(c.w, code, "file", v)
 	return nil
@@ -506,7 +531,7 @@ func (c *call) upload() ([]byte, error) {
 	case errors.Is(err, http.ErrMissingFile):
 		return nil, nil // desk 會說還沒有選
 	case err != nil:
-		return nil, &desk.Error{Kind: desk.BadInput, Text: "檔案太大，或是中間斷掉了，沒有收到"}
+		return nil, &desk.Error{Kind: desk.BadInput, Text: c.t("檔案過大或上傳中斷", "The file is too large or the upload was interrupted")}
 	}
 	defer f.Close()
 	return io.ReadAll(f)
@@ -520,7 +545,7 @@ func (c *call) download(dn, field, id string) error {
 	}
 	i := slices.IndexFunc(cell.Files, func(f desk.File) bool { return f.ID == id })
 	if i < 0 {
-		return &desk.Error{Kind: desk.NotFound, Text: "這個檔案已經不在了"}
+		return &desk.Error{Kind: desk.NotFound, Text: c.t("找不到檔案", "File not found")}
 	}
 	h := c.w.Header()
 	if cell.Files[i].Image {
@@ -557,11 +582,11 @@ func (c *call) rename() error {
 		return err
 	}
 	view := &renameView{
-		frame: c.frame(words.Say("改", v.Person.Name(), "的帳號名稱"), "/people"), UID: v.Person.Spelled(), Back: c.back,
-		Name: field{Name: "uid", Label: "新的帳號", Value: v.Person.Spelled(), Mono: true, Need: true, Hint: c.s.o.Config.NameRule()},
+		frame: c.frame(c.t("變更%s的帳號名稱", "Change username for %s", v.Person.Name()), "/people"), UID: v.Person.Spelled(), Back: c.back,
+		Name: field{Name: "uid", Label: c.t("新帳號名稱", "New username"), Value: v.Person.Spelled(), Mono: true, Need: true, Hint: c.s.o.Config.NameRule()},
 	}
 	propose := func(n desk.NewName, to string) error {
-		return c.propose(&ask{target: uid, home: menuItem{Name: "看他現在的樣子", URL: personURL(to)}, build: func() (*desk.Plan, error) { return d.Rename(uid, n) }})
+		return c.propose(&ask{target: uid, home: menuItem{Name: c.t("檢視使用者", "View user"), URL: personURL(to)}, build: func(d *desk.Desk) (*desk.Plan, error) { return d.Rename(uid, n) }})
 	}
 	if r := v.Person.Renaming(); r != nil {
 		err := propose(desk.NewName{}, r.To)
@@ -569,7 +594,7 @@ func (c *call) rename() error {
 			return err
 		}
 		if c.r.Method != http.MethodPost { // 還沒換，要的名字就被別人拿走了，要換一個
-			view.Name.Error = explain(err).text
+			view.Name.Error = c.why(err)
 			c.s.write(c.w, http.StatusOK, "rename", view)
 			return nil
 		}
@@ -587,7 +612,7 @@ func (c *call) rename() error {
 	if !desk.Is(err, desk.BadInput) {
 		return err
 	}
-	view.Name.Value, view.Name.Error, view.Home, view.Mail = n.UID, explain(err).text, n.Home, n.Mail
+	view.Name.Value, view.Name.Error, view.Home, view.Mail = n.UID, c.why(err), n.Home, n.Mail
 	c.s.write(c.w, http.StatusUnprocessableEntity, "rename", view)
 	return nil
 }

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"os/signal"
@@ -17,6 +16,8 @@ import (
 	"ldapdesk/internal/desk"
 	"ldapdesk/internal/diagnose"
 	"ldapdesk/internal/directory"
+	"ldapdesk/internal/lang"
+	"ldapdesk/internal/store"
 	"ldapdesk/internal/tui"
 	"ldapdesk/internal/words"
 )
@@ -33,9 +34,9 @@ func (a *app) doctor(args []string) (int, error) {
 	case err != nil:
 		return exitError, err
 	case *all && len(who) > 0:
-		return exitError, errUsage("--all 是檢查每個人，不用再給帳號")
+		return exitError, errUsage{lang.Err("--all 會檢查所有使用者，不可再指定帳號", "--all checks every user, so don't add a username")}
 	case !*all && len(who) != 1:
-		return exitError, errUsage("給一個帳號，例如 ldapdesk doctor zh.xu，或用 --all 檢查每個人")
+		return exitError, errUsage{lang.Err("請指定一個帳號，例如 ldapdesk doctor zh.xu，或以 --all 檢查所有使用者", "Give one username, such as ldapdesk doctor zh.xu, or use --all to check every user")}
 	}
 	s, err := a.signIn("ldapdesk-cli", "cli")
 	if err != nil {
@@ -59,7 +60,7 @@ func (a *app) doctor(args []string) (int, error) {
 		if *ids {
 			a.printIDs(s.cfg, v.Person.UID, v.Problems, show)
 		} else {
-			fmt.Fprint(a.out, tui.Text(tui.Person(v, s.cfg.Location(), a.now(), a.width(), 10)))
+			fmt.Fprint(a.out, tui.Text(tui.Person(s.cfg, v, a.now(), a.width(), 10)))
 			a.nextSteps(v)
 		}
 		return found(v.Problems), nil
@@ -82,7 +83,7 @@ func (a *app) doctor(args []string) (int, error) {
 		code = max(code, found(i.Problems))
 	}
 	if note := b.LogNote(); note != "" {
-		fmt.Fprintln(a.err, note+"，跟登入有關的問題沒有檢查")
+		a.tell(a.t("%s，未檢查與登入有關的問題", "%s. Sign-in problems weren't checked", note))
 	}
 	return code, nil
 }
@@ -111,16 +112,18 @@ func (a *app) nextSteps(v *desk.View) {
 			switch name := commands[c.Fix]; {
 			case c.Fix == diagnose.Steps:
 			case c.Fix == diagnose.ChangeExpiry:
-				do = append(do, "「"+c.Text+"」要到管理網頁做")
+				do = append(do, a.t("%s：請至管理網站", "%s: use the admin console", c.Text))
 			case name == "":
-				elsewhere = append(elsewhere, "「"+c.Text+"」")
-			case !slices.Contains(do, c.Text+"：ldapdesk "+name+" "+v.Person.UID):
-				do = append(do, c.Text+"：ldapdesk "+name+" "+v.Person.UID)
+				elsewhere = append(elsewhere, c.Text)
+			default:
+				if l := a.t("%s：%s", "%s: %s", c.Text, "ldapdesk "+name+" "+v.Person.UID); !slices.Contains(do, l) {
+					do = append(do, l)
+				}
 			}
 		}
 	}
 	for _, text := range send {
-		fmt.Fprintln(a.out, "\n把這段傳給他：")
+		fmt.Fprintln(a.out, "\n"+a.t("給使用者的訊息：", "Message for the user:"))
 		for l := range strings.SplitSeq(text, "\n") {
 			a.print(l)
 		}
@@ -132,7 +135,7 @@ func (a *app) nextSteps(v *desk.View) {
 		a.print(l)
 	}
 	if len(elsewhere) > 0 {
-		a.print(strings.Join(slices.Compact(elsewhere), "、") + "要到管理網頁或 ldapdesk tui 做")
+		a.print(a.t("%s：請至管理網站或使用 ldapdesk tui", "%s: use the admin console or ldapdesk tui", lang.Default.Join(slices.Compact(elsewhere))))
 	}
 }
 
@@ -185,24 +188,28 @@ func (a *app) logins(args []string) (int, error) {
 	if note := b.Who(f.Who).Note; note != "" {
 		a.tell(note)
 	}
-	for i, line := range tui.LoginTexts(list, s.cfg.Location(), a.now()) {
-		l := list[i]
-		if l.IP != "" {
-			line += "   " + l.IP
+	texts := tui.LoginTexts(s.cfg, list, a.now())
+	wide := tui.Widest(0, texts, func(s string) string { return s })
+	ip := tui.Widest(0, list, func(l desk.Login) string { return l.IP })
+	for i, line := range texts {
+		if ip > 0 { // 看不到來源的人整欄都沒有
+			line = tui.Fit(line, wide) + "   " + tui.Fit(tui.Clean(list[i].IP), ip)
 		}
-		if l.Conn != "" {
-			line += "   conn=" + l.Conn
+		if list[i].Conn != "" {
+			line += "   conn=" + list[i].Conn
 		}
-		a.print(line)
+		a.print(strings.TrimRight(line, " "))
 	}
 	if note := b.LogNote(); note != "" {
 		a.tell(note)
 	}
 	switch len(list) {
 	case 0:
-		a.tell("這段時間沒有紀錄")
+		if !b.LogAt.IsZero() { // 不然上面已經說這台沒有登入紀錄了
+			a.tell(a.t("此期間沒有登入紀錄", "No sign-ins in this period"))
+		}
 	case most:
-		a.tell(fmt.Sprintf("只列最近的 %d 筆，要看更早的到管理網頁", most))
+		a.tell(a.t("僅列出最近 %d 筆，更早的請至管理網站檢視", "Only the latest %d are listed. See older ones in the admin console", most))
 	}
 	return exitOK, nil
 }
@@ -228,7 +235,7 @@ func parseAgo(s string) (time.Duration, error) {
 		d = time.Duration(n) * 24 * time.Hour
 	}
 	if err != nil || d <= 0 {
-		return 0, errUsage("--since 要像 30m、2h、7d")
+		return 0, errUsage{lang.Err("--since 格式錯誤，請使用 30m、2h、7d 這類格式", "Invalid --since. Use a value like 30m, 2h, or 7d")}
 	}
 	return d, nil
 }
@@ -242,7 +249,7 @@ func (a *app) audit(args []string) (int, error) {
 		return exitError, err
 	}
 	if len(who) > 1 {
-		return exitError, errUsage("多了 " + who[1])
+		return exitError, errUsage{lang.Err("多餘的參數：%s", "Unexpected argument: %s", who[1])}
 	}
 	const most = 500
 	f := desk.AuditFilter{Limit: most, Target: strings.Join(who, "")}
@@ -269,10 +276,15 @@ func (a *app) audit(args []string) (int, error) {
 	if note := b.Who(f.Target).Note; f.Target != "" && note != "" {
 		a.tell(note)
 	}
+	clock := func(x store.Audit) string { return words.Clock(s.cfg, x.At, a.now()) }
+	actor := func(x store.Audit) string { return tui.Clean(x.Actor) }
+	action := func(x store.Audit) string { return desk.ActionName(s.cfg.Lang, x.Action) }
+	at, by, what := tui.Widest(0, list, clock), tui.Widest(0, list, actor), tui.Widest(0, list, action)
 	for _, x := range list {
-		line := strings.Join(notEmpty(tui.Fit(words.Clock(s.cfg, x.At, a.now()), 15), x.Actor, x.Action, x.Target), " ")
-		if x.Detail != "" {
-			line += "：" + x.Detail
+		line := strings.TrimRight(tui.Fit(clock(x), at)+"  "+tui.Fit(actor(x), by)+"  "+tui.Fit(action(x), what)+"  "+x.Target, " ")
+		// 只有一步的動作，那一步就叫動作的名稱，不用再說一次。寫的時候用的是哪一種語言都有
+		if x.Detail != "" && !slices.ContainsFunc(lang.All, func(l lang.Lang) bool { return x.Detail == desk.ActionName(l, x.Action) }) {
+			line = a.t("%s：%s", "%s: %s", line, x.Detail)
 		}
 		if x.Result != "ok" {
 			line += "  ✗ " + x.Result
@@ -281,9 +293,10 @@ func (a *app) audit(args []string) (int, error) {
 	}
 	switch len(list) {
 	case 0:
-		a.tell("沒有紀錄。這裡只有用 ldapdesk 做的事。直接改 LDAP 的不在這裡；他自己在自助頁改的密碼和 SSH key 也不在")
+		a.tell(a.t("沒有操作紀錄。僅記錄透過 ldapdesk 的操作，不含直接修改 LDAP，以及使用者在自助網站變更的密碼與 SSH 金鑰",
+			"No audit log entries. Only actions made in ldapdesk are recorded, not direct LDAP edits, or passwords and SSH keys that users change in self-service"))
 	case most:
-		a.tell(fmt.Sprintf("只列最近的 %d 筆，更早的不在這裡", most))
+		a.tell(a.t("僅列出最近 %d 筆", "Only the latest %d are listed", most))
 	}
 	return exitOK, nil
 }
@@ -321,8 +334,8 @@ func (a *app) act(name string, args []string) (int, error) {
 	if err == nil {
 		code, err = a.perform(s.cfg, p, plan)
 	}
-	if name == "unlock" && desk.Is(err, desk.NotNow) && a.notLocked(s, who[0]) { // 本來就沒有鎖住，腳本不用當作失敗
-		a.tell(err.Error())
+	if name == "unlock" && desk.Is(err, desk.NotNow) && a.notLocked(s, who[0]) { // 本來就沒有鎖定，腳本不用當作失敗
+		a.tell(lang.Default.Err(err))
 		return exitOK, nil
 	}
 	return code, err
@@ -353,14 +366,14 @@ func (a *app) perform(c *config.Config, p *desk.Plan, again func() (*desk.Plan, 
 		if !desk.Is(err, desk.Changed) || try == 3 {
 			return code, err
 		}
-		a.tell(err.Error())
+		a.tell(lang.Default.Err(err))
 		if p, err = again(); err != nil {
 			return exitError, err
 		}
 	}
 }
 
-var errNo = errors.New("沒有做")
+var errNo = lang.Err("未執行", "Nothing was done")
 
 // confirm 說會做什麼，要他回答 y，或打一次 Type。
 func (a *app) confirm(p *desk.Plan) error {
@@ -369,21 +382,21 @@ func (a *app) confirm(p *desk.Plan) error {
 		a.tell("  " + w)
 	}
 	for _, w := range p.Warn {
-		a.tell("  注意：" + w)
+		a.tell("  " + a.t("注意：%s", "Warning: %s", w))
 	}
 	if p.Type != "" {
-		answer, err := a.ask("確定的話，打一次 " + p.Type + "：")
+		answer, err := a.ask(a.t("輸入%s以確認：", "Type %s to confirm: ", p.Type))
 		if err != nil {
-			return fmt.Errorf("%w，所以沒有做", err)
+			return lang.Err("%s，未執行", "%s, so nothing was done", err)
 		}
 		return p.Typed(answer)
 	}
 	if a.yes {
 		return nil
 	}
-	answer, err := a.ask(tui.Clean(p.Button) + "？(y/N) ")
+	answer, err := a.ask(a.t("%s？(y/N) ", "%s? (y/N) ", tui.Clean(p.Button)))
 	if err != nil {
-		return fmt.Errorf("%w，所以沒有做。確定要做的話，加上 --yes", err)
+		return lang.Err("%s，未執行。若要略過確認，請加上 --yes", "%s, so nothing was done. Add --yes to skip the confirmation", err)
 	}
 	if !strings.EqualFold(answer, "y") {
 		return errNo
@@ -401,9 +414,9 @@ func (a *app) carryOut(c *config.Config, p *desk.Plan) (int, error) {
 	}
 	a.tell(r.Title)
 	for _, s := range r.Steps {
-		line := "  " + [...]string{"還沒做", "✓", "–", "✗"}[s.State] + " " + s.Text
+		line := "  " + [...]string{a.t("未執行", "Not run"), "✓", "–", "✗"}[s.State] + " " + s.Text
 		if s.Note != "" {
-			line += "：" + s.Note
+			line = a.t("%s：%s", "%s: %s", line, s.Note)
 		}
 		a.tell(line)
 	}
@@ -411,12 +424,12 @@ func (a *app) carryOut(c *config.Config, p *desk.Plan) (int, error) {
 		a.note(n, "  ")
 	}
 	if len(r.Left) > 0 {
-		a.tell("  " + words.Say("還剩下這些要", c.Labels.Admin, "處理：") + strings.Join(r.Left, "、"))
+		a.tell("  " + a.t("仍需%s處理：%s", "Still to do (%s): %s", c.Labels.Admin, lang.Default.Join(r.Left)))
 	}
 	if !r.Link.Empty() {
-		a.tell("把這個連結傳給他。只能用一次，" + words.Clock(c, r.Expires, a.now()) + " 前有效。")
+		a.tell(a.t("請將此連結傳給使用者。限用一次，有效期限：%s", "Send this link to the user. It works once. Expires: %s", words.Clock(c, r.Expires, a.now())))
 		if _, err := fmt.Fprintln(a.out, r.Link.Reveal()); err != nil {
-			return exitError, fmt.Errorf("連結印不出來。用 ldapdesk link 再產生一個")
+			return exitError, lang.Err("無法輸出連結，請以 ldapdesk link 重新產生", "Can't print the link. Create a new one with ldapdesk link")
 		}
 	}
 	if r.Err != nil {

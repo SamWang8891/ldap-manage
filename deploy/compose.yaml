@@ -68,7 +68,8 @@ services:
     networks: [proxy]
     volumes: [*config, *data]
     secrets: [link_key]
-    environment: [TERM, COLORTERM, NO_COLOR, LDAPDESK_USER, LDAPDESK_ORG, LDAPDESK_THEME]
+    # 只寫名字的是照打指令的那個人的，.env 裡有寫也可以
+    environment: [TERM, COLORTERM, NO_COLOR, LANG, LC_ALL, LC_MESSAGES, LDAPDESK_LANG, LDAPDESK_USER, LDAPDESK_ORG, LDAPDESK_THEME]
 
 networks:
   proxy:

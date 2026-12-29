@@ -4,20 +4,22 @@ import (
 	"regexp/syntax"
 	"strconv"
 	"unicode"
+
+	"ldapdesk/internal/lang"
 )
 
-// oddLetter 是照這個寫法取的名字，裡面可以有的第一個奇怪的字，沒有是空的。名字會放進權限規則、搜尋條件、sudo 規則和路徑，
+// oddLetter 是照這個寫法取的名字，裡面可以有的第一個奇怪的字，給 lang.T 填進句子裡，沒有是 nil。名字會放進權限規則、搜尋條件、sudo 規則和路徑，
 // ] ( * % / 這些在裡面有別的意思。
-func oddLetter(pattern string) string {
+func oddLetter(pattern string) any {
 	re, err := syntax.Parse(pattern, syntax.Perl)
 	if err != nil {
-		return ""
+		return nil
 	}
-	var odd func(*syntax.Regexp) string
-	odd = func(x *syntax.Regexp) string {
+	var odd func(*syntax.Regexp) any
+	odd = func(x *syntax.Regexp) any {
 		switch x.Op {
 		case syntax.OpAnyChar, syntax.OpAnyCharNotNL:
-			return "任何字"
+			return lang.Text{ZH: "任意字元", EN: "any character"}
 		case syntax.OpLiteral:
 			for _, r := range x.Rune {
 				if !plain(r) {
@@ -34,11 +36,11 @@ func oddLetter(pattern string) string {
 			}
 		}
 		for _, s := range x.Sub {
-			if o := odd(s); o != "" {
+			if o := odd(s); o != nil {
 				return o
 			}
 		}
-		return ""
+		return nil
 	}
 	return odd(re)
 }

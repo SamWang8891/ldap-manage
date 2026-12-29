@@ -49,6 +49,12 @@ func adminFunc(t *testing.T, name string) string {
 	return string(found)
 }
 
+// inChinese 和 inEnglish 是頁面上的 t，本來在 theme.js。
+const (
+	inChinese = "const t = (zh, en) => zh;\n"
+	inEnglish = "const t = (zh, en) => en;\n"
+)
+
 // 邊打邊找的結果要和按 Enter 之後一樣。
 func TestSearchIsTheSame(t *testing.T) {
 	matches := adminFunc(t, "matches")
@@ -73,13 +79,20 @@ func TestSearchIsTheSame(t *testing.T) {
 // 還沒填完只說還差什麼，不先唸他。
 func TestSaysWhatIsMissing(t *testing.T) {
 	lacking := adminFunc(t, "lacking")
-	for args, want := range map[string]string{
-		`"", "", ""`: "還差：姓、名、帳號", `"陳", "", ""`: "還差：名、帳號", `"陳", "怡君", ""`: "還差：帳號", `"陳", "怡君", "yj.chen"`: "",
-		`"陳怡君", "", ""`: "姓和名要分開填", `"陳怡君", "", "yj.chen"`: "姓和名要分開填",
-		`"歐陽", "", ""`: "還差：名、帳號", `"Anderson", "", ""`: "還差：名、帳號", // 複姓和英文的姓本來就長
+	for args, want := range map[string][2]string{
+		`"", "", ""`:           {"未填：姓、名、帳號", "Missing: Last name, First name, Username"},
+		`"陳", "", ""`:          {"未填：名、帳號", "Missing: First name, Username"},
+		`"陳", "怡君", ""`:        {"未填：帳號", "Missing: Username"},
+		`"陳", "怡君", "yj.chen"`: {"", ""},
+		`"陳怡君", "", ""`:        {"姓和名請分開填寫", "Enter first and last name separately"},
+		`"陳怡君", "", "yj.chen"`: {"姓和名請分開填寫", "Enter first and last name separately"},
+		`"歐陽", "", ""`:         {"未填：名、帳號", "Missing: First name, Username"}, // 複姓和英文的姓本來就長
+		`"Anderson", "", ""`:   {"未填：名、帳號", "Missing: First name, Username"},
 	} {
-		if got := strings.TrimSpace(node(t, "-e", lacking+"\nconsole.log(lacking("+args+"))")); got != want {
-			t.Errorf("%s 說「%s」，應該是「%s」", args, got, want)
+		for i, say := range []string{inChinese, inEnglish} {
+			if got := strings.TrimSpace(node(t, "-e", say+lacking+"\nconsole.log(lacking("+args+"))")); got != want[i] {
+				t.Errorf("%s 說「%s」，應該是「%s」", args, got, want[i])
+			}
 		}
 	}
 }

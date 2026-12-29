@@ -2,8 +2,6 @@ package desk
 
 import (
 	"cmp"
-	"errors"
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,14 +12,13 @@ import (
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/store"
 	"ldapdesk/internal/words"
 )
 
-const (
-	actDelete    = "刪除使用者"
-	deletePerson = "刪除帳號" // 按鈕上的字
-)
+// deletePerson 是按鈕上的字。
+var deletePerson = lang.Text{ZH: "刪除使用者", EN: "Delete user"}
 
 // Delete 刪掉一個停用的人，要打一次他的帳號 (Plan.Type)。只有系統管理員能做。
 //
@@ -33,7 +30,7 @@ func (d *Desk) Delete(uid string) (*Plan, error) {
 			return nil, err
 		}
 		if d.rights.In(p.Org) != Admin {
-			return nil, d.onlyAdmin("能刪除帳號")
+			return nil, d.onlyAdmin()
 		}
 		b, h := &Board{Snap: s, d: d}, d.hadOf(s, p)
 		if err := b.canDelete(p, h); err != nil {
@@ -43,8 +40,8 @@ func (d *Desk) Delete(uid string) (*Plan, error) {
 		if !p.PasswordOff(d.o.Now()) || p.Mark == nil || p.Mark.Kind != directory.Disabled {
 			plan, err := d.disabling(uid)
 			if err == nil {
-				plan.Warn = append(plan.Warn, "他不是用這個工具停用的，要先補做這一步。做完再按一次「"+deletePerson+"」")
-				plan.notes = append(plan.notes, "還沒有刪。要刪的話，到他的頁面再按一次「"+deletePerson+"」")
+				plan.Warn = append(plan.Warn, d.t("此帳號不是由 ldapdesk 停用，須先完成停用。完成後再按一次「%s」", `This account wasn't disabled by ldapdesk, so finish disabling it first. Then select "%s" again`, deletePerson))
+				plan.notes = append(plan.notes, d.t("尚未刪除。請到使用者頁面再按一次「%s」", `Not deleted yet. Select "%s" again on the user's page`, deletePerson))
 			}
 			return plan, err
 		}
@@ -53,11 +50,11 @@ func (d *Desk) Delete(uid string) (*Plan, error) {
 			return nil, err
 		}
 		return &Plan{
-			Title: say("刪除", who(p)), Button: deletePerson, Type: p.UID, action: actDelete, target: p.UID,
-			Will: x.will(), Warn: append(b.notHim(p), append([]string{"刪掉就不能復原。只是暫時不用的話，停用就夠了"}, x.stays()...)...),
+			Title: d.t("刪除%s", "Delete %s", who(p)), Button: deletePerson.In(d.cfg.Lang), Type: p.UID, action: actDelete, target: p.UID,
+			Will: x.will(), Warn: append(b.notHim(p), append([]string{d.t("刪除後無法復原。若只是暫時不用，停用即可", "This can't be undone. If you only need to block access for now, keep the account disabled")}, x.stays()...)...),
 			steps: x.steps(), notes: x.stays(), copy: x.tell(),
-			done: say(who(p), "刪掉了"), notDone: say(who(p), "只刪了一半"),
-			goOn: "到他的頁面再按一次「" + deletePerson + "」會接著做。找不到他的話，就是已經刪掉了",
+			done: d.t("已刪除%s", "Deleted %s", who(p)), notDone: d.t("%s刪除未完成", "%s was only partly deleted", who(p)),
+			goOn: d.t("到使用者頁面再按一次「%s」繼續。找不到使用者表示已刪除", `Select "%s" again on the user's page to continue. If the user isn't there, they're already deleted`, deletePerson),
 		}, nil
 	})
 }
@@ -66,23 +63,24 @@ func (d *Desk) Delete(uid string) (*Plan, error) {
 func (b *Board) canDelete(p *directory.Person, h had) error {
 	d := b.d
 	if d.me(p) {
-		return notNow("不能刪掉自己")
+		return refuse(NotNow, "不能刪除自己的帳號", "You can't delete your own account")
 	}
 	if err := cmp.Or(b.lastAdmin(p, h), d.halfRenamed(p)); err != nil {
 		return err
 	}
 	switch {
 	case !off(p, d.o.Now()):
-		return notNow(say(who(p), "還沒有停用。要先停用，才能刪除"))
+		return refuse(NotNow, "%s尚未停用，請先停用再刪除", "%s isn't disabled. Disable the account before deleting it", who(p))
 	case d.o.Store == nil:
-		return notNow("這台沒有放操作紀錄的資料庫，刪掉之後就查不到他是誰、用過哪個編號。要到有放 data_dir 的那台做")
+		return refuse(NotNow, "這台沒有操作紀錄資料庫，刪除後將無法查詢帳號與 uidNumber 的原使用者。請到設有 data_dir 的那台操作",
+			"No audit log database here, so there'd be no record of who had this username and uidNumber. Use the machine that has data_dir")
 	}
 	below, err := d.conn.Search(p.DN, directory.One, "(objectClass=*)", "1.1")
 	if err != nil {
 		return err
 	}
-	if len(below) > 0 {
-		return notNow(fmt.Sprintf("他的帳號底下還有 %d 筆資料，要先刪掉那些", len(below)))
+	if n := len(below); n > 0 {
+		return refuse(NotNow, "帳號底下還有 %d 筆資料，請先刪除", lang.N(n, "There's %d entry under this account. Delete it first", "There are %d entries under this account. Delete them first"), n)
 	}
 	return nil
 }
@@ -93,8 +91,7 @@ func (b *Board) lastAdmin(p *directory.Person, h had) error {
 		slices.ContainsFunc(b.whoHelps().admins, func(x *directory.Person) bool { return x != p }) {
 		return nil
 	}
-	admin := b.d.cfg.Labels.Admin
-	return notNow(say("他是最後一位", admin, "，不能刪。先讓別人也是", admin))
+	return refuse(NotNow, "無法刪除最後一位%s，請先指派另一位", "Can't delete the last %s. Assign another one first", b.d.admin())
 }
 
 // removal 是刪一個人要用到的東西。
@@ -148,9 +145,9 @@ func (x *removal) groups() []*directory.Group {
 	})
 }
 
-func listTitle(e *directory.Entry) string {
+func listTitle(l lang.Lang, e *directory.Entry) string {
 	if len(e.All("sudoUser")) > 0 {
-		return "sudo 規則 " + RawName(e.DN)
+		return l.T("sudo 規則%s", "sudo rule %s", RawName(e.DN))
 	}
 	return RawName(e.DN)
 }
@@ -182,22 +179,21 @@ func (x *removal) names() []string {
 
 // will 是會一起不見的，一件一行，按下去的時候才比得出來多了哪一件。
 func (x *removal) will() []string {
-	p := x.person
-	out := []string{say("刪掉帳號", p.UID, "，和他的姓名、email、密碼")}
+	d, p := x.d, x.person
+	out := []string{d.t("刪除帳號%s，包含姓名、Email、密碼", "Delete account %s, including the name, email, and password", p.UID)}
 	if n := len(p.SSHKeys); n > 0 {
-		out = append(out, fmt.Sprintf("刪掉 %d 把 SSH key", n))
+		out = append(out, d.t("刪除 %d 把 SSH 金鑰", lang.N(n, "Delete %d SSH key", "Delete %d SSH keys"), n))
 	}
-	for _, s := range x.steps()[1:] { // 第一步是記下來，最後一步是刪掉帳號，上面說過了
-		if s.text != deletePerson {
-			out = append(out, s.text)
-		}
+	steps := x.steps()
+	for _, s := range steps[1 : len(steps)-1] { // 第一步是記下來，最後一步是刪掉帳號，上面說過了
+		out = append(out, s.text)
 	}
 	was := x.was()
-	if p.Mark.Keys > 0 {
-		was = append(was, fmt.Sprintf("%d 把 SSH key", p.Mark.Keys))
+	if n := p.Mark.Keys; n > 0 {
+		was = append(was, d.t("%d 把 SSH 金鑰", lang.N(n, "%d SSH key", "%d SSH keys"), n))
 	}
 	if len(was) > 0 {
-		out = append(out, "停用的時候收回的，之後也不能恢復了："+strings.Join(was, "、"))
+		out = append(out, d.t("停用時移除的項目將無法恢復：%s", "Items removed when the account was disabled can no longer be restored: %s", d.cfg.Lang.Join(was)))
 	}
 	return out
 }
@@ -206,10 +202,10 @@ func (x *removal) will() []string {
 func (x *removal) stays() []string {
 	var out []string
 	if n := x.person.UIDNumber; n > 0 {
-		out = append(out, say("他在主機上的檔案不會刪。檔案只記得他的編號", strconv.Itoa(n), "，這個編號之後不會給新的人"))
+		out = append(out, x.d.t("主機上的檔案不會刪除，擁有者會顯示為 uidNumber %d。此編號不會再分配", "Files on hosts aren't deleted and will show uidNumber %d as the owner. This number won't be reused", n))
 	}
 	if len(x.had.services) > 0 {
-		out = append(out, "他在這些服務裡的帳號和資料不會刪，要請管的人到那裡刪："+x.d.serviceNames(x.had.services))
+		out = append(out, x.d.t("以下服務中的帳號與資料不會刪除，請服務管理者處理：%s", "Accounts and data in these services aren't deleted. Ask their admins to remove them: %s", x.d.serviceNames(x.had.services)))
 	}
 	return out
 }
@@ -220,7 +216,7 @@ func (x *removal) tell() Copy {
 	if len(stays) == 0 {
 		return Copy{}
 	}
-	return Copy{Button: "複製這份清單", Text: say(who(x.person), "的帳號刪掉了。這些還留著：") + "\n- " + strings.Join(stays, "\n- ")}
+	return Copy{Button: x.d.t("複製清單", "Copy list"), Text: x.d.t("已刪除帳號%s，以下項目需另外處理：", "Account %s was deleted. These still need attention:", who(x.person)) + "\n- " + strings.Join(stays, "\n- ")}
 }
 
 func (x *removal) steps() []step {
@@ -237,20 +233,20 @@ func (x *removal) steps() []step {
 		}
 	}
 	for _, e := range x.lists {
-		out = append(out, step{text: say("移出", listTitle(e)), soft: true, run: func() (State, string, error) { return x.strike(e) }})
+		out = append(out, step{text: d.t("從%s移除", "Remove from %s", listTitle(d.cfg.Lang, e)), soft: true, run: func() (State, string, error) { return x.strike(e) }})
 	}
 	if n := len(x.others); n > 0 {
 		var names []string
 		for _, e := range x.others[:min(n, 3)] {
 			names = append(names, RawName(e.DN))
 		}
-		text := strings.Join(names, "、")
+		text := d.cfg.Lang.Join(names)
 		if n > 3 {
-			text = say(text, "等", strconv.Itoa(n), "筆")
+			text = d.t("%s等 %d 筆", "%s, and others (%d total)", text, n)
 		}
-		out = append(out, step{text: say("拿掉其他資料裡寫的他，例如他是誰的主管：" + text), soft: true, run: x.strikeOthers})
+		out = append(out, step{text: d.t("從其他資料移除此使用者，例如 manager：%s", "Remove this user from other entries, such as manager: %s", text), soft: true, run: x.strikeOthers})
 	}
-	return append(append(out, last...), step{text: deletePerson, run: func() (State, string, error) {
+	return append(append(out, last...), step{text: deletePerson.In(d.cfg.Lang), run: func() (State, string, error) {
 		return Done, "", write(func() error { return d.conn.Remove(p.DN) }, func() (bool, error) {
 			_, err := d.conn.Entry(p.DN, "1.1")
 			if directory.Is(err, directory.NotFound) {
@@ -266,16 +262,16 @@ func (x *removal) record() step {
 	d, p := x.d, x.person
 	facts := []string{p.Name()}
 	if p.UIDNumber > 0 {
-		facts = append(facts, "編號 "+strconv.Itoa(p.UIDNumber))
+		facts = append(facts, "uidNumber "+strconv.Itoa(p.UIDNumber))
 	}
 	if o := d.cfg.Org(p.Org); o != nil {
 		facts = append(facts, o.Name)
 	}
 	names := x.names()
 	if len(names) > 0 {
-		facts = append(facts, say("原本有", strings.Join(names, "、")))
+		facts = append(facts, d.t("原有%s", "had %s", d.cfg.Lang.Join(names)))
 	}
-	return step{text: "記下他是誰 (" + strings.Join(facts, "，") + ")", run: func() (State, string, error) {
+	return step{text: d.t("記錄帳號資料 (%s)", "Record account details (%s)", strings.Join(facts, d.t("；", "; "))), run: func() (State, string, error) {
 		return Done, "", d.o.Store.WriteDeleted(store.Deleted{
 			At: d.o.Now().UTC(), By: d.uid, DN: dn.Key(p.DN), UID: p.UID, Name: p.Name(), Mail: strings.ToLower(p.Mail),
 			UIDNumber: p.UIDNumber, Org: p.Org, Groups: names,
@@ -294,7 +290,7 @@ func (x *removal) strike(e *directory.Entry) (State, string, error) {
 	attrs, did := append([]string{"memberUid", "sudoUser"}, dnAttrs...), false
 	now, err := x.d.conn.Entry(e.DN, attrs...)
 	if directory.Is(err, directory.NotFound) {
-		return Skipped, "已經不在了", nil
+		return Skipped, x.d.t("資料已不存在", "Entry no longer exists"), nil
 	}
 	if err != nil {
 		return 0, "", err
@@ -318,7 +314,7 @@ func (x *removal) strike(e *directory.Entry) (State, string, error) {
 		}
 	}
 	if !did {
-		return Skipped, "本來就不在", nil
+		return Skipped, x.d.t("原本就沒有", "Not listed"), nil
 	}
 	return Done, "", nil
 }
@@ -341,7 +337,7 @@ func (x *removal) strikeOthers() (State, string, error) {
 }
 
 // noStore 是要用到刪掉的人的時候，這台卻沒有資料庫。TUI 和指令在資料庫打不開的時候也會這樣。
-const noStore = "這台沒有資料庫，或是打不開"
+var noStore = lang.Text{ZH: "這台沒有資料庫或無法開啟", EN: "No database on this machine, or it can't be opened"}
 
 // deleted 是刪掉的人。這台沒有資料庫的話不知道，是空的。
 func (d *Desk) deleted() ([]store.Deleted, error) {
@@ -360,7 +356,7 @@ func (d *Desk) whoWas(typed string) (uids []string, note string) {
 	for _, x := range people {
 		if name := strings.ToLower(typed); name == x.UID || name == x.Mail || typed == x.Name {
 			uids = union(uids, []string{x.UID, x.Mail})
-			note = cmp.Or(note, say(x.Name, "("+x.UID+")", "的帳號", words.Clock(d.cfg, x.At, d.o.Now()), "刪掉了"))
+			note = cmp.Or(note, d.t("%s(%s) 已於%s刪除", "%s (%s) was deleted (%s)", x.Name, x.UID, words.Clock(d.cfg, x.At, d.o.Now())))
 		}
 	}
 	return slices.DeleteFunc(uids, func(s string) bool { return s == "" }), note
@@ -380,25 +376,25 @@ func (d *Desk) mailBefore(address string, self *directory.Person) (string, error
 // heldBefore 的 self 是要改名或改 email 的那個人，用回自己以前的不用提醒。別的時候是 nil。
 func (d *Desk) heldBefore(uid, address string, self *directory.Person) (string, error) {
 	if d.o.Store == nil {
-		return noStore + "，查不到以前有沒有別人用過這個帳號或 email", nil
+		return d.t("%s，無法確認此帳號或 Email 是否曾由其他人使用", "%s. Can't check whether someone else used this username or email before", noStore), nil
 	}
 	people, err := d.deleted()
 	if err != nil {
 		return "", err
 	}
-	const risk = "。服務可能用帳號或 email 認人，把新的人當成他，看得到他的東西。先請管服務的人"
 	uid, address = strings.ToLower(uid), strings.ToLower(address)
 	i := slices.IndexFunc(people, func(x store.Deleted) bool { return uid != "" && x.UID == uid || x.Mail == address })
 	if i >= 0 {
-		x, was := people[i], "以前有別人用過這個帳號或 email，後來刪掉了"
+		x, was := people[i], d.t("此帳號或 Email 曾屬於已刪除的使用者", "This username or email belonged to a user who was deleted")
 		if d.rights.In(x.Org) != None { // 不歸他管的組織有過誰，不能讓他試出來
-			was = say("這個帳號或 email 以前是", x.Name, "的，", words.Clock(d.cfg, x.At, d.o.Now()), "刪掉了")
+			was = d.t("此帳號或 Email 曾屬於%s，已於%s刪除", "This username or email belonged to %s, who was deleted (%s)", x.Name, words.Clock(d.cfg, x.At, d.o.Now()))
 		}
-		return was + risk + "刪掉舊的，或換一個", nil
+		return d.t("%s。以帳號或 Email 識別使用者的服務可能將新使用者視為原使用者，並開放其資料。請先請服務管理者刪除舊帳號，或改用其他名稱",
+			"%s. Services that identify users by username or email may treat the new user as the old one and expose their data. Ask the service admins to delete the old account first, or choose another name", was), nil
 	}
-	what := "帳號"
+	what := lang.Text{ZH: "帳號", EN: "username"}
 	if name, domain, _ := strings.Cut(address, "@"); uid == "" && slices.ContainsFunc(d.cfg.Orgs, func(o config.Org) bool { return strings.EqualFold(o.MailDomain, domain) }) {
-		uid, what = name, "email" // email 是帳號加上組織的網域，改帳號名稱的時候會一起換掉
+		uid, what = name, lang.Text{ZH: "Email", EN: "email"} // email 是帳號加上組織的網域，改帳號名稱的時候會一起換掉
 	}
 	if uid == "" {
 		return "", nil
@@ -407,12 +403,12 @@ func (d *Desk) heldBefore(uid, address string, self *directory.Person) (string, 
 	if err != nil || was == "" {
 		return "", err
 	}
-	return was + risk + "把舊的接到那個人的新帳號，或換一個", nil
+	return d.t("%s。以帳號或 Email 識別使用者的服務可能將新使用者視為原使用者，並開放其資料。請先請服務管理者將舊帳號轉移到原使用者的新帳號，或改用其他名稱",
+		"%s. Services that identify users by username or email may treat the new user as the old one and expose their data. Ask the service admins to move the old account to that person's new username first, or choose another name", was), nil
 }
 
-// renamedAway 說這個帳號是不是有人用過、後來改了名字，沒有是空的。
 // renamedAway 說這個帳號是不是別人改名之前的。what 是在問他的帳號還是 email。
-func (d *Desk) renamedAway(uid, what string, self *directory.Person) (string, error) {
+func (d *Desk) renamedAway(uid string, what lang.Text, self *directory.Person) (string, error) {
 	audits, err := d.o.Store.Audits(store.AuditQuery{Actions: []string{actRename}})
 	if err != nil {
 		return "", err
@@ -428,7 +424,7 @@ func (d *Desk) renamedAway(uid, what string, self *directory.Person) (string, er
 	if at.IsZero() || self != nil && self.UID == now {
 		return "", nil
 	}
-	was := say("以前有別人用過這個", what, "，後來改了名字")
+	was := d.t("此%s曾屬於其他使用者，對方已變更帳號名稱", "This %s belonged to another user, whose username has since changed", what)
 	found, err := d.conn.Search(d.cfg.LDAP.Base, directory.Sub, "(&(objectClass=inetOrgPerson)(uid="+ldap.EscapeFilter(now)+"))", "uid", "displayName")
 	if err != nil || len(found) != 1 {
 		return was, err
@@ -438,12 +434,13 @@ func (d *Desk) renamedAway(uid, what string, self *directory.Person) (string, er
 		org = o.ID
 	}
 	if d.rights.In(org) != None { // 和刪掉的人一樣，不歸他管的不能說是誰
-		was = say("這個", what, "以前是", who(&directory.Person{UID: now, DisplayName: found[0].Get("displayName")}), "的，", words.Clock(d.cfg, at, d.o.Now()), "改了名字")
+		was = d.t("此%s曾屬於%s，已於%s變更帳號名稱", "This %s belonged to %s, whose username has since changed (%s)", what,
+			who(&directory.Person{UID: now, DisplayName: found[0].Get("displayName")}), words.Clock(d.cfg, at, d.o.Now()))
 	}
 	return was, nil
 }
 
-var errNoNumbers = errors.New("查不到刪掉的人用過哪些編號，所以不能給新的編號")
+var errNoNumbers = lang.Err("無法查詢已刪除使用者的 uidNumber，因此不能分配新編號", "Can't look up the uidNumbers of deleted users, so a new one can't be assigned")
 
 // ownerBefore 說這個編號是哪個刪掉的人的，沒有就是空的。
 func (d *Desk) ownerBefore(number string) (string, error) {
@@ -452,17 +449,17 @@ func (d *Desk) ownerBefore(number string) (string, error) {
 	if err != nil || i < 0 {
 		return "", err
 	}
-	return say(people[i].Name, "("+people[i].UID+")"), nil
+	return people[i].Name + " (" + people[i].UID + ")", nil
 }
 
 // deletedNumbers 是刪掉的人用過的編號。不能再給別人，不然他留在主機上的檔案就變成那個人的。
 func (d *Desk) deletedNumbers() ([]int, error) {
 	if d.o.Store == nil {
-		return nil, notNow(noStore + "，" + errNoNumbers.Error() + "。要到有放 data_dir 的那台做")
+		return nil, refuse(NotNow, "%s，%s。請到設有 data_dir 的那台操作", "%s. %s. Use the machine that has data_dir", noStore, errNoNumbers)
 	}
 	people, err := d.deleted()
 	if err != nil {
-		return nil, fmt.Errorf("%w：%w", errNoNumbers, err)
+		return nil, lang.Err("%s：%s", "%s: %s", errNoNumbers, err)
 	}
 	var out []int
 	for _, x := range people {

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"ldapdesk/internal/directory"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/secret"
 	"ldapdesk/internal/store"
 )
@@ -30,9 +31,9 @@ type Plan struct {
 	steps   []step
 	done    string   // 全部做完的標題
 	notDone string   // 只做了一半的標題，這時候一定已經改了一些，不能說沒有改。只有一步的動作不用寫
-	nothing string   // 什麼都沒做的標題。空的是「什麼都沒有改」
+	nothing string   // 什麼都沒做的標題。空的是「未變更」
 	goOn    string   // 只做了一半的話，接下來按哪裡
-	unsure  string   // 第一步就斷線，不知道有沒有做到的話，接下來怎麼辦。空的是「再做一次就好，做過的會跳過」
+	unsure  string   // 第一步就斷線，不知道有沒有做到的話，接下來怎麼辦。空的是 Desk.runAgain
 	basis   []string // 決定要這樣做的依據。按下去的時候變了，要再給他看一次
 	aside   []string // Will 裡面多了也不用再看一次的
 	notes   []string // 做完要提醒的
@@ -48,7 +49,7 @@ type Report struct {
 	Title   string
 	Steps   []Step
 	Err     error                 // 第一個出錯的原因，都好了是 nil
-	Link    secret.String         // 設密碼連結。只給按按鈕的人看
+	Link    secret.String         // 密碼連結。只給按按鈕的人看
 	Expires time.Time             // 連結什麼時候過期
 	Notes   []string              // 做完要提醒的
 	Left    []string              // 還剩下要系統管理員處理的
@@ -131,14 +132,14 @@ func (p *Plan) covers(now *Plan) bool {
 // Typed 收他打的字。和 Type 不一樣的話是 BadInput，Run 也不會做。
 func (p *Plan) Typed(s string) error {
 	if p.typed = strings.EqualFold(strings.TrimSpace(s), p.Type); !p.typed {
-		return badInput("typed", "要打「"+p.Type+"」才能做")
+		return wrongInput("typed", "請輸入「%s」以確認", `Type "%s" to confirm`, p.Type)
 	}
 	return nil
 }
 
-var errChanged = &Error{Kind: Changed, Text: "剛剛有人改過，請再看一次"}
+var errChanged = refuse(Changed, "資料剛有變更，請重新確認", "This just changed. Review it again")
 
-// busy 是正在改的對象。好幾個人在同一個管理網頁上，同時對同一個人按下去的話，兩邊重新檢查的時候都還沒有變，
+// busy 是正在改的對象。好幾個人在同一個管理網站上，同時對同一個人按下去的話，兩邊重新檢查的時候都還沒有變，
 // 就會各做一次，例如恢復兩次，先拿到的那個連結就壞了。所以同一個對象一次只做一個動作，後來的等前面的做完才檢查。
 // 只管得到同一個程式。TUI 和指令是另外的程式，一起按還是可能撞到。
 var busy = busyList{on: map[string]bool{}, done: sync.NewCond(new(sync.Mutex))}
@@ -206,6 +207,7 @@ func (p *Plan) Run() *Report {
 
 // work 一步一步做，再寫操作紀錄。要排隊、看有沒有變過的，Run 都看好了。
 func (d *Desk) work(p *Plan) *Report {
+	p.d = d
 	r := &Report{Title: p.done, Notes: slices.Clone(p.notes), Copy: p.copy, Fill: p.fill, Undo: p.undo}
 	stop, cut, wrote := false, false, false
 	for _, s := range p.steps {
@@ -217,7 +219,7 @@ func (d *Desk) work(p *Plan) *Report {
 				if x, ok := errors.AsType[partly](err); ok {
 					err, wrote = x.error, true
 				}
-				out.State, out.Note = Failed, err.Error()
+				out.State, out.Note = Failed, d.cfg.Err(err)
 				if r.Err == nil {
 					r.Err = err
 				}
@@ -238,25 +240,23 @@ func (d *Desk) work(p *Plan) *Report {
 		err = d.auditAlso(p.action, r.Steps)
 	}
 	if err != nil {
-		note := "這次的操作紀錄沒有寫進去"
 		if d.rights.Admin { // 原因是資料庫說的，要修得了的人才看得懂
-			note += "：" + err.Error()
+			r.Notes = append(r.Notes, d.t("操作紀錄寫入失敗：%s", "Couldn't write to the audit log: %s", err))
 		} else {
-			note = say(note+"，請", d.cfg.Labels.Admin, "看一下")
+			r.Notes = append(r.Notes, d.t("操作紀錄寫入失敗，請聯絡%s", "Couldn't write to the audit log. Contact your %s", d.admin()))
 		}
-		r.Notes = append(r.Notes, note)
 	}
 	return r
 }
 
-func (p *Plan) untouched() string { return cmp.Or(p.nothing, "什麼都沒有改") }
+func (p *Plan) untouched() string { return cmp.Or(p.nothing, p.d.t("未變更", "No changes")) }
 
 // failed 寫沒有全部做完的標題。說錯的話，他會去找一個不存在的人，或是把已經好的再做一次。
 // cut 是斷線了，wrote 是出錯的那一步已經改了一部分。
 func (p *Plan) failed(r *Report, cut, wrote bool) {
 	r.Notes, r.Copy, r.Fill, r.Undo = nil, Copy{}, nil, nil
 	half := wrote && !cut || slices.ContainsFunc(r.Steps, func(s Step) bool { return s.State == Done && !s.look })
-	unsure := "不知道「" + p.Title + "」有沒有做好"
+	unsure := p.d.t("無法確認「%s」是否完成", `Can't tell whether "%s" finished`, p.Title)
 	switch {
 	case half:
 		r.Title = cmp.Or(p.notDone, unsure)
@@ -270,10 +270,10 @@ func (p *Plan) failed(r *Report, cut, wrote bool) {
 	case half && p.goOn != "":
 		next = p.goOn
 	case cut:
-		next = cmp.Or(p.unsure, "再做一次就好，做過的會跳過")
+		next = cmp.Or(p.unsure, p.d.runAgain())
 	}
 	if cut {
-		r.Notes = append(r.Notes, "中間和 LDAP 斷線了，不確定最後一步有沒有成功")
+		r.Notes = append(r.Notes, p.d.t("LDAP 連線中斷，無法確認最後一步是否成功", "Lost the LDAP connection. The last step may or may not have finished"))
 	}
 	if next != "" {
 		r.Notes = append(r.Notes, next)
@@ -294,13 +294,13 @@ func (d *Desk) audit(action, target string, r *Report) error {
 			did = append(did, s.Text)
 		}
 	}
-	detail := strings.Join(did, "、")
+	detail := d.cfg.Lang.Join(did)
 	if len(r.Left) > 0 { // 做完的那一頁關掉之後，只剩這裡查得到還有什麼沒處理
-		detail += "；還剩下：" + strings.Join(r.Left, "、")
+		detail += d.t("；未完成：%s", "; not done: %s", d.cfg.Lang.Join(r.Left))
 	}
 	result := "ok"
 	if r.Err != nil {
-		result = r.Err.Error()
+		result = d.cfg.Err(r.Err)
 	}
 	return d.o.Store.WriteAudit(store.Audit{
 		At: d.o.Now().UTC(), Actor: d.uid, Via: d.o.Via, Action: action, Target: target,
@@ -322,7 +322,7 @@ func (d *Desk) auditAlso(action string, steps []Step) error {
 	return nil
 }
 
-// partly 是這一步出錯之前已經改了一部分，不能說「什麼都沒有改」。
+// partly 是這一步出錯之前已經改了一部分，不能說「未變更」。
 type partly struct{ error }
 
 func (e partly) Unwrap() error { return e.error }
@@ -343,7 +343,7 @@ func write(do func() error, check func() (bool, error)) error {
 	case err2 != nil:
 		return partly{err2}
 	}
-	return partly{errors.New("LDAP 說做好了，但是讀回來不是那樣。請管 LDAP 的人看一下")}
+	return partly{lang.Err("LDAP 回報成功，但讀回的資料不符。請檢查 LDAP server", "LDAP reported success, but the data read back doesn't match. Check the LDAP server")}
 }
 
 func who(p *directory.Person) string {

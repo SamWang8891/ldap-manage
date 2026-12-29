@@ -39,7 +39,7 @@ func variables(t *testing.T, file string) map[string]string {
 func TestPaletteMatchesWeb(t *testing.T) {
 	for file, p := range map[string]palette{"base.css": lightShades.all, "dark.css": darkShades.all} {
 		css := variables(t, file)
-		for name, got := range map[string]string{"page": p.page, "ink": p.ink, "ink-weak": p.weak, "main": p.main, "warn": p.warn, "line": p.line, "fill": p.fill, "fill-ink": p.fillInk} {
+		for name, got := range map[string]string{"page": p.page, "ink": p.ink, "ink-weak": p.weak, "main": p.main, "bad": p.bad, "line": p.line, "fill": p.fill, "fill-ink": p.fillInk} {
 			if got != css[name] {
 				t.Errorf("%s 的 --%s 是 %s，這裡是 %s", file, name, css[name], got)
 			}
@@ -75,7 +75,7 @@ func TestContrast(t *testing.T) {
 				pages = append(pages, map[string]string{"亮色": "#FFFFFF", "暗色": "#000000"}[name])
 			}
 			for _, page := range pages {
-				for _, ink := range []string{p.ink, p.weak, p.main, p.warn} {
+				for _, ink := range []string{p.ink, p.weak, p.main, p.bad} {
 					if ink != "" && contrast(ink, page) < 4.5 {
 						t.Errorf("%s %s：%s 在 %s 上只有 %.2f:1", name, colors, ink, page, contrast(ink, page))
 					}
@@ -88,7 +88,7 @@ func TestContrast(t *testing.T) {
 	}
 	// 自己挑的 256 色要剛好是那 256 個裡面的，不然又會被換成別的
 	for _, p := range []palette{lightShades.some, darkShades.some, eitherShades.some} {
-		for _, c := range []string{p.page, p.ink, p.weak, p.main, p.warn, p.line, p.fill, p.fillInk} {
+		for _, c := range []string{p.page, p.ink, p.weak, p.main, p.bad, p.line, p.fill, p.fillInk} {
 			if c == "" {
 				continue
 			}
@@ -150,15 +150,15 @@ func TestThemes(t *testing.T) {
 	if v := view(); v.BackgroundColor != nil || v.ForegroundColor != nil {
 		t.Error("自動的時候不能換終端機的底色")
 	}
-	if !has(eitherShades.all.warn) {
+	if !has(eitherShades.all.bad) {
 		t.Error("還不知道底色的時候，要用兩邊都看得清楚的顏色")
 	}
 	u.send(tea.BackgroundColorMsg{Color: color.White})
-	if !has(lightShades.all.warn) || has(eitherShades.all.warn) {
+	if !has(lightShades.all.bad) || has(eitherShades.all.bad) {
 		t.Error("亮的底色沒有用亮色的字")
 	}
 	u.send(tea.BackgroundColorMsg{Color: color.Black})
-	if !has(darkShades.all.warn) {
+	if !has(darkShades.all.bad) {
 		t.Error("暗的底色沒有用暗色的字")
 	}
 	if n := paints(view().Content).back; n != 1 { // 只有選到的那一列
@@ -173,7 +173,7 @@ func TestThemes(t *testing.T) {
 			t.Fatalf("按 t 變成 %s", u.m.theme)
 		}
 		v := view()
-		if v.BackgroundColor != lipgloss.Color(x.p.page) || v.ForegroundColor != lipgloss.Color(x.p.ink) || !has(x.p.warn) {
+		if v.BackgroundColor != lipgloss.Color(x.p.page) || v.ForegroundColor != lipgloss.Color(x.p.ink) || !has(x.p.bad) {
 			t.Errorf("%s：底色 %v 字色 %v", x.theme, v.BackgroundColor, v.ForegroundColor)
 		}
 		for i, line := range strings.Split(v.Content, "\n") { // 每一格都有底色，連空白也是
@@ -230,7 +230,7 @@ func TestNoColor(t *testing.T) {
 				t.Fatalf("%s 按了 %v 之後有顏色：%q", theme, keys, v.Content)
 			}
 		}
-		u.sees("NO_COLOR", "> 測試"+uid, "✗ 被鎖住了", "✓ 服務")
+		u.sees("NO_COLOR", "> 測試"+uid, "✗ 已鎖定", "✓ 服務")
 		if u.press("u").sees("y 解鎖"); u.m.theme != theme {
 			t.Error("NO_COLOR 的時候 t 沒有用")
 		}

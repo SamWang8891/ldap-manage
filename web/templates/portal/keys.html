@@ -1,57 +1,57 @@
-{{define "title"}}SSH key - 我的帳號{{end}}
+{{define "title"}}{{t "SSH 金鑰 - 我的帳號" "SSH keys - My account"}}{{end}}
 
 {{define "main"}}
-<h1 class="visually-hidden">SSH key</h1>
+<h1 class="visually-hidden">{{t "SSH 金鑰" "SSH keys"}}</h1>
 {{template "note" .Note}}
 <section class="keys">
-{{- /* 給不知道這是什麼的人，所以在最前面。已經有 key 的不能說「你不需要它」，他可能會去刪掉 */}}
-<p>SSH key 是用終端機連主機的時候用的。不知道這是什麼的話，{{if .Keys}}這一頁不用動。{{else}}你不需要它，這一頁不用填。{{end}}</p>
+{{- /* 給不知道這是什麼的人，所以在最前面。已經有金鑰的不能說不需要，他可能會去刪掉 */}}
+<p>{{if .Keys}}{{t "SSH 金鑰用於從終端機登入主機" "SSH keys are for signing in to hosts from a terminal"}}{{else}}{{t "SSH 金鑰用於從終端機登入主機，不使用終端機則不需要" "SSH keys are for signing in to hosts from a terminal. If you don't use one, you don't need a key"}}{{end}}</p>
 {{if .Keys}}{{if gt (len .Keys) 1}}<details class="help">
-<summary>分不出是哪一把？</summary>
-<p>{{template "words" "在手邊的電腦執行 `ssh-keygen -lf ~/.ssh/id_ed25519.pub`，印出來的 SHA256 那一串，就是那台的。每一台都對過，對不到的才是不見的那台。"}}</p>
+<summary>{{t "辨識金鑰" "Identify a key"}}</summary>
+<p>{{template "words" (t "在電腦上執行 `ssh-keygen -lf ~/.ssh/id_ed25519.pub`，輸出的 SHA256 指紋即為該電腦的金鑰。要找出遺失電腦的金鑰，請先比對其他每一台" "Run `ssh-keygen -lf ~/.ssh/id_ed25519.pub` on a computer to get the SHA256 fingerprint of its key. To find the key of a lost computer, check all your other computers first")}}</p>
 </details>{{end}}
 <ul>
 {{- range .Keys}}
 <li>
 {{template "key" .}}
-<a class="button" href="/keys/delete?id={{.ID}}&amp;for={{$.UID}}" aria-label="刪除 {{.Name}}">刪除</a>
+<a class="button" href="/keys/delete?id={{.ID}}&amp;for={{$.UID}}" aria-label="{{t "刪除%s" "Delete %s" .Name}}">{{t "刪除" "Delete"}}</a>
 </li>
 {{- end}}
-</ul>{{else}}<p>目前沒有 key。</p>{{end}}
+</ul>{{else}}<p>{{t "沒有 SSH 金鑰" "No SSH keys"}}</p>{{end}}
 {{if .Full}}{{with .Key.Error}}<p class="{{if $.Private}}warning{{else}}error{{end}}" role="alert" tabindex="-1" autofocus>{{template "words" .}}</p>
 {{end}}{{if ne .Key.Error .Full}}<p>{{.Full}}</p>{{end}}
-{{- else if .Keys}}<h2>新增一把</h2>
+{{- else if .Keys}}<h2>{{t "新增 SSH 金鑰" "Add SSH key"}}</h2>
 {{template "add" .}}
-{{- else}}<details class="new"{{if .Open}} open{{end}}><summary class="button outline">新增一把</summary>
+{{- else}}<details class="new"{{if .Open}} open{{end}}><summary class="button outline">{{t "新增 SSH 金鑰" "Add SSH key"}}</summary>
 {{template "add" .}}
 </details>{{end}}
 </section>
 {{end}}
 
-{{define "add"}}<form class="stack" method="post" action="/keys">
+{{define "add"}}<form class="card stack" method="post" action="/keys">
 <input type="hidden" name="for" value="{{.UID}}">
 <div class="field">
-<label for="key">.pub 檔的內容</label>
-<textarea id="key" name="key" rows="3" placeholder="開頭是 ssh-ed25519" autocomplete="off" spellcheck="false" required
+<label for="key">{{t "公鑰（.pub 檔內容）" "Public key (contents of the .pub file)"}}</label>
+<textarea id="key" name="key" rows="3" placeholder="ssh-ed25519 AAAA…" autocomplete="off" spellcheck="false" required
 {{- if .Key.Error}} aria-describedby="key-error" aria-invalid="true"{{end}}{{if .Key.Focus}} autofocus{{end}}>
 {{.Key.Value}}</textarea>
 {{with .Key.Error}}<p class="{{if $.Private}}warning{{else}}error{{end}}" id="key-error">{{template "words" .}}</p>{{end}}
 <details class="help">
-<summary>不知道 key 在哪裡，或還沒有？</summary>
+<summary>{{t "取得公鑰" "Get your public key"}}</summary>
 <ol>
-<li>{{template "words" "打開終端機 (Windows 用 PowerShell)，執行 `cat ~/.ssh/id_ed25519.pub`，把印出來的那一整行貼到這裡。"}}</li>
-<li>{{template "words" "說找不到檔案的話，先執行 `ssh-keygen -t ed25519`，一直按 Enter，再做一次上面那一步。"}}</li>
+<li>{{template "words" (t "在終端機（Windows 為 PowerShell）執行 `cat ~/.ssh/id_ed25519.pub`，貼上輸出的整行內容" "In a terminal (PowerShell on Windows), run `cat ~/.ssh/id_ed25519.pub` and paste the whole line it prints")}}</li>
+<li>{{template "words" (t "找不到檔案時，先執行 `ssh-keygen -t ed25519`，每個提示都按 Enter，再重複上一步" "If the file doesn't exist, run `ssh-keygen -t ed25519`, press Enter at each prompt, then repeat the step above")}}</li>
 </ol>
-<p>檔名後面沒有 .pub 的是私鑰，不要貼，也不要給任何人。</p>
-<p>這一頁 {{.Idle}}沒動就會自動登出，先把 key 準備好再來貼。</p>
+<p>{{t "檔名沒有 .pub 的是私鑰，不要貼上，也不要提供給任何人" "The file without .pub is your private key. Don't paste it, and never share it with anyone"}}</p>
+<p>{{t "閒置%s後自動登出，請先備妥公鑰" "You're signed out after %s of inactivity, so have your key ready" .Idle}}</p>
 </details>
 </div>
 <div class="field">
-<label for="called">這是哪台電腦的 (可以不填)</label>
+<label for="called">{{t "電腦名稱（選填）" "Computer name (optional)"}}</label>
 <input id="called" name="called" value="{{.Called.Value}}" maxlength="200" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="{{if .Called.Error}}called-error {{end}}called-hint"
 {{- if .Called.Error}} aria-invalid="true"{{end}}{{if .Called.Focus}} autofocus{{end}}>
 {{with .Called.Error}}<span class="error" id="called-error">{{.}}</span>{{end}}
-<span class="hint" id="called-hint">以後才認得出來，例如 work-laptop</span>
+<span class="hint" id="called-hint">{{t "用於辨識金鑰，例如 work-laptop" "Helps you identify the key, such as work-laptop"}}</span>
 </div>
-<div class="actions"><button class="button outline">新增</button></div>
+<div class="actions"><button class="button outline">{{t "新增" "Add"}}</button></div>
 </form>{{end}}

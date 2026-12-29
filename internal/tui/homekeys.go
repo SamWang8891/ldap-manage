@@ -10,29 +10,28 @@ import (
 	"ldapdesk/internal/desk"
 	"ldapdesk/internal/diagnose"
 	"ldapdesk/internal/directory"
-	"ldapdesk/internal/words"
 )
 
 // keys 照現在登入的人和選到的人列。角色根本不能用的鍵不在裡面；角色可以用、只是現在不能對這個人做的，
 // 不列出來，但是按了會說為什麼。
 func (h *home) keys(m *model) []key {
 	if h.typing {
-		esc := key{on: "esc", show: "Esc", text: "看全部"}
+		esc := key{on: "esc", show: "Esc", text: m.t("顯示全部", "Show all")}
 		if len(h.list(m)) == 0 {
 			return []key{esc}
 		}
-		return []key{{on: "enter", show: "Enter", text: "就是他"}, esc, {on: "up down", show: "↑ ↓", text: "換人"}}
+		return []key{{on: "enter", show: "Enter", text: m.viewText()}, esc, {on: "up down", show: "↑ ↓", text: m.selectText()}}
 	}
-	login := key{on: "enter", show: "Enter", text: "重新登入", do: m.login}
+	login := key{on: "enter", show: "Enter", text: m.signInText(), do: m.login}
 	if m.board == nil {
 		if m.desk.Alive() {
-			return m.common("離開")
+			return m.common(m.quitText())
 		}
-		return append([]key{login}, m.common("離開")...)
+		return append([]key{login}, m.common(m.quitText())...)
 	}
 	person := h.personKeys(m)
-	if h.from != "" {
-		return slices.Concat([]key{{on: "esc", show: "Esc", text: words.Say("回", h.from), do: m.back}}, person, h.spaceKey(), m.common("回去"))
+	if h.single() {
+		return slices.Concat([]key{{on: "esc", show: "Esc", text: m.backText(), long: m.t("返回%s", "Back to %s", h.from), do: m.back}}, person, h.spaceKey(m), m.common(m.backText()))
 	}
 	var out []key
 	if !m.desk.Alive() {
@@ -40,30 +39,30 @@ func (h *home) keys(m *model) []key {
 	}
 	if h.right && !h.wide(m) { // 只看得到一邊，不先寫的話不會知道還有另一邊
 		show := func() tea.Cmd { h.right = false; return nil }
-		out = append(out, key{on: "tab esc", show: "Esc", text: "回名單", long: "回名單，Tab 也可以", do: show})
-		out = slices.Concat(out, person, h.listKeys(m), h.spaceKey(), m.common("回名單"))
-		out[slices.IndexFunc(out, func(k key) bool { return k.on == "q" })].do = show
+		out = append(out, key{on: "tab esc", show: "Esc", text: m.backText(), long: m.t("返回名單，也可按 Tab", "Back to the list, or press Tab"), do: show})
+		out = slices.Concat(out, person, h.listKeys(m), h.spaceKey(m), m.common(m.backText()))
+		out[place(out, "q")].do = show
 		return out
 	}
 	see := func() tea.Cmd { h.right = true; return nil }
 	switch {
 	case h.wide(m):
-		return slices.Concat(out, person, h.listKeys(m), h.spaceKey(), h.clearKey(m), m.common("離開"))
+		return slices.Concat(out, person, h.listKeys(m), h.spaceKey(m), h.clearKey(m), m.common(m.quitText()))
 	case h.person(m) == nil: // 沒有找到人
 	case m.desk.Alive():
-		out = append(out, key{on: "enter tab", show: "Enter", text: "看這個人", long: "看這個人，Tab 也可以", do: see})
+		out = append(out, key{on: "enter tab", show: "Enter", text: m.viewText(), long: m.t("檢視使用者，也可按 Tab", "View user, or press Tab"), do: see})
 	default:
-		out = append(out, key{on: "tab", show: "Tab", text: "看這個人", do: see})
+		out = append(out, key{on: "tab", show: "Tab", text: m.viewText(), long: m.userText(), do: see})
 	}
-	return slices.Concat(out, person, h.listKeys(m), h.clearKey(m), m.common("離開"))
+	return slices.Concat(out, person, h.listKeys(m), h.clearKey(m), m.common(m.quitText()))
 }
 
 func (h *home) clearKey(m *model) []key {
 	return []key{{on: "esc", do: func() tea.Cmd { h.clear(m); return nil }}}
 }
 
-func (h *home) spaceKey() []key {
-	return []key{{on: "space", show: "空白鍵", long: "太長的時候往下看", do: h.page}}
+func (h *home) spaceKey(m *model) []key {
+	return []key{{on: "space", show: m.spaceText(), long: m.t("向下捲動", "Scroll down"), do: h.page}}
 }
 
 // keyList 收集按鍵。can 是 false 的不列出來，但是按了照樣會說為什麼。
@@ -105,46 +104,46 @@ func (h *home) personKeys(m *model) []key {
 				return nil
 			}
 		}
-		out.change("u", "解鎖", "", may.Unlock, plan((*desk.Desk).Unlock))
-		out.change("p", "設密碼連結", "產生設密碼連結", may.Link, plan((*desk.Desk).NewLink))
+		out.change("u", m.t("解鎖", "Unlock"), "", may.Unlock, plan((*desk.Desk).Unlock))
+		out.change("p", m.t("密碼連結", "Password link"), m.t("產生密碼連結", "Create password link"), may.Link, plan((*desk.Desk).NewLink))
 		if manager {
-			out.change("s", "服務", "勾選可以用的服務", may.Services, open(may.Services, m.pickServices, func(d *desk.Desk) (*desk.Plan, error) { return d.SetServices(uid, nil, nil) }))
+			out.change("s", m.t("服務", "Services"), m.t("變更服務", "Change services"), may.Services, open(may.Services, m.pickServices, func(d *desk.Desk) (*desk.Plan, error) { return d.SetServices(uid, nil, nil) }))
 			switch off := stopped(m, v); {
 			case may.Disable && off:
-				out.change("d", "把停用做完", "", true, plan((*desk.Desk).Disable))
+				out.change("d", m.t("完成停用", "Finish disabling"), "", true, plan((*desk.Desk).Disable))
 			case off:
-				out.change("d", "恢復", "恢復帳號", may.Restore, plan((*desk.Desk).Restore))
+				out.change("d", m.t("恢復", "Restore"), m.t("恢復帳號", "Restore account"), may.Restore, plan((*desk.Desk).Restore))
 			default:
-				out.change("d", "停用", "停用帳號", may.Disable, plan((*desk.Desk).Disable))
+				out.change("d", m.t("停用", "Disable"), m.t("停用帳號", "Disable account"), may.Disable, plan((*desk.Desk).Disable))
 			}
 		}
-		out.change("f", "修", "修標題寫的那個問題", len(m.fixes(v)) > 0, func() tea.Cmd { return m.fix(v) })
-		out.add("l", "登入", loginsTitle(v), d.HasLogins(), func() tea.Cmd { return m.openLogins(v) })
+		out.change("f", m.t("修復", "Fix"), m.t("修復問題", "Fix problems"), len(m.fixes(v)) > 0, func() tea.Cmd { return m.fix(v) })
+		out.add("l", m.loginsText(), m.loginsTitle(v.May.AllLogins), d.HasLogins(), func() tea.Cmd { return m.openLogins(v) })
 		if r.Admin {
-			out.add("H", "操作紀錄", "誰改過他", d.HasLogins(), func() tea.Cmd { return m.openAudits(uid) })
+			out.add("H", m.t("操作紀錄", "Audit log"), m.t("此使用者的操作紀錄", "Audit log for this user"), d.HasLogins(), func() tea.Cmd { return m.openAudits(uid) })
 		}
-		out.add("c", "指令", "對應的指令，可以自己跑或貼給別人", true, func() tea.Cmd { return m.openCommands(uid) })
+		out.add("c", m.commandsText(), m.t("對應的 LDAP 指令", "Equivalent LDAP commands"), true, func() tea.Cmd { return m.openCommands(uid) })
 		if manager {
-			long := "改姓名"
+			long := m.t("編輯姓名", "Edit name")
 			if may.Mail {
-				long = "改姓名和 email"
+				long = m.t("編輯姓名與 email", "Edit name and email")
 			}
-			out.change("e", "改資料", long, may.Edit, open(may.Edit, m.editPerson, func(d *desk.Desk) (*desk.Plan, error) { return d.EditPerson(uid, desk.Edit{}) }))
+			out.change("e", m.editText(), long, may.Edit, open(may.Edit, m.editPerson, func(d *desk.Desk) (*desk.Plan, error) { return d.EditPerson(uid, desk.Edit{}) }))
 		}
 		if r.Admin {
 			if len(m.cfg.Orgs) > 1 || may.Move {
-				out.change("m", "搬組織", "", may.Move, func() tea.Cmd { return m.moveOrg(v) })
+				out.change("m", m.t("移動", "Move"), m.t("移動到其他組織", "Move to another organization"), may.Move, func() tea.Cmd { return m.moveOrg(v) })
 			}
-			out.change("D", "刪除", "刪除帳號，停用的人才能刪", may.Delete, plan((*desk.Desk).Delete))
-			out.change("g", "管理權限", "管理權限、主機群組、sudo", may.Duties, open(may.Duties, m.pickDuties, func(d *desk.Desk) (*desk.Plan, error) { return d.SetDuties(uid, nil, nil) }))
+			out.change("D", m.deleteText(), m.t("刪除使用者（須先停用）", "Delete user (must be disabled first)"), may.Delete, plan((*desk.Desk).Delete))
+			out.change("g", m.t("管理權限", "Admin rights"), m.t("管理權限、主機群組、sudo", "Admin rights, host groups, and sudo"), may.Duties, open(may.Duties, m.pickDuties, func(d *desk.Desk) (*desk.Plan, error) { return d.SetDuties(uid, nil, nil) }))
 		}
 	}
 	if at := h.entry(m); at != "" {
-		long := "看他的全部欄位"
+		long := m.t("檢視所有屬性", "View all attributes")
 		if r.Admin {
-			long = "看和改他的全部欄位"
+			long = m.t("檢視與編輯所有屬性", "View and edit all attributes")
 		}
-		out.add("a", "全部欄位", long, true, func() tea.Cmd { return m.openRaw(at) })
+		out.add("a", m.t("屬性", "Attributes"), long, true, func() tea.Cmd { return m.openRaw(at) })
 	}
 	return out
 }
@@ -153,31 +152,35 @@ func (h *home) personKeys(m *model) []key {
 func (h *home) listKeys(m *model) []key {
 	d, r := m.desk, m.desk.Rights()
 	var out keyList
-	out.add("/", "找人", "找人，打姓名、帳號或 email", true, h.seek)
+	out.add("/", m.searchText(), m.t("以姓名、帳號或 email 搜尋", "Search by name, username, or email"), true, h.seek)
 	if r.Best() >= desk.Manager {
-		out.add("n", "新增", "新增使用者", d.CanLink(), m.newPerson)
+		out.add("n", m.t("新增", "New"), m.newUserText(), d.CanLink(), m.newPerson)
 	}
 	if len(d.Managed()) > 1 {
-		out.add("o", "換組織", "只看某一個組織的人", true, func() tea.Cmd { return h.nextOrg(m) })
+		out.add("o", m.t("組織", "Organization"), m.t("切換組織", "Switch organization"), true, func() tea.Cmd { return h.nextOrg(m) })
 	}
 	if r.Admin {
-		out.add("G", "群組", "每個群組有誰，加人和移出", true, m.openGroups)
-		out.add("L", "全部登入", "全部的登入紀錄，可以用人、服務、IP、結果過濾", d.HasLogins(), m.openAllLogins)
-		out.add("r", "任何一筆", "看和改 LDAP 裡的任何一筆資料", true, func() tea.Cmd { return m.openRaw(m.cfg.LDAP.Base) })
-		out.add("!", "整台檢查", "整台 server 的檢查結果", true, m.openServer)
+		out.add("G", m.groupsText(), m.t("群組成員，可新增與移除", "View group members, add or remove them"), true, m.openGroups)
+		out.add("L", m.t("所有登入", "All sign-ins"), m.t("所有登入紀錄，可依使用者、服務、IP、結果篩選", "All sign-ins, filter by user, service, IP, or result"), d.HasLogins(), m.openAllLogins)
+		out.add("r", m.t("目錄樹", "Tree"), m.t("檢視與編輯任何 LDAP 資料", "View and edit any LDAP entry"), true, func() tea.Cmd { return m.openRaw(m.cfg.LDAP.Base) })
+		out.add("!", m.t("系統檢查", "Health"), m.t("檢視系統檢查結果", "View health check results"), true, m.openServer)
 	}
 	move := func(on, show, long string, n int) {
 		out = append(out, key{on: on, show: show, long: long, do: func() tea.Cmd { return h.move(m, n) }})
 	}
 	half := max(1, m.h/2)
-	move("up k", "↑ ↓ 或 k j", "換人", -1)
+	move("up k", m.t("↑ ↓ 或 k j", "↑ ↓ or k j"), m.t("選擇使用者", "Select a user"), -1)
 	move("down j", "", "", 1)
-	move("pgup", "PgUp PgDn", "一次換半頁", -half)
+	move("pgup", "PgUp PgDn", m.t("移動半頁", "Move half a page"), -half)
 	move("pgdown", "", "", half)
-	move("home", "Home End", "第一個、最後一個", -len(m.people))
+	move("home", "Home End", m.t("第一位、最後一位", "First and last user"), -len(m.people))
 	move("end", "", "", len(m.people))
 	return out
 }
+
+func (m *model) editText() string   { return m.t("編輯", "Edit") }
+func (m *model) deleteText() string { return m.t("刪除", "Delete") }
+func (m *model) searchText() string { return m.t("搜尋", "Search") }
 
 // stopped 說這個人是不是停用了，或停用做到一半。
 func stopped(m *model, v *desk.View) bool {
@@ -236,7 +239,7 @@ func (m *model) fixes(v *desk.View) []fix {
 		}
 	}
 	if c := v.After.Copy; c.Text != "" {
-		out = append(out, fix{"停用之後還要做的", c.Button, func() tea.Cmd { return m.printCopy(called(v)+"："+c.Button, c) }})
+		out = append(out, fix{afterText(m.cfg), c.Button, func() tea.Cmd { return m.printCopy(m.t("%s：%s", "%s: %s", called(v), c.Button), c) }})
 	}
 	return out
 }
@@ -247,21 +250,21 @@ func (m *model) fix(v *desk.View) tea.Cmd {
 	case len(list) == 1:
 		return list[0].do()
 	case len(list) > 1:
-		c := &choose{title: called(v) + " 要做哪一個？"}
+		c := &choose{title: m.t("%s：選擇處理方式", "%s: choose a fix", called(v))}
 		for _, f := range list {
 			c.options = append(c.options, option{head: f.head, text: f.text, do: f.do})
 		}
 		m.push(c)
 	case len(v.Problems) == 0:
-		m.say("他沒有問題要修")
+		m.say(m.t("沒有需要修復的問題", "Nothing to fix"))
 	case v.May.NoLink != "":
 		m.say(v.May.NoLink)
 	case len(v.Problems[0].Fixes) == 0:
-		m.say("這個問題不能在這裡修，照說明做")
+		m.say(m.t("無法在此修復，請依說明處理", "Can't be fixed here. Follow the instructions"))
 	case v.May.Why != "":
 		m.say(v.May.Why)
 	default:
-		m.say(cmp.Or(v.AskNote(v.Problems[0]), words.Say("這個問題要請", cmp.Or(v.Ask(v.Problems[0]), m.cfg.Labels.Admin), "修")))
+		m.say(cmp.Or(v.AskNote(v.Problems[0]), m.t("請聯絡%s處理", "Contact your %s", cmp.Or(v.Ask(v.Problems[0]), m.cfg.Labels.Admin))))
 	}
 	return nil
 }
@@ -278,15 +281,15 @@ func (m *model) doFix(v *desk.View, p diagnose.Problem, f diagnose.Fix) tea.Cmd 
 		return nil
 	case diagnose.SeeLogins:
 		return m.openLogins(v)
-	case diagnose.ChangeExpiry: // 要填日期，只有管理網頁有那一頁
-		at := "他的頁面"
+	case diagnose.ChangeExpiry: // 要填日期，只有管理網站有那一頁
+		say := m.t("請在管理網站變更到期日", "Change the expiration date in the admin console")
 		if url := strings.TrimSuffix(m.cfg.Web.Admin.URL, "/"); url != "" {
-			at = url + "/people/" + v.Person.UID + "/expiry"
+			say = m.t("%s：%s", "%s: %s", say, url+"/people/"+v.Person.UID+"/expiry")
 		}
-		m.say("到期日要到管理網頁改：" + at)
+		m.say(say)
 		return nil
 	case diagnose.Steps:
-		return m.printCopy(words.Say("傳給", called(v), "的步驟"), desk.Copy{Text: p.Copy})
+		return m.printCopy(m.t("給%s的處理步驟", "Steps for %s", called(v)), desk.Copy{Text: p.Copy})
 	}
 	return m.propose(func(d *desk.Desk) (*desk.Plan, error) { return d.Fix(v.Person.UID, p, f) }, confirm{})
 }

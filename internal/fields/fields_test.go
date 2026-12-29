@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"ldapdesk/internal/config"
+	"ldapdesk/internal/lang"
 )
 
 // 從真的 slapd 抄來的幾行，寫法都不太一樣。
@@ -60,7 +61,7 @@ func TestSchema(t *testing.T) {
 	for name, want := range map[string]Field{
 		"SURNAME":             {Key: "sn", Label: "姓", Many: true},
 		"description;lang-en": {Key: "description;lang-en", Label: "說明 (lang-en)", Many: true},
-		"memberOf":            {Key: "memberOf", Label: "所在的群組", Kind: Entry, Many: true, System: true},
+		"memberOf":            {Key: "memberOf", Label: "所屬群組", Kind: Entry, Many: true, System: true},
 		"fax":                 {Key: "facsimileTelephoneNumber", Label: "傳真", Many: true, Whole: true},
 		"X-Enabled":           {Key: "X-Enabled", Label: "X-Enabled", Kind: YesNo, Whole: true},
 	} {
@@ -90,22 +91,22 @@ func TestValues(t *testing.T) {
 	}{
 		{"uidNumber", []string{"50012"}, []string{"50012"}, []string{"50012"}, []string{" 050013 "}, []string{"50013"}},
 		{"gidNumber", []string{"10000"}, []string{"10000"}, []string{"staff (10000)"}, []string{""}, nil},
-		{"gidNumber", []string{"77"}, []string{"77"}, []string{"77 (沒有這個群組)"}, []string{"10000"}, []string{"10000"}},
+		{"gidNumber", []string{"77"}, []string{"77"}, []string{"77（找不到群組）"}, []string{"10000"}, []string{"10000"}},
 		{"description", []string{"一", "ldapdesk:disabled at=1", "二  "}, []string{"一", "二  "}, []string{"一", "二  "}, []string{"二  ", "三", "", "三"}, []string{"ldapdesk:disabled at=1", "二  ", "三"}},
 		{"description", []string{"第一行\r\n第二行"}, []string{"第一行\n第二行"}, []string{"第一行\n第二行"}, []string{"第一行\r\n第二行", "x"}, []string{"第一行\r\n第二行", "x"}},
 		{"postalAddress", []string{`一段$5\24$c:\5Cx`}, []string{"一段\n5$\nc:\\x"}, []string{"一段\n5$\nc:\\x"}, []string{"二段\r\n6$ \\"}, []string{`二段$6\24 \5C`}},
 		{"sambaKickoffTime", []string{"1798088400"}, []string{"2026-12-24T13:00"}, []string{"2026-12-24 13:00"}, []string{"2027-01-31T18:00"}, []string{"1801389600"}},
-		{"sambaKickoffTime", []string{"2147483647"}, []string{""}, []string{"沒有期限 (2147483647)"}, []string{"2027-01-31 18:00"}, []string{"1801389600"}},
+		{"sambaKickoffTime", []string{"2147483647"}, []string{""}, []string{"無期限（2147483647）"}, []string{"2027-01-31 18:00"}, []string{"1801389600"}},
 		{"sambaPwdLastSet.0", []string{"0"}, []string{"1"}, []string{"是"}, nil, []string{"1798084800"}},
 		{"sambaPwdLastSet.0", []string{"1798088400"}, nil, []string{"否"}, []string{"1"}, []string{"0"}},
 		{"shadowExpire", []string{"20811"}, []string{"2026-12-24"}, []string{"2026-12-24"}, []string{"2026-12-25"}, []string{"20812"}},
-		{"shadowExpire", []string{"-1"}, []string{""}, []string{"沒有 (-1)"}, []string{""}, []string{"-1"}},
+		{"shadowExpire", []string{"-1"}, []string{""}, []string{"未設定（-1）"}, []string{""}, []string{"-1"}},
 		{"pwdStartTime", []string{"20261224040000.123Z"}, []string{"2026-12-24T12:00"}, []string{"2026-12-24 12:00"}, []string{"2026-12-24T13:30"}, []string{"20261224053000Z"}},
-		{"pwdAccountLockedTime", []string{"000001010000Z"}, []string{"forever"}, []string{"一直鎖著，要有人解開"}, []string{""}, nil},
+		{"pwdAccountLockedTime", []string{"000001010000Z"}, []string{"forever"}, []string{"永久，需手動解鎖"}, []string{""}, nil},
 		{"pwdAccountLockedTime", nil, nil, nil, []string{"forever"}, []string{"000001010000Z"}},
 		{"pwdReset", []string{"TRUE"}, []string{"TRUE"}, []string{"是"}, []string{"FALSE"}, []string{"FALSE"}},
-		{"sambaMaxPwdAge", []string{"-1"}, []string{"-1"}, []string{"-1 (不會過期)"}, []string{"3628800"}, []string{"3628800"}},
-		{"sambaMaxPwdAge", []string{"3628800"}, []string{"3628800"}, []string{"3628800 秒 (42 天)"}, []string{"-1"}, []string{"-1"}},
+		{"sambaMaxPwdAge", []string{"-1"}, []string{"-1"}, []string{"-1（永不過期）"}, []string{"3628800"}, []string{"3628800"}},
+		{"sambaMaxPwdAge", []string{"3628800"}, []string{"3628800"}, []string{"3628800 秒（42 天）"}, []string{"-1"}, []string{"-1"}},
 		{"manager", []string{"uid=Mei,ou=hq,dc=example,dc=org"}, []string{"Mei"}, []string{"陳小美 (Mei)"}, []string{"王小明"}, []string{"uid=ming,ou=hq,dc=example,dc=org"}},
 		{"manager", []string{"cn=x,dc=example,dc=org"}, []string{"cn=x,dc=example,dc=org"}, []string{"cn=x,dc=example,dc=org"}, []string{"MING"}, []string{"uid=ming,ou=hq,dc=example,dc=org"}},
 		{"memberUid", []string{"ming", "localbot"}, []string{"ming", "localbot"}, []string{"王小明 (ming)", "localbot"}, []string{"localbot", "mei", "other"}, []string{"localbot", "Mei", "other"}},
@@ -144,25 +145,25 @@ func TestBadValues(t *testing.T) {
 		"pwdPolicySubentry": "default", "sambaGroupType": "9", "loginShell": "/bin/sh\x00", "displayName": "\xff", "sambaMungedDial.idle": "-1",
 		"title": "兩\n行", "sambaMungedDial.home": "a\nb", "sambaMungedDial.shadow": "", "uniqueMember": "uid=x,,",
 	} {
-		if got, err := catalog[strings.ToLower(key)].Parse(w, []string{bad}, nil); err == nil {
+		if got, err := catalog[lang.ZH][strings.ToLower(key)].Parse(w, []string{bad}, nil); err == nil {
 			t.Errorf("%s 填 %q 應該不行，得到 %q", key, bad, got)
 		}
 	}
 	// 同名的不能猜。帳號剛好和別人的姓名一樣的話，算帳號
 	w.People = append([]Name{{"a1", "Mei", "uid=a1,ou=hq,dc=example,dc=org"}, {"ming2", "王小明", "uid=ming2,ou=hq,dc=example,dc=org"}}, w.People...)
 	for key, one := range map[string]string{"manager": w.People[3].DN, "uniqueMember": w.People[3].DN, "memberUid": "Mei"} {
-		if got, err := catalog[strings.ToLower(key)].Parse(w, []string{"王小明"}, nil); err == nil || !strings.Contains(err.Error(), "王小明 (ming2、ming)") {
+		if got, err := catalog[lang.ZH][strings.ToLower(key)].Parse(w, []string{"王小明"}, nil); err == nil || !strings.Contains(err.Error(), "ming2、ming") {
 			t.Errorf("%s 填同名的，得到 %q %v", key, got, err)
 		}
-		if got, err := catalog[strings.ToLower(key)].Parse(w, []string{"Mei"}, nil); err != nil || !slices.Equal(got, []string{one}) {
+		if got, err := catalog[lang.ZH][strings.ToLower(key)].Parse(w, []string{"Mei"}, nil); err != nil || !slices.Equal(got, []string{one}) {
 			t.Errorf("%s 填帳號，得到 %q %v", key, got, err)
 		}
 	}
-	if _, err := catalog["uidnumber"].Parse(w, []string{"1", "2"}, nil); err == nil {
+	if _, err := catalog[lang.ZH]["uidnumber"].Parse(w, []string{"1", "2"}, nil); err == nil {
 		t.Error("只能有一個值的欄位收了兩個")
 	}
 	for key, raw := range map[string]string{"sambaKickoffTime": "abc", "sambaLogonHours": "FF", "sambaMungedDial.home": "亂寫", "description": "\x00\x01", "jpegPhoto": "x"} {
-		if catalog[strings.ToLower(key)].Fits(w, []string{raw}) {
+		if catalog[lang.ZH][strings.ToLower(key)].Fits(w, []string{raw}) {
 			t.Errorf("%s 的 %q 看不懂，不能讓人在表單上改", key, raw)
 		}
 	}
@@ -170,7 +171,7 @@ func TestBadValues(t *testing.T) {
 
 // 0 點到 1 點在台北是前一天 16 點到 17 點的 UTC。
 func TestHours(t *testing.T) {
-	f := catalog["sambalogonhours"]
+	f := catalog[lang.ZH]["sambalogonhours"]
 	for _, x := range []struct{ zone, form, raw string }{
 		{"UTC", "0-0", "01" + strings.Repeat("00", 20)},
 		{"UTC", "6-23", strings.Repeat("00", 20) + "80"},
@@ -195,7 +196,7 @@ func TestHours(t *testing.T) {
 	}
 	some := slices.DeleteFunc(slices.Clone(all), func(h string) bool { return !strings.HasPrefix(h, "1-") || h < "1-20" })
 	raw, _ := f.Parse(w, some, nil)
-	same(t, "給人看", f.Say(w, raw), []string{"星期一 3 到 10 點、20 到 24 點"})
+	same(t, "給人看", f.Say(w, raw), []string{"星期一 3:00–10:00、20:00–24:00"})
 	var work, daily []string
 	for day := range 7 {
 		daily = append(daily, Hour(day, 9))
@@ -203,9 +204,9 @@ func TestHours(t *testing.T) {
 			work = append(work, Hour(day, 9), Hour(day, 10))
 		}
 	}
-	same(t, "連著幾天一樣", hoursSay(append(work, Hour(6, 1))), []string{"星期一到星期五 9 到 11 點", "星期六 1 到 2 點"})
-	same(t, "每天一樣", hoursSay(daily), []string{"每天 9 到 10 點"})
-	same(t, "都沒有", f.Say(w, []string{strings.Repeat("00", 21)}), []string{"都不行"})
+	same(t, "連著幾天一樣", hoursSay(lang.ZH, append(work, Hour(6, 1))), []string{"星期一到星期五 9:00–11:00", "星期六 1:00–2:00"})
+	same(t, "每天一樣", hoursSay(lang.ZH, daily), []string{"每天 9:00–10:00"})
+	same(t, "都沒有", f.Say(w, []string{strings.Repeat("00", 21)}), []string{"全部禁止"})
 }
 
 // testdata/lam-munged.txt 是 LAM 9.8 自己的 class 存出來的，一個 byte 都不能差。
@@ -223,7 +224,7 @@ func TestMungedDialLikeLAM(t *testing.T) {
 	change := func(from string, parts map[string]string) string {
 		now := []string{from}
 		for part, v := range parts {
-			f := catalog["sambamungeddial."+part]
+			f := catalog[lang.ZH]["sambamungeddial."+part]
 			var err error
 			if now, err = f.Parse(w, []string{v}, now); err != nil {
 				t.Fatalf("%s：%v", part, err)
@@ -239,7 +240,7 @@ func TestMungedDialLikeLAM(t *testing.T) {
 		t.Errorf("第一次存的和 LAM 不一樣\n%s\n%s", got, lam["empty"])
 	}
 	for part, v := range empty {
-		if got := first(catalog["sambamungeddial."+part].Form(w, nil)); got != v {
+		if got := first(catalog[lang.ZH]["sambamungeddial."+part].Form(w, nil)); got != v {
 			t.Errorf("還沒設過的 %s 是 %q，應該是 %q", part, got, v)
 		}
 	}
@@ -253,7 +254,7 @@ func TestMungedDialLikeLAM(t *testing.T) {
 	if got := change(lam["full"], map[string]string{"home": strings.Repeat("長x", 40), "drives": "1", "idle": "30"}); got != lam["changed"] {
 		t.Errorf("再改三個的和 LAM 不一樣\n%s\n%s", got, lam["changed"])
 	}
-	same(t, "給人看", catalog["sambamungeddial.idle"].Say(w, []string{full}), []string{"1440 分鐘 (1 天)"})
+	same(t, "給人看", catalog[lang.ZH]["sambamungeddial.idle"].Say(w, []string{full}), []string{"1440 分鐘（1 天）"})
 }
 
 // 不認得的項目 (別的工具放的) 要留著。
@@ -261,7 +262,7 @@ func TestMungedDialKeepsTheRest(t *testing.T) {
 	d := newDial()
 	d.head = "m\x00:\x00" + d.head[4:]
 	d.params = append([]param{{"SomethingElse", "\x01\x02"}}, d.params...)
-	got, err := catalog["sambamungeddial.login"].Parse(world(t, "UTC"), nil, []string{d.String()})
+	got, err := catalog[lang.ZH]["sambamungeddial.login"].Parse(world(t, "UTC"), nil, []string{d.String()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -273,14 +274,14 @@ func TestMungedDialKeepsTheRest(t *testing.T) {
 
 func TestOptions(t *testing.T) {
 	w := world(t, "UTC")
-	f := catalog["gidnumber"]
+	f := catalog[lang.ZH]["gidnumber"]
 	if got := f.Options(w, "77"); len(got) != 2 || got[1].Value != "77" {
 		t.Errorf("現在的值不在名單裡也要能選，不然一存就改掉了：%+v", got)
 	}
 	if got := f.Options(w, "10000"); len(got) != 1 {
 		t.Errorf("得到 %+v", got)
 	}
-	if got := catalog["uid"].Options(w, "x"); got != nil {
+	if got := catalog[lang.ZH]["uid"].Options(w, "x"); got != nil {
 		t.Errorf("一行字不用選：%+v", got)
 	}
 }
@@ -320,11 +321,15 @@ func TestExampleHasEverything(t *testing.T) {
 	}
 	lines := strings.Split(string(b), "\n")
 	for _, sort := range []Sort{APerson, AGroup, AHost, ASambaDomain} {
-		shown, all := Chosen(c, sort), Everything(sort)
+		shown, all := Chosen(c, sort), Everything(lang.ZH, sort)
 		if len(shown) != len(all) {
 			t.Fatalf("%s 有 %d 段，應該有 %d 段", sort, len(shown), len(all))
 		}
+		english, want := Chosen(c.In(lang.EN), sort), Everything(lang.EN, sort)
 		for i, s := range all {
+			if english[i].Title != want[i].Title {
+				t.Errorf("%s 的英文標題是 %q，設定範例寫的是 %q", sort, want[i].Title, english[i].Title)
+			}
 			if shown[i].Title != s.Title || len(shown[i].Show) != len(s.Show) {
 				t.Errorf("%s 的「%s」和設定範例不一樣", sort, s.Title)
 				continue
@@ -332,8 +337,8 @@ func TestExampleHasEverything(t *testing.T) {
 			for j, f := range s.Show {
 				have := shown[i].Show[j]
 				_, comment, _ := strings.Cut(lines[have.Line-1], "# ")
-				known := catalog[strings.ToLower(f.Attr)]
-				if other := special[sort][strings.ToLower(f.Attr)]; other != nil {
+				known := catalog[lang.ZH][strings.ToLower(f.Attr)]
+				if other := special[sort][lang.ZH][strings.ToLower(f.Attr)]; other != nil {
 					known = other
 				}
 				if known == nil || have.Attr != f.Attr || !strings.HasPrefix(comment, known.Label) {
@@ -348,13 +353,13 @@ func TestExampleHasEverything(t *testing.T) {
 func TestEverythingIsPlaced(t *testing.T) {
 	placed := map[string]bool{}
 	for sort := range everything {
-		for _, s := range Everything(sort) {
+		for _, s := range Everything(lang.ZH, sort) {
 			for _, f := range s.Show {
 				placed[strings.ToLower(f.Attr)] = true
 			}
 		}
 	}
-	for key := range catalog {
+	for key := range catalog[lang.ZH] {
 		if !placed[key] {
 			t.Errorf("%s 沒有放在任何一段", key)
 		}
@@ -370,8 +375,8 @@ func TestLayout(t *testing.T) {
 	if len(got) != 1 || len(got[0].Fields) != 2 || got[0].Fields[1].Label != "備註" || got[0].Fields[1].Kind != Choice || len(got[0].Fields[1].Picks) != 2 {
 		t.Errorf("得到 %+v", got)
 	}
-	if catalog["description"].Label != "說明" {
+	if catalog[lang.ZH]["description"].Label != "說明" {
 		t.Error("設定檔的名稱蓋掉了 catalog")
 	}
-	same(t, "寫錯的", schema.Mistakes(c), []string{"設定檔第 7 行：fields.person 的 nope 不是 LDAP 認得的欄位"})
+	same(t, "寫錯的", schema.Mistakes(c), []string{"設定檔第 7 行：fields.person 的 nope 不是 LDAP 屬性"})
 }

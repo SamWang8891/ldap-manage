@@ -12,6 +12,7 @@ import (
 	"ldapdesk/internal/diagnose"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/link"
 	"ldapdesk/internal/loginlog"
 	"ldapdesk/internal/store"
@@ -115,7 +116,7 @@ func (w *paper) audit(a store.Audit) {
 // board 是某個人登入之後看到的。
 func (w *paper) board(user string) *Board {
 	w.t.Helper()
-	d := &Desk{cfg: w.cfg, conn: &directory.Conn{}, uid: user, o: Options{Store: w.store, Now: func() time.Time { return w.now }}}
+	d := &Desk{shared: &shared{}, cfg: w.cfg, conn: &directory.Conn{}, uid: user, o: Options{Store: w.store, Now: func() time.Time { return w.now }}}
 	d.rights = rightsOf(w.cfg, w.s, w.s.Person(user).DN)
 	d.waited = w.now // 不用等 collect
 	b := &Board{Snap: w.s, d: d}
@@ -149,7 +150,7 @@ func TestWhom(t *testing.T) {
 			for _, n := range []string{"丁一", "丁二", "丁三"} {
 				w.person("hq", "a"+n, n, managers(w))
 			}
-		}, "組織管理員丁一、丁三等 4 人"},
+		}, "組織管理員丁一、丁三和另外 2 人"},
 		{"停用的不能幫忙", Manager, func(w *paper) { w.disable(w.person("hq", "a.off", "已走", managers(w))) }, "組織管理員許美 (mgr.mei)"},
 		{"沒有姓名的只寫帳號", Admin, func(w *paper) { w.s.Person("admin.wang").DisplayName = "" }, "系統管理員 admin.wang"},
 		{"一個都沒有", Admin, func(w *paper) { w.s.Group(admins(w)).Members = nil }, "系統管理員"},
@@ -181,7 +182,7 @@ func TestAskByName(t *testing.T) {
 	noMail.Mail = ""
 
 	v := w.view("desk.lee", "jh.wu")
-	if got := v.AskNote(v.Problems[0]); got != "這要請組織管理員許美 (mgr.mei) 處理" {
+	if got := v.AskNote(v.Problems[0]); got != "請聯絡組織管理員許美 (mgr.mei)" {
 		t.Errorf("停用沒做完：%q", got)
 	}
 	left := w.leave(w.person("hq", "yt.liu", "劉雅婷")) // 只剩系統管理員能收的，請組織管理員也沒有用
@@ -189,24 +190,24 @@ func TestAskByName(t *testing.T) {
 	w.listed(left, w.cfg.ServiceGroupDN("harbor-admins"))
 	left.Descriptions = []string{disabledMark(w.board("mgr.mei").d, w.s, left, w.now, false).String()} // 組織管理員能做的都做完了
 	v = w.view("desk.lee", "yt.liu")
-	if got := v.AskNote(v.Problems[0]); got != "這要請系統管理員王小山 (admin.wang) 處理" {
+	if got := v.AskNote(v.Problems[0]); got != "請聯絡系統管理員王小山 (admin.wang)" {
 		t.Errorf("只剩系統管理員能收的：%q", got)
 	}
-	if got := w.view("desk.lee", "desk.lee").AskServices; got != "要加減服務，請找組織管理員許美 (mgr.mei)" {
+	if got := w.view("desk.lee", "desk.lee").AskServices; got != "變更服務請聯絡組織管理員許美 (mgr.mei)" {
 		t.Errorf("加減服務：%q", got)
 	}
 	if got := w.view("mgr.mei", "jh.wu").AskServices; got != "" {
 		t.Errorf("自己可以改的不用寫：%q", got)
 	}
 	v = w.view("mgr.mei", "yiting.chen")
-	if v.May.Why != "只有系統管理員能改這個人，因為他在受保護的名單裡。請找王小山 (admin.wang)" || v.AskServices != "" {
+	if v.May.Why != "需要系統管理員權限。請聯絡王小山 (admin.wang)" || v.AskServices != "" {
 		t.Errorf("整個人都不能動：%q %q", v.May.Why, v.AskServices)
 	}
-	if got := v.Problems[0].Detail; !strings.HasSuffix(got, "你不能幫他解鎖：請他等到 14:39，急的話找系統管理員王小山 (admin.wang)。") {
+	if got := v.Problems[0].Detail; !strings.HasSuffix(got, "請等到 14:39，或聯絡系統管理員王小山 (admin.wang)") {
 		t.Errorf("鎖住：%q", got)
 	}
 	v = w.view("desk.lee", "mgr.mei") // helpdesk 不能動組織管理員，而且這個組織只有她一個
-	if got := v.Problems[0].Detail; !strings.HasSuffix(got, "急的話找系統管理員王小山 (admin.wang)。") || !strings.HasSuffix(v.May.Why, "。請找王小山 (admin.wang)") {
+	if got := v.Problems[0].Detail; !strings.HasSuffix(got, "或聯絡系統管理員王小山 (admin.wang)") || !strings.HasSuffix(v.May.Why, "。請聯絡王小山 (admin.wang)") {
 		t.Errorf("helpdesk 看組織管理員：%q %q", got, v.May.Why)
 	}
 	// 只少 email 的話組織管理員補不了，給他按鈕，打開來也沒有東西可以填
@@ -259,22 +260,31 @@ func TestParts(t *testing.T) {
 		t.Errorf("四段的順序是 %v", order)
 	}
 	for part, want := range map[Part]string{
-		ForYou:     "c.locked 被鎖住、b.expired 連結過期",
-		ForOthers:  "d.class 少了欄位",
-		ForHimself: "a.waiting 等他設密碼",
+		ForYou:     "c.locked 已鎖定、b.expired 連結已過期",
+		ForOthers:  "d.class 缺少屬性",
+		ForHimself: "a.waiting 等待設定密碼",
 	} {
 		if got := strings.Join(parts[part], "、"); got != want {
-			t.Errorf("%s：得到 %s，應該是 %s", part.Title(), got, want)
+			t.Errorf("%s：得到 %s，應該是 %s", part.Title(lang.ZH), got, want)
 		}
 	}
-	if got := strings.Join(parts[Rest], "、"); got != "admin.wang、mgr.mei、desk.lee、g.ok、e.other 要改密碼、f.off 已停用" {
+	if got := strings.Join(parts[Rest], "、"); got != "admin.wang、mgr.mei、desk.lee、g.ok、e.other 需變更密碼、f.off 已停用" {
 		t.Errorf("其他人：得到 %s", got)
 	}
 }
 
+// told 是一個問題的說明，加上下面列的事實。
+func told(p diagnose.Problem) string {
+	out := []string{p.Detail}
+	for _, f := range p.Facts {
+		out = append(out, f.Name+"："+f.Text)
+	}
+	return strings.Join(out, "\n")
+}
+
 // 剛剛才給的連結，登入紀錄裡還沒有，要從操作紀錄找。說錯的話，看的人會再給一次，把他剛拿到的弄壞。
 func TestLinkFromAudits(t *testing.T) {
-	const known, unknown, lost = "許美 (mgr.mei) 在 14:26 給過他連結", "別人幫他設的，查不到是誰", "沒有人拿到那個連結"
+	const known, unknown, others, lost, moved = "連結產生者：許美 (mgr.mei)，14:26", "密碼設定者：不明，14:26", "密碼設定者：他人，14:26", "連結未交付", "帳號已移動或重新命名"
 	for _, x := range []struct {
 		name string
 		set  func(w *paper, at time.Time)
@@ -299,7 +309,7 @@ func TestLinkFromAudits(t *testing.T) {
 		{"有人讓舊連結完全失效了", func(w *paper, at time.Time) {
 			w.gave(at.Add(-2*time.Second), "產生設密碼連結", "ok")
 			w.gave(at, "讓舊連結完全失效", "ok")
-		}, "已經完全失效"},
+		}, "連結已撤銷"},
 		{"同上，馬上又給了新的", func(w *paper, at time.Time) {
 			w.gave(at.Add(-2*time.Second), "讓舊連結完全失效", "ok")
 			w.gave(at, "產生設密碼連結", "ok")
@@ -307,7 +317,7 @@ func TestLinkFromAudits(t *testing.T) {
 		{"沒有做成，後來別人用別的工具設了密碼", func(w *paper, at time.Time) {
 			w.gave(at.Add(-2*time.Second), "產生設密碼連結", "連不到 LDAP")
 			w.log(w.now, loginlog.Event{At: at, UID: "xt.kao", App: "", What: loginlog.PasswordChanged, By: "cn=admin"})
-		}, "別人幫他設的"},
+		}, others},
 		{"給完連結，又有人用別的工具改了密碼", func(w *paper, at time.Time) { w.gave(at.Add(-time.Minute), "產生設密碼連結", "ok") }, unknown},
 		{"同上，還有一個人的密碼更早，會連那之前的紀錄一起讀到", func(w *paper, at time.Time) {
 			q := w.person("hq", "hj.lin", "林惠君")
@@ -317,17 +327,17 @@ func TestLinkFromAudits(t *testing.T) {
 		{"之後才搬組織", func(w *paper, at time.Time) {
 			w.gave(at, "產生設密碼連結", "ok")
 			w.gave(at.Add(time.Minute), "搬組織", "ok")
-		}, "他還沒設密碼就搬了組織或改了帳號名稱"},
+		}, moved},
 		{"登入紀錄說是別的工具設的，照登入紀錄", func(w *paper, at time.Time) {
 			w.gave(at, "產生設密碼連結", "ok")
 			w.log(w.now, loginlog.Event{At: at, UID: "xt.kao", App: "", What: loginlog.PasswordChanged, By: "cn=admin"})
-		}, "別人幫他設的"},
+		}, others},
 	} {
 		w := newPaper(t)
 		p := w.person("hq", "xt.kao", "高小婷")
 		p.PwdReset, p.PwdChanged = true, w.now.Add(-5*time.Minute)
 		x.set(w, p.PwdChanged)
-		if v := w.view("desk.lee", "xt.kao"); len(v.Problems) != 1 || !strings.Contains(v.Problems[0].Detail, x.want) {
+		if v := w.view("desk.lee", "xt.kao"); len(v.Problems) != 1 || !strings.Contains(told(v.Problems[0]), x.want) {
 			t.Errorf("%s：得到 %+v，應該有「%s」", x.name, v.Problems, x.want)
 		}
 	}
@@ -335,7 +345,7 @@ func TestLinkFromAudits(t *testing.T) {
 
 // 給完連結又改帳號名稱的，連結跟著失效；直接設的密碼照用。紀錄都在舊的名字底下，現在的名字底下找不到。
 func TestLinkAfterRename(t *testing.T) {
-	const dead, lost, byHand = "他還沒設密碼就搬了組織或改了帳號名稱", "沒有人拿到那個連結", "許美 (mgr.mei) 在 14:26 幫他設了密碼"
+	const dead, lost, byHand = "帳號已移動或重新命名", "連結未交付", "密碼設定者：許美 (mgr.mei)，14:26"
 	changed := func(w *paper, at time.Time) {
 		w.log(w.now, loginlog.Event{At: at, UID: "xt.kao", DN: dn.Key(w.cfg.PersonDN(w.cfg.Org("hq"), "xt.kao")), App: "ldapdesk-admin", What: loginlog.PasswordChanged, By: "mgr.mei"})
 	}
@@ -366,7 +376,7 @@ func TestLinkAfterRename(t *testing.T) {
 		w.renamed(p.PwdChanged.Add(time.Minute), "xt.kao", "ht.kao")
 		x.set(w, p.PwdChanged)
 		v := w.view("desk.lee", x.now)
-		if len(v.Problems) != 1 || !strings.Contains(v.Problems[0].Detail, x.want) {
+		if len(v.Problems) != 1 || !strings.Contains(told(v.Problems[0]), x.want) {
 			t.Errorf("%s：得到 %+v，應該有「%s」", x.name, v.Problems, x.want)
 		}
 		if err := w.board("desk.lee").canExpire(p); (err == nil) != x.works {
@@ -379,7 +389,7 @@ func TestLinkAfterRename(t *testing.T) {
 	p := w.person("hq", "ht.kao", "高小婷")
 	p.PwdReset, p.PwdChanged, p.Descriptions = true, w.now.Add(-5*time.Minute), []string{"ldapdesk:renaming from=xt.kao to=ht.kao home=no mail=no"}
 	w.gave(p.PwdChanged, "產生設密碼連結", "ok")
-	if v := w.view("desk.lee", "ht.kao"); len(v.Problems) != 2 || !strings.Contains(v.Problems[1].Detail, dead) {
+	if v := w.view("desk.lee", "ht.kao"); len(v.Problems) != 2 || !strings.Contains(told(v.Problems[1]), dead) {
 		t.Errorf("改到一半：%+v", v.Problems)
 	}
 }
@@ -387,7 +397,7 @@ func TestLinkAfterRename(t *testing.T) {
 // renamed 記一次改完的帳號名稱，新的和舊的名字底下各一筆。
 func (w *paper) renamed(at time.Time, from, to string) {
 	for _, target := range []string{from, to} {
-		w.audit(store.Audit{At: at, Actor: "admin.wang", Via: "web", Action: "改帳號名稱", Target: target, Detail: "帳號改成 " + to + "、" + renameNote(from, to), Result: "ok"})
+		w.audit(store.Audit{At: at, Actor: "admin.wang", Via: "web", Action: "改帳號名稱", Target: target, Detail: "帳號改成 " + to + "、" + renameNote(lang.ZH, from, to), Result: "ok"})
 	}
 }
 
@@ -426,10 +436,10 @@ func TestLateLogins(t *testing.T) {
 	w.person("hq", "yl.wu", "吳雅玲").Locked = w.now.Add(-time.Minute)
 	w.person("hq", "g.ok", "沒事")
 	w.log(w.now.Add(-5 * time.Minute))
-	if v := w.view("desk.lee", "yl.wu"); v.LogNote != "14:26 之後的登入紀錄還沒進來，看不到是哪個服務" {
+	if v := w.view("desk.lee", "yl.wu"); v.LogNote != "尚未收到 14:26 之後的登入紀錄，鎖定來源不明" {
 		t.Errorf("得到 %q", v.LogNote)
 	}
-	if v := w.view("desk.lee", "g.ok"); v.LogNote != "" || !strings.Contains(v.Fine, "再試一次") {
+	if v := w.view("desk.lee", "g.ok"); v.LogNote != "" || !strings.Contains(v.Fine, "重試") {
 		t.Errorf("別人的頁面看不出來有沒有少：%q %q", v.LogNote, v.Fine)
 	}
 }
@@ -442,13 +452,13 @@ func TestPageTexts(t *testing.T) {
 	}
 	w.log(w.now, fail("mantis", 90), fail("mantis", 38))
 	v := w.view("desk.lee", "yc.chen")
-	if v.Failures != "最近 24 小時失敗 2 次，都是 Mantis，最近一次 13:53" {
+	if v.Failures != "最近 24 小時失敗 2 次：Mantis，最近一次 13:53" {
 		t.Errorf("失敗：%q", v.Failures)
 	}
-	if v.Unseen != "NAS 的登入這裡看不到。帳號鎖住的時候，還是能用" {
+	if v.Unseen != "NAS 登入不經過 LDAP，不會列在這裡，帳號鎖定時仍可使用" {
 		t.Errorf("看不到的：%q", v.Unseen)
 	}
-	if v.Fine != "他的帳號沒有問題。他說的服務如果不在可以用的服務裡，就是沒有權限。在的話，請他現在再試一次，然後再看一次：多一筆失敗是密碼打錯，沒有多是帳號打錯，或那個服務自己擋了他" {
+	if v.Fine != "帳號正常。仍無法登入時，請確認已有該服務的權限，再請使用者重試：多一筆失敗表示密碼錯誤，沒有則是帳號輸入錯誤，或該服務拒絕登入" {
 		t.Errorf("沒有問題：%q", v.Fine)
 	}
 	w.log(w.now, fail("vpn", 40))
@@ -465,7 +475,7 @@ func TestExposedOnPage(t *testing.T) {
 	if len(v.Problems) != 1 || v.Problems[0].ID != diagnose.Unprotected || v.Fine != "" {
 		t.Fatalf("系統管理員看到 %+v %q", v.Problems, v.Fine)
 	}
-	if c := v.Choices(v.Problems[0]); len(c) != 1 || c[0] != (Choice{diagnose.Protect, "加進受保護"}) {
+	if c := v.Choices(v.Problems[0]); len(c) != 1 || c[0] != (Choice{diagnose.Protect, "加入受保護"}) {
 		t.Errorf("按鈕是 %+v", c)
 	}
 	if v := w.view("mgr.mei", "ming.wang"); len(v.Problems) != 0 {
@@ -497,11 +507,11 @@ func TestButtons(t *testing.T) {
 	}
 	b.d.o.Key = key
 	for uid, want := range map[string]string{
-		"a.lock": "解鎖、他忘記密碼了，給新連結",
-		"b.wait": "連結不見了，給他新的",
-		"c.new":  "把帳號建完",
-		"d.back": "把恢復做完",
-		"e.old":  "複製給他的處理步驟、產生設密碼連結",
+		"a.lock": "解鎖、忘記密碼，產生密碼連結",
+		"b.wait": "連結遺失，重新產生",
+		"c.new":  "完成建立",
+		"d.back": "完成恢復",
+		"e.old":  "複製處理步驟、產生密碼連結",
 	} {
 		v, err := b.View(uid)
 		if err != nil {

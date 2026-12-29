@@ -82,13 +82,13 @@ func TestCheck(t *testing.T) {
 		{"image 自己加的兩條", backup(append(sock, fresh()...)), nil},
 		{"base64", strings.Replace(backup(fresh()), "olcAccess: "+all[0].Text, "olcAccess:: "+base64.StdEncoding.EncodeToString([]byte("{0}"+all[0].Text)), 1), nil},
 		{"換行和多的空白", strings.Replace(backup(fresh()), " by self none", "\n   by   self none", 1), nil},
-		{"少一條", backup(append(fresh()[:4:4], fresh()[5:]...)), []string{"少了"}},
-		{"多一條", backup(append([]string{"to attrs=userPassword by * read"}, fresh()...)), []string{"多了這一條 (線上的 {0})：to attrs=userPassword by * read"}},
-		{"改一個字", backup(replaceFirst("by users read", "by users write")), []string{"少了", "多了"}},
-		{"引號裡的空白不一樣", backup(replaceFirst("[DU         ]", "[DU]")), []string{"少了", "多了"}},
-		{"順序不一樣", backup(append(fresh()[1:2:2], append(fresh()[:1:1], fresh()[2:]...)...)), []string{"少了", "多了"}},
-		{"sockurl 不在最前面", backup(append(fresh(), sock[0])), []string{"多了"}},
-		{"olcAddContentAcl 沒開", strings.Replace(backup(fresh()), "olcAddContentAcl: TRUE\n", "", 1), []string{"olcAddContentAcl 沒有打開"}},
+		{"少一條", backup(append(fresh()[:4:4], fresh()[5:]...)), []string{"缺少規則"}},
+		{"多一條", backup(append([]string{"to attrs=userPassword by * read"}, fresh()...)), []string{"多出規則（{0}）：to attrs=userPassword by * read"}},
+		{"改一個字", backup(replaceFirst("by users read", "by users write")), []string{"缺少規則", "多出規則"}},
+		{"引號裡的空白不一樣", backup(replaceFirst("[DU         ]", "[DU]")), []string{"缺少規則", "多出規則"}},
+		{"順序不一樣", backup(append(fresh()[1:2:2], append(fresh()[:1:1], fresh()[2:]...)...)), []string{"缺少規則", "多出規則"}},
+		{"sockurl 不在最前面", backup(append(fresh(), sock[0])), []string{"多出規則"}},
+		{"olcAddContentAcl 沒開", strings.Replace(backup(fresh()), "olcAddContentAcl: TRUE\n", "", 1), []string{"olcAddContentAcl 未啟用"}},
 	} {
 		got, err := Check(c, strings.NewReader(x.input))
 		if err != nil {

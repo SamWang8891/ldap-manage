@@ -2,8 +2,6 @@ package desk
 
 import (
 	"crypto/rand"
-	"errors"
-	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -14,6 +12,7 @@ import (
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/password"
 	"ldapdesk/internal/scope"
 	"ldapdesk/internal/secret"
@@ -28,7 +27,7 @@ const probeName = "ldapdesk-probe-"
 const probeAge = 10 * time.Minute // 比這個舊的就是上次斷線留下來的
 
 // errOldRules 是範圍寫進去了也沒有用。
-var errOldRules = errors.New("LDAP 上的權限規則還不會看範圍，勾了也擋不住。先照 setup 產生的 README.md 第 7 步套用新的規則")
+var errOldRules = lang.Err("LDAP 的 ACL 不支援可見範圍，限制無效。請先依 setup 產生的 README.md 第 7 步套用新的 ACL", "The ACL in LDAP doesn't support scopes, so the limits have no effect. Apply the new ACL first, step 7 of the README.md that setup generated")
 
 // tryScope 用臨時帳號試 sc 是不是真的只看得到該看到的。不一樣就是錯誤，裡面說差在哪裡。
 func (d *Desk) tryScope(s *directory.Snapshot, sc scope.Scope) error {
@@ -151,7 +150,7 @@ func (c *comparison) person(uid string, before, mine, after *directory.Entry) {
 }
 
 func (c *comparison) result() error {
-	names := func(m map[string]bool) (out []string) {
+	names := func(m map[string]bool) (out listed) {
 		for _, a := range c.attrs { // 照順序
 			if m[a] {
 				out = append(out, a)
@@ -159,24 +158,24 @@ func (c *comparison) result() error {
 		}
 		return out
 	}
-	var wrong []string
+	var wrong sentences
 	if len(c.strangers) > 0 {
-		wrong = append(wrong, "看得到範圍外的人："+few(c.strangers))
+		wrong = append(wrong, lang.Err("可讀取範圍外的使用者：%s", "Can read users out of scope: %s", few(c.strangers)))
 	}
 	if a := names(c.more); len(a) > 0 {
-		wrong = append(wrong, "看得到沒有勾的欄位："+strings.Join(a, "、"))
+		wrong = append(wrong, lang.Err("可讀取未勾選的屬性：%s", "Can read attributes that aren't selected: %s", a))
 	}
 	if len(wrong) > 0 && len(c.missing) == 0 && len(c.less) == 0 {
 		return errOldRules
 	}
 	if len(c.missing) > 0 {
-		wrong = append(wrong, "看不到範圍裡的人："+few(c.missing))
+		wrong = append(wrong, lang.Err("無法讀取範圍內的使用者：%s", "Can't read users in scope: %s", few(c.missing)))
 	}
 	if a := names(c.less); len(a) > 0 {
-		wrong = append(wrong, "看不到勾了的欄位："+strings.Join(a, "、"))
+		wrong = append(wrong, lang.Err("無法讀取已勾選的屬性：%s", "Can't read selected attributes: %s", a))
 	}
 	if len(wrong) > 0 {
-		return errors.New("LDAP 實際給的和這裡寫的不一樣。" + strings.Join(wrong, "。") + "。用 ldapdesk acl check 看規則是不是少了什麼")
+		return lang.Err("LDAP 的實際權限與設定不符。%s。請執行 ldapdesk acl check 檢查 ACL", "Actual access in LDAP doesn't match the settings. %s. Run ldapdesk acl check to check the ACL", wrong)
 	}
 	return nil
 }
@@ -219,12 +218,28 @@ func byDN(c *directory.Conn, cfg *config.Config, filter string, attrs []string) 
 	return out, nil
 }
 
-// few 只寫前幾個名字，後面說還有幾個。
-func few(names []string) string {
-	if len(names) <= 3 {
-		return strings.Join(names, "、")
+// listed、few、sentences 是放進錯誤裡的，兩種語言都排得出來。
+type (
+	listed    []string
+	few       []string // 只寫前幾個名字，後面說總共幾個
+	sentences []error
+)
+
+func (x listed) In(l lang.Lang) string { return l.Join(x) }
+
+func (x few) In(l lang.Lang) string {
+	if len(x) <= 3 {
+		return l.Join(x)
 	}
-	return fmt.Sprintf("%s 等 %d 個", strings.Join(names[:3], "、"), len(names))
+	return l.T("%s等，共%d個", "%s, and others (%d total)", l.Join(x[:3]), len(x))
+}
+
+func (x sentences) In(l lang.Lang) string {
+	out := make([]string, len(x))
+	for i, err := range x {
+		out[i] = l.Err(err)
+	}
+	return strings.Join(out, l.T("。", ". "))
 }
 
 // ScopeProblem 是一個服務帳號實際看到的和範圍寫的不一樣。
@@ -237,7 +252,7 @@ type ScopeProblem struct {
 // 會在 LDAP 建一個臨時帳號，試完刪掉，所以不能在只是打開來看的時候做。
 func (d *Desk) CheckScopes(names ...string) (problems []ScopeProblem, checked int, err error) {
 	if !d.rights.Admin {
-		return nil, 0, d.onlyAdmin("能檢查服務帳號")
+		return nil, 0, d.onlyAdmin()
 	}
 	d.run.Lock()
 	defer d.run.Unlock()

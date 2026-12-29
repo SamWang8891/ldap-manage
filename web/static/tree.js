@@ -40,11 +40,14 @@ async function piece(url) {
   return box.content;
 }
 
+// verb 是箭頭按下去會怎樣，和 templates/tree.html 的 tree-node 寫的一樣。open 是現在打開了沒有
+const verb = (open) => (open ? t("收起", "Collapse") : t("展開", "Expand"));
+
 function mark(li, open) {
   const button = fork(li);
   button.setAttribute("aria-expanded", open);
   const name = button.querySelector(".visually-hidden");
-  name.textContent = name.textContent.replace(/^(打開|收起)/, open ? "收起" : "打開");
+  name.textContent = name.textContent.replace(verb(!open), verb(open));
 }
 
 async function unfoldBranch(li) {
@@ -103,11 +106,12 @@ async function show(dn, li) {
   const pane = document.getElementById("main").matches(".person") ? document.getElementById("main") : swap();
   pane.replaceChildren(content);
   tree.classList.add("one");
+  layPanels(); // 左邊變成名單了，中間要有可以拖的線
   history.pushState(null, "", address("/tree", dn));
   current(dn);
   shown = dn;
   const title = document.getElementById("entry-title");
-  document.title = `${title.textContent}｜ldapdesk`;
+  document.title = `${title.textContent} - ldapdesk`;
   if (narrow.matches) scrollTo(0, 0);
   title.focus({ preventScroll: true }); // 螢幕報讀從這裡開始念
 }
@@ -118,7 +122,7 @@ function swap() {
   const side = document.createElement("section");
   side.className = "list";
   side.id = "list";
-  side.setAttribute("aria-label", "目錄樹");
+  side.setAttribute("aria-label", t("目錄樹", "Directory tree"));
   const at = list.scrollTop;
   list.querySelector("h1").remove();
   side.append(...list.childNodes);

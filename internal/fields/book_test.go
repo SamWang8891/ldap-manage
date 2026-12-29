@@ -3,10 +3,12 @@ package fields
 import (
 	"slices"
 	"testing"
+
+	"ldapdesk/internal/lang"
 )
 
 func TestBook(t *testing.T) {
-	b := NewBook([]string{
+	b := NewBook(lang.ZH, []string{
 		"( 2.5.4.41 NAME 'name' EQUALITY caseIgnoreMatch SYNTAX 1.3.6.1.4.1.1466.115.121.1.15{32768} )",
 		"( 2.5.4.4 NAME ( 'sn' 'surname' ) DESC 'RFC2256: last (family) name(s)' SUP name )",
 		"( 1.1.1.1.0 NAME 'uidNumber' DESC 'An integer' EQUALITY integerMatch SYNTAX 1.3.6.1.4.1.1466.115.121.1.27 SINGLE-VALUE )",

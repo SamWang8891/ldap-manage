@@ -123,7 +123,7 @@ func (l *lab) clean() {
 			l.t.Errorf("log 或操作紀錄裡有不能出現的 %.4s…", s)
 		}
 	}
-	if strings.Contains(all, "畫不出來") || strings.Contains(all, "程式出錯了") {
+	if strings.Contains(all, "頁面輸出失敗") || strings.Contains(all, "程式錯誤") {
 		l.t.Errorf("網站出錯了：\n%s", l.logged())
 	}
 }

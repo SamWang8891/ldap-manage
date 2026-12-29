@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -14,15 +15,25 @@ import (
 func (b *browser) item(uid string) *node {
 	b.t.Helper()
 	return b.one("名單上的 "+uid, func(n *node) bool {
-		return n.class("item") && !n.class("finding") && n.all(func(n *node) bool { return n.class("mono") })[0].String() == uid
+		return n.class("item") && n.all(func(n *node) bool { return n.class("mono") })[0].String() == uid
 	})
 }
 
-// 需要處理的在上面，自己修不了的另外放。都沒有的時候，剩下的那一段就不能叫「其他人」。
+// link 是名單上這一列連到哪裡。
+func (n *node) link() string {
+	return n.all(func(n *node) bool { return n.tag == "a" })[0].attrs["href"]
+}
+
+// state 是名單上這個人的狀態。
+func (n *node) state() string {
+	return n.all(func(n *node) bool { return n.class("state") })[0].String()
+}
+
+// 待處理的在上面，自己修不了的另外放。都沒有的時候，剩下的那一段就不能叫「其他使用者」。
 func TestList(t *testing.T) {
 	l := newLab(t)
 	l.gaveLink("must_change")
-	const needs, asks, waits, others = "需要處理", "要請別人處理", "等他自己處理", "其他人"
+	const needs, asks, waits, others = "待處理", "需轉交", "等待使用者", "其他使用者"
 	for user, want := range map[string][]string{
 		"admin.wang": {needs, waits, others}, "mgr.mei": {needs, asks, waits, others}, "desk.lee": {needs, asks, waits, others}, "branch.mgr": {"使用者"},
 	} {
@@ -33,8 +44,11 @@ func TestList(t *testing.T) {
 			want = []string{others}
 		}
 		for _, part := range parts {
-			head := part.all(func(n *node) bool { return n.tag == "h2" })[0].String()
-			items := part.all(func(n *node) bool { return n.class("item") && !n.class("finding") })
+			items := part.all(func(n *node) bool { return n.class("item") })
+			head, ok := strings.CutSuffix(part.all(func(n *node) bool { return n.tag == "h2" })[0].String(), fmt.Sprintf(" %d", len(items)))
+			if !ok {
+				t.Errorf("%s 看到「%s」，有 %d 個人", user, head, len(items))
+			}
 			if slices.ContainsFunc(items, func(n *node) bool { return !isMine(n.all(func(n *node) bool { return n.class("mono") })[0].String()) }) {
 				heads = append(heads, head)
 			}
@@ -50,28 +64,30 @@ func TestList(t *testing.T) {
 	}
 
 	b := l.as("admin.wang")
-	if x := b.item("must_change"); !strings.HasSuffix(x.String(), "等他設密碼") {
+	if x := b.item("must_change"); x.state() != "等待設定密碼" {
 		t.Errorf("手上有連結的人是 %s", x)
 	}
-	if x := b.item("disabled"); !x.class("off") || !strings.HasSuffix(x.String(), "已停用") {
+	if x := b.item("disabled"); !x.class("off") || x.state() != "已停用" {
 		t.Errorf("停用的人是 %s", x)
 	}
-	if x := b.item("half_disabled"); x.class("off") || !strings.HasSuffix(x.String(), "停用沒做完") {
+	if x := b.item("half_disabled"); x.class("off") || x.state() != "停用未完成" {
 		t.Errorf("停用沒做完的人是 %s", x)
 	}
 	// 看全部的時候才要說是哪個組織
-	if x := b.item("branch.amy"); !strings.HasSuffix(x.String(), "分部") {
+	if x := b.item("branch.amy"); x.state() != "正常" || !strings.Contains(x.String(), "分部") {
 		t.Errorf("分部的人是 %s", x)
 	}
-	if x := b.press("分部").item("branch.amy"); strings.HasSuffix(x.String(), "分部") {
+	if x := b.press("分部").item("branch.amy"); strings.Contains(x.String(), "分部") {
 		t.Errorf("只看分部的時候是 %s", x)
 	}
-	if x := l.as("branch.mgr").item("branch.amy"); strings.HasSuffix(x.String(), "分部") {
+	if x := l.as("branch.mgr").item("branch.amy"); strings.Contains(x.String(), "分部") {
 		t.Errorf("只管一個組織的人看到 %s", x)
 	}
 
 	b.open("/people/branch.amy")
-	if on := b.page.all(func(n *node) bool { return n.class("item") && n.attrs["aria-current"] == "true" }); len(on) != 1 || on[0] != b.item("branch.amy") {
+	if on := b.page.all(func(n *node) bool {
+		return n.has("data-now") || n.attrs["aria-current"] == "true" && n.up("tr") != nil
+	}); len(on) != 2 || on[0] != b.item("branch.amy") || on[1].up("tr") != on[0] {
 		t.Errorf("右邊看的是 branch.amy，名單上標的是 %v", on)
 	}
 }
@@ -82,32 +98,35 @@ func TestPersonPage(t *testing.T) {
 	uid := l.person("hq", "gitlab")
 
 	// 不能勾的人只看得到他有的，和要找誰
-	b := l.as("desk.lee").open("/people/"+uid).want(200, "檢查都沒問題")
-	if got := b.id("services").String(); !strings.HasPrefix(got, "可以用的服務\nGitLab\n要加減服務，請找組織管理員") || strings.HasSuffix(got, "組織管理員") { // 要寫名字
+	b := l.as("desk.lee").open("/people/"+uid).want(200, "帳號正常。")
+	if got := b.panel("services").String(); !strings.HasPrefix(got, "服務\nGitLab\n變更服務請聯絡組織管理員") || strings.HasSuffix(got, "組織管理員") { // 要寫名字
 		t.Errorf("服務寫的是 %q", got)
 	}
-	b.open("/people/yiting.chen").want(200, "只有系統管理員能改").not("要加減服務") // 他的上面已經說了，不能再叫人去找組織管理員
-	if got := b.open("/people/group_broken").id("services").String(); !strings.Contains(got, "Mantis 沒生效") {
+	b.open("/people/yiting.chen").want(200, "需要系統管理員權限").not("變更服務請聯絡") // 他的上面已經說了，不能再叫人去找組織管理員
+	if got := b.open("/people/group_broken").id("services").String(); !strings.Contains(got, "Mantis 未生效") {
 		t.Errorf("服務寫的是 %q", got)
 	}
 
-	b = l.as("mgr.mei").open("/people/mgr.mei").want(200, "這是你自己的帳號。要改密碼請到自助頁：")
+	b = l.as("mgr.mei").open("/people/mgr.mei").want(200, "這是你的帳號。變更密碼請到自助網站：")
 	if a := b.one("自助頁的連結", func(n *node) bool { return n.tag == "a" && n.attrs["href"] == l.cfg.Web.Portal.URL }); a.String() != l.cfg.Web.Portal.URL {
 		t.Errorf("連結寫的是 %s", a)
 	}
-	b.open("/people/" + uid).not("這是你自己的帳號")
-	if got := b.open("/people/group_broken").id("services").String(); !strings.Contains(got, "Mantis 沒生效") {
+	b.open("/people/" + uid).not("這是你的帳號")
+	if got := b.open("/people/group_broken").id("services").String(); !strings.Contains(got, "Mantis 未生效") {
 		t.Errorf("可以勾的服務寫的是 %q", got)
 	}
 	b.open("/people/"+l.person("hq", "openproject", "mantis")).want(200, "總部，一般") // 服務剛好是一個角色的
 
-	b.open("/people/no_service").want(200, "可以用的服務")
-	if rows := b.page.all(func(n *node) bool { return n.tag == "th" && n.String() == "服務" }); len(rows) != 0 {
-		t.Error("旁邊就有可以用的服務，檢查表不用再寫一次")
+	b.open("/people/no_service").want(200)
+	if got := b.id("can-use").String(); got != "服務" {
+		t.Errorf("服務那一塊的標題是 %q", got)
+	}
+	if rows := b.panel("account").all(func(n *node) bool { return n.tag == "th" }); len(rows) == 0 || slices.ContainsFunc(rows, func(n *node) bool { return n.String() == "服務" }) {
+		t.Errorf("旁邊就有服務，帳號那一塊不用再寫一次：%v", rows)
 	}
 
 	b = l.as("admin.wang").open("/people/outside_org").want(200)
-	if name := b.one("名字", func(n *node) bool { return n.class("name") }); !strings.Contains(name.String(), "不在任何組織底下") {
+	if name := b.one("名字", func(n *node) bool { return n.class("name") && n.tag == "div" }); !strings.Contains(name.String(), "未歸屬組織") {
 		t.Errorf("名字旁邊寫的是 %q", name)
 	}
 
@@ -121,7 +140,7 @@ func TestPersonPage(t *testing.T) {
 		}
 		return names
 	}
-	if got := main("create_incomplete"); !slices.Equal(got, []string{"把帳號建完"}) {
+	if got := main("create_incomplete"); !slices.Equal(got, []string{"完成建立"}) {
 		t.Errorf("明顯的按鈕是 %q", got)
 	}
 	l.gaveLink("must_change")
@@ -133,19 +152,29 @@ func TestPersonPage(t *testing.T) {
 	}
 	rule := "cn=admins-all,ou=SUDOers," + l.cfg.LDAP.Base
 	l.ok(l.root.Modify(rule, directory.Add("sudoUser", uid)))
-	if b.open("/people/" + uid); b.id("duties").up("section").String() != "管理權限\nsudo 規則 admins-all\n改管理權限" {
-		t.Errorf("管理權限寫的是 %q", b.id("duties").up("section"))
+	if got := b.open("/people/" + uid + "?tab=services").panel("duties").String(); got != "管理權限\nsudo 規則 admins-all\n變更管理權限" {
+		t.Errorf("管理權限寫的是 %q", got)
 	}
 
 	fine, locked := l.person("hq", "gitlab"), l.person("hq", "gitlab")
 	l.lock(locked)
-	for who, want := range map[string]string{
-		fine: "檢查都沒問題", uid: "其他檢查都沒問題" /* 有 sudo 但是沒有受保護 */, locked: "其他檢查都沒問題", "must_change": "檢查結果", "half_in_group": "檢查結果",
+	for who, want := range map[string]struct{ fine, bad bool }{ // 上面有沒有說帳號正常，帳號那一塊有沒有標出不對的
+		fine: {fine: true}, uid: {} /* 有 sudo 但是沒有受保護 */, locked: {}, "must_change": {bad: true}, "half_in_group": {bad: true},
 	} {
-		if got := b.open("/people/" + who).id("checks").String(); got != want {
-			t.Errorf("%s 的標題是 %q，應該是 %q", who, got, want)
+		b.open("/people/" + who).want(200)
+		if got := strings.Contains(b.main(), "帳號正常"); got != want.fine {
+			t.Errorf("%s 有沒有說帳號正常：%v", who, got)
+		}
+		if got := b.panel("account").all(func(n *node) bool { return n.tag == "td" && n.class("bad") }); len(got) > 0 != want.bad {
+			t.Errorf("%s 標出來的是 %v", who, got)
 		}
 	}
+}
+
+// panel 是一個人的頁面上的一塊，name 是 data-keep。
+func (b *browser) panel(name string) *node {
+	b.t.Helper()
+	return b.one(name+" 那一塊", func(n *node) bool { return n.attrs["data-keep"] == name })
 }
 
 // 被鎖住和一直重試是同一件事造成的，給他的處理步驟是一樣的，放一次就好。登入太多筆的時候只列最近的。
@@ -156,8 +185,8 @@ func TestPersonWithManyLogins(t *testing.T) {
 		l.logins(loginlog.Event{At: l.now().Add(-time.Duration(2*i) * time.Minute), UID: uid, DN: l.dn("hq", uid), App: "gitlab", IP: "10.0.0.1", What: loginlog.Denied})
 	}
 	l.lock(uid)
-	b := l.as("mgr.mei").open("/people/"+uid).want(200, "被鎖住了", "有程式每 2 分鐘用舊密碼登入 GitLab", "還有 5 筆更早的。").not("有程式一直用舊密碼登入 GitLab")
-	if n := len(b.page.all(func(n *node) bool { return n.tag == "summary" && n.String() == "給他的處理步驟" })); n != 1 {
+	b := l.as("mgr.mei").open("/people/"+uid).want(200, "已鎖定，解鎖後會再次鎖定", "重複使用舊密碼登入", "GitLab", "每 2 分鐘", "還有 5 筆較早的紀錄").not("重複使用舊密碼登入 GitLab")
+	if n := len(b.page.all(func(n *node) bool { return n.tag == "summary" && n.String() == "處理步驟" })); n != 1 {
 		t.Errorf("處理步驟放了 %d 次", n)
 	}
 	table := b.one("登入的表格", func(n *node) bool { return n.tag == "table" && n.class("few") })
@@ -167,24 +196,27 @@ func TestPersonWithManyLogins(t *testing.T) {
 }
 
 // 有的服務每幾分鐘就登入一次。連著的成功合成一列，才不會把失敗的擠掉；失敗的每一次都要看得到時間。
+// 總覽只列最近的幾列，所以分成兩個人看：uid 有全部的，older 沒有最後那兩筆。
 func TestSameLoginsTogether(t *testing.T) {
 	l := newLab(t)
-	uid := l.person("hq", "gitlab")
+	uid, older := l.person("hq", "gitlab"), l.person("hq", "gitlab")
 	now := l.now()
 	var all []loginlog.Event
-	add := func(minutes int, app, ip string, what loginlog.What) {
-		all = append(all, loginlog.Event{At: now.Add(-time.Duration(minutes) * time.Minute), UID: uid, DN: l.dn("hq", uid), App: app, IP: ip, What: what})
+	add := func(minutes int, app, ip string, what loginlog.What, who ...string) {
+		for _, uid := range who {
+			all = append(all, loginlog.Event{At: now.Add(-time.Duration(minutes) * time.Minute), UID: uid, DN: l.dn("hq", uid), App: app, IP: ip, What: what})
+		}
 	}
 	for i := range 30 {
-		add(200+i, "gitlab", "10.0.0.1", loginlog.OK)
+		add(200+i, "gitlab", "10.0.0.1", loginlog.OK, uid, older)
 	}
-	add(199, "gitlab", "10.0.0.1", loginlog.Denied)
-	add(198, "gitlab", "10.0.0.1", loginlog.Denied)
+	add(199, "gitlab", "10.0.0.1", loginlog.Denied, uid, older)
+	add(198, "gitlab", "10.0.0.1", loginlog.Denied, uid, older)
 	for i := range 3 {
-		add(100+i, "gitlab", "10.0.0.1", loginlog.OK)
+		add(100+i, "gitlab", "10.0.0.1", loginlog.OK, uid, older)
 	}
-	add(99, "gitlab", "10.0.0.2", loginlog.OK) // 別的機器
-	add(98, "harbor", "10.0.0.2", loginlog.OK)
+	add(99, "gitlab", "10.0.0.2", loginlog.OK, uid) // 別的機器
+	add(98, "harbor", "10.0.0.2", loginlog.OK, uid)
 	l.logins(all...)
 
 	clock := func(minutes int) string {
@@ -192,20 +224,18 @@ func TestSameLoginsTogether(t *testing.T) {
 	}
 	want := [][]string{
 		{clock(98), "Harbor", "成功", "10.0.0.2"}, {clock(99), "GitLab", "成功", "10.0.0.2"}, {clock(100), "GitLab", "成功 (3 次)", "10.0.0.1"},
-		{clock(198), "GitLab", "密碼錯", "10.0.0.1"}, {clock(199), "GitLab", "密碼錯", "10.0.0.1"}, {clock(200), "GitLab", "成功 (30 次)", "10.0.0.1"},
+		{clock(198), "GitLab", "密碼錯誤", "10.0.0.1"}, {clock(199), "GitLab", "密碼錯誤", "10.0.0.1"}, {clock(200), "GitLab", "成功 (30 次)", "10.0.0.1"},
 	}
-	b := l.as("admin.wang").open("/people/" + uid).want(200).not("筆更早的")
-	table := b.one("登入的表格", func(n *node) bool { return n.tag == "table" && n.class("few") })
-	var got [][]string
-	for _, tr := range table.all(func(n *node) bool { return n.tag == "tr" && n.up("tbody") != nil }) {
-		var row []string
-		for _, td := range tr.all(func(n *node) bool { return n.tag == "td" }) {
-			row = append(row, td.String())
+	b := l.as("admin.wang")
+	for who, want := range map[string][][]string{uid: want[:recentLogins], older: want[2:]} {
+		if got := b.open("/people/"+who).want(200, "全部登入紀錄").rows(); !slices.EqualFunc(got, want, slices.Equal) {
+			t.Errorf("列的是 %q\n應該是 %q", got, want)
 		}
-		got = append(got, row[:min(len(row), 4)])
 	}
-	if !slices.EqualFunc(got, want, slices.Equal) {
-		t.Errorf("列的是 %q\n應該是 %q", got, want)
+	// 組織管理員只看得到失敗的，也是每一次都列
+	b = l.as("mgr.mei").open("/people/" + uid).want(200).not("較早的紀錄")
+	if got := b.rows(); len(got) != 2 || got[0][0] != clock(198) || got[1][0] != clock(199) {
+		t.Errorf("組織管理員看到 %q", got)
 	}
 }
 
@@ -214,11 +244,11 @@ func TestFine(t *testing.T) {
 	l := newLab(t)
 	fine, locked := l.person("hq", "mantis"), l.person("hq", "mantis")
 	l.lock(locked)
-	const next = "他的帳號沒有問題。他說的服務如果不在可以用的服務裡，就是沒有權限。在的話，請他現在再試一次"
+	const next = "帳號正常。仍無法登入時，請確認已有該服務的權限，再請使用者重試：多一筆失敗表示密碼錯誤，沒有則是帳號輸入錯誤，或該服務拒絕登入"
 	for _, user := range []string{"admin.wang", "mgr.mei", "desk.lee"} {
 		b := l.as(user)
 		b.open("/people/"+fine).want(200, next)
-		b.open("/people/"+locked).want(200, "被鎖住了").not("他的帳號沒有問題")
+		b.open("/people/"+locked).want(200, "已鎖定").not("帳號正常")
 	}
 }
 
@@ -228,7 +258,7 @@ func TestUnseen(t *testing.T) {
 	uid, other := l.person("hq", "nas"), l.person("hq", "mantis")
 	for _, user := range []string{"admin.wang", "desk.lee"} {
 		b := l.as(user)
-		b.open("/people/"+uid).want(200, "NAS 的登入這裡看不到。帳號鎖住的時候，還是能用")
-		b.open("/people/" + other).want(200).not("的登入這裡看不到")
+		b.open("/people/"+uid).want(200, "NAS 登入不經過 LDAP，不會列在這裡，帳號鎖定時仍可使用")
+		b.open("/people/" + other).want(200).not("登入不經過 LDAP")
 	}
 }

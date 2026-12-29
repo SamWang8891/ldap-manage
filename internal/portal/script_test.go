@@ -12,13 +12,14 @@ import (
 	"time"
 
 	"ldapdesk/internal/config"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/password"
 	"ldapdesk/internal/secret"
 	assets "ldapdesk/web"
 )
 
-// inPage 用 node 跑 portal.js 裡的一個函式，每一組參數跑一次，回傳每一次的結果。
-func inPage(t *testing.T, name string, calls [][]any) []string {
+// inPage 用 node 跑 portal.js 裡的一個函式，每一組參數跑一次，回傳每一次的結果。l 是頁面的語言。
+func inPage(t *testing.T, l lang.Lang, name string, calls [][]any) []string {
 	t.Helper()
 	if _, err := exec.LookPath("node"); err != nil {
 		t.Skip("沒有 node，不檢查 JavaScript")
@@ -31,11 +32,20 @@ func inPage(t *testing.T, name string, calls [][]any) []string {
 	if f == nil {
 		t.Fatalf("portal.js 裡沒有 %s", name)
 	}
+	theme, err := fs.ReadFile(assets.FS, "static/theme.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	say := regexp.MustCompile(`(?m)^const t = .*$`).Find(theme)
+	if say == nil {
+		t.Fatal("theme.js 裡沒有 t")
+	}
 	in, err := json.Marshal(calls)
 	if err != nil {
 		t.Fatal(err)
 	}
-	run := exec.Command("node", "-e", string(f)+`
+	run := exec.Command("node", "-e", `const document = {documentElement: {lang: "`+l.Tag()+`"}};
+`+string(say)+"\n"+string(f)+`
 let text = "";
 process.stdin.on("data", (b) => (text += b)).on("end", () => console.log(JSON.stringify(JSON.parse(text).map((args) => `+name+`(...args)))));
 process.stdin.setEncoding("utf8");`)
@@ -56,7 +66,7 @@ func TestScriptOnPage(t *testing.T) {
 	if _, err := exec.LookPath("node"); err != nil {
 		t.Skip("沒有 node，不檢查 JavaScript")
 	}
-	if out, err := exec.Command("node", "testdata/page.js", "../../web/static/portal.js").CombinedOutput(); err != nil {
+	if out, err := exec.Command("node", "testdata/page.js", "../../web/static/portal.js", "../../web/static/theme.js").CombinedOutput(); err != nil {
 		t.Errorf("%v\n%s", err, out)
 	}
 }
@@ -85,21 +95,19 @@ func TestPasswordRulesInPage(t *testing.T) {
 		{MinLength: 4, Require: []string{"symbol"}},
 		{MinLength: 1, Require: []string{"digit", "symbol", "upper", "lower"}, ForbiddenWords: []string{"</script>", "字"}},
 	} {
-		var rules any
-		if err := json.Unmarshal([]byte(password.ForPage(r, "ming.wang")), &rules); err != nil {
-			t.Fatal(err)
-		}
-		var calls [][]any
-		for _, s := range typed {
-			calls = append(calls, []any{rules, s})
-		}
-		for j, got := range inPage(t, "badPassword", calls) {
-			want := ""
-			if err := password.Check(r, "ming.wang", secret.New(typed[j])); err != nil {
-				want = err.Error()
+		for _, l := range lang.All {
+			var rules any
+			if err := json.Unmarshal([]byte(password.ForPage(l, r, "ming.wang")), &rules); err != nil {
+				t.Fatal(err)
 			}
-			if got != want {
-				t.Errorf("第 %d 種規則，%q：網頁說 %q，程式說 %q", i+1, typed[j], got, want)
+			var calls [][]any
+			for _, s := range typed {
+				calls = append(calls, []any{rules, s})
+			}
+			for j, got := range inPage(t, l, "badPassword", calls) {
+				if want := l.Err(password.Check(r, "ming.wang", secret.New(typed[j]))); got != want {
+					t.Errorf("第 %d 種規則，%q：網頁說 %q，程式說 %q", i+1, typed[j], got, want)
+				}
 			}
 		}
 	}
@@ -131,7 +139,7 @@ func TestTokenInPage(t *testing.T) {
 	for hash := range want {
 		calls, hashes = append(calls, []any{hash}), append(hashes, hash)
 	}
-	for i, got := range inPage(t, "tokenOf", calls) {
+	for i, got := range inPage(t, lang.ZH, "tokenOf", calls) {
 		if got != want[hashes[i]] {
 			t.Errorf("%q：拿到 %d 個字 %.20q，應該是 %d 個", hashes[i], len(got), got, len(want[hashes[i]]))
 		}
@@ -146,7 +154,9 @@ func TestTokenInPage(t *testing.T) {
 func TestForScript(t *testing.T) {
 	l := newLab(t)
 	p := l.person("hq")
-	rules := func(uid string) string { return `data-rules="` + escaped(password.ForPage(l.cfg.Password, uid)) + `"` }
+	rules := func(uid string) string {
+		return `data-rules="` + escaped(password.ForPage(lang.ZH, l.cfg.Password, uid)) + `"`
+	}
 	has := func(a *answer, texts ...string) *answer {
 		t.Helper()
 		for _, s := range texts {
@@ -178,7 +188,7 @@ func TestForScript(t *testing.T) {
 	}
 	has(b.get("/"), `data-over="/login?why=full"`)
 	b.get("/login?why=full").wantTo("/")
-	l.browser().get("/login?why=full").want(200, "這次登入的時間到了，已經幫你登出。打到一半的沒有送出")
+	l.browser().get("/login?why=full").want(200, "已達登入時間上限，已自動登出。未送出的內容沒有儲存")
 }
 
 // escaped 是 html/template 放進屬性裡的樣子。

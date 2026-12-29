@@ -6,7 +6,6 @@ import (
 	"crypto/x509"
 	"encoding/hex"
 	"encoding/pem"
-	"errors"
 	"fmt"
 	"image/jpeg"
 	"image/png"
@@ -14,6 +13,7 @@ import (
 	"strings"
 
 	"ldapdesk/internal/fields"
+	"ldapdesk/internal/lang"
 )
 
 // 照片、憑證這種不能打字填的欄位。
@@ -48,20 +48,20 @@ func (d *Desk) Files(entry, key string) (*FileCell, error) {
 	}
 	out := &FileCell{Cell: x.cell(f), Of: x.name()}
 	for _, v := range x.values(f.Attr()) {
-		out.Files = append(out.Files, File{ID: fileID(v), About: aboutFile(v), Image: isImage(v), Data: v})
+		out.Files = append(out.Files, File{ID: fileID(v), About: aboutFile(d.cfg.Lang, v), Image: isImage(v), Data: v})
 	}
 	return out, nil
 }
 
 // file 找出可以放檔案的欄位。
 func (x *sheet) file(key string) (*fields.Field, error) {
-	x.layout = append(x.schema.Layout(x.sort, fields.Chosen(x.d.cfg, x.sort)), x.schema.Layout(x.sort, fields.Everything(x.sort))...)
+	x.layout = append(x.schema.Layout(x.sort, fields.Chosen(x.d.cfg, x.sort)), x.schema.Layout(x.sort, fields.Everything(x.d.cfg.Lang, x.sort))...)
 	f := x.field(key)
 	if f == nil || isSecret(f.Attr()) || !x.can(f) {
-		return nil, notNow("這筆資料不能有 " + key)
+		return nil, refuse(NotNow, "此資料不能有%s", "This entry can't have %s", key)
 	}
 	if _, to := x.fixed(f); to != ToFile {
-		return nil, notNow(named(f.Label) + "不是檔案")
+		return nil, refuse(NotNow, "%s不是檔案", "%s isn't a file", named(x.d.cfg.Lang, f.Label))
 	}
 	return f, nil
 }
@@ -73,17 +73,17 @@ func fileID(v string) string {
 
 func isImage(v string) bool { return strings.HasPrefix(v, "\xff\xd8\xff") }
 
-func aboutFile(v string) string {
+func aboutFile(l lang.Lang, v string) string {
 	size := fmt.Sprintf("%d bytes", len(v))
 	if len(v) >= 10_000 {
 		size = fmt.Sprintf("%d KB", len(v)>>10)
 	}
 	if c, err := x509.ParseCertificate([]byte(v)); err == nil {
-		return "憑證 " + c.Subject.String() + "，" + c.NotAfter.Format("2006-01-02") + " 到期"
+		return l.T("憑證%s，到期日%s", "Certificate %s, expires %s", c.Subject.String(), c.NotAfter.Format("2006-01-02"))
 	}
 	if isImage(v) {
 		if c, err := jpeg.DecodeConfig(strings.NewReader(v)); err == nil {
-			return fmt.Sprintf("%d×%d，%s", c.Width, c.Height, size)
+			return l.T("%d×%d，%s", "%d×%d, %s", c.Width, c.Height, size)
 		}
 	}
 	return size
@@ -94,7 +94,7 @@ func (d *Desk) AddFile(entry, key string, data []byte) (*Plan, error) {
 	return d.changeFile(entry, key, func(f *fields.Field, now []string) ([]string, error) {
 		v, err := cleanFile(f, data)
 		if err != nil {
-			return nil, badInput("file", err.Error())
+			return nil, wrongInput("file", "%s", "%s", err)
 		}
 		if f.Kind == fields.Picture || !f.Many {
 			return []string{v}, nil
@@ -108,7 +108,7 @@ func (d *Desk) RemoveFile(entry, key, id string) (*Plan, error) {
 	return d.changeFile(entry, key, func(_ *fields.Field, now []string) ([]string, error) {
 		left := slices.DeleteFunc(slices.Clone(now), func(v string) bool { return fileID(v) == id })
 		if len(left) == len(now) {
-			return nil, notNow("這個檔案已經不在了")
+			return nil, refuse(NotNow, "檔案已不存在", "The file no longer exists")
 		}
 		return left, nil
 	})
@@ -130,22 +130,22 @@ func (d *Desk) changeFile(entry, key string, change func(*fields.Field, []string
 			return nil, err
 		}
 		if sameValues(before, now) {
-			return nil, notNow("和現在的一樣")
+			return nil, refuse(NotNow, "與目前的檔案相同", "Same as the current file")
 		}
 		c := &changing{sheet: x, now: map[string][]string{f.Attr(): now}, edited: []*fields.Field{f}}
-		var will []string
+		l, will := d.cfg.Lang, []string(nil)
 		for _, v := range minus(before, now) {
-			will = append(will, "拿掉"+named(f.Label)+aboutFile(v))
+			will = append(will, l.T("%s移除%s", "Remove from %s: %s", named(l, f.Label), aboutFile(l, v)))
 		}
 		for _, v := range minus(now, before) {
-			will = append(will, named(f.Label)+"放上 "+aboutFile(v))
+			will = append(will, l.T("%s新增%s", "Add to %s: %s", named(l, f.Label), aboutFile(l, v)))
 		}
 		if err := c.complete(); err != nil {
 			return nil, err
 		}
 		plan := x.plan()
 		plan.Will = will
-		plan.steps = []step{c.save(strings.Join(will, "；"))}
+		plan.steps = []step{c.save(d.oneLine(will))}
 		return plan, nil
 	})
 }
@@ -154,13 +154,13 @@ func (d *Desk) changeFile(entry, key string, change func(*fields.Field, []string
 func cleanFile(f *fields.Field, data []byte) (string, error) {
 	switch {
 	case len(data) == 0:
-		return "", errors.New("先選一個檔案")
+		return "", lang.Err("請選擇檔案", "Select a file")
 	case bytes.Contains(data, []byte("PRIVATE KEY")):
-		return "", errors.New("這個檔案裡有私鑰，不能放進 LDAP。請換成只有憑證的檔案")
+		return "", lang.Err("檔案含有私鑰，不能存入 LDAP。請改用只含憑證的檔案", "This file contains a private key and can't be stored in LDAP. Use a file with only the certificate")
 	case f.Kind == fields.Picture && bytes.HasPrefix(data, []byte("\x89PNG")):
 		size, err := png.DecodeConfig(bytes.NewReader(data))
 		if err == nil && size.Width*size.Height > 25_000_000 { // 檔案很小，打開來也可能吃掉全部的記憶體
-			return "", errors.New("這張圖太大了，先縮小再放")
+			return "", lang.Err("圖片尺寸過大，請先縮小", "The image dimensions are too large. Resize it first")
 		}
 		img, err := png.Decode(bytes.NewReader(data))
 		var out bytes.Buffer
@@ -168,23 +168,23 @@ func cleanFile(f *fields.Field, data []byte) (string, error) {
 			err = jpeg.Encode(&out, img, nil)
 		}
 		if err != nil {
-			return "", errors.New("這張 PNG 打不開，換一張")
+			return "", lang.Err("無法讀取此 PNG，請改用其他圖片", "Can't read this PNG. Use another image")
 		}
 		data = out.Bytes()
 	case f.Kind == fields.Picture:
 		if _, err := jpeg.DecodeConfig(bytes.NewReader(data)); err != nil {
-			return "", errors.New("照片要是 JPEG 或 PNG 檔")
+			return "", lang.Err("照片須為 JPEG 或 PNG", "The photo must be a JPEG or PNG")
 		}
 	case strings.HasPrefix(strings.ToLower(f.Attr()), "usercertificate"):
 		if p, _ := pem.Decode(data); p != nil {
 			data = p.Bytes
 		}
 		if _, err := x509.ParseCertificate(data); err != nil {
-			return "", errors.New("這不是憑證檔。要 .pem、.crt 或 .der")
+			return "", lang.Err("不是憑證檔，須為 .pem、.crt 或 .der", "Not a certificate. Use a .pem, .crt, or .der file")
 		}
 	}
 	if len(data) > maxFile {
-		return "", fmt.Errorf("檔案太大了，最多 %d KB", maxFile>>10)
+		return "", lang.Err("檔案過大，上限 %d KB", "The file is too large. The limit is %d KB", maxFile>>10)
 	}
 	return string(data), nil
 }

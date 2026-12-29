@@ -1,11 +1,11 @@
 {{define "main"}}<main class="page" id="main">
 <div class="head">
 <h1>{{.Title}}</h1>
-<div class="actions"><a class="button" href="/import/template" download>下載範本</a></div>
+<div class="actions"><a class="button" href="/import/template" download>{{t "下載範本" "Download template"}}</a></div>
 </div>
 {{- if .Made}}
 <div class="info slim">
-<p>這次登入用檔案建好的人，要傳給他們的話還在這裡：</p>
+<p>{{t "本次登入期間的匯入，登出前可檢視密碼連結：" "Imports from this session. You can view their password links until you sign out:"}}</p>
 <ul class="about">
 {{- range .Made}}
 <li><a href="{{.URL}}">{{.Name}}</a></li>
@@ -18,10 +18,10 @@
 {{- end}}
 {{- if .Wrong}}
 <section class="warning" aria-labelledby="wrong" role="alert">
-<h2 id="wrong">有 {{.Lines}}要改，還沒有新增任何人</h2>
+<h2 id="wrong">{{t "%s有錯誤，未建立任何帳號" "%s with errors. No accounts were created" .Lines}}</h2>
 <ul class="plain not-made">
 {{- range .Wrong}}
-<li><strong>第 {{.Line}} 行{{with .Who}} ({{.}}){{end}}</strong><br>{{with .Where}}{{.}}：{{end}}{{.Why}}</li>
+<li><strong>{{t "第%d 行" "Line %d" .Line}}{{with .Who}}{{t "（%s）" " (%s)" .}}{{end}}</strong><br>{{with .Where}}{{t "%s：" "%s: " .}}{{end}}{{.Why}}</li>
 {{- end}}
 </ul>
 {{- with .Unused}}
@@ -31,29 +31,28 @@
 {{- end}}
 <form class="card" method="post" action="/import" enctype="multipart/form-data">
 <div class="field">
-<label for="file">選 CSV 檔案</label>
+<label for="file">{{t "CSV 檔案" "CSV file"}}</label>
 <input type="file" id="file" name="file" accept=".csv,.txt,text/csv,text/plain">
 </div>
 <div class="field">
-<label for="text">{{if .Text}}或在這裡直接改{{else}}或從 Excel 複製，貼在這裡{{end}}</label>
+<label for="text">{{if .Text}}{{t "或直接編輯" "Or edit it here"}}{{else}}{{t "或從試算表貼上" "Or paste from a spreadsheet"}}{{end}}</label>
 <textarea id="text" name="text" class="mono" rows="12" wrap="off" spellcheck="false" autocomplete="off" aria-describedby="text-hint">{{.Text}}</textarea>
-<span class="hint" id="text-hint">第一行是欄位的名稱，從第二行開始一行一位，例如 <span class="mono">{{.Example}}</span>。最多 {{.Most}} 位。</span>
+<span class="hint" id="text-hint">{{t "第一行為欄位名稱，之後每行一個使用者，最多%d 個。例如 " "Column names on the first line, then one user per line, up to %d. For example, " .Most}}<span class="mono">{{.Example}}</span></span>
 </div>
 <div class="actions">
-<button class="button primary">{{if .Wrong}}再檢查一次{{else}}檢查每一行{{end}}</button>
+<button class="button primary">{{if .Wrong}}{{t "重新檢查" "Check again"}}{{else}}{{t "預覽" "Review"}}{{end}}</button>
 {{- with .Skip}}
 <button class="button" name="skip" value="1">{{.}}</button>
 {{- end}}
 <a class="button back" href="{{.Back.URL}}">{{.Back.Name}}</a>
 </div>
-<p class="hint">先檢查，看過會建哪些人，再按一次才會真的建。</p>
 </form>
 <section class="slim" aria-labelledby="columns">
-<h2 id="columns">每一欄寫什麼</h2>
+<h2 id="columns">{{t "欄位" "Columns"}}</h2>
 <table class="table few">
 <tbody>
 {{- range .Columns}}
-<tr><th scope="row">{{.Name}}</th><td>{{with .Say}}{{.}} {{end}}<span class="hint">{{if .Need}}一定要寫{{else}}可以空白{{end}}</span></td></tr>
+<tr><th scope="row">{{.Name}}</th><td>{{with .Say}}{{.}} {{end}}<span class="hint">{{if .Need}}{{t "必填" "Required"}}{{else}}{{t "選填" "Optional"}}{{end}}</span></td></tr>
 {{- end}}
 </tbody>
 </table>

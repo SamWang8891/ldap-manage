@@ -39,8 +39,8 @@ func TestHosts(t *testing.T) {
 		field, want string
 	}{
 		{func(h *NewHost) { h.Name = "" }, "name", "15 個字"}, {func(h *NewHost) { h.Name = "this-name-is-too-long" }, "name", "15 個字"}, {func(h *NewHost) { h.Name = "pc_1" }, "name", "15 個字"},
-		{func(h *NewHost) { h.Place = "" }, "place", "選"}, {func(h *NewHost) { h.Place = l.cfg.Orgs[0].OU }, "place", "選"},
-		{func(h *NewHost) { h.Group = "99" }, "group", "選"}, {func(h *NewHost) { h.Home = "null" }, "home", "/ 開頭"},
+		{func(h *NewHost) { h.Place = "" }, "place", "請選擇"}, {func(h *NewHost) { h.Place = l.cfg.Orgs[0].OU }, "place", "請選擇"},
+		{func(h *NewHost) { h.Group = "99" }, "group", "請選擇"}, {func(h *NewHost) { h.Home = "null" }, "home", "/ 開頭"},
 	} {
 		h := ok
 		x.change(&h)
@@ -68,7 +68,7 @@ func TestHosts(t *testing.T) {
 	if s, _ := l.root.Load(); s.Person("t-pc1$") != nil {
 		t.Error("電腦跑到使用者名單裡了")
 	}
-	if _, err := d.CreateHost(ok); !Is(err, BadInput) || !strings.Contains(err.Error(), "已經有") {
+	if _, err := d.CreateHost(ok); !Is(err, BadInput) || !strings.Contains(err.Error(), "已存在") {
 		t.Errorf("同一個名字不能建兩次：%v", err)
 	}
 

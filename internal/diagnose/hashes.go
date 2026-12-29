@@ -2,22 +2,20 @@ package diagnose
 
 import (
 	"cmp"
-	"fmt"
 	"maps"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
+	"ldapdesk/internal/config"
 	"ldapdesk/internal/directory"
+	"ldapdesk/internal/lang"
 )
 
-const (
-	plainTitle = "密碼沒有加密，存成看得懂的字"
-	plainWhy   = "base64 也一樣，誰都能還原。看得到 LDAP 的資料庫或備份的人，就知道"
-)
+// plainWhy 是密碼沒有加密會怎樣。base64 也算明文，誰都能還原。
+var plainWhy = lang.Text{ZH: "可讀取 LDAP 資料庫或備份的人都能看到密碼。base64 只是編碼，不是加密", EN: "Anyone who can read the LDAP database or a backup can see the password. Base64 is encoding, not encryption"}
 
-// weak 是現在的電腦很快就能猜出密碼的存法。
+// weak 是現在的電腦很快就能猜出密碼的雜湊。
 var weak = []string{"MD5", "SMD5", "SHA", "CRYPT (DES)", "CRYPT (MD5)", "LANMAN", "NS-MTA-MD5"}
 
 func isPlain(s *directory.Snapshot, entry string, changed time.Time) bool {
@@ -25,19 +23,23 @@ func isPlain(s *directory.Snapshot, entry string, changed time.Time) bool {
 	return fresh && k.Plain()
 }
 
-// Stored 是檢查表最後那一行小字：密碼的存法，例如「ARGON2」。
+// Stored 是檢查表最後那一行小字：密碼的雜湊，例如「ARGON2」。
 // 登入的人不能看、還沒有人檢查過、或他沒有密碼，都是空的。
-func Stored(s *directory.Snapshot, p *directory.Person) string {
+func Stored(c *config.Config, s *directory.Snapshot, p *directory.Person) string {
 	k, fresh := s.KindOf(p.DN, p.PwdChanged)
 	switch {
 	case fresh:
-		return strings.Join(k.Kinds, "、")
+		var kinds []string
+		for _, kind := range k.Kinds {
+			kinds = append(kinds, directory.KindName(c.Lang, kind))
+		}
+		return c.Lang.Join(kinds)
 	case !s.KindsKnown() || p.PwdChanged.IsZero():
 		return ""
 	case len(k.Kinds) == 0: // 檢查過之後才建的
-		return "還沒檢查"
+		return c.T("未檢查", "Not checked")
 	}
-	return "改過密碼之後還沒檢查"
+	return c.T("變更後未檢查", "Not checked since the last change")
 }
 
 // holder 是有密碼的帳號：人、主機用的帳號、服務帳號。停用的人不算，他的密碼已經沒有用，恢復的時候也一定會換。
@@ -77,17 +79,19 @@ func (c *serverCheck) passwordPlain() {
 	if len(where) == 0 {
 		return
 	}
-	f := Finding{ID: "password_plain", Who: strings.Join(slices.Concat(people, readers, accounts), ","), Urgent: true,
-		Title: say(some(slices.Concat(people, readers, accounts), "個帳號"), "的"+plainTitle), Fix: plainWhy + "密碼。"}
+	all := slices.Concat(people, readers, accounts)
+	fix := []string{plainWhy.In(c.Cfg.Lang)}
 	if len(people) > 0 {
-		f.Fix += "使用者：到他的頁面給他新的設密碼連結。"
+		fix = append(fix, c.t("使用者：到使用者頁面產生密碼連結", "Users: create a password link on the user's page"))
 	}
 	if len(accounts) > 0 {
-		f.Fix += say("服務帳號", some(accounts, "個"), "：用 ldapdesk service passwd 換掉，再改那個服務的設定。")
+		fix = append(fix, c.t("服務帳號%s：執行 ldapdesk service passwd，再更新該服務的設定", "Service accounts (%s): run ldapdesk service passwd, then update the service's settings", c.some(accounts)))
 	}
 	if len(readers) > 0 {
-		f.Fix += say(list(readers), "不是人的帳號：用 ldappasswd 換掉，再改用它的主機。")
+		fix = append(fix, c.t("主機使用的帳號%s：以 ldappasswd 變更，再更新主機的設定", "Accounts used by hosts (%s): change with ldappasswd, then update the hosts", c.some(readers)))
 	}
+	f := Finding{ID: "password_plain", Who: strings.Join(all, ","), Urgent: true,
+		Title: c.t("密碼以明文儲存：%s", "Passwords stored in plaintext: %s", c.some(all)), Fix: sentences(c.Cfg.Lang, fix...)}
 	if len(where) == 1 && len(people) == 1 {
 		f.DN = where[0].dn
 	}
@@ -95,18 +99,18 @@ func (c *serverCheck) passwordPlain() {
 }
 
 // some 是有哪些，太多的話只寫幾個。
-func some(names []string, unit string) string {
-	if len(names) > 5 {
-		return say(strings.Join(names[:3], "、"), "等", strconv.Itoa(len(names)), unit)
+func (c *serverCheck) some(names []string) string {
+	if n := len(names); n > 5 {
+		return c.t("%s等%d 個", "%s, and others (%d total)", c.Cfg.Lang.Join(names[:3]), n)
 	}
-	return list(names)
+	return c.Cfg.Lang.Join(names)
 }
 
-// StoredCounts 是整台檢查最下面那一行小字：每一種存法有幾個，例如「密碼的存法：ARGON2 40、SSHA 12」。
+// StoredCounts 是系統檢查最下面那一行小字：每一種雜湊有幾個，例如「密碼雜湊：ARGON2 40、SSHA 12」。
 func StoredCounts(in ServerInput) string {
 	c := &serverCheck{ServerInput: in}
 	if !in.Snap.KindsKnown() {
-		return "密碼的存法還沒檢查過。用管理帳號 admin 登入一次就會檢查，只看是哪一種，不會看到密碼"
+		return c.t("密碼雜湊尚未檢查。以 admin 登入一次即可檢查，只會記錄雜湊類型，不會記錄密碼", "Password hashes haven't been checked. Sign in once as admin to check them. Only hash types are recorded, never passwords")
 	}
 	count, unseen, newest, last := map[string]int{}, 0, []string(nil), time.Time{}
 	for _, h := range slices.Concat(c.holders()) {
@@ -131,21 +135,22 @@ func StoredCounts(in ServerInput) string {
 	})
 	var parts, old []string
 	for _, k := range kinds {
-		parts = append(parts, say(k, strconv.Itoa(count[k])))
+		parts = append(parts, c.t("%s%d", "%s %d", directory.KindName(c.Cfg.Lang, k), count[k]))
 		if slices.Contains(weak, k) {
 			old = append(old, k)
 		}
 	}
-	line := "密碼的存法：" + cmp.Or(strings.Join(parts, "、"), "沒有")
+	line := []string{c.t("密碼雜湊：%s", "Password hashes: %s", cmp.Or(c.Cfg.Lang.Join(parts), c.t("無", "none")))}
 	if unseen > 0 {
-		line += fmt.Sprintf("，%d 個改過密碼之後還沒檢查", unseen)
+		line = append(line, c.t("%d 個變更後未檢查", "%d not checked since the last change", unseen))
 	}
 	if len(old) > 0 {
-		line += "。" + say(list(old), "比較弱")
-		// 最近一次改的密碼就是 server 現在的存法。那也是弱的話，再改一次還是一樣，不能說會換掉
-		if !slices.ContainsFunc(newest, func(k string) bool { return k == directory.NotHashed || slices.Contains(weak, k) }) {
-			line += "，下次改密碼就會換掉"
+		// 最近一次改的密碼就是 server 現在的格式。那也是弱的話，再改一次還是一樣，不能說會更換
+		if slices.ContainsFunc(newest, func(k string) bool { return k == directory.NotHashed || slices.Contains(weak, k) }) {
+			line = append(line, c.t("強度不足：%s", "Weak: %s", c.Cfg.Lang.Join(old)))
+		} else {
+			line = append(line, c.t("強度不足：%s，下次變更密碼時會更換", "Weak: %s. Replaced at the next password change", c.Cfg.Lang.Join(old)))
 		}
 	}
-	return line
+	return sentences(c.Cfg.Lang, line...)
 }

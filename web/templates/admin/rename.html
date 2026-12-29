@@ -1,14 +1,14 @@
 {{define "main"}}<main class="page" id="main">
 <h1>{{.Title}}</h1>
 <form class="card slim" method="post" action="/people/{{.UID}}/rename">
-<p>現在是 <span class="mono">{{.UID}}</span>。下一頁會先說哪些地方會跟著改，還不會動。</p>
+<p>{{t "目前的帳號：" "Current username: "}}<span class="mono">{{.UID}}</span></p>
 {{template "field" .Name}}
 <div class="checks loose">
-<label class="check"><input type="checkbox" name="mail" value="1"{{if .Mail}} checked{{end}}>email 也換成新的名字</label>
-<label class="check"><input type="checkbox" name="home" value="1"{{if .Home}} checked{{end}}>家目錄也換成新的名字。主機上的資料夾要自己搬</label>
+<label class="check"><input type="checkbox" name="mail" value="1"{{if .Mail}} checked{{end}}>{{t "一併變更 email" "Change the email address too"}}</label>
+<label class="check"><input type="checkbox" name="home" value="1"{{if .Home}} checked{{end}}>{{t "一併變更家目錄。主機上的資料夾需自行移動" "Change the home directory too. You'll need to move the folder on each host"}}</label>
 </div>
 <div class="actions">
-<button class="button primary">看看會改什麼</button>
+<button class="button primary">{{t "預覽" "Review"}}</button>
 <a class="button" href="{{.Back.URL}}">{{.Back.Name}}</a>
 </div>
 </form>

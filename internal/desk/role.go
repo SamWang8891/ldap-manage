@@ -1,9 +1,6 @@
 package desk
 
 import (
-	"fmt"
-	"strings"
-
 	"ldapdesk/internal/config"
 )
 
@@ -20,23 +17,24 @@ func nearestRole(roles []config.Role, has []string) (name string, more, less []s
 	return name, more, less
 }
 
-// roleText 是「開發」「開發，另外加 NAS、Wiki.js」「開發，少了 VPN」。
+// roleText 是「開發」「開發，另有 NAS、Wiki.js」「開發，缺少 VPN」。
 func roleText(c *config.Config, has []string) string {
 	name, more, less := nearestRole(c.Roles, has)
-	for _, x := range []struct {
-		word  string
-		codes []string
-	}{{"，少了", less}, {"，另外加", more}} {
-		switch n := len(x.codes); {
-		case n > 3: // 名字旁邊放不下，下面的服務那裡看得到
-			name = say(name+x.word, fmt.Sprintf("%d 個服務", n))
-		case n > 0:
-			names := make([]string, n)
-			for i, code := range x.codes {
-				names[i] = c.ServiceName(code)
-			}
-			name = say(name+x.word, strings.Join(names, "、"))
+	list := func(codes []string) string {
+		if n := len(codes); n > 3 { // 名字旁邊放不下，下面的服務那裡看得到
+			return c.T("%d 個服務", "%d services", n)
 		}
+		names := make([]string, len(codes))
+		for i, code := range codes {
+			names[i] = c.ServiceName(code)
+		}
+		return c.Lang.Join(names)
+	}
+	if len(less) > 0 {
+		name = c.T("%s，缺少%s", "%s, without %s", name, list(less))
+	}
+	if len(more) > 0 {
+		name = c.T("%s，另有%s", "%s, plus %s", name, list(more))
 	}
 	return name
 }

@@ -1,4 +1,4 @@
-// Package admin 是管理網頁。畫面在 SPEC.md 第 10.2 節。
+// Package admin 是管理網站。畫面在 SPEC.md 第 10.2 節。
 //
 // 誰可以做什麼、按下去會發生什麼事，全部由 desk 決定，這裡只管網址、表單和畫面。
 package admin
@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"ldapdesk/internal/config"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/link"
 	"ldapdesk/internal/store"
 	"ldapdesk/internal/web"
@@ -25,16 +26,17 @@ type Options struct {
 	Log    *slog.Logger
 }
 
-// Site 是整個管理網頁。
+// Site 是整個管理網站。
 type Site struct {
 	o        Options
 	proxies  []netip.Prefix // 前面的 reverse proxy，它們說的來源 IP 才算數
 	pages    web.Pages
 	sessions *web.Sessions[*visitor]
 	limiter  *web.Limiter
-	recent   recent
+	recent   *recent
 	mux      *http.ServeMux
 	handler  http.Handler
+	in       map[lang.Lang]*Site // 每一種語言一個，只有設定檔、模板和 handler 不一樣，其他都是同一份
 }
 
 func New(o Options) (*Site, error) {
@@ -42,34 +44,44 @@ func New(o Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
-	pages, err := web.LoadPages(assets.FS, "admin", nil)
-	if err != nil {
-		return nil, err
-	}
 	c := o.Config.Web.Admin
 	idle, longest := time.Duration(c.IdleMinutes)*time.Minute, time.Duration(c.MaxMinutes)*time.Minute
-	s := &Site{o: o, proxies: proxies, pages: pages, limiter: web.NewLimiter(o.Config.Lockout, o.Now)}
+	s := &Site{o: o, proxies: proxies, limiter: web.NewLimiter(o.Config.Lockout, o.Now), recent: new(recent), in: map[lang.Lang]*Site{}}
 	s.sessions = web.NewSessions(sessionCookie, idle, longest, o.Now, (*visitor).leave)
-	s.handler = web.Harden(s.catch(s.routes()), c.URL, "/entry", "/tree", "/tree/new", "/people/*/fields") // 有編輯器的那幾頁
-	return s, nil
+	for _, l := range lang.All {
+		x := *s
+		x.o.Config = o.Config.In(l)
+		if x.pages, err = web.LoadPages(l, assets.FS, "admin", nil); err != nil {
+			return nil, err
+		}
+		x.handler = web.Harden(x.catch(x.routes()), c.URL, "/entry", "/tree", "/tree/new", "/people/*/fields") // 有編輯器的那幾頁
+		s.in[l] = &x
+	}
+	return s.in[o.Config.Lang], nil
 }
 
 // Run 在背景清掉過期的 session，直到 ctx 結束。
 func (s *Site) Run(ctx context.Context) { s.sessions.Run(ctx) }
 
-func (s *Site) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.handler.ServeHTTP(w, r) }
+func (s *Site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	s.in[web.LangOf(r)].handler.ServeHTTP(w, r)
+}
+
+// t 用這個 Site 的語言說，寫法看 lang.T。
+func (s *Site) t(zh, en string, args ...any) string { return s.o.Config.T(zh, en, args...) }
 
 func (s *Site) routes() http.Handler {
 	m := http.NewServeMux()
 	s.mux = m
 	m.Handle("GET /static/", http.FileServerFS(assets.FS))
 	m.HandleFunc("POST /theme", web.SetTheme)
+	m.HandleFunc("POST /lang", web.SetLang)
 	m.HandleFunc("GET /login", s.loginPage)
 	m.HandleFunc("POST /login", s.login)
 	m.HandleFunc("POST /logout", s.logout)
 
 	// 只收 POST 的網址，直接打開或重新整理也要有東西看
-	for _, path := range []string{"/{$}", "/people/{$}", "/theme", "/logout"} {
+	for _, path := range []string{"/{$}", "/people/{$}", "/theme", "/lang", "/logout"} {
 		m.Handle("GET "+path, http.RedirectHandler("/people", http.StatusSeeOther))
 	}
 

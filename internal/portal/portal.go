@@ -1,4 +1,4 @@
-// Package portal 是自助頁：每個人改自己的密碼、放 SSH key，還有用連結第一次設密碼。
+// Package portal 是自助網站：每個人改自己的密碼、放 SSH key，還有用連結第一次設密碼。
 // 規格在 SPEC.md 第 9 節和第 10.3 節。
 //
 // 這裡沒有資料庫，也沒有權限比較高的帳號，全部都用登入的那個人自己的 LDAP 連線做。
@@ -15,13 +15,14 @@ import (
 	"time"
 
 	"ldapdesk/internal/config"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/link"
 	"ldapdesk/internal/web"
 	"ldapdesk/internal/words"
 	assets "ldapdesk/web"
 )
 
-// app 會寫進 slapd 的 log，登入紀錄才認得出是從自助頁來的。
+// app 會寫進 slapd 的 log，登入紀錄才認得出是從自助網站來的。
 const app = "ldapdesk-portal"
 
 const (
@@ -55,14 +56,11 @@ type Site struct {
 	ready  *web.Sessions[ready]       // 剛用連結設好密碼的人
 	used   *usedLinks
 
-	adding sync.Mutex // 看別人有沒有同一把 SSH key，到寫進去為止。不排隊的話，兩個人同時加同一把都會成功
+	in     map[lang.Lang]*Site // 每一種語言一個，只有設定檔、模板和 handler 不一樣，其他都是同一份
+	adding *sync.Mutex         // 看別人有沒有同一把 SSH key，到寫進去為止。不排隊的話，兩個人同時加同一把都會成功
 }
 
 func New(o Options) (*Site, error) {
-	pages, err := web.LoadPages(assets.FS, "portal", template.FuncMap{"pieces": words.Pieces})
-	if err != nil {
-		return nil, err
-	}
 	proxies, err := o.Config.Web.Proxies()
 	if err != nil {
 		return nil, err
@@ -71,7 +69,7 @@ func New(o Options) (*Site, error) {
 	once := o.Config.Lockout
 	once.MaxFailure = 1 // 每個帳號只放行一次
 	s := &Site{
-		cfg: o.Config, key: o.Key, now: o.Now, log: o.Log, pages: pages, proxies: proxies,
+		cfg: o.Config, key: o.Key, now: o.Now, log: o.Log, proxies: proxies, in: map[lang.Lang]*Site{}, adding: new(sync.Mutex),
 		limit: web.NewLimiter(o.Config.Lockout, o.Now),
 		spare: web.NewLimiter(once, o.Now),
 		people: web.NewSessions(sessionCookie, time.Duration(at.IdleMinutes)*time.Minute, time.Duration(at.MaxMinutes)*time.Minute, o.Now,
@@ -81,8 +79,16 @@ func New(o Options) (*Site, error) {
 		ready:  web.NewSessions(readyCookie, readyFor, readyFor, o.Now, func(ready) {}),
 		used:   newUsedLinks(o.Now),
 	}
-	s.handler = web.Harden(s.guard(s.routes()), at.URL)
-	return s, nil
+	for _, l := range lang.All {
+		x := *s
+		x.cfg = o.Config.In(l)
+		if x.pages, err = web.LoadPages(l, assets.FS, "portal", template.FuncMap{"pieces": words.Pieces}); err != nil {
+			return nil, err
+		}
+		x.handler = web.Harden(x.guard(x.routes()), at.URL)
+		s.in[l] = &x
+	}
+	return s.in[o.Config.Lang], nil
 }
 
 func (s *Site) routes() http.Handler {
@@ -102,10 +108,11 @@ func (s *Site) routes() http.Handler {
 	mux.HandleFunc("POST /start/set", s.setNew)
 	mux.HandleFunc("GET /start/done", s.started)
 	mux.HandleFunc("POST /theme", web.SetTheme)
+	mux.HandleFunc("POST /lang", web.SetLang)
 	mux.Handle("GET /static/", http.FileServerFS(assets.FS))
 	mux.HandleFunc("GET /.well-known/change-password", home) // 密碼管理員的「變更密碼」會打開這個
 	// 這些只收 POST。重新整理，或沒有 JavaScript 的時候換亮暗，瀏覽器會用 GET 打開它們
-	for _, path := range []string{"/logout", "/password", "/theme"} {
+	for _, path := range []string{"/logout", "/password", "/theme", "/lang"} {
 		mux.HandleFunc("GET "+path, home)
 	}
 	mux.HandleFunc("/", s.noPage)
@@ -119,7 +126,12 @@ func (s *Site) Run(ctx context.Context) {
 	s.people.Run(ctx)
 }
 
-func (s *Site) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.handler.ServeHTTP(w, r) }
+func (s *Site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	s.in[web.LangOf(r)].handler.ServeHTTP(w, r)
+}
+
+// t 用這個 Site 的語言說，寫法看 lang.T。
+func (s *Site) t(zh, en string, args ...any) string { return s.cfg.T(zh, en, args...) }
 
 // 登入之後的兩頁。改密碼和放 SSH key 是兩件事，只是剛好在同一個網站，所以分開：
 // 不知道 SSH key 是什麼的人，不會看到不用他填的格子。

@@ -66,7 +66,7 @@ func TestLogin(t *testing.T) {
 	}
 
 	bad := dial(t, c)
-	const wrong, orgs = "帳號或密碼不對", "帳號或密碼不對。也看一下組織有沒有選對"
+	const wrong, orgs = "帳號或密碼錯誤", "帳號或密碼錯誤，也請確認組織"
 	for _, x := range []struct {
 		name, who string
 		pw        secret.String
@@ -382,11 +382,11 @@ func TestUnreachable(t *testing.T) {
 		}
 	}()
 	c.LDAP.URL = "ldaps://" + l.Addr().String()
-	if _, err := directory.Dial(c, "ldapdesk-test"); !notSent(err) || !strings.Contains(err.Error(), "憑證驗不過") || !strings.Contains(err.Error(), "系統管理員") {
+	if _, err := directory.Dial(c, "ldapdesk-test"); !notSent(err) || !strings.Contains(err.Error(), "憑證驗證失敗") || !strings.Contains(err.Error(), "系統管理員") {
 		t.Errorf("得到 %v", err)
 	}
 	c.LDAP.URL = "ldap://127.0.0.1:1"
-	if _, err := directory.Dial(c, "ldapdesk-test"); !notSent(err) || err.Error() != "連不到 LDAP，或是它太久沒有回應。請稍後再試" {
+	if _, err := directory.Dial(c, "ldapdesk-test"); !notSent(err) || err.Error() != "無法連線到 LDAP，請稍後重試" {
 		t.Errorf("得到 %v", err)
 	}
 }
