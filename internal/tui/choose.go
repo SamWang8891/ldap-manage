@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 
 	tea "charm.land/bubbletea/v2"
@@ -32,7 +33,7 @@ func (c *choose) press(m *model, k tea.KeyPressMsg) (tea.Cmd, bool) {
 	case name == "enter" && c.at > 0:
 		return c.pick(m, c.at), true
 	case name == "enter":
-		m.say("先選一個")
+		m.say(m.t("請先選擇", "Select an option first"))
 		return nil, true
 	case name == "up" || name == "k":
 		c.at = max(1, c.at-1)
@@ -52,12 +53,15 @@ func (c *choose) pick(m *model, n int) tea.Cmd {
 }
 
 func (c *choose) keys(m *model) []key {
-	out := []key{{on: "", show: "1 2 …", text: "選哪一個"}, {on: "up down", show: "↑ ↓ Enter", text: "也可以"}}
+	out := []key{{on: "", show: "1 2 … ↑ ↓", text: m.selectText()}, {on: "enter", show: "Enter", text: m.t("確認", "Confirm")}}
+	common := m.common(m.cancelText())
 	if c.must {
-		return append(out, m.common("")[0], m.common("")[2])
+		return append(out, slices.Delete(common, place(common, "q"), place(common, "q")+1)...)
 	}
-	return append(append(out, key{on: "esc", do: m.back}), m.common("取消")...)
+	return append(append(out, key{on: "esc", do: m.back}), common...)
 }
+
+func (m *model) cancelText() string { return m.t("取消", "Cancel") }
 
 func (c *choose) draw(m *model, w, h int) []string {
 	return titled(m, c.title, w, h, func(h int) []string {

@@ -10,12 +10,14 @@ import (
 	"golang.org/x/term"
 
 	"ldapdesk/internal/desk"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/secret"
 	"ldapdesk/internal/words"
 )
 
 // paper 是要離開全螢幕、印在一般畫面上的東西：設密碼連結、給別人的步驟和長指令。全螢幕裡會折行，選起來複製會斷掉。
 type paper struct {
+	lang   lang.Lang
 	title  string
 	before string
 	text   secret.String // 整段照原樣印，也放進剪貼簿
@@ -46,7 +48,7 @@ func (p *paper) Run() error {
 	if p.then != nil {
 		p.then()
 	}
-	if _, err := io.WriteString(p.out, "按 Enter 回去 "); err != nil {
+	if _, err := io.WriteString(p.out, p.lang.T("按 Enter 返回", "Press Enter to go back")+" "); err != nil {
 		return err
 	}
 	if f, ok := p.in.(interface{ Fd() uintptr }); ok && term.IsTerminal(int(f.Fd())) { // 不然按的鍵會印出來，Esc 也要再按 Enter 才收得到
@@ -86,14 +88,16 @@ func (p *paper) write(w io.Writer) error {
 	if p.before != "" {
 		before = Clean(p.before) + "\n"
 	}
-	rule := "──── " + Clean(p.title) + "　" + p.at + " "
+	rule := "──── " + Clean(p.title) + "  " + p.at + " "
 	_, err := io.WriteString(w, "\n"+rule+strings.Repeat("─", max(4, p.w-Width(rule)))+"\n"+before+"\n"+text+"\n\n"+
-		ansi.SetSystemClipboard(text)+"也放進剪貼簿了。有的終端機不支援，貼出來不是這個的話，就用滑鼠選起來複製。\n")
+		ansi.SetSystemClipboard(text)+
+		p.lang.T("已複製到剪貼簿。若終端機不支援，請以滑鼠選取複製", "Copied to the clipboard. If your terminal doesn't support that, select the text with the mouse")+"\n")
 	return err
 }
 
 // sheet 補上是誰的、幾點印的，好幾張印在一起才分得出來。
 func (m *model) sheet(p paper) *paper {
+	p.lang = m.cfg.Lang
 	p.at = words.Clock(m.cfg, m.o.Now(), m.o.Now())
 	p.w, p.h, p.quit = m.w, m.h, m.ctx.Done()
 	return &p
@@ -118,7 +122,7 @@ func (m *model) print(p *paper) tea.Cmd {
 
 // linkPaper 印整段可以傳給他的訊息。
 func (m *model) linkPaper(r *desk.Report) *paper {
-	return m.sheet(paper{title: r.Title, before: "把下面整段傳給他。連結只給他一個人，不要貼到別的地方。", text: r.Message})
+	return m.sheet(paper{title: r.Title, before: m.t("將以下內容傳給對方。連結僅限本人使用，請勿公開", "Send the text below to the user. The link is for them only, so don't share it anywhere else"), text: r.Message})
 }
 
 // printCopy 印出可以整段傳給別人的文字，title 要說是給誰的。設定檔的步驟可以用反引號標指令，那是給網頁看的。
@@ -145,14 +149,15 @@ func (m *model) finish(out io.Writer) error {
 		return nil
 	}
 	if !j.finished() {
-		if _, err := io.WriteString(out, "還在做「"+Clean(j.plan.Title)+"」，等它做完…\n"); err != nil {
+		if _, err := io.WriteString(out, m.t("正在執行「%s」，等待完成…", `Waiting for "%s" to finish…`, Clean(j.plan.Title))+"\n"); err != nil {
 			return err
 		}
 	}
 	select {
 	case <-j.ready:
 	case <-time.After(longest):
-		_, err := io.WriteString(out, "等太久了，不知道有沒有做完。再打開來做一次就好，做過的會跳過\n")
+		_, err := io.WriteString(out, m.t("等待逾時，無法確認是否完成。請再執行一次，已完成的步驟會略過",
+			"Timed out, so it may or may not have finished. Run it again. Steps already done are skipped")+"\n")
 		return err
 	}
 	r := j.report

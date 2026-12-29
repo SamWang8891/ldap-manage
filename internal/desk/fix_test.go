@@ -13,7 +13,7 @@ import (
 
 // 這台沒有產生連結的金鑰，只影響要連結的那幾種。
 func TestAskWithoutKey(t *testing.T) {
-	v := &View{May: May{NoLink: noKey}, next: contact{role: "組織管理員"}, admin: contact{role: "系統管理員"}}
+	v := &View{May: May{NoLink: noKey.ZH}, next: contact{role: "組織管理員"}, admin: contact{role: "系統管理員"}}
 	for fix, want := range map[diagnose.Fix]string{
 		diagnose.NewLink: "", diagnose.Continue: "", diagnose.Restore: "", diagnose.Move: "系統管理員", diagnose.FillFields: "系統管理員", diagnose.Unlock: "組織管理員",
 	} {
@@ -33,7 +33,7 @@ func TestAskNote(t *testing.T) {
 		want string
 	}{
 		{"自己修得了", May{Unlock: true}, unlock, ""},
-		{"要請別人", May{}, unlock, "這要請組織管理員許美 (mgr.mei) 處理"},
+		{"要請別人", May{}, unlock, "請聯絡組織管理員許美 (mgr.mei)"},
 		{"說明裡已經寫了", May{}, fill, ""},
 		{"整個人都不能動，已經說過為什麼", May{Why: "只有系統管理員能改這個人"}, unlock, ""},
 	} {
@@ -102,15 +102,15 @@ func TestFixGroups(t *testing.T) {
 
 	manager := l.as("mgr.mei")
 	v, p := broken(manager)
-	if c := v.Choices(p); len(c) != 1 || c[0].Text != "移出再加入" {
+	if c := v.Choices(p); len(c) != 1 || c[0].Text != "重新加入群組" {
 		t.Errorf("按鈕是 %+v", c)
 	}
 	plan, err := manager.Fix(uid, p, diagnose.Rejoin)
-	if l.ok(err); !plan.Light || plan.Title != "讓測試t.asleep (t.asleep) 的 OpenProject 和 Mantis 生效" {
+	if l.ok(err); !plan.Light || plan.Title != "將測試t.asleep (t.asleep) 重新加入 OpenProject 和 Mantis" {
 		t.Errorf("得到 %+v", plan)
 	}
 	r := l.run(plan, nil)
-	if len(r.Steps) != 2 || !slices.Equal(r.Left, []string{"Harbor 管理員"}) || r.Title != "測試t.asleep (t.asleep) 的 OpenProject 和 Mantis 生效了" {
+	if len(r.Steps) != 2 || !slices.Equal(r.Left, []string{"Harbor 管理員"}) || r.Title != "已重新加入 OpenProject 和 Mantis" {
 		t.Errorf("得到 %+v", r)
 	}
 	if _, x := l.look(uid); !x.InMemberOf(groups[0]) || !x.InMemberOf(groups[1]) || x.InMemberOf(groups[2]) {

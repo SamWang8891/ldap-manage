@@ -1,10 +1,7 @@
 package admin
 
 import (
-	"fmt"
-	"net/url"
 	"slices"
-	"strings"
 
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/desk"
@@ -20,48 +17,6 @@ type peopleView struct {
 	Person *personView // 還沒選人是 nil
 }
 
-type listView struct {
-	Q, Org    string
-	Action    string // 搜尋送去哪裡：現在這一頁，選好的人才不會不見
-	CanCreate bool
-	NoCreate  string     // 他可以新增、但是這台不行的原因
-	Orgs      []menuItem // 只看哪個組織。管兩個以上的才有
-	Found     string     // 搜尋的結果，沒有在找就是空的
-	Before    string     // 找不到的時候說什麼，中間是他打的字。admin.js 也用這兩段
-	After     string
-	Parts     []partView
-}
-
-// partView 是名單的一段。
-type partView struct {
-	Title  string
-	Bad    bool
-	Server string // 「整台 server 有 8 個問題，1 個要現在處理」，系統管理員的第一段才有
-	Items  []itemView
-	Hide   bool // 搜尋之後，這一段沒有人
-}
-
-type itemView struct {
-	Name, UID, URL string
-	Side           string // 右邊的短字
-	Bad, Off       bool
-	Find           string // admin.js 比對的字
-	Hidden         bool   // 不符合搜尋。還是放在頁面裡，才能邊打字邊找
-	On             bool   // 右邊現在看的就是他
-}
-
-// url 是帶著現在的搜尋條件的網址。
-func (l listView) url(path, org string) string {
-	q := url.Values{}
-	if l.Q != "" {
-		q.Set("q", l.Q)
-	}
-	if org != "" {
-		q.Set("org", org)
-	}
-	return withQuery(path, q)
-}
-
 func (c *call) people() error {
 	b, err := c.load()
 	if err != nil {
@@ -71,7 +26,7 @@ func (c *call) people() error {
 	if err != nil {
 		return err
 	}
-	return c.show("people", &peopleView{frame: c.frame("使用者", "/people"), List: list})
+	return c.show("people", &peopleView{frame: c.frame(c.t("使用者", "Users"), "/people"), List: list})
 }
 
 func (c *call) person() error {
@@ -83,107 +38,32 @@ func (c *call) person() error {
 	if err != nil {
 		return err
 	}
-	list, err := c.list(b, v.Person.UID)
+	q := c.r.URL.Query()
+	if q.Get("tab") == tabFields {
+		return c.redirect(c.listURL(personURL(v.Person.UID) + "/fields"))
+	}
+	page, err := c.shell(b, v, q.Get("tab"))
 	if err != nil {
 		return err
 	}
-	x := c.personView(v)
-	x.Same = c.r.URL.Query().Has("same")
-	if r, button := c.v.did(x.UID, c.r.URL.Query().Get("did")); r != nil {
+	x := page.Person
+	x.Same = q.Has("same")
+	if r, button := c.v.did(x.UID, q.Get("did")); r != nil {
 		x.Result = c.resultView(r, button)
 	}
-	title := x.UID
-	if x.Name != x.UID {
-		title = x.Name + " " + x.UID
+	switch x.Tab {
+	case tabLogins:
+		err = c.personLogins(x, b)
+	case tabAudit:
+		err = c.personAudit(x, b)
 	}
-	return c.show("people", &peopleView{frame: c.frame(title, "/people"), List: list, Person: x})
+	if err != nil {
+		return err
+	}
+	return c.show("people", page)
 }
 
-// list 是名單，uid 是右邊現在看的人。
-func (c *call) list(b *desk.Board, uid string) (listView, error) {
-	query, managed := c.r.URL.Query(), c.d.Managed()
-	l := listView{Q: strings.TrimSpace(query.Get("q")), Org: query.Get("org"), Action: "/people"}
-	if uid != "" {
-		l.Action = personURL(uid)
-	}
-	if !slices.ContainsFunc(managed, func(o config.Org) bool { return o.ID == l.Org }) {
-		l.Org = "" // 不歸他管的，或只有一個組織，都當作沒選
-	}
-	if len(managed) > 1 {
-		l.Orgs = []menuItem{{Name: "全部", URL: l.url(l.Action, ""), On: l.Org == ""}}
-		for _, o := range managed {
-			l.Orgs = append(l.Orgs, menuItem{Name: o.Name, URL: l.url(l.Action, o.ID), On: l.Org == o.ID})
-		}
-	}
-	l.Before, l.After = c.nobody(l.Org)
-	orgs, why := c.creatable()
-	l.CanCreate = len(orgs) > 0
-	if !l.CanCreate && desk.Is(why, desk.NotNow) {
-		l.NoCreate = why.Error()
-	}
-	parts := make([]partView, desk.Rest+1)
-	if c.d.Rights().Admin {
-		findings, _, err := b.Server()
-		if err != nil {
-			return l, err
-		}
-		parts[desk.ForYou].Server = serverLine(findings)
-	}
-	found := 0
-	for _, p := range b.People(l.Org) {
-		part, side := p.Part, p.Short()
-		x := itemView{
-			Name: p.Name, UID: p.UID, URL: l.url(personURL(p.UID), l.Org), Side: side, Bad: part <= desk.ForOthers,
-			Off: part == desk.Rest && side != "", Find: p.Find, Hidden: !p.Match(l.Q), On: p.UID == uid,
-		}
-		if o := c.s.o.Config.Org(p.Org); o != nil && side == "" && len(managed) > 1 && l.Org == "" {
-			x.Side = o.Name
-		}
-		if !x.Hidden {
-			found++
-		}
-		parts[part].Items = append(parts[part].Items, x)
-	}
-	switch {
-	case l.Q == "":
-	case found == 0:
-		l.Found = l.Before + "「" + l.Q + "」" + l.After
-	default:
-		l.Found = fmt.Sprintf("找到 %d 個人", found)
-	}
-	for i, x := range parts {
-		if x.Server == "" && len(x.Items) == 0 {
-			continue
-		}
-		x.Title, x.Bad = desk.Part(i).Title(), desk.Part(i) == desk.ForYou
-		x.Hide = (x.Server == "" || l.Q != "") && !slices.ContainsFunc(x.Items, func(x itemView) bool { return !x.Hidden })
-		l.Parts = append(l.Parts, x)
-	}
-	if len(l.Parts) == 1 && len(parts[desk.Rest].Items) > 0 {
-		l.Parts[0].Title = "使用者" // 沒有別段，就不是「其他人」
-	}
-	return l, nil
-}
-
-// serverLine 只佔一行，不然要處理的人會被擠到畫面下面。
-func serverLine(findings []diagnose.Finding) string {
-	if len(findings) == 0 {
-		return ""
-	}
-	urgent := 0
-	for _, f := range findings {
-		if f.Urgent {
-			urgent++
-		}
-	}
-	text := fmt.Sprintf("整台 server 有 %d 個問題", len(findings))
-	if urgent > 0 {
-		text += fmt.Sprintf("，%d 個要現在處理", urgent)
-	}
-	return text
-}
-
-// nobody 是找不到人的時候說的話，中間放他打的字。他看不到別的組織的人，要說清楚找的是哪裡，不能說成沒有這個人。
+// nobody 是找不到人的時候說的話，中間放他打的字，引號已經在裡面。他看不到別的組織的人，要說清楚找的是哪裡，不能說成沒有這個人。
 func (c *call) nobody(org string) (before, after string) {
 	cfg, managed := c.s.o.Config, c.d.Managed()
 	var names []string
@@ -195,20 +75,24 @@ func (c *call) nobody(org string) (before, after string) {
 	if len(cfg.Orgs) == 1 {
 		names = nil
 	}
-	before, after = "名單裡沒有", "。名字可能聽錯了，只打姓再找一次，或問他的帳號。"
+	before, after = c.t("找不到「", `No match for "`), c.t("」。可用姓氏或帳號搜尋", `". Try a last name or username`)
 	if len(names) > 0 {
-		before = words.Say(words.List(names), "的"+before)
+		before = c.t("在%s找不到「", `No match in %s for "`, words.List(cfg.Lang, names))
 	}
 	if len(managed) < len(cfg.Orgs) {
-		after += words.Say("他是別的組織的話，請他找那邊的", words.Or(cfg.Labels.Helpdesk, cfg.Labels.Manager), "。")
+		after = c.then(after, c.t("其他組織的使用者請聯絡該組織的%s", "For users in another organization, contact its %s", words.Or(cfg.Lang, cfg.Labels.Helpdesk, cfg.Labels.Manager)))
 	}
 	return before, after
 }
 
 type personView struct {
 	Name, UID string
+	Status    string // 狀態的短字，正常是空的
+	Kind      string // 那個短字的顏色，看 statusOf
 	Place     string // 「總部，開發」
-	BackURL   string // 手機上回名單
+	BackURL   string // 關掉他，回到名單
+	Tabs      []menuItem
+	Tab       string // 現在是哪一頁，空的是總覽
 	Result    *resultView
 	Buttons   []menuItem
 	Twins     []menuItem // 同名的人
@@ -218,9 +102,8 @@ type personView struct {
 	Fine      []bit // 沒有問題的時候，他還是說進不去要怎麼辦
 	After     *afterView
 
-	RowsTitle string
-	Rows      []diagnose.Row
-	Stored    string // 密碼的存法，只有系統管理員有
+	Rows   []diagnose.Row
+	Stored string // 密碼用哪一種雜湊，只有系統管理員有
 
 	ServicesURL string
 	Services    []serviceView
@@ -228,7 +111,7 @@ type personView struct {
 	Roles       []roleView
 	Role        string // 現在最接近的角色，空的是都不像
 	Same        bool   // 按了「更新服務」，但是什麼都沒有改
-	AdminOnly   string // 「只有系統管理員能改」
+	AdminOnly   string // 「僅限系統管理員」
 	AskFor      string // 不能勾的時候，請他找誰
 
 	Admin   bool // 下面這些只有系統管理員看得到
@@ -243,7 +126,14 @@ type personView struct {
 	Logins   []logRow
 	MoreLogs int    // 還有幾筆沒列出來
 	LogsURL  string // 全部的登入紀錄，看不到的話是空的
-	AuditURL string // 誰改過他，看不到的話是空的
+
+	Found    string // 登入紀錄、操作紀錄有幾筆
+	Audits   []auditRow
+	AuditURL string
+
+	Editor *editor   // 屬性
+	Look   *lookView // 不能改的人看的屬性
+	Links  []menuItem
 }
 
 // resultView 是按一下就做完的結果，或是為什麼不用做。
@@ -256,6 +146,7 @@ type resultView struct {
 
 type problemView struct {
 	Title   string
+	Facts   []diagnose.Fact // 原因、來源、頻率
 	Detail  []bit
 	Calm    bool // 不用處理的，例如已停用
 	Buttons []buttonView
@@ -282,20 +173,23 @@ type serviceView struct {
 	Locked      bool // 只有系統管理員能改，登入的人不是
 }
 
-// shownLogins 是一個人的頁面最多列幾筆登入。
-const shownLogins = 20
+// 「總覽」最多列幾筆登入。看得到「登入紀錄」那一頁的只要幾筆，其他人全部都在這裡看。
+const (
+	shownLogins  = 20
+	recentLogins = 5
+)
 
 func (c *call) personView(v *desk.View) *personView {
 	cfg, p, may, u := c.s.o.Config, v.Person, v.May, personURL(v.Person.UID)
 	x := &personView{
 		Name: p.Name(), UID: p.UID, Place: v.OrgName, BackURL: c.along("/people"), Stored: v.Stored,
 		// 旁邊就有可以用的服務，不用再寫一次
-		Rows:        slices.DeleteFunc(slices.Clone(v.Rows), func(r diagnose.Row) bool { return r.Label == diagnose.RowServices }),
-		ServicesURL: c.along(u + "/services"), CanServices: may.Services, AdminOnly: words.Say("只有", cfg.Labels.Admin, "能改"),
+		Rows:        slices.DeleteFunc(slices.Clone(v.Rows), func(r diagnose.Row) bool { return r.ID == diagnose.RowServices }),
+		ServicesURL: c.along(u + "/services"), CanServices: may.Services, AdminOnly: c.t("僅限%s", "%s only", cfg.Labels.Admin),
 		Admin: may.Raw, Sudo: v.Sudo, Failures: v.Failures, LogNote: v.LogNote, Unseen: v.Unseen,
 	}
 	if v.Fine != "" {
-		x.Fine = c.s.text(v.Fine + "。")
+		x.Fine = c.s.text(v.Fine)
 	}
 	for _, uid := range v.Twins {
 		x.Twins = append(x.Twins, menuItem{Name: uid, URL: c.along(personURL(uid))})
@@ -309,19 +203,10 @@ func (c *call) personView(v *desk.View) *personView {
 		x.Notes = append(x.Notes, c.s.text(may.NoLink))
 	}
 	if p.UID == c.d.UID() {
-		x.Notes = append(x.Notes, c.s.text("這是你自己的帳號。要改密碼請到自助頁："+cfg.Web.Portal.URL))
+		x.Notes = append(x.Notes, c.s.text(c.t("這是你的帳號。變更密碼請到自助網站：%s", "This is your account. To change your password, use self-service: %s", cfg.Web.Portal.URL)))
 	}
 	if len(v.After.Lines) > 0 {
 		x.After = &afterView{Open: v.After.Fresh, Lines: c.s.texts(v.After.Lines), Copy: c.copyView("after-text", v.After.Copy)}
-	}
-
-	switch bad := slices.ContainsFunc(x.Rows, func(r diagnose.Row) bool { return !r.OK }); {
-	case bad:
-		x.RowsTitle = "檢查結果"
-	case x.Head != nil && !x.Head.Calm:
-		x.RowsTitle = "其他檢查都沒問題"
-	default:
-		x.RowsTitle = "檢查都沒問題"
 	}
 
 	x.services(cfg, v)
@@ -333,15 +218,13 @@ func (c *call) personView(v *desk.View) *personView {
 	if may.Duties {
 		x.DutyURL = c.along(u + "/edit#duties")
 	}
-	if may.Raw {
-		x.AuditURL = "/audit?target=" + url.QueryEscape(p.UID) + "#results"
-	}
+	most := shownLogins
 	if may.AllLogins {
-		x.LogsURL = loginsURL(p.UID)
+		most, x.LogsURL = recentLogins, c.listURL(u, "tab", tabLogins)
 		x.Chart = newChart(cfg, v, c.now())
 	}
-	logins := desk.Together(v.Logins)
-	shown := logins[:min(len(logins), shownLogins)]
+	logins := v.Together()
+	shown := logins[:min(len(logins), most)]
 	x.MoreLogs = len(logins) - len(shown)
 	for _, l := range shown {
 		x.Logins = append(x.Logins, c.logRow(l))
@@ -349,22 +232,21 @@ func (c *call) personView(v *desk.View) *personView {
 	return x
 }
 
-// buttons 是名字旁邊的按鈕。下面的問題已經給過的，這裡就不用再放一次。
+// buttons 是名字下面的按鈕。下面的問題已經給過的，這裡就不用再放一次。
 func (x *personView) buttons(c *call, p *directory.Person, may desk.May, offered map[diagnose.Fix]bool) {
 	for _, b := range []struct {
-		ok         bool
-		name, path string
+		ok               bool
+		icon, name, path string
 	}{
-		{may.Edit, "改資料", "/edit"},
-		{may.Link && !offered[diagnose.NewLink], "產生設密碼連結", "/link"},
-		{may.Restore && !offered[diagnose.Restore], "恢復帳號", "/restore"},
-		{may.Disable && !offered[diagnose.FinishDisable], "停用帳號", "/disable"},
-		{may.Raw && p.Renaming() != nil && !offered[diagnose.FinishRename], "把帳號名稱改完", "/rename"},
-		{may.Look, "全部欄位", "/fields"},
-		{may.Delete, "刪除帳號", "/delete"},
+		{may.Edit, "edit", c.t("編輯", "Edit"), "/edit"},
+		{may.Link && !offered[diagnose.NewLink], "link", c.t("產生密碼連結", "Create password link"), "/link"},
+		{may.Restore && !offered[diagnose.Restore], "restore", c.t("恢復帳號", "Restore account"), "/restore"},
+		{may.Disable && !offered[diagnose.FinishDisable], "disable", c.t("停用帳號", "Disable account"), "/disable"},
+		{may.Raw && p.Renaming() != nil && !offered[diagnose.FinishRename], "edit", c.t("完成變更帳號名稱", "Finish changing username"), "/rename"},
+		{may.Delete, "delete", c.t("刪除使用者", "Delete user"), "/delete"},
 	} {
 		if b.ok {
-			x.Buttons = append(x.Buttons, menuItem{Name: b.name, URL: c.along(personURL(x.UID) + b.path)})
+			x.Buttons = append(x.Buttons, menuItem{Icon: b.icon, Name: b.name, URL: c.along(personURL(x.UID) + b.path)})
 		}
 	}
 }
@@ -383,9 +265,9 @@ func (x *personView) services(cfg *config.Config, v *desk.View) {
 	x.AskFor = v.AskServices
 	switch {
 	case v.OrgName == "":
-		x.Place = "不在任何組織底下"
+		x.Place = cfg.T("未歸屬組織", "No organization")
 	case v.RoleText != "":
-		x.Place += "，" + v.RoleText
+		x.Place = cfg.T("%s，%s", "%s, %s", x.Place, v.RoleText)
 	}
 }
 
@@ -395,9 +277,9 @@ func (x *personView) problems(c *call, v *desk.View) map[diagnose.Fix]bool {
 	for i, p := range v.Shown() {
 		detail := p.Detail
 		if note := v.AskNote(p); note != "" {
-			detail += note + "。"
+			detail = c.then(detail, note)
 		}
-		one, ways := problemView{Title: p.Title, Detail: c.s.text(detail), Calm: !p.NeedsAttention()}, 0
+		one, ways := problemView{Title: p.Title, Facts: p.Facts, Detail: c.s.text(detail), Calm: !p.NeedsAttention()}, 0
 		for _, choice := range v.Choices(p) {
 			offered[choice.Fix] = true
 			if choice.Fix != diagnose.Steps {
@@ -407,7 +289,7 @@ func (x *personView) problems(c *call, v *desk.View) map[diagnose.Fix]bool {
 				one.Buttons = append(one.Buttons, buttonView{Name: choice.Text, URL: c.along(fixURL(v.Person.UID, p, choice.Fix)), Post: elsewhere(v.Person.UID, choice.Fix) == ""})
 				continue
 			}
-			// 被鎖住和一直重試常常是同一件事，一樣的步驟只放一次
+			// 已鎖定和一直重試常常是同一件事，一樣的步驟只放一次
 			if text := p.Copy; !steps[text] {
 				steps[text], one.Steps = true, &copyView{"steps-" + string(p.ID) + "-" + p.App, choice.Text, c.s.split(text)}
 				one.Buttons = append(one.Buttons, buttonView{Name: choice.Text, Copy: one.Steps.ID})
@@ -434,7 +316,7 @@ func (c *call) resultView(r *desk.Report, button string) *resultView {
 			did = append(did, s.Text)
 		}
 	}
-	x.Did = strings.Join(did, "、")
+	x.Did = c.join(did)
 	return x
 }
 

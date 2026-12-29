@@ -1,4 +1,4 @@
-// 自助頁的 JavaScript：打開設密碼的連結、送出之前先檢查新密碼、按兩下只送一次、太久沒動就登出。
+// 自助網站的 JavaScript：打開密碼連結、送出之前先檢查新密碼、按兩下只送一次、太久沒動就登出。
 // 除了打開連結，沒有它每一頁也都能用。
 "use strict";
 
@@ -48,17 +48,17 @@ addEventListener("hashchange", openLink); // 在同一個分頁再貼一個連�
 // badPassword 說新密碼哪裡不對，可以用就是空的。規則是 server 給的，要和 internal/password 的 Check 說的一樣，有測試會比。
 function badPassword(rules, typed) {
   const all = [...typed];
-  if (/^\p{White_Space}|\p{White_Space}$/u.test(typed)) return "密碼的開頭和結尾不能有空白";
+  if (/^\p{White_Space}|\p{White_Space}$/u.test(typed)) return t("密碼前後不能有空白", "Password can't start or end with a space");
   if (/[^\p{L}\p{M}\p{N}\p{P}\p{S} ]|[\u{10000}-\u{10FFFF}]|\p{Default_Ignorable_Code_Point}/u.test(typed)) {
-    return "密碼裡有不能用的字，例如表情符號、全形空白，或是看不見的字元";
+    return t("密碼含有不支援的字元，例如表情符號、全形空白或隱藏字元", "Password has unsupported characters, such as emoji or hidden characters");
   }
-  if (all.length < rules.Min) return `密碼太短，至少要 ${rules.Min} 個字`;
-  if (all.length > rules.Max) return `密碼太長，最多 ${rules.Max} 個字`;
-  const need = rules.Need.filter((kind) => !all.some((c) => kind.Chars.includes(c))).map((kind) => kind.Name);
-  if (need.length) return "密碼裡還要有" + (need.length > 1 ? need.slice(0, -1).join("、") + "和" : "") + need.at(-1);
+  if (all.length < rules.Min) return t(`密碼至少需要 ${rules.Min} 個字元`, `Password must be at least ${rules.Min} characters`);
+  if (all.length > rules.Max) return t(`密碼最多 ${rules.Max} 個字元`, `Password can be at most ${rules.Max} characters`);
+  const need = rules.Need.filter((kind) => !all.some((c) => kind.Chars.includes(c))).map((kind) => kind.Name).join(t("、", ", "));
+  if (need) return t(`密碼缺少：${need}`, `Password needs: ${need}`);
   const plain = typed.normalize("NFKC").toLowerCase();
   const word = rules.Not.find((word) => plain.includes(word.Plain));
-  return word ? "密碼裡不能有" + word.Name : "";
+  return word ? t(`密碼不能包含${word.Name}`, `Password can't contain ${word.Name}`) : "";
 }
 
 // complain 把哪裡不對寫在那一格下面，和 server 寫的在同一個地方。text 是空的就拿掉。
@@ -80,7 +80,7 @@ function complain(input, text) {
 }
 
 // 新密碼在送出之前先檢查。讓 server 退回來的話，密碼不能放回頁面，每一格都要重打。
-for (const form of document.querySelectorAll("form[data-rules]")) {
+function checks(form) {
   const rules = JSON.parse(form.dataset.rules);
   const old = form.elements.namedItem("old");
   const fresh = form.elements.namedItem("new");
@@ -93,7 +93,7 @@ for (const form of document.querySelectorAll("form[data-rules]")) {
   again.addEventListener("input", () => complain(again, ""));
   fresh.addEventListener("input", () => {
     complain(fresh, "");
-    state.textContent = fresh.value && (badPassword(rules, fresh.value) || "這個密碼可以用");
+    state.textContent = fresh.value && (badPassword(rules, fresh.value) || t("符合密碼規則", "Meets the requirements"));
   });
   form.addEventListener("submit", (event) => {
     const refuse = (input, text) => {
@@ -104,13 +104,13 @@ for (const form of document.querySelectorAll("form[data-rules]")) {
     };
     const bad = badPassword(rules, fresh.value);
     if (bad) refuse(fresh, bad);
-    else if (old && old.value === fresh.value) refuse(fresh, "新密碼和目前的一樣，換一個");
-    else if (fresh.value !== again.value) refuse(again, "兩次打的不一樣");
+    else if (old && old.value === fresh.value) refuse(fresh, t("新密碼不能與目前密碼相同", "New password can't be the same as the current one"));
+    else if (fresh.value !== again.value) refuse(again, t("兩次輸入的密碼不一致", "Passwords don't match"));
   });
 }
 
 // 顯示密碼。送出之前要變回去，不然瀏覽器會把它當成一般的字記下來。
-for (const label of document.querySelectorAll(".show")) {
+function shows(label) {
   const form = label.closest("form");
   const box = label.querySelector("input");
   const inputs = form.querySelectorAll('input[type="password"]');
@@ -138,8 +138,8 @@ if (uid) {
 }
 
 // 送出去之後又按一下，瀏覽器會丟掉第一次的回答，看不到做好了。過了十秒可以再按，網路斷掉的人才能重來。
-const sending = document.getElementById("sending");
-for (const button of document.querySelectorAll('form[method="post"]:not(.theme) button')) {
+function once(button) {
+  const sending = document.getElementById("sending");
   const form = button.form;
   const text = button.textContent;
   let sent = false;
@@ -150,8 +150,8 @@ for (const button of document.querySelectorAll('form[method="post"]:not(.theme) 
       return;
     }
     sent = true;
-    button.textContent = "處理中…";
-    sending.textContent = "已經送出了，請等一下";
+    button.textContent = t("處理中…", "Working…");
+    sending.textContent = t("已送出，處理中", "Submitted, working on it");
     setTimeout(() => {
       sent = false;
       button.textContent = text;
@@ -161,13 +161,23 @@ for (const button of document.querySelectorAll('form[method="post"]:not(.theme) 
 }
 
 // 太久沒動就自己登出，打到一半的密碼不要留在沒有人的畫面上。電腦睡著的時候不會數，所以看的是時間，不是數了幾次。
-const { left, over } = document.body.dataset;
-if (left) {
-  const end = Date.now() + Number(left) * 1000;
+let end;
+if (document.body.dataset.left) {
   const timer = setInterval(() => {
     if (Date.now() < end) return;
     clearInterval(timer);
     for (const form of document.forms) form.reset();
-    location.replace(over);
+    location.replace(document.body.dataset.over);
   }, 1000);
 }
+
+// wake 讓這一塊動起來。打開的時候是整頁，換 tab 之後是換上來的那一塊。
+function wake(root) {
+  for (const form of root.querySelectorAll("form[data-rules]")) checks(form);
+  for (const label of root.querySelectorAll(".show")) shows(label);
+  for (const button of root.querySelectorAll('form[method="post"]:not(.theme) button')) once(button);
+  end = Date.now() + Number(document.body.dataset.left) * 1000;
+}
+
+wake(document);
+if (document.querySelector(".tabs")) liveTabs({ parts: [".tabs", "#main"], wake }); // 打到一半的密碼不留

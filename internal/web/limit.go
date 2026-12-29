@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"ldapdesk/internal/config"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/secret"
 	"ldapdesk/internal/words"
 )
@@ -111,28 +112,28 @@ func (l *Limiter) Undo(account, ip string) {
 
 // Refused 是 LDAP 說帳號或密碼不對之後，要給他看的話。err 是 LDAP 的回答，pw 是他打的密碼。
 // 他只看得到點，所以多了空白要說出來；再錯就要等很久的話，也要在他再試之前說。兩個網站說的一樣。
-func (l *Limiter) Refused(err error, account, ip string, pw secret.String) string {
-	text := err.Error()
+func (l *Limiter) Refused(in lang.Lang, err error, account, ip string, pw secret.String) string {
+	text := in.Err(err)
 	if s := pw.Reveal(); strings.TrimSpace(s) != s {
-		text += "。密碼的前面或後面多了空白，拿掉再試一次"
+		text = in.T("%s。密碼前後有空白，請移除", "%s. Remove the spaces around your password", text)
 	}
 	switch left, wait := l.left(account, ip); left {
 	case 0:
-		text += "。" + Blocked(wait)
+		text = in.T("%s。%s", "%s. %s", text, Blocked(in, wait))
 	case 1:
-		text += "。再錯一次，就要等 " + AtLeast(wait) + "才能再試"
+		text = in.T("%s。再錯一次需等待%s", "%s. After one more failure, you'll have to wait %s", text, AtLeast(in, wait))
 	}
 	return text
 }
 
 // Blocked 是錯太多次、先擋住的時候說的話。wait 是 Try 說還要等多久。
-func Blocked(wait time.Duration) string {
-	return "錯太多次了，請等 " + AtLeast(wait) + "再試"
+func Blocked(l lang.Lang, wait time.Duration) string {
+	return l.T("失敗次數過多，請於%s後重試", "Too many failed attempts. Try again in %s", AtLeast(l, wait))
 }
 
 // AtLeast 是還要等多久。不到一分鐘的算一分鐘，照著等的人才不會又被擋。
-func AtLeast(d time.Duration) string {
-	return words.Minutes((d + time.Minute - 1).Truncate(time.Minute))
+func AtLeast(l lang.Lang, d time.Duration) string {
+	return words.Minutes(l, (d + time.Minute - 1).Truncate(time.Minute))
 }
 
 // left 是還能試幾次，還有用完之後要等多久。帳號和 IP 看比較少的那個，一樣少的話看要等比較久的。

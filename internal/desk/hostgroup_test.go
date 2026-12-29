@@ -35,13 +35,13 @@ func TestCreateGroupNumber(t *testing.T) {
 	d := l.as("admin.wang")
 	l.hostGroup("t-num-one", 3101)
 	for _, x := range []struct{ number, want string }{
-		{"3101", "已經是 t-num-one 的了"}, {"abc", "整數"}, {"0", "1 到"}, {"-5", "1 到"}, {"4294967296", "1 到"},
+		{"3101", "已由 t-num-one 使用"}, {"abc", "整數"}, {"0", "1 到"}, {"-5", "1 到"}, {"4294967296", "1 到"},
 	} {
 		if _, err := d.CreateGroup(NewGroup{Name: "t-num-two", Number: x.number}); !Is(err, BadInput) || !strings.Contains(err.Error(), x.want) {
 			t.Errorf("編號 %q：%v，應該說「%s」", x.number, err, x.want)
 		}
 	}
-	if plan, err := d.CreateGroup(NewGroup{Name: "t-num-two", Number: "27"}); err != nil || len(plan.Warn) != 1 || !strings.Contains(plan.Warn[0], "比平常用的小") {
+	if plan, err := d.CreateGroup(NewGroup{Name: "t-num-two", Number: "27"}); err != nil || len(plan.Warn) != 1 || !strings.Contains(plan.Warn[0], "小於一般範圍") {
 		t.Errorf("主機自己的群組常用的小編號要提醒：%+v %v", plan, err)
 	}
 	t.Cleanup(func() { _ = l.root.Remove(d.GroupDN("t-num-two")) })
@@ -82,7 +82,7 @@ func TestRenameGroup(t *testing.T) {
 	not := l.sudoRule("t-ren-not", directory.Attr{Name: "sudoUser", Values: []string{"ALL", "!%t-ren-old"}})
 	other := l.sudoRule("t-ren-other", directory.Attr{Name: "sudoUser", Values: []string{"%t-ren-old2", "t-ren-old"}}) // 只是像，t-ren-old 是一個人
 
-	for name, want := range map[string]string{"t-ren-taken": "已經有人用了", "Bad Name": "小寫英文", "t-ren-old": "已經是這個名稱"} {
+	for name, want := range map[string]string{"t-ren-taken": "名稱已由", "Bad Name": "小寫英文", "t-ren-old": "與目前的名稱相同"} {
 		if _, err := d.RenameGroup(old, name); !Is(err, BadInput) || !strings.Contains(err.Error(), want) {
 			t.Errorf("改成 %q：%v", name, err)
 		}
@@ -95,7 +95,7 @@ func TestRenameGroup(t *testing.T) {
 	if _, err := l.as("mgr.mei").RenameGroup(old, "t-ren-new"); !Is(err, NoRight) {
 		t.Errorf("只有系統管理員能做：%v", err)
 	}
-	if plan, err := d.RenameGroup(old, "wheel"); err != nil || !strings.Contains(strings.Join(plan.Warn, "|"), "主機本來可能就有") {
+	if plan, err := d.RenameGroup(old, "wheel"); err != nil || !strings.Contains(strings.Join(plan.Warn, "|"), "主機可能已有本機群組 wheel") {
 		t.Errorf("和主機本來的群組同名要提醒：%+v %v", plan, err)
 	}
 
@@ -168,8 +168,8 @@ func TestDeleteServiceGroup(t *testing.T) {
 	full := make(l.cfg.Services.Prefix+"t-del-full", l.cfg.PersonDN(l.cfg.Org("hq"), uid))
 	empty, other := make(l.cfg.Services.Prefix+"t-del-empty"), make("t-del-other")
 	for entry, want := range map[string]string{
-		full: "還有 1 個人", l.cfg.ServiceGroupDN("gitlab"): "services.list", l.cfg.Access.Admins: "設定檔", l.cfg.Access.Protected: "設定檔", l.cfg.Orgs[0].Managers: "設定檔", l.cfg.Orgs[0].Helpdesk: "設定檔",
-		l.cfg.PersonDN(l.cfg.Org("hq"), uid): "只能刪群組",
+		full: "仍有 1 個成員", l.cfg.ServiceGroupDN("gitlab"): "services.list", l.cfg.Access.Admins: "設定檔", l.cfg.Access.Protected: "設定檔", l.cfg.Orgs[0].Managers: "設定檔", l.cfg.Orgs[0].Helpdesk: "設定檔",
+		l.cfg.PersonDN(l.cfg.Org("hq"), uid): "只能刪除群組",
 	} {
 		if _, err := d.DeleteGroup(entry); !Is(err, NotNow) || !strings.Contains(err.Error(), want) {
 			t.Errorf("刪 %s：%v，應該說「%s」", entry, err, want)
@@ -213,13 +213,13 @@ func TestGroupNumberFollow(t *testing.T) {
 	}
 	edit := EntryEdit{DN: entry, Cells: []CellEdit{l.fill(d, entry, "gidNumber", "3402")}}
 	plan, err := d.EditEntry(edit)
-	if err != nil || len(plan.Will) != 1 || !strings.Contains(strings.Join(plan.Warn, "|"), "有 3 個人的主要群組是 3401，他們不會跟著改") {
+	if err != nil || len(plan.Will) != 1 || !strings.Contains(strings.Join(plan.Warn, "|"), "3 個使用者的主要群組是 3401，不會一併變更") {
 		t.Fatalf("沒有勾的話不動人：%+v %v", plan, err)
 	}
 	edit.Follow = true
 	plan, err = d.EditEntry(edit)
 	l.ok(err)
-	if len(plan.Will) != 4 || strings.Contains(strings.Join(plan.Warn, "|"), "不會跟著改") {
+	if len(plan.Will) != 4 || strings.Contains(strings.Join(plan.Warn, "|"), "不會一併變更") {
 		t.Errorf("一個人要有一行：%q %q", plan.Will, plan.Warn)
 	}
 	for _, uid := range people {
@@ -321,7 +321,7 @@ func TestHostGroupWithoutBase(t *testing.T) {
 	l := newLab(t)
 	c := *l.cfg
 	c.Access.PosixGroupsBase = "ou=t-nowhere," + base
-	if _, err := l.asVia("admin.wang", &c).CreateGroup(NewGroup{Name: "t-nowhere"}); !Is(err, NotNow) || !strings.Contains(err.Error(), "access.posix_groups_base (ou=t-nowhere,"+base+") 還不在 LDAP 裡") {
+	if _, err := l.asVia("admin.wang", &c).CreateGroup(NewGroup{Name: "t-nowhere"}); !Is(err, NotNow) || !strings.Contains(err.Error(), "access.posix_groups_base 設定的 ou=t-nowhere,"+base+"，請先建立") {
 		t.Errorf("得到 %v", err)
 	}
 }
@@ -339,7 +339,7 @@ func TestGroupNumberStopsWhenOneFails(t *testing.T) {
 	l.ok(err)
 	plan.steps[1].run = func() (State, string, error) { return Failed, "", errors.New("不行") }
 	r := d.work(plan)
-	if r.OK() || !strings.Contains(r.Title, "群組自己的編號還沒改") || r.Steps[0].State != Done || r.Steps[2].State != Todo {
+	if r.OK() || !strings.Contains(r.Title, "群組編號也尚未變更") || r.Steps[0].State != Done || r.Steps[2].State != Todo {
 		t.Errorf("得到 %+v", r)
 	}
 	l.wantValues(entry, "gidNumber", "3411")
@@ -357,7 +357,7 @@ func TestNumberZero(t *testing.T) {
 	d, who, group := l.as("admin.wang"), l.hq(uid)[0], l.hostGroup("t-zero", 3421)
 	refused := func(what string, _ *Plan, err error) {
 		t.Helper()
-		if !Is(err, BadInput) || !strings.Contains(err.Error(), "編號要是 1 到") {
+		if !Is(err, BadInput) || !strings.Contains(err.Error(), "編號須為 1 到") {
 			t.Errorf("%s：得到 %v", what, err)
 		}
 	}

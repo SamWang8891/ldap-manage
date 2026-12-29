@@ -8,17 +8,17 @@
 |---|---|---|
 | 終端機介面 | 管整台 LDAP 的人 | 自己打 `ldapsearch`、`ldapmodify` |
 | 管理網頁 | 管整台的人、管一個組織的人、幫忙解鎖的人 | LAM、ldap-ui |
-| 自助頁 | 每個使用者，改密碼、放 SSH key | LTB Self Service Password、自己寫的 SSH key 頁 |
+| 自助頁 | 每個使用者，改密碼、放 SSH 金鑰 | LTB Self Service Password、自己寫的 SSH 金鑰頁 |
 
-管理網頁：為什麼他一直被鎖住，和要傳給他的處理步驟。
+管理網頁：選單、名單和一個人的內容，三個面板的寬度都可以拖，也可以收合；名單越寬，欄位越多。
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/web-dark.png"><img src="docs/pictures/web-light.png" alt="管理網頁：左邊是名單，右邊是一個人的狀況、過去 2 小時的登入和可以用的服務"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/web-dark.png"><img src="docs/pictures/web-light.png" alt="管理網頁：左邊是選單和名單，右邊是一個人的狀況和最近 2 小時的登入"></picture>
 
 終端機介面：
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/tui-dark.png"><img src="docs/pictures/tui-light.png" alt="終端機介面：同一個人的狀況，下面是按鍵"></picture>
 
-自助頁：變更密碼和 SSH key 是分開的兩頁。
+自助頁：變更密碼和 SSH 金鑰是分開的兩頁。
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/portal-dark.png"><img src="docs/pictures/portal-light.png" alt="自助頁：變更密碼"></picture>
 
@@ -30,7 +30,8 @@
 | 一個組織一個 OU，直接在 base 底下 | 單一登入 |
 | 一個服務一個群組，成員在群組裡 | 同時管好幾台 LDAP |
 | 前面有一台處理 HTTPS 的 reverse proxy | |
-| 看得懂繁體中文的人，畫面沒有別的語言 | |
+
+畫面有繁體中文和英文：網頁照瀏覽器的語言，終端機介面照系統的語言，都可以自己切換。文件目前只有中文。
 
 細節在 [`SPEC.md`](SPEC.md) 第 2 節。組織、角色、服務叫什麼都寫在設定檔，換一台 LDAP 只要換設定檔。
 
@@ -85,7 +86,7 @@ export LDAPDESK_CONFIG=.lab/config.yaml
 | `desk.lee` | 總部的 helpdesk，只能解鎖和給連結 |
 | `ming.wang` | 一般使用者，只能用自助頁 |
 
-名單裡有十幾個帳號各有一種問題，名字就是它的問題，可以一個一個修修看。也可以幫 `must_change` 產生設密碼連結，再自己打開來設。
+名單裡有十幾個帳號各有一種問題，名字就是它的問題，可以一個一個修修看。也可以幫 `must_change` 產生密碼連結，再自己打開來設。
 
 玩完一直按 `q` 到離開，再在同一個視窗收起來：
 
@@ -146,21 +147,33 @@ LDAP 那邊要先改幾個地方，為什麼要改、怎麼退回去寫在 [`sla
 | `ldapdesk-macos-amd64` | Mac，Intel 的 |
 | `ldapdesk-linux-amd64`、`ldapdesk-linux-arm64` | Linux |
 
-設定檔用和 server 上一樣的那一份，裡面沒有密碼。這台電腦要連得到 `ldap.url` 寫的 LDAP：
-
 ```bash
 curl -fsSL -o ldapdesk https://github.com/SamWang8891/ldapdesk/releases/latest/download/ldapdesk-macos-arm64
 chmod +x ldapdesk
+```
+
+還要有設定檔。server 上已經有的話，把那一份複製過來，裡面沒有密碼。還沒有的話產生一份，照裡面的註解改成你的：
+
+```bash
+./ldapdesk config example > config.yaml
+```
+
+改好就可以開了。這台電腦要連得到 `ldap.url` 寫的 LDAP：
+
+```bash
+./ldapdesk config check --config config.yaml
 ./ldapdesk tui --config config.yaml --user <你的帳號>
 ```
 
+自己的電腦上沒有金鑰，`config check` 會說讀不到 `secrets.link_key_file`，只開終端機介面的話不用管它。
+
 用瀏覽器下載的話，macOS 會說不能打開，先做一次 `xattr -d com.apple.quarantine <下載的檔案>`。
 
-**登入紀錄和設密碼連結只有 server 上有，** 因為資料庫和金鑰都在那裡；在自己的電腦上做的事，也不會記進 ldapdesk 的操作紀錄。要查他為什麼一直被鎖住，用 server 上的 `docker compose run --rm tui`。Windows 也是用 server 上的，沒有單獨的檔案。
+**登入紀錄和密碼連結只有 server 上有，** 因為資料庫和金鑰都在那裡；在自己的電腦上做的事，也不會記進 ldapdesk 的操作紀錄。同樣的原因，也不能新增和刪除使用者。要查他為什麼一直被鎖住，用 server 上的 `docker compose run --rm tui`。Windows 也是用 server 上的，沒有單獨的檔案。
 
 ## 設定檔
 
-從 [`config.example.yaml`](config.example.yaml) 複製一份來改，每一項都有註解。裡面沒有密碼，也不要放進這個專案。位置用 `--config` 或環境變數 `LDAPDESK_CONFIG` 指定，都沒有就是 `/config.yaml`。`ldapdesk config check` 會一次列出全部寫錯的地方，改好才會啟動。
+用 `ldapdesk config example > config.yaml` 產生一份來改，每一項都有註解。內容和 [`config.example.yaml`](config.example.yaml) 一樣，直接複製那個檔案也可以。裡面沒有密碼，也不要放進這個專案。位置用 `--config` 或環境變數 `LDAPDESK_CONFIG` 指定，都沒有就是 `/config.yaml`。`ldapdesk config check` 會一次列出全部寫錯的地方，改好才會啟動。
 
 ## 開發和測試
 
@@ -197,12 +210,14 @@ done
 | `cmd/ldapdesk-portal` | 只有自助頁，給所有人都連得到的容器用 |
 | `internal/tui`、`internal/admin`、`internal/portal` | 三種介面 |
 | `internal/desk` | 每個動作：先檢查什麼、分幾步、斷掉怎麼接。三種介面共用 |
-| `internal/fields` | 每個 LDAP 欄位叫什麼、怎麼填 |
+| `internal/fields` | 每個 LDAP 屬性叫什麼、怎麼填 |
+| `internal/lang` | 中文和英文。它的測試會找出只寫一種語言的字 |
 | `internal/diagnose` | 帳號有什麼問題、怎麼修 |
 | `internal/collect`、`internal/loginlog`、`internal/store` | 把 slapd 的 log 變成登入紀錄 |
 | `internal/acl`、`internal/setup` | 照設定檔產生 LDAP 的權限規則和要改的地方 |
 | `internal/` 裡其他的 | 一個資料夾一件小事，檔案最上面有說明 |
 | `web` | 網頁的模板、樣式、字型，會包進執行檔 |
+| `docs/wording.md` | 介面文字怎麼寫、每個詞的中文和英文 |
 | `slapd` | LDAP server 要改的地方 |
 | `deploy` | image、compose、安裝說明、看要發哪一版的 `version.sh` |
 | `lab`、`testdata` | 測試用的 LDAP、測試資料和預期的結果 |

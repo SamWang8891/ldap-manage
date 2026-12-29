@@ -17,15 +17,15 @@ func TestDeletePerson(t *testing.T) {
 	if slices.Contains(u.listed(), "D") {
 		t.Error("還沒停用就列出來了")
 	}
-	u.press("D").sees("還沒有停用。要先停用，才能刪除")
-	u.press("d", "y").sees("停用好了").press("enter").sees("D 刪除")
-	u.press("D").sees("刪除測試"+uid, "按 y，再打一次 "+uid+"，會做這些：", "刪掉帳號 "+uid, "停用的時候收回的，之後也不能恢復了：GitLab", "! 刪掉就不能復原", "這個編號之後不會給新的人", "y 刪除帳號")
-	u.press("n").sees("沒有做，什麼都沒改")
-	u.press("D", "y").sees("打一次 "+uid, "Enter 刪除帳號").press("enter").sees("✗ 要打「" + uid + "」才能做")
-	u.typed("y").press("enter").sees("✗ 要打「" + uid + "」才能做")
-	u.press("esc").sees("y 刪除帳號") // 還是在剛剛那一頁
+	u.press("D").sees("尚未停用，請先停用再刪除")
+	u.press("d", "y").sees(") 已停用").press("enter").sees("D 刪除")
+	u.press("D").sees("刪除測試"+uid, "按 y 並輸入 "+uid+" 後執行：", "刪除帳號 "+uid, "停用時移除的項目將無法恢復：GitLab", "! 刪除後無法復原", "此編號不會再分配", "y 刪除使用者")
+	u.press("n").sees("已取消，未變更")
+	u.press("D", "y").sees("輸入 "+uid+" 以確認", "Enter 刪除使用者").press("enter").sees("✗ 請輸入「" + uid + "」以確認")
+	u.typed("y").press("enter").sees("✗ 請輸入「" + uid + "」以確認")
+	u.press("esc").sees("y 刪除使用者") // 還是在剛剛那一頁
 	l.look(uid)
-	u.press("y").typed(uid).press("enter").sees("刪掉了", "✓ 刪除帳號", "這些服務裡的帳號和資料不會刪", "c 複製這份清單").press("enter")
+	u.press("y").typed(uid).press("enter").sees("已刪除測試"+uid, "✓ 刪除使用者", "以下服務中的帳號與資料不會刪除", "c 複製清單").press("enter")
 	if e, err := l.root.Entry(l.cfg.PersonDN(l.cfg.Org("hq"), uid), "1.1"); !directory.Is(err, directory.NotFound) {
 		t.Errorf("還在：%v %v", e, err)
 	}
@@ -34,7 +34,7 @@ func TestDeletePerson(t *testing.T) {
 	}
 
 	other := l.person("hq", "")
-	if u := l.open("mgr.mei").pick(other).press("d", "y").sees("停用好了").press("enter", "D"); len(u.m.stack) != 1 || u.m.note != "" {
+	if u := l.open("mgr.mei").pick(other).press("d", "y").sees(") 已停用").press("enter", "D"); len(u.m.stack) != 1 || u.m.note != "" {
 		t.Errorf("組織管理員沒有這個鍵\n%s", u.screen())
 	}
 }
@@ -47,9 +47,9 @@ func TestExpireLink(t *testing.T) {
 	l.ok(err)
 	l.ok(plan.Run().Err)
 	l.cfg.PasswordLink.Hours = 0
-	u := l.open("desk.lee").pick(uid).sees("設密碼的連結過期了")
-	u.press("f").sees("1 ", "2 讓舊連結完全失效").press("2").sees("不會有新的連結", "y 讓舊連結完全失效").press("y").sees("的舊連結完全失效了").press("enter")
-	u.sees("他手上沒有連結")
+	u := l.open("desk.lee").pick(uid).sees("✗ 密碼連結已過期")
+	u.press("f").sees("1 ", "2 撤銷連結").press("2").sees("不產生新的連結", "y 撤銷連結").press("y").sees("的連結已撤銷").press("enter")
+	u.sees("密碼連結已撤銷")
 }
 
 // 只有系統管理員看得到密碼的存法。
@@ -58,7 +58,7 @@ func TestPasswordKind(t *testing.T) {
 	uid := l.person("hq", "", "gitlab")
 	l.ok(l.root.Modify(l.cfg.PersonDN(l.cfg.Org("hq"), uid), directory.Replace("userPassword", "{CLEARTEXT}Plain-In-Tui-1")))
 	time.Sleep(time.Second)
-	l.open("admin").pick(uid).sees("✗ 密碼沒有加密", "密碼的存法 沒有加密").misses("Plain-In-Tui-1").press("!").sees("密碼的存法：", "密碼沒有加密，存成看得懂的字")
-	l.open("admin.wang").pick(uid).sees("✗ 密碼沒有加密", "密碼的存法 沒有加密")
-	l.open("mgr.mei").pick(uid).misses("密碼的存法", "沒有加密")
+	l.open("admin").pick(uid).sees("✗ 密碼以明文儲存", "密碼雜湊 明文").misses("Plain-In-Tui-1").press("!").sees("密碼雜湊：", "密碼以明文儲存：")
+	l.open("admin.wang").pick(uid).sees("✗ 密碼以明文儲存", "密碼雜湊 明文")
+	l.open("mgr.mei").pick(uid).misses("密碼雜湊", "明文")
 }

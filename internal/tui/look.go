@@ -8,15 +8,15 @@ import (
 	"github.com/charmbracelet/colorprofile"
 )
 
-// 畫面比 doctor 多用到的幾種顏色，接在 Dim 後面。
+// 畫面比 doctor 多用到的幾種顏色，接在 Fact 後面。
 const (
-	Key    Kind = Dim + 1 + iota // 按鍵、輸入框、沒問題的打勾
-	Picked                       // 選到的那一列
-	Edge                         // 分隔線
+	Key    Kind = Fact + 1 + iota // 按鍵、輸入框、沒問題的打勾
+	Picked                        // 選到的那一列
+	Edge                          // 分隔線
 	kinds
 )
 
-type palette struct{ page, ink, weak, main, warn, line, fill, fillInk string }
+type palette struct{ page, ink, weak, main, bad, line, fill, fillInk string }
 
 // shades 是同一組顏色的三種寫法，看終端機有幾種顏色。
 //
@@ -27,19 +27,19 @@ type shades struct{ all, some, few palette }
 
 var (
 	lightShades = shades{
-		all:  palette{page: "#EEF1F0", ink: "#14211F", weak: "#52625F", main: "#0F4C5C", warn: "#A03C08", line: "#D5DCDA", fill: "#0F4C5C", fillInk: "#FFFFFF"},
-		some: palette{page: "#EEEEEE", ink: "#1C1C1C", weak: "#585858", main: "#005F5F", warn: "#AF0000", line: "#D0D0D0", fill: "#005F5F", fillInk: "#FFFFFF"},
+		all:  palette{page: "#F3F5F9", ink: "#1B2433", weak: "#586478", main: "#0F56B3", bad: "#B42318", line: "#D9DEE7", fill: "#0F56B3", fillInk: "#FFFFFF"},
+		some: palette{page: "#EEEEEE", ink: "#1C1C1C", weak: "#585858", main: "#005FAF", bad: "#AF0000", line: "#D0D0D0", fill: "#005FAF", fillInk: "#FFFFFF"},
 		few:  palette{page: "15", ink: "0"},
 	}
 	darkShades = shades{
-		all:  palette{page: "#0F1514", ink: "#E4EBE9", weak: "#9BADA9", main: "#7CC7D8", warn: "#FF9D66", line: "#2C3836", fill: "#26788C", fillInk: "#FFFFFF"},
-		some: palette{page: "#121212", ink: "#E4E4E4", weak: "#A8A8A8", main: "#87D7D7", warn: "#FF875F", line: "#3A3A3A", fill: "#005F87", fillInk: "#FFFFFF"},
+		all:  palette{page: "#11151C", ink: "#E6EAF1", weak: "#98A3B5", main: "#86B6FF", bad: "#FF9C92", line: "#2E3745", fill: "#2F72D6", fillInk: "#FFFFFF"},
+		some: palette{page: "#121212", ink: "#E4E4E4", weak: "#A8A8A8", main: "#87AFFF", bad: "#FF8787", line: "#3A3A3A", fill: "#005FAF", fillInk: "#FFFFFF"},
 		few:  palette{page: "0", ink: "15"},
 	}
 	// eitherShades 給不回答底色的終端機用。調到放在全黑和全白上面都有 4.5:1，再亮再暗都會有一邊看不清楚。
 	eitherShades = shades{
-		all:  palette{weak: "#757575", main: "#19809A", warn: "#CB4C0A", line: "#757575"},
-		some: palette{weak: "#767676", main: "#00875F", warn: "#AF5F5F", line: "#767676"},
+		all:  palette{weak: "#757575", main: "#1470E9", bad: "#E12C1E", line: "#757575"},
+		some: palette{weak: "#767676", main: "#5F5FFF", bad: "#AF5F5F", line: "#767676"},
 	}
 )
 
@@ -97,7 +97,7 @@ func newLook(t Theme, g ground, colors colorprofile.Profile) look {
 			l.styles[k] = l.styles[k].Foreground(l.ink).Background(l.page)
 		}
 	}
-	ink(Bad, p.warn)
+	ink(Bad, p.bad)
 	ink(Dim, p.weak)
 	ink(Key, p.main)
 	ink(Edge, p.line)
@@ -130,9 +130,17 @@ func (l look) row(width int, parts ...Line) string {
 }
 
 // line 畫 Person 那種整行同一個顏色的。沒問題的只有打勾那個符號有顏色，不然整片都是顏色，有問題的反而看不到。
+// 原因、來源那種一項一項的，名稱淡一點。
 func (l look) line(width int, x Line) string {
 	if mark, rest, ok := strings.Cut(x.Text, " "); ok && x.Kind == Good {
 		return l.row(width, Line{Key, mark}, Line{Plain, " " + rest})
+	}
+	if x.Kind == Fact { // 名稱後面至少空兩格
+		name := strings.TrimLeft(x.Text, " ")
+		if i := strings.Index(name, "  "); i >= 0 {
+			i += len(x.Text) - len(name)
+			return l.row(width, Line{Dim, x.Text[:i]}, Line{Plain, x.Text[i:]})
+		}
 	}
 	return l.row(width, x)
 }

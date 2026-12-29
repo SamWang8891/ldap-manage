@@ -14,6 +14,7 @@ import (
 	"ldapdesk/internal/desk"
 	"ldapdesk/internal/diagnose"
 	"ldapdesk/internal/directory"
+	"ldapdesk/internal/lang"
 )
 
 const (
@@ -70,6 +71,7 @@ type model struct {
 	o    Options
 	cfg  *config.Config
 	desk *desk.Desk
+	own  bool // desk 是中間重新登入的，要自己關
 
 	w, h   int
 	theme  Theme
@@ -139,6 +141,9 @@ func newModel(ctx context.Context, o Options, noColor bool) *model {
 	return m
 }
 
+// t 用現在的語言說，寫法看 lang.T。
+func (m *model) t(zh, en string, args ...any) string { return m.cfg.T(zh, en, args...) }
+
 type (
 	tickMsg   struct{}
 	groundMsg struct{} // 該問終端機底色了
@@ -156,6 +161,7 @@ type news struct {
 	turn       int
 	base       *desk.Board // 只更新登入紀錄的話，是照哪一份改的
 	board      *desk.Board
+	lang       lang.Lang // board 是用哪一種語言寫的
 	people     []desk.Item
 	findings   []diagnose.Finding
 	serverNote string
@@ -231,7 +237,7 @@ func (m *model) press(k tea.KeyPressMsg) tea.Cmd {
 	if t, ok := m.top().(typist); !ok || !t.writing() {
 		var chinese bool
 		if k, chinese = halfWidth(k); chinese {
-			m.say("輸入法還在中文，切到英文再按一次")
+			m.say(m.t("請將輸入法切換為英文", "Switch your input method to English"))
 			return nil
 		}
 	}
@@ -243,7 +249,7 @@ func (m *model) press(k tea.KeyPressMsg) tea.Cmd {
 			continue
 		}
 		if x.who && m.dated { // 剛停用的人，d 現在還是停用，等一下就變成恢復了
-			m.say("讀取中，先不要按")
+			m.say(m.notYet())
 			return nil
 		}
 		return x.do()
@@ -251,7 +257,12 @@ func (m *model) press(k tea.KeyPressMsg) tea.Cmd {
 	return nil
 }
 
-// halfWidth 把全形的英數字當成一般的。chinese 是輸入法還在中文，打進來的不是按鍵。
+// notYet 是還在讀的時候按了鍵要說的。
+func (m *model) notYet() string {
+	return m.t("讀取中，按鍵暫時無效", "Loading, keys are ignored for now")
+}
+
+// halfWidth 把全形的英數字當成一般的。chinese 是輸入法還在中文，打進來的不是按鍵。lang:same
 func halfWidth(k tea.KeyPressMsg) (out tea.KeyPressMsg, chinese bool) {
 	r, _ := utf8.DecodeRuneInString(k.Text)
 	switch {
@@ -286,7 +297,7 @@ func (m *model) close(s screen) {
 
 // back 是 q：回上一層。在最下面那一層要按兩次才離開，一路按 q 退回來的人才不會不小心離開。
 func (m *model) back() tea.Cmd {
-	const sure = "要離開嗎？再按一次 q 離開，其他鍵留下來"
+	sure := m.t("再按一次 q 離開", "Press q again to quit")
 	switch {
 	case len(m.stack) > 1:
 		m.close(m.top())
@@ -321,7 +332,7 @@ func (m *model) failIn(f *form, err error) tea.Cmd {
 	case f != nil:
 		f.fail(err)
 	default:
-		m.note, m.bad = err.Error(), true
+		m.note, m.bad = m.cfg.Err(err), true
 	}
 	return nil
 }
@@ -351,9 +362,22 @@ func fetch(work func() (then func() tea.Cmd)) tea.Cmd {
 
 // common 是每個可以看的畫面都有的按鍵，leave 是 q 會做什麼。
 func (m *model) common(leave string) []key {
-	return []key{
-		{on: "t", text: "亮暗", long: "換亮暗：自動、亮色、暗色", do: m.nextTheme},
-		{on: "q", text: leave, do: m.back},
-		{on: "?", text: "全部按鍵", do: m.help},
+	out := []key{{on: "t", text: m.t("主題", "Theme"), long: m.t("切換主題：自動、亮色、暗色", "Switch theme: auto, light, or dark"), do: m.nextTheme}}
+	if !m.drafting() {
+		out = append(out, key{on: "T", text: m.t("語言", "Language"), long: m.t("切換語言 (English)", "Switch language (Chinese)"), do: m.nextLang})
 	}
+	return append(out,
+		key{on: "q", text: leave, do: m.back},
+		key{on: "?", text: m.t("說明", "Help"), do: m.help},
+	)
 }
+
+// place 是 list 裡按 on 的那一個在第幾個。
+func place(list []key, on string) int {
+	return slices.IndexFunc(list, func(k key) bool { return k.on == on })
+}
+
+// 到處都有的鍵上面的字。
+func (m *model) quitText() string   { return m.t("離開", "Quit") }
+func (m *model) backText() string   { return m.t("返回", "Back") }
+func (m *model) selectText() string { return m.t("選擇", "Select") }

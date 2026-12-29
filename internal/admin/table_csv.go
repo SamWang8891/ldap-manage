@@ -32,7 +32,7 @@ func sendCSV(w http.ResponseWriter, name string, head []string, rows [][]string)
 const bom = "\ufeff"
 
 // formula 是 Excel 會當成公式的開頭。全形的在日文和中文的 Excel 也算。
-const formula = "=+-@\t\r\n＝＋－＠"
+const formula = "=+-@\t\r\n＝＋－＠" // lang:same
 
 // plainCell 讓試算表把它當成字。值是別人填的，不能打開檔案就執行。
 func plainCell(s string) string {

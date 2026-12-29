@@ -14,6 +14,7 @@ import (
 
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/secret"
 )
 
@@ -258,7 +259,7 @@ func (c *Conn) Remove(d string) error {
 func (c *Conn) Move(d, parent string) (string, error) {
 	attr, value := dn.First(d)
 	if attr == "" {
-		return "", &Error{Kind: Other, Raw: "這筆資料的名字太特別，不能搬"}
+		return "", lang.Err("名稱由多個屬性組成，無法移動", "Can't move an entry whose name has more than one attribute")
 	}
 	rdn := attr + "=" + ldap.EscapeDN(value)
 	if err := c.l.ModifyDN(ldap.NewModifyDNRequest(d, rdn, true, parent)); err != nil {

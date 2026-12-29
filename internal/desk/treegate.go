@@ -1,15 +1,14 @@
 package desk
 
 import (
-	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/go-ldap/ldap/v3"
 
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/scope"
 )
 
@@ -32,23 +31,23 @@ type gate struct {
 
 func (d *Desk) gate(s *directory.Snapshot) gate { return gate{d, s, d.everywhere} }
 
-const (
-	actRawDelete = "刪原始資料"
-	noReturn     = "刪掉就沒了，不能復原"
-	serviceDown  = "用它的服務，大家都會登不進去"
-)
+func noReturn(l lang.Lang) string { return l.T("刪除後無法復原", "This can't be undone") }
+
+func serviceDown(l lang.Lang) string {
+	return l.T("使用此帳號的服務將無人可登入", "No one can sign in to services that use this account")
+}
 
 // fixed 說這一筆為什麼不能改名、搬走、刪掉：要到別的地方做，或設定檔寫著它。
 func (g gate) fixed(entry string) error {
 	if g.snap.ByDN(entry) != nil {
-		return notNow("他是使用者，要在他自己的頁面做，群組和 sudo 規則才會一起改")
+		return refuse(NotNow, "這是使用者，請到使用者頁面操作，群組與 sudo 規則才會同步更新", "This is a user. Do this on the user's page so groups and sudo rules are updated too")
 	}
 	at := g.d.settingOf(entry)
 	if slices.ContainsFunc(g.snap.Readers, func(p *directory.Person) bool { return dn.Equal(p.DN, entry) }) { // DN 不一定是用 uid 開頭的
 		at = "not_people"
 	}
 	if at != "" {
-		return notNow("設定檔的 " + at + " 寫著它。要先改設定檔，不然這個工具會找不到它")
+		return refuse(NotNow, "設定檔的%s使用此筆資料，請先修改設定檔", "%s in the config file refers to this entry. Change the config file first", at)
 	}
 	return nil
 }
@@ -87,7 +86,7 @@ func (g gate) delete(e *directory.Entry) (*Plan, error) {
 func (g gate) mentioned(p *Plan, entry string) error {
 	marks, err := g.d.mentions(g.find, entry)
 	if len(marks) > 0 {
-		p.Warn = append(p.Warn, fmt.Sprintf("還有 %d 筆寫著它：%s。刪掉之後要看一下它們", len(marks), short(rawNames(marks))))
+		p.Warn = append(p.Warn, g.d.t("仍有%d筆資料引用此筆：%s。刪除後請檢查", lang.N(len(marks), "%d entry refers to this one: %s. Check it after deleting", "%d entries refer to this one: %s. Check them after deleting"), len(marks), short(g.d.cfg.Lang, rawNames(marks))))
 	}
 	return err
 }
@@ -104,7 +103,7 @@ func (g gate) deleteKind(e *directory.Entry) (*Plan, error) {
 		p, err := g.d.DeleteService(e.DN)
 		if Is(err, NotFound) { // 檢查範圍用的臨時帳號，或同一份檔案前面才改過名的
 			p = g.deletePlain(e)
-			p.Will = append(p.Will, serviceDown)
+			p.Will = append(p.Will, serviceDown(g.d.cfg.Lang))
 			return p, nil
 		}
 		if err == nil {
@@ -116,15 +115,15 @@ func (g gate) deleteKind(e *directory.Entry) (*Plan, error) {
 }
 
 func (g gate) deletePlain(e *directory.Entry) *Plan {
-	name := RawName(e.DN)
+	t, will := g.d.t, g.d.t("刪除%s", "Delete %s", e.DN)
 	p := &Plan{
-		Title: say("刪掉", name), Button: "刪掉", action: actRawDelete, target: e.DN,
-		Will: []string{e.DN + " 會不見"}, Warn: []string{noReturn}, done: "刪掉了",
-		steps: []step{{text: "刪掉 " + e.DN, run: g.d.remove(e.DN)}},
+		Title: t("刪除%s", "Delete %s", RawName(e.DN)), Button: t("刪除", "Delete"), action: actRawDelete, target: e.DN,
+		Will: []string{will}, Warn: []string{noReturn(g.d.cfg.Lang)}, done: t("已刪除", "Deleted"),
+		steps: []step{{text: will, run: g.d.remove(e.DN)}},
 	}
 	in := slices.DeleteFunc(slices.Concat(e.All("uniqueMember"), e.All("member")), func(v string) bool { return dn.Equal(v, g.d.cfg.LDAP.AdminDN) })
 	if len(in) > 0 { // 別的地方的群組，不知道是誰在用
-		p.Warn = append(p.Warn, say("裡面還有", strconv.Itoa(len(in)), "個成員"))
+		p.Warn = append(p.Warn, t("仍有%d個成員", lang.N(len(in), "It still has %d member", "It still has %d members"), len(in)))
 	}
 	return p
 }
@@ -134,20 +133,21 @@ func (g gate) rename(e *directory.Entry, to string) (*Plan, error) {
 	if err := g.fixed(e.DN); err != nil {
 		return nil, err
 	}
-	p := &Plan{}
+	p, t := &Plan{}, g.d.t
 	_, old := dn.First(e.DN)
 	_, name := dn.First(to)
 	switch {
 	case old == name: // 只是搬到別處，寫名字的地方不受影響
 	case isPosixGroup(e.All("objectClass")):
-		p.Warn = append(p.Warn, "主機上的群組會跟著改名。設定檔、排程裡直接寫舊名字的地方要自己改")
+		p.Warn = append(p.Warn, t("主機上的群組會同步重新命名。設定檔與排程中的舊名稱需自行修改", "The group is renamed on hosts too. Update the old name in config files and scheduled jobs yourself"))
 		p.Warn = append(p.Warn, g.d.powerful(name)...)
 		rules, err := g.rulesWith(old)
 		if err != nil {
 			return nil, err
 		}
 		if len(rules) > 0 {
-			p.heed(say("sudo 規則", ruleNames(rules), "寫著舊的名字，這裡不會跟著改。要自己改，不然能用 sudo 的人會不能用，用 ! 擋掉的人反而可以用。在「群組」那一頁改名稱的話會一起改"))
+			p.heed(t("以下 sudo 規則使用舊名稱，不會同步更新：%s。未修改的話，有 sudo 權限的使用者會失去權限，以 ! 排除的使用者反而取得權限。從「群組」重新命名會一併更新",
+				"sudo rules with the old name aren't updated here: %s. Unless you change them, users with sudo access lose it, and users excluded with ! gain it. Renaming from Groups updates the rules too", ruleNames(g.d.cfg.Lang, rules)))
 		}
 		if err := g.ruled(p, name, rules); err != nil {
 			return nil, err
@@ -158,7 +158,7 @@ func (g gate) rename(e *directory.Entry, to string) (*Plan, error) {
 			return nil, err
 		}
 		if x != nil && x.Why != "" {
-			return nil, notNow(x.Why + "。改了名字，Samba 會找不到它")
+			return nil, refuse(NotNow, "%s。重新命名後 Samba 會找不到此網域", "%s. Samba couldn't find the domain after a rename", x.Why)
 		}
 	case isComputer(e.DN):
 		in, err := g.listing(old)
@@ -170,14 +170,14 @@ func (g gate) rename(e *directory.Entry, to string) (*Plan, error) {
 			for _, x := range in {
 				names = append(names, x.Get("cn"))
 			}
-			p.Warn = append(p.Warn, say("這些群組裡寫的還是", old, "，要自己改："+short(names))+"。不改的話，以後有同名的電腦會直接在裡面")
+			p.Warn = append(p.Warn, t("這些群組仍使用%s，需自行修改：%s。否則日後同名的電腦會直接成為成員", "These groups still list %s: %s. Update them yourself, or a future computer with that name becomes a member", old, short(g.d.cfg.Lang, names)))
 		}
 	}
 	if g.d.cfg.ServiceCode(e.DN) != "" {
-		p.Warn = append(p.Warn, "這是服務的群組。名字和位置變了，那個服務的設定也要跟著改，不然沒有人登得進去")
+		p.Warn = append(p.Warn, t("這是服務群組，需同步修改該服務的設定，否則無人可登入", "This is a service group. Update the service's settings too, or no one can sign in"))
 	}
 	if g.d.kindOf(e).Code == "service" {
-		p.Warn = append(p.Warn, "這是服務用來連 LDAP 的帳號。那個服務的設定也要跟著改，不然它會連不上")
+		p.Warn = append(p.Warn, t("這是服務的 LDAP 帳號，需同步修改該服務的設定，否則無法連線", "A service connects to LDAP with this account. Update the service's settings too, or it can't connect"))
 	}
 	return p, nil
 }
@@ -225,7 +225,7 @@ func (g gate) ruled(p *Plan, name string, but []ruleWith) error {
 		return slices.ContainsFunc(but, func(b ruleWith) bool { return dn.Equal(b.dn, r.dn) })
 	})
 	if len(rules) > 0 {
-		p.heed(say("sudo 規則", ruleNames(rules), "已經寫著這個名稱 ("+name+")，在這個群組裡的人馬上就有那個權限"))
+		p.heed(g.d.t("sudo 規則%s已使用名稱%s，群組成員會立即取得該權限", lang.N(len(rules), "sudo rule %s already uses the name %s. Group members get that access immediately", "sudo rules %s already use the name %s. Group members get that access immediately"), ruleNames(g.d.cfg.Lang, rules), name))
 	}
 	return nil
 }
@@ -247,46 +247,47 @@ func (g gate) members(e *directory.Entry, attr string, added, gone []string) (wa
 	}
 	x := g.group(e)
 	power := host || x != nil && x.Kind == directory.ServiceGroup && g.d.cfg.AdminOnly(x.Service)
-	var open []string // 不在「受保護」裡的
+	var open []string // 未受保護的
 	for _, v := range added {
 		p := find(v)
 		switch {
 		case p == nil:
 			continue
 		case off(p, g.d.o.Now()):
-			return nil, notNow(who(p) + " 的帳號停用中，要先恢復")
+			return nil, refuse(NotNow, "%s已停用，請先恢復帳號", "%s is disabled. Restore the account first", who(p))
 		case p.Mark != nil:
-			return nil, notNow(who(p) + " 的帳號還沒建完，要先按「" + finishCreate + "」")
+			return nil, refuse(NotNow, "%s建立未完成，請先執行「%s」", `Setup of %s isn't finished. Select "%s" first`, who(p), g.d.act(finishCreate))
 		}
-		if power && guarded(g.d.cfg, g.snap, p) == "" {
+		if power && g.d.exposed(g.snap, p) {
 			open = append(open, who(p))
 		}
 		if x != nil && x.Kind == directory.AdminRole {
-			warn = append(warn, say(who(p), "以後能改每個人的資料和密碼，也能改這份名單"))
+			warn = append(warn, g.d.t("%s將可變更所有使用者的資料與密碼，以及這份名單", "%s will be able to change every user's details and password, and this list", who(p)))
 		}
 	}
 	if len(open) > 0 {
-		he := "他"
-		if len(open) > 1 {
-			he = "他們"
-		}
-		warn = append(warn, say(short(open), "不在「受保護」裡，", g.d.weaker(), "能重設"+he+"的密碼，等於也能用"+he+"的身分登入"))
+		warn = append(warn, g.d.t("%s未受保護，%s可重設其密碼並以其身分登入",
+			lang.N(len(open), "%s isn't protected. These roles can reset the password and sign in as them: %s", "%s aren't protected. These roles can reset their passwords and sign in as them: %s"), short(g.d.cfg.Lang, open), g.d.weaker()))
 	}
 	for _, v := range gone {
 		if p := find(v); p != nil && x != nil && x.Kind == directory.AdminRole && g.d.me(p) {
-			return nil, notNow(say("不能把自己移出，請另一位", g.d.cfg.Labels.Admin, "做"))
+			return nil, refuse(NotNow, "無法移除自己，請由其他%s執行", "You can't remove yourself. Ask another %s to do it", g.d.cfg.Labels.Admin)
 		}
 	}
 	return warn, nil
 }
 
-// take 把 from 要先說的也放進來。about 是在說哪一筆。
-func (p *Plan) take(about string, from *Plan) {
+// take 把 from 要先說的也放進來。about 在每一句前面寫是哪一筆，只有一筆的話是 nil。
+func (p *Plan) take(from *Plan, about func(string) string) {
 	for _, s := range from.Warn {
+		said := s
+		if about != nil {
+			said = about(s)
+		}
 		if slices.Contains(from.basis, s) {
-			p.heed(about + s)
+			p.heed(said)
 		} else {
-			p.Warn = append(p.Warn, about+s)
+			p.Warn = append(p.Warn, said)
 		}
 	}
 }
@@ -305,14 +306,14 @@ func (d *Desk) ownLines(attr string, values []string) (out []string) {
 }
 
 // unmarked 是拿掉自己記的那幾行會怎樣。
-func unmarked(gone []string) string {
+func unmarked(l lang.Lang, gone []string) string {
 	switch {
 	case hasFold(gone, scope.Mark):
-		return "會拿掉這個服務帳號的範圍，之後它就不限制了，除了密碼全部都讀得到"
+		return l.T("將移除此服務帳號的可見範圍，之後不受限制，可讀取密碼以外的所有屬性", "Removes this service account's scope. It becomes unrestricted and can read all attributes except passwords")
 	case slices.ContainsFunc(gone, func(v string) bool { return directory.ParseMark(v) != nil }):
-		return "會拿掉這個工具自己記的記號。之後恢復他的時候，不知道他原本有哪些服務和群組"
+		return l.T("將移除 ldapdesk 的標記，日後恢復帳號時無法得知原有的服務與群組", "Removes ldapdesk's marker. When the account is restored later, its previous services and groups will be unknown")
 	}
-	return fmt.Sprintf("會拿掉這個工具自己記的 %d 行，它是靠這幾行知道範圍和做到哪裡的", len(gone))
+	return l.T("將移除 ldapdesk 用來記錄可見範圍與進度的%d行", lang.N(len(gone), "Removes %d line that ldapdesk uses to track scope and progress", "Removes %d lines that ldapdesk uses to track scope and progress"), len(gone))
 }
 
 // scopeLines 是服務帳號的範圍裡寫著這個群組的每一種寫法，停用中的也算。順序是固定的，新舊兩個 DN 對得起來。

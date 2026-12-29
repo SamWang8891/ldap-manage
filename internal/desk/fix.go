@@ -6,6 +6,7 @@ import (
 
 	"ldapdesk/internal/diagnose"
 	"ldapdesk/internal/directory"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/words"
 )
 
@@ -54,14 +55,14 @@ func (v *View) noName() bool {
 	return v.Person != nil && (v.Person.SN == "" || v.Person.GivenName == "")
 }
 
-// AskNote 是接在說明後面的「這要請組織管理員許美 (mgr.mei) 處理」。已經看得出來要請誰的是空的：
+// AskNote 是接在說明後面的「請聯絡組織管理員許美 (mgr.mei)」。已經看得出來要請誰的是空的：
 // 說明裡寫了，或是這個人整個都不能動 (May.Why)。
 func (v *View) AskNote(p diagnose.Problem) string {
 	who := v.ask(p)
 	if who.role == "" || v.May.Why != "" || strings.Contains(p.Detail, who.String()) {
 		return ""
 	}
-	return say("這要請", who.String(), "處理")
+	return v.t("請聯絡%s", "Contact your %s", who.String())
 }
 
 // askAll 是要處理的問題登入的人全部都修不了的時候，第一個要請誰。
@@ -90,6 +91,12 @@ func (v *View) service(code string) (name string, adminOnly bool) {
 	return v.Services[i].Name, v.Services[i].AdminOnly
 }
 
+// t 用看的人的語言說，寫法看 lang.T。
+func (v *View) t(zh, en string, args ...any) string { return v.lang.T(zh, en, args...) }
+
+// protectName 是把人加進「受保護」的按鈕。
+var protectName = lang.Text{ZH: "加入受保護", EN: "Add to Protected"}
+
 // Choices 是登入的人可以怎麼修這個問題。有兩個以上的話要讓他自己選，不能預選。
 func (v *View) Choices(p diagnose.Problem) []Choice {
 	m, admin := v.May, v.May.Raw
@@ -99,50 +106,50 @@ func (v *View) Choices(p diagnose.Problem) []Choice {
 		text, ok := "", false
 		switch f {
 		case diagnose.Restore: // 停用沒做完、他又收不了剩下的時候，只給「恢復」會讓人以為要按那個
-			text, ok = "恢復帳號", m.Restore && (m.Disable || !slices.Contains(p.Fixes, diagnose.FinishDisable))
+			text, ok = ActionName(v.lang, actRestore), m.Restore && (m.Disable || !slices.Contains(p.Fixes, diagnose.FinishDisable))
 		case diagnose.Continue:
-			text, ok = "把帳號建完", m.Continue
+			text, ok = ActionName(v.lang, finishCreate), m.Continue
 			if v.Person != nil && v.Person.Mark != nil && v.Person.Mark.Restore {
-				text = "把恢復做完"
+				text = ActionName(v.lang, finishRestore)
 			}
 		case diagnose.FinishRename:
-			text, ok = finishRename, admin
+			text, ok = ActionName(v.lang, finishRename), admin
 		case diagnose.Move:
-			text, ok = "搬到他的組織", m.Move
+			text, ok = v.t("移動到組織", "Move to organization"), m.Move
 		case diagnose.FinishDisable:
-			text, ok = "把停用做完", m.Disable
+			text, ok = ActionName(v.lang, finishDisable), m.Disable
 		case diagnose.EnableSamba:
-			text, ok = say("把", v.samba, "打開"), m.EnableSamba
+			text, ok = ActionName(v.lang, actSamba), m.EnableSamba
 		case diagnose.Unlock:
-			text, ok = "解鎖", m.Unlock
+			text, ok = ActionName(v.lang, actUnlock), m.Unlock
 		case diagnose.Steps:
-			text, ok = "複製給他的處理步驟", true
+			text, ok = v.t("複製處理步驟", "Copy fix steps"), true
 		case diagnose.SeeLogins:
-			text, ok = "看登入紀錄", m.AllLogins
+			text, ok = v.t("檢視登入紀錄", "View sign-ins"), m.AllLogins
 		case diagnose.NewLink:
-			text, ok = "產生設密碼連結", m.Link
+			text, ok = ActionName(v.lang, actLink), m.Link
 			switch {
 			case p.Waiting:
-				text = "連結不見了，給他新的"
+				text = v.t("連結遺失，重新產生", "Link lost, create a new one")
 			case p.ID == diagnose.Locked && slices.Contains(p.Fixes, diagnose.Unlock):
-				text = "他忘記密碼了，給新連結"
+				text = v.t("忘記密碼，產生密碼連結", "Forgot password, create password link")
 			}
 		case diagnose.ExpireLink:
-			text, ok = actExpire, m.ExpireLink
+			text, ok = ActionName(v.lang, actExpire), m.ExpireLink
 		case diagnose.ChangeExpiry:
-			text, ok = "改到期日", admin
+			text, ok = v.t("變更到期日", "Change expiration date"), admin
 		case diagnose.Rejoin:
-			text, ok = "移出再加入", m.Services && (admin || !v.joinAdmin)
+			text, ok = ActionName(v.lang, actRejoin), m.Services && (admin || !v.joinAdmin)
 		case diagnose.Protect:
-			text, ok = "加進受保護", m.Duties
+			text, ok = protectName.In(v.lang), m.Duties
 		case diagnose.AddService:
-			text, ok = say("加進", name), m.Services && name != "" && (admin || !adminOnly)
+			text, ok = v.t("加入%s", "Add to %s", name), m.Services && name != "" && (admin || !adminOnly)
 		case diagnose.PickServices:
-			text, ok = "勾選服務", m.Services
+			text, ok = v.t("選擇服務", "Select services"), m.Services
 		case diagnose.EditPerson:
-			text, ok = "補資料", m.Edit && (m.Mail || v.noName())
+			text, ok = v.t("補齊資料", "Complete details"), m.Edit && (m.Mail || v.noName())
 		case diagnose.FillFields:
-			text, ok = "補上缺的欄位", m.Fill
+			text, ok = ActionName(v.lang, actFill), m.Fill
 		}
 		if ok {
 			out = append(out, Choice{f, text})
@@ -195,7 +202,7 @@ func (d *Desk) brokenGroups(s *directory.Snapshot, p *directory.Person, admin bo
 	return mine, left
 }
 
-// fixGroups 修「群組沒生效」：從每一個沒生效的群組移出，馬上再加回去。
+// fixGroups 修「群組未生效」：從每一個沒生效的群組移出，馬上再加回去。
 // 都是同一個原因，所以一次修完。只修一個的話，他會以為好了，結果另一個還是進不去。
 func (d *Desk) fixGroups(uid string) (*Plan, error) {
 	return d.plan(func() (*Plan, error) {
@@ -206,23 +213,23 @@ func (d *Desk) fixGroups(uid string) (*Plan, error) {
 		mine, left := d.brokenGroups(s, p, d.rights.In(p.Org) == Admin)
 		switch {
 		case len(mine)+len(left) == 0:
-			return nil, notNow(say(who(p), "的群組都已經生效了，不用再做"))
+			return nil, refuse(NotNow, "%s的群組皆已生效", "All groups are already in effect for %s", who(p))
 		case len(mine) == 0:
-			return nil, d.onlyAdmin("能改這個群組")
+			return nil, d.onlyAdmin()
 		}
-		plan := &Plan{Button: "移出再加入", Light: true, action: "移出再加入", target: p.UID, notDone: say(who(p), "的群組沒有全部生效")}
+		plan := &Plan{Button: d.act(actRejoin), Light: true, action: actRejoin, target: p.UID, notDone: d.t("部分群組未生效", "Some groups aren't in effect")}
 		var names, remain []string
 		for _, g := range mine {
 			name := groupName(d.cfg, g)
 			names = append(names, name)
-			plan.steps = append(plan.steps, step{text: say("移出再加入", name), soft: true, run: func() (State, string, error) { return d.join(g.DN, p.DN) }})
+			plan.steps = append(plan.steps, step{text: d.t("重新加入%s", "Rejoin %s", name), soft: true, run: func() (State, string, error) { return d.join(g.DN, p.DN) }})
 		}
 		for _, g := range left {
 			remain = append(remain, groupName(d.cfg, g))
 		}
-		all := words.List(names)
-		plan.Title, plan.done = say("讓", who(p), "的", all, "生效"), say(who(p), "的", all, "生效了")
-		plan.Will = []string{say("把他移出", all, "，馬上再加回去")}
+		all := words.List(d.cfg.Lang, names)
+		plan.Title, plan.done = d.t("將%s重新加入%s", "Rejoin %s to %s", who(p), all), d.t("已重新加入%s", "Rejoined %s", all)
+		plan.Will = []string{d.t("從%s移除後立即重新加入", "Remove from %s, then add back right away", all)}
 		plan.after = func(r *Report) { r.Left = append(r.Left, remain...) }
 		return plan, nil
 	})

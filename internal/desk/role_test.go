@@ -16,11 +16,11 @@ func TestRoleText(t *testing.T) {
 	}{
 		{"一般", []string{"mantis", "openproject"}},
 		{"開發", []string{"gitlab", "harbor", "openproject", "mantis", "vpn"}},
-		{"開發，另外加 NAS、Wiki.js", []string{"gitlab", "harbor", "openproject", "mantis", "vpn", "nas", "wikijs"}},
-		{"開發，少了 VPN", []string{"gitlab", "harbor", "openproject", "mantis"}},
-		{"開發，少了 VPN，另外加 NAS", []string{"gitlab", "harbor", "openproject", "mantis", "nas"}},
-		{"一般，另外加 GitLab", []string{"gitlab", "openproject", "mantis"}},
-		{"一般，另外加 4 個服務", []string{"openproject", "mantis", "nas", "wikijs", "hedgedoc", "harbor-admins"}},
+		{"開發，另有 NAS、Wiki.js", []string{"gitlab", "harbor", "openproject", "mantis", "vpn", "nas", "wikijs"}},
+		{"開發，缺少 VPN", []string{"gitlab", "harbor", "openproject", "mantis"}},
+		{"開發，缺少 VPN，另有 NAS", []string{"gitlab", "harbor", "openproject", "mantis", "nas"}},
+		{"一般，另有 GitLab", []string{"gitlab", "openproject", "mantis"}},
+		{"一般，另有 4 個服務", []string{"openproject", "mantis", "nas", "wikijs", "hedgedoc", "harbor-admins"}},
 		{"", []string{"nas"}}, {"", []string{"mantis"}}, {"", nil}, // 像不像一半都不到，說像哪個都不對
 	} {
 		if got := roleText(cfg, x.has); got != x.want {

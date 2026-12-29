@@ -1,45 +1,95 @@
-{{define "main"}}<main class="page" id="main">
+{{define "main"}}<div class="people{{if .One}} one{{end}}">
+{{- if .One}}
+<section class="list" id="list" aria-label="{{t "名單" "List"}}">
+{{template "audit-list" .}}
+</section>
+<main class="person" id="main">
+{{template "one-audit" .}}
+</main>
+{{- else}}
+<main class="list" id="main">
+{{template "audit-list" .}}
+</main>
+{{- end}}
+</div>{{end}}
+
+{{define "audit-list"}}<div class="find">
+{{- if not .One}}
 <h1>{{.Title}}</h1>
-<form class="card filters" method="get" action="/audit#results" role="search">
+{{- end}}
+<form id="filter" method="get" action="/audit" role="search">
+<label class="visually-hidden" for="target">{{t "對象" "Target"}}</label>
+<input type="search" id="target" name="target" value="{{.Target}}" placeholder="{{t "對象" "Target"}}" autocomplete="off" autocapitalize="none" spellcheck="false">
+<button class="button">{{t "搜尋" "Search"}}</button>
+</form>
+</div>
+<details class="filters"{{if .Filters}} open{{end}}>
+<summary>{{t "篩選" "Filters"}}{{with .Filters}} <span class="chip">{{.}}</span>{{end}}</summary>
+<div class="fields">
 <div class="field">
-<label for="actor">誰做的</label>
-<input id="actor" name="actor" class="mono" value="{{.Actor}}" autocomplete="off" autocapitalize="none" spellcheck="false">
+<label for="actor">{{t "操作者" "Actor"}}</label>
+<input id="actor" name="actor" class="mono" form="filter" value="{{.Actor}}" autocomplete="off" autocapitalize="none" spellcheck="false">
 </div>
 <div class="field">
-<label for="target">對誰</label>
-<input id="target" name="target" class="mono" value="{{.Target}}" autocomplete="off" autocapitalize="none" spellcheck="false">
-</div>
-<div class="field">
-<label for="action">做了什麼</label>
-<select id="action" name="action">
+<label for="action">{{t "動作" "Action"}}</label>
+<select id="action" name="action" form="filter">
 {{- range .Actions}}
 <option value="{{.Value}}"{{if .On}} selected{{end}}>{{.Name}}</option>
 {{- end}}
 </select>
 </div>
 {{template "period" .Period}}
-<div class="actions"><button class="button primary">找</button> <a class="button" href="/audit">清掉條件</a></div>
-</form>
-<section class="card" id="results" tabindex="-1" aria-labelledby="found">
-<h2 id="found">{{.Found}}</h2>
-{{- range .Whom}}
-<p>{{.}}</p>
-{{- end}}
+<div class="actions"><button class="button primary" form="filter">{{t "套用" "Apply"}}</button> <a class="button" href="/audit">{{t "清除" "Clear"}}</a></div>
+</div>
+</details>
+<p class="note" role="status">{{.Found}}{{range .Whom}}{{t "。" ". "}}{{.}}{{end}}</p>
 {{- if .Rows}}
-<p class="hint">新的在前。</p>
-<div class="table-scroll">
-<table class="table records">
-<thead><tr><th scope="col">時間</th><th scope="col">誰做的</th><th scope="col">做了什麼</th><th scope="col">對誰</th><th scope="col">細節</th><th scope="col">結果</th></tr></thead>
+<table class="rows">
+<thead><tr><th scope="col" class="own time">{{t "時間" "Time"}}</th><th scope="col" class="main">{{t "動作" "Action"}}</th><th scope="col" class="own">{{t "對象" "Target"}}</th><th scope="col" class="state">{{t "結果" "Result"}}</th><th scope="col" class="x x1">{{t "操作者" "Actor"}}</th><th scope="col" class="x x2">{{t "內容" "Details"}}</th><th scope="col" class="x x3">{{t "介面" "Via"}}</th></tr></thead>
 <tbody>
 {{- range .Rows}}
-<tr><td class="one-line">{{.At}}</td><td class="one-line"><span class="mono small">{{.Actor}}</span> <span class="small muted">{{.Via}}</span></td><td>{{.Action}}</td><td class="wrap line">{{template "person" .Target}}</td><td class="wrap detail line">{{.Detail}}</td><td class="wrap result{{if .Bad}} bad{{end}}">{{.Result}}</td></tr>
+<tr{{if .On}} data-now{{end}}><td class="own time number">{{.At}}</td><th scope="row" class="main"><a href="{{.URL}}"{{if .On}} aria-current="true"{{end}}><span class="full">{{.Action}}</span> <span class="under"><bdi>{{or .Target.Name .Target.UID}}</bdi> {{.At}}</span></a></th><td class="own" title="{{.Target.UID}}"><bdi>{{or .Target.Name .Target.UID}}</bdi></td><td class="state"><span class="chip {{if .Bad}}bad{{else}}good{{end}}">{{if .Bad}}{{t "失敗" "Failed"}}{{else}}{{t "成功" "Success"}}{{end}}</span></td><td class="x x1 mono">{{.Actor}}</td><td class="x x2" title="{{.Detail}}">{{.Detail}}</td><td class="x x3">{{.Via}}</td></tr>
 {{- end}}
 </tbody>
 </table>
-</div>
-{{- else}}
-<p>這裡只有用 ldapdesk 做的事。直接改 LDAP 的不在這裡；他自己在自助頁改的密碼和 SSH key 也不在。</p>
 {{- end}}
-{{template "pages" .}}
+<div class="actions">{{template "pages" .}}</div>
+<p class="note hint">{{t "只包含透過 ldapdesk 的變更" "Only includes changes made through ldapdesk"}}</p>{{end}}
+
+{{define "one-audit"}}{{with .One}}<header class="top">
+<p class="to-list"><a href="{{$.CloseURL}}">{{t "返回名單" "Back to list"}}</a></p>
+<div class="head">
+<div class="name">
+<h1>{{.Action}}</h1>
+<span class="chip {{if .Bad}}bad{{else}}good{{end}}">{{if .Bad}}{{t "失敗" "Failed"}}{{else}}{{t "成功" "Success"}}{{end}}</span>
+</div>
+<a class="button icon-only close" href="{{$.CloseURL}}" title="{{t "關閉" "Close"}}" aria-label="{{t "關閉" "Close"}}">{{template "glyph" "close"}}</a>
+</div>
+{{- if .Target.URL}}
+<div class="actions"><a class="button" href="{{.Target.URL}}">{{template "glyph" "users"}}{{t "開啟使用者" "Open user"}}</a></div>
+{{- end}}
+</header>
+<div class="inside">
+<section class="panel" aria-labelledby="record">
+<div><h2 id="record">{{t "操作紀錄" "Audit record"}}</h2></div>
+<table class="table">
+<tbody>
+<tr><th scope="row">{{t "時間" "Time"}}</th><td>{{.At}}</td></tr>
+<tr><th scope="row">{{t "操作者" "Actor"}}</th><td class="mono">{{.Actor}}</td></tr>
+<tr><th scope="row">{{t "介面" "Via"}}</th><td>{{.Via}}</td></tr>
+<tr><th scope="row">{{t "對象" "Target"}}</th><td>{{template "person" .Target}}</td></tr>
+{{- with .Detail}}
+<tr><th scope="row">{{t "內容" "Details"}}</th><td>{{.}}</td></tr>
+{{- end}}
+<tr><th scope="row">{{t "結果" "Result"}}</th><td{{if .Bad}} class="bad"{{end}}>{{.Result}}</td></tr>
+</tbody>
+</table>
 </section>
-</main>{{end}}
+{{- if $.Similar}}
+<nav class="links" aria-label="{{t "相關紀錄" "Related records"}}">
+{{- range $.Similar}}
+<a href="{{.URL}}">{{.Name}}</a>
+{{- end}}
+</nav>
+{{- end}}
+</div>{{end}}{{end}}

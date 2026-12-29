@@ -12,7 +12,7 @@ import (
 	"ldapdesk/internal/fields"
 )
 
-// Look 是一筆資料現在的樣子，只看不改。有值的才列，分段和「全部欄位」一樣。
+// Look 是一筆資料現在的樣子，只看不改。有值的才列，分段和「所有屬性」一樣。
 type Look struct {
 	Node
 	Classes  []string
@@ -46,7 +46,7 @@ var linked = []fields.Kind{fields.Person, fields.MemberDN, fields.Entry}
 // Look 讀一筆資料。
 func (d *Desk) Look(entry string) (*Look, error) {
 	if _, err := dn.Norm(entry); err != nil {
-		return nil, &Error{Kind: NotFound, Text: "沒有這筆資料，DN 可能打錯了"}
+		return nil, refuse(NotFound, "找不到此筆資料，請檢查 DN", "Entry not found. Check the DN")
 	}
 	if err := d.browse(); err != nil {
 		return nil, err
@@ -65,7 +65,7 @@ func (d *Desk) LookPerson(uid string, all bool) (*Look, error) {
 		return nil, err
 	}
 	if d.rights.In(p.Org) < Manager {
-		return nil, noRight(say("全部欄位要", d.cfg.Labels.Manager, "才能看"))
+		return nil, refuse(NoRight, "需要%s權限", "%s access required", d.cfg.Labels.Manager)
 	}
 	return d.look(p.DN, all)
 }
@@ -84,7 +84,7 @@ func (d *Desk) look(entry string, all bool) (*Look, error) {
 	x.must, x.may = schema.Allowed(x.classes)
 	chosen := fields.Chosen(d.cfg, x.sort)
 	if all = all || len(chosen) == 0; all {
-		chosen = fields.Everything(x.sort)
+		chosen = fields.Everything(x.d.cfg.Lang, x.sort)
 	}
 	x.layout = schema.Layout(x.sort, chosen)
 	if x.world, err = d.around(e); err != nil {
@@ -102,7 +102,7 @@ func (d *Desk) look(entry string, all bool) (*Look, error) {
 			out.Hidden++
 		}
 	}
-	out.add(x, "其他欄位", others)
+	out.add(x, d.t("其他屬性", "Other attributes"), others)
 	return out, nil
 }
 
@@ -128,7 +128,7 @@ func (x *sheet) row(f *fields.Field) (r LookRow, ok bool) {
 	now := x.values(f.Attr())
 	r = LookRow{Label: f.Label, Attr: f.Attr(), Mono: f.Mono, File: f.Kind == fields.Picture || f.Kind == fields.Binary}
 	if f.Secret || unsaid(f.Attr()) { // 別的程式放的密碼，看名字就知道的也不寫
-		r.Note = "不顯示"
+		r.Note = x.d.t("不顯示", "Hidden")
 		return r, f.Secret && x.can(f) || len(now) > 0
 	}
 	if len(now) == 0 {
@@ -138,7 +138,8 @@ func (x *sheet) row(f *fields.Field) (r LookRow, ok bool) {
 		for _, text := range f.Say(x.world, now) {
 			r.Texts = append(r.Texts, LookValue{Text: text})
 		}
-		return r, len(r.Texts) > 0 && !(f.Kind == fields.Switch && r.Texts[0].Text == "否")
+		off := f.Kind == fields.Switch && !slices.Equal(f.Form(x.world, now), []string{"1"}) // 沒有開的不用寫
+		return r, len(r.Texts) > 0 && !off
 	}
 	for _, v := range now {
 		for _, text := range f.Say(x.world, []string{v}) {
@@ -146,14 +147,14 @@ func (x *sheet) row(f *fields.Field) (r LookRow, ok bool) {
 		}
 	}
 	if len(r.Texts) == 0 { // 只有佔位用的那一個
-		r.Note = "沒有人"
+		r.Note = x.d.t("沒有成員", "No members")
 	}
 	return r, true
 }
 
 // around 是要寫出姓名和群組名稱的時候用的，只查這一筆提到的人。人太多的只查前面的，後面的寫 DN。
 func (d *Desk) around(e *directory.Entry) (*fields.World, error) {
-	w := &fields.World{Zone: d.cfg.Location(), Now: d.o.Now(), Holder: d.cfg.LDAP.AdminDN}
+	w := &fields.World{Lang: d.cfg.Lang, Zone: d.cfg.Location(), Now: d.o.Now(), Holder: d.cfg.LDAP.AdminDN}
 	var uids []string
 	for _, attr := range slices.Concat(dnAttrs, []string{"creatorsName", "modifiersName"}) {
 		for _, v := range e.All(attr) {
@@ -187,7 +188,7 @@ func (d *Desk) around(e *directory.Entry) (*fields.World, error) {
 			w.Groups = append(w.Groups, fields.Name{ID: e.Get("gidNumber"), Text: g.Get("cn"), DN: g.DN})
 		}
 		if len(groups) == 0 && e.Get("gidNumber") == strconv.Itoa(d.cfg.Account.GIDNumber) {
-			w.Groups = append(w.Groups, fields.Name{ID: e.Get("gidNumber"), Text: "新帳號預設的"})
+			w.Groups = append(w.Groups, fields.Name{ID: e.Get("gidNumber"), Text: d.t("新帳號的預設群組", "Default for new accounts")})
 		}
 	}
 	return w, nil

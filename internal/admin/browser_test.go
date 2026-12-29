@@ -2,6 +2,7 @@ package admin
 
 import (
 	"bytes"
+	"cmp"
 	"html"
 	"io"
 	"mime/multipart"
@@ -20,6 +21,7 @@ import (
 type browser struct {
 	t    *testing.T
 	http *http.Client
+	lang string   // Accept-Language，空的是 zh-TW
 	user string   // 登入的人
 	at   *url.URL // 現在的網址
 	code int
@@ -72,6 +74,7 @@ func (b *browser) sendBody(method, to, kind string, body io.Reader) *browser {
 		b.t.Fatal(err)
 	}
 	r.Header.Set("Accept", "text/html")
+	r.Header.Set("Accept-Language", cmp.Or(b.lang, "zh-TW"))
 	r.Header.Set("Referer", b.at.String())
 	r.Header.Set("Sec-Fetch-Site", "same-origin")
 	if method == http.MethodPost {
@@ -160,7 +163,7 @@ func (b *browser) inspect() {
 				bad("的 %s 填錯了，但是沒有說哪裡錯", n.attrs["name"])
 			}
 		case "a", "button":
-			if n.String() == "" && n.visible() {
+			if n.String() == "" && n.attrs["aria-label"] == "" && n.visible() {
 				bad("有沒有字的 <%s>", n.tag)
 			}
 		case "script":
@@ -175,7 +178,7 @@ func (b *browser) inspect() {
 			bad("不應該有 <%s>", n.tag)
 		}
 	}
-	if scripts != 2 && !(scripts == 3 && strings.HasPrefix(b.where(), "/tree")) { // 目錄樹多一個自己的
+	if scripts != 4 && !(scripts == 5 && strings.HasPrefix(b.where(), "/tree")) { // 目錄樹多一個自己的
 		bad("有 %d 個 script", scripts)
 	}
 	if first := b.page.all(func(n *node) bool { return n.tag == "a" })[0]; !first.class("skip") || ids[strings.TrimPrefix(first.attrs["href"], "#")] == nil {
@@ -185,7 +188,7 @@ func (b *browser) inspect() {
 		bad("少了該有的標頭：%v", b.head)
 	}
 	if login := len(b.page.all(func(n *node) bool { return n.attrs["type"] == "password" })); b.user != "" && login == 0 && b.code != http.StatusNotFound {
-		b.one("標題列", func(n *node) bool { return n.tag == "header" })
+		b.one("標題列", func(n *node) bool { return n.class("topbar") })
 		if who := b.one("登入的人", func(n *node) bool { return n.class("who") && n.tag == "div" }); !strings.Contains(who.String(), b.user) {
 			bad("沒有寫登入的是誰：%s", who)
 		}
@@ -257,7 +260,7 @@ func (b *browser) buttons() []string {
 	for _, n := range b.page.all(func(n *node) bool {
 		return n.visible() && !n.has("disabled") && (n.tag == "button" || n.tag == "a" && n.class("button"))
 	}) {
-		if n.up("form") == nil || !n.up("form").class("theme") {
+		if f := n.up("form"); f == nil || !f.class("theme") && !f.class("lang") {
 			out = append(out, n.String())
 		}
 	}
@@ -560,11 +563,11 @@ func (n *node) values() url.Values {
 	return out
 }
 
-// back 按「回到許志豪的頁面」。
+// back 按「返回許志豪」。
 func (b *browser) back() *browser {
 	b.t.Helper()
 	for _, name := range b.buttons() {
-		if strings.HasPrefix(name, "回到") && strings.HasSuffix(name, "的頁面") {
+		if strings.HasPrefix(name, "返回") && name != "返回使用者" {
 			return b.press(name)
 		}
 	}

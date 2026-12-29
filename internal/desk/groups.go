@@ -1,11 +1,11 @@
 package desk
 
 import (
-	"errors"
 	"slices"
 
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 )
 
 // inGroup 說這個人自己的 memberOf 現在有沒有這個群組。服務看的是這個，不是群組的成員名單。
@@ -22,7 +22,7 @@ func (d *Desk) join(group, person string) (State, string, error) {
 	err := d.conn.Modify(group, directory.Add("uniqueMember", person))
 	already := directory.Is(err, directory.Already)
 	if directory.Is(err, directory.NotFound) {
-		return 0, "", errors.New("LDAP 裡沒有這個群組")
+		return 0, "", lang.Err("LDAP 中找不到此群組", "Group not found in LDAP")
 	}
 	if err != nil && !already && !directory.Is(err, directory.Unreachable) {
 		return 0, "", err
@@ -34,7 +34,7 @@ func (d *Desk) join(group, person string) (State, string, error) {
 	case err2 != nil:
 		return 0, "", err2
 	case ok && already:
-		return Skipped, "本來就在", nil
+		return Skipped, d.t("原本就在群組中", "Already a member"), nil
 	case ok:
 		return Done, "", nil
 	}
@@ -48,7 +48,7 @@ func (d *Desk) join(group, person string) (State, string, error) {
 	if ok, err := d.inGroup(group, person); err != nil {
 		return 0, "", partly{err}
 	} else if !ok {
-		return 0, "", partly{d.askAdmin("加進群組了，但是沒有生效。")}
+		return 0, "", partly{d.askAdmin(d.t("已加入群組，但未生效", "Added to the group, but it isn't in effect"))}
 	}
 	return Done, "", nil
 }
@@ -67,7 +67,7 @@ func (d *Desk) leave(group, person string) (State, string, error) {
 	case err2 != nil:
 		return 0, "", err2
 	case !still && gone:
-		return Skipped, "本來就不在", nil
+		return Skipped, d.t("原本就不在群組中", "Not a member"), nil
 	case !still:
 		return Done, "", nil
 	}
@@ -81,7 +81,7 @@ func (d *Desk) leave(group, person string) (State, string, error) {
 	if still, err := d.inGroup(group, person); err != nil {
 		return 0, "", partly{err}
 	} else if still {
-		return 0, "", partly{d.askAdmin("移出群組了，但是沒有生效。")}
+		return 0, "", partly{d.askAdmin(d.t("已從群組移除，但未生效", "Removed from the group, but it isn't in effect"))}
 	}
 	return Done, "", nil
 }
@@ -97,20 +97,20 @@ func (d *Desk) takeOut(group, person string) error {
 
 // joinStep、leaveStep 是加減一個群組的步驟，name 是給人看的名字。
 func (d *Desk) joinStep(name, group, person string) step {
-	return step{text: say("加入", name), soft: true, run: func() (State, string, error) { return d.join(group, person) }}
+	return step{text: d.t("加入%s", "Add to %s", name), soft: true, run: func() (State, string, error) { return d.join(group, person) }}
 }
 
 func (d *Desk) leaveStep(name, group, person string) step {
-	return step{text: say("移出", name), soft: true, run: func() (State, string, error) { return d.leave(group, person) }}
+	return step{text: d.t("從%s移除", "Remove from %s", name), soft: true, run: func() (State, string, error) { return d.leave(group, person) }}
 }
 
 // listStep 加減用帳號 (不是 DN) 記成員的名單：ou=unix 的群組和 sudo 規則。
 func (d *Desk) listStep(name, entry, attr string, p *directory.Person, add bool) step {
-	verb := "移出"
+	text := d.t("從%s移除", "Remove from %s", name)
 	if add {
-		verb = "加入"
+		text = d.t("加入%s", "Add to %s", name)
 	}
-	return step{text: say(verb, name), soft: true, run: func() (State, string, error) {
+	return step{text: text, soft: true, run: func() (State, string, error) {
 		there := func() ([]string, error) {
 			e, err := d.conn.Entry(entry, attr)
 			if err != nil {
@@ -126,7 +126,7 @@ func (d *Desk) listStep(name, entry, attr string, p *directory.Person, add bool)
 			return 0, "", err
 		}
 		if len(listed) > 0 == add {
-			return Skipped, "本來就是這樣", nil
+			return Skipped, d.t("未變更", "No change"), nil
 		}
 		return Done, "", write(func() error {
 			if add {

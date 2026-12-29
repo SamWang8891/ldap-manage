@@ -82,7 +82,7 @@ func TestImage(t *testing.T) {
 // 送去編譯的只能有編譯要用的檔案。在 slapd/ 裡照說明做過的話，LDAP 的備份會留在那裡，
 // 裡面有每個人的密碼 hash，會被包進執行檔，再由 ldapdesk setup 發給別人。
 func TestBuildContext(t *testing.T) {
-	needed := []string{"cmd/ldapdesk/main.go", "go.mod", "go.sum", "internal/x/x.go", "slapd/01-log.ldif", "slapd/README.md", "slapd/apply.sh", "slapd/slapd.go", "web/static/x.css"}
+	needed := []string{"cmd/ldapdesk/main.go", "config.example.yaml", "example.go", "go.mod", "go.sum", "internal/x/x.go", "slapd/01-log.ldif", "slapd/README.md", "slapd/apply.sh", "slapd/slapd.go", "web/static/x.css"}
 	never := []string{
 		"slapd/config.ldif", "slapd/data.ldif", "slapd/acl-before.ldif", "slapd/disable.ldif", "slapd/org-branch.ldif",
 		".git/config", ".lab/link_key", ".env", "config.yaml", "link_key", "deploy/.env", "deploy/link_key", "lab/config.yaml", "internal/x/x_test.go",

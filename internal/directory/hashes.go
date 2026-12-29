@@ -10,20 +10,33 @@ import (
 	"unicode/utf8"
 
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 )
 
-// PasswordKind 是一筆資料的密碼是怎麼存的。只有種類，沒有密碼，也沒有 hash。
+// PasswordKind 是一筆資料的密碼是怎麼存的，和有沒有被鎖住。只有種類，沒有密碼，也沒有 hash。
 type PasswordKind struct {
 	DN      string
 	Kinds   []string  // 例如 ARGON2。有好幾個密碼的話每一個都算，一樣的只寫一次
 	Changed time.Time // 看的時候的 pwdChangedTime。之後變了的話，這裡寫的就不能信了
+	Locked  bool      // 被別的工具鎖住了，例如 LAM：每一個 hash 前面都多了 !，什麼密碼都登不進去。設新的密碼就會解開
 }
 
-// NotHashed 是密碼沒有加密，看得到那一筆資料的人就知道密碼。
-const NotHashed = "沒有加密"
+// NotHashed 是密碼沒有加密，看得到那一筆資料的人就知道密碼。這兩個會存進資料庫，不能改，畫面上叫什麼看 KindName。
+const NotHashed = "沒有加密" // lang:same
 
 // UnknownKind 是看起來像 hash，但是 {…} 裡的名稱沒聽過。
-const UnknownKind = "沒聽過的存法"
+const UnknownKind = "沒聽過的存法" // lang:same
+
+// KindName 是 PasswordKind.Kinds 的一種在畫面上叫什麼。大部分是 hash 的名稱，不用翻。
+func KindName(l lang.Lang, kind string) string {
+	switch kind {
+	case NotHashed:
+		return l.T("明文", "Plaintext")
+	case UnknownKind:
+		return l.T("未知格式", "Unknown format")
+	}
+	return kind
+}
 
 // Plain 說是不是至少有一個密碼沒有加密。
 func (k PasswordKind) Plain() bool { return slices.Contains(k.Kinds, NotHashed) }
@@ -48,16 +61,28 @@ func (c *Conn) PasswordKinds() ([]PasswordKind, error) {
 
 func passwordKind(e *Entry) PasswordKind {
 	k := PasswordKind{DN: e.DN, Changed: ldapTime(e.Get("pwdChangedTime"))}
+	open := false
 	for _, v := range e.All("userPassword") {
-		if kind := kindOf(v); v != "" && !slices.Contains(k.Kinds, kind) {
+		if v == "" {
+			continue
+		}
+		kind := kindOf(v)
+		if !slices.Contains(k.Kinds, kind) {
 			k.Kinds = append(k.Kinds, kind)
 		}
+		open = open || !locked(v, kind)
 	}
+	k.Locked = len(k.Kinds) > 0 && !open
 	return k
 }
 
+// locked 說這個 hash 是不是鎖住的。看得懂的字和沒聽過的存法不算，那個 ! 可能是密碼的一部分。
+func locked(value, kind string) bool {
+	return strings.Contains(scheme.FindString(value), "!") && kind != NotHashed && kind != UnknownKind
+}
+
 var (
-	scheme = regexp.MustCompile(`^!?\{([A-Za-z0-9._/+-]{1,20})\}!?`) // ! 是 LAM 鎖住密碼時加的
+	scheme = regexp.MustCompile(`^!?\{([A-Za-z0-9._/+-]{1,20})\}!?`) // ! 是 LAM 鎖住密碼時加的，見 locked
 	hashed = regexp.MustCompile(`^[A-Za-z0-9+/=$.,_:*-]{16,}$`)
 	des    = regexp.MustCompile(`^[A-Za-z0-9./]{13}$`)
 )
@@ -127,4 +152,10 @@ func (s *Snapshot) KindsKnown() bool { return len(s.kinds) > 0 }
 func (s *Snapshot) KindOf(entry string, changed time.Time) (k PasswordKind, fresh bool) {
 	k, ok := s.kinds[dn.Key(entry)]
 	return k, ok && k.Changed.Equal(changed)
+}
+
+// PasswordLocked 說他的密碼是不是被別的工具鎖住了。known 是 false 的話看不出來：沒有人用 cn=admin 看過，或看過之後改過密碼。
+func (s *Snapshot) PasswordLocked(p *Person) (locked, known bool) {
+	k, fresh := s.KindOf(p.DN, p.PwdChanged)
+	return fresh && k.Locked, fresh || s.KindsKnown() && p.PwdChanged.IsZero() // 沒有密碼就沒有東西可以鎖
 }

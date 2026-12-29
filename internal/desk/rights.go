@@ -3,12 +3,13 @@ package desk
 import (
 	"maps"
 	"slices"
-	"strconv"
 	"strings"
 
 	"ldapdesk/internal/config"
+	"ldapdesk/internal/diagnose"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/words"
 )
 
@@ -93,25 +94,21 @@ func rightsOf(c *config.Config, s *directory.Snapshot, who string) Rights {
 	return r
 }
 
-// guarded 說這個人是不是只有系統管理員能動，是的話回傳原因。
+// guarded 說這個人是不是只有系統管理員能動：他是系統管理員、受保護，或管別的組織的人。
 // 群組的成員和他自己的 memberOf 只要一邊有就算：LDAP 看的是 memberOf，但是它可能沒有填對。
-func guarded(c *config.Config, s *directory.Snapshot, p *directory.Person) string {
+func guarded(c *config.Config, s *directory.Snapshot, p *directory.Person) bool {
 	in := func(group string) bool {
 		g := s.Group(group)
 		return g != nil && g.Has(p.DN) || p.InMemberOf(group)
 	}
-	switch {
-	case in(c.Access.Admins):
-		return say("他是", c.Labels.Admin)
-	case in(c.Access.Protected):
-		return "他在受保護的名單裡"
-	}
-	for _, o := range c.Orgs {
-		if o.ID != p.Org && (in(o.Managers) || in(o.Helpdesk)) {
-			return say("他管", o.Name, "的人")
-		}
-	}
-	return ""
+	return in(c.Access.Admins) || in(c.Access.Protected) || slices.ContainsFunc(c.Orgs, func(o config.Org) bool {
+		return o.ID != p.Org && (in(o.Managers) || in(o.Helpdesk))
+	})
+}
+
+// exposed 說系統管理員以外的人能不能重設他的密碼。給他很大的權限之前要提醒。
+func (d *Desk) exposed(s *directory.Snapshot, p *directory.Person) bool {
+	return !guarded(d.cfg, s, p) && diagnose.Resettable(s, p, d.o.Now())
 }
 
 // isManager 說他是不是自己組織的組織管理員。helpdesk 不能動組織管理員。
@@ -133,30 +130,33 @@ func (d *Desk) allow(s *directory.Snapshot, p *directory.Person, need Role) erro
 	if have == None {
 		return d.notFound(p.UID)
 	}
-	if why := guarded(d.cfg, s, p); why != "" {
-		return d.onlyAdmin("能改這個人，因為" + why)
-	}
-	if need == Admin {
-		return d.onlyAdmin("能做這件事")
+	if need == Admin || guarded(d.cfg, s, p) {
+		return d.onlyAdmin()
 	}
 	if have < need {
-		return noRight(say("這件事要", d.cfg.Labels.Manager, "才能做"))
+		return d.onlyManager()
 	}
 	if have == Helpdesk && isManager(d.cfg, s, p) {
-		return noRight(say("他是", d.cfg.Labels.Manager, "，要", words.Or(d.cfg.Labels.Manager, d.cfg.Labels.Admin), "才能改"))
+		return refuse(NoRight, "此使用者是%s，需要%s權限", "This user has the %s role. %s access required",
+			d.manager(), words.Or(d.cfg.Lang, d.cfg.Labels.Manager, d.admin()))
 	}
 	return nil
 }
 
+// onlyManager 是組織管理員以上才能做的錯誤。
+func (d *Desk) onlyManager() error {
+	return refuse(NoRight, "需要%s權限", "%s access required", d.cfg.Labels.Manager)
+}
+
 // notFound 是沒有這個人。管不到的人也要說一樣的話，不然試得出別的組織有誰。
 func (d *Desk) notFound(uid string) error {
-	text := "沒有 " + uid + " 這個人"
 	if !d.rights.Admin {
-		text += "，或是他不歸你管"
-	} else if _, was := d.whoWas(uid); was != "" { // 刪到最後一步斷線的話，回來要知道其實刪掉了
-		text += "了。" + was
+		return refuse(NotFound, "找不到使用者%s，或不屬於你管理的組織", "User %s not found, or not in an organization you manage", uid)
 	}
-	return &Error{Kind: NotFound, Text: text}
+	if _, was := d.whoWas(uid); was != "" { // 刪到最後一步斷線的話，回來要知道其實刪掉了
+		return refuse(NotFound, "找不到使用者：%s。%s", "User not found: %s. %s", uid, was)
+	}
+	return refuse(NotFound, "找不到使用者：%s", "User not found: %s", uid)
 }
 
 // find 找出要動的人。
@@ -168,7 +168,7 @@ func (d *Desk) find(s *directory.Snapshot, uid string) (*directory.Person, error
 			continue
 		}
 		if found != nil { // 兩個 OU 各有一個同名的，猜錯的話會改到別人
-			return nil, notNow(say("有兩個帳號都叫", uid, "，分不出來要改哪一個，請", d.cfg.Labels.Admin, "先處理"))
+			return nil, refuse(NotNow, "有兩個帳號都名為%s，無法判斷要變更哪一個。請聯絡%s", "Two accounts are named %s, so there's no way to tell which one to change. Contact your %s", uid, d.admin())
 		}
 		found = p
 	}
@@ -226,10 +226,11 @@ func (b *Board) whoHelps() *helpers {
 // contact 是要找誰：角色，和現在是哪些人。
 type contact struct{ role, names string }
 
-func (c contact) String() string { return say(c.role, c.names) }
+// String 是「組織管理員 許美 (mgr.mei)」「organization manager Mei Hsu (mgr.mei)」，放在句子裡用。
+func (c contact) String() string { return say(inside(lang.EN, c.role), c.names) }
 
 // whom 找出可以幫 p 的人。他自己不算；組織管理員一個都沒有的話，就要找系統管理員。
-// 兩個以內寫姓名和帳號，再多就只寫兩個姓名和總共幾個。
+// 兩個以內寫姓名和帳號，再多就只寫兩個姓名和還有幾個。
 func (b *Board) whom(role Role, p *directory.Person) contact {
 	help := b.whoHelps()
 	list := help.admins
@@ -242,21 +243,21 @@ func (b *Board) whom(role Role, p *directory.Person) contact {
 	}
 	slices.SortFunc(list, func(x, y *directory.Person) int { return strings.Compare(x.UID, y.UID) })
 	c := contact{role: role.Name(b.d.cfg)}
-	if len(list) > 2 {
-		c.names = say(list[0].Name()+"、"+list[1].Name(), "等", strconv.Itoa(len(list)), "人")
+	if n := len(list) - 2; n > 0 {
+		c.names = b.d.t("%s、%s和另外 %d 人", lang.N(n, "%s, %s, and %d other", "%s, %s, and %d others"), list[0].Name(), list[1].Name(), n)
 		return c
 	}
 	var names []string
 	for _, x := range list {
 		names = append(names, who(x))
 	}
-	c.names = words.Or(names...)
+	c.names = words.Or(b.d.cfg.Lang, names...)
 	return c
 }
 
 // above 是登入的人動不了 p 的時候，要找哪個角色。
 func (b *Board) above(p *directory.Person) Role {
-	if b.d.rights.In(p.Org) == Helpdesk && guarded(b.d.cfg, b.Snap, p) == "" {
+	if b.d.rights.In(p.Org) == Helpdesk && !guarded(b.d.cfg, b.Snap, p) {
 		return Manager
 	}
 	return Admin

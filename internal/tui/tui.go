@@ -15,7 +15,9 @@ import (
 
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/desk"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/store"
+	"ldapdesk/internal/words"
 )
 
 type Options struct {
@@ -43,38 +45,39 @@ func ParseTheme(s string) (Theme, error) {
 	case Auto, Light, Dark:
 		return t, nil
 	}
-	return Auto, errors.New("--theme 只能是 auto、light 或 dark")
+	return Auto, lang.Err("--theme 只能是 auto、light 或 dark", "--theme must be auto, light, or dark")
 }
 
 // Run 打開全螢幕，直到他離開。斷線、或他的權限和密碼變了，都在裡面重新登入，不會回來。
+// to 是他離開的時候用的語言，可能按 T 換過。
 // again 是 true 代表打開的時候連不到 LDAP，他要再連一次，這時候 err 是要說的話。
 // 回來的時候正在做的動作一定做完了 (或等太久放棄了)，可以馬上關掉 Desk。
-func Run(ctx context.Context, o Options) (again bool, err error) {
+func Run(ctx context.Context, o Options) (to lang.Lang, again bool, err error) {
 	if o.Desk == nil && o.Store == nil {
-		return false, errors.New("連不到 LDAP，這台也沒有登入紀錄，沒有東西可以看")
+		return o.Config.Lang, false, lang.Err("無法連線到 LDAP，這台也沒有登入紀錄", "Can't reach LDAP, and this machine has no sign-in records")
 	}
 	if !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
-		return false, errors.New("要在終端機裡才能打開畫面。經過 ssh 的話要加 -t")
+		return o.Config.Lang, false, lang.Err("需要在終端機執行。透過 ssh 時請加上 -t", "Run this in a terminal. Over ssh, add -t")
 	}
 	// 不管值是什麼，有設就是不要顏色 (no-color.org)
 	return run(newModel(ctx, o, os.Getenv("NO_COLOR") != ""), os.Stdout)
 }
 
 // run 的 options 是給測試換掉輸入輸出的。out 是離開全螢幕之後印東西的地方。
-func run(m *model, out io.Writer, options ...tea.ProgramOption) (again bool, err error) {
+func run(m *model, out io.Writer, options ...tea.ProgramOption) (to lang.Lang, again bool, err error) {
 	_, err = tea.NewProgram(m, append([]tea.ProgramOption{tea.WithContext(m.ctx)}, options...)...).Run()
 	if m.ctx.Err() != nil || errors.Is(err, tea.ErrInterrupted) { // 被叫停的，不算出錯
 		err = nil
 	}
 	err = cmp.Or(err, m.finish(out))
-	if m.desk != m.o.Desk { // 中間重新登入過，那一條是自己開的
+	if m.own { // 中間重新登入過，那一條是自己開的
 		m.desk.Close()
 	}
 	switch {
 	case err == nil && m.again != nil:
-		return true, m.again
+		return m.cfg.Lang, true, m.again
 	case err == nil && m.forgotten: // 不是出錯，只是說一聲
-		_, err = fmt.Fprintf(out, "%d 小時沒有按鍵，自動離開了\n", idle/time.Hour)
+		_, err = fmt.Fprintln(out, m.t("閒置%s，已自動離開", "Idle for %s, quit automatically", words.Minutes(m.cfg.Lang, idle)))
 	}
-	return false, err
+	return m.cfg.Lang, false, err
 }

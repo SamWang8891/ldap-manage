@@ -12,6 +12,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/colorprofile"
+
+	"ldapdesk/internal/lang"
 )
 
 // step 是真的跑起來的時候，等畫面變成某個樣子再做一件事。
@@ -26,6 +28,7 @@ type terminal struct {
 	in, keys *os.File
 	mu       sync.Mutex
 	b        bytes.Buffer
+	to       lang.Lang // 離開的時候用的語言
 }
 
 func (l *lab) terminal() *terminal {
@@ -82,7 +85,7 @@ func (x *terminal) run(ctx context.Context, o Options, noColor bool, steps ...st
 		}
 		return msg
 	}
-	again, err = run(m, x, tea.WithInput(x.in), tea.WithOutput(x), tea.WithWindowSize(100, 30), tea.WithoutSignalHandler(),
+	x.to, again, err = run(m, x, tea.WithInput(x.in), tea.WithOutput(x), tea.WithWindowSize(100, 30), tea.WithoutSignalHandler(),
 		tea.WithColorProfile(colorprofile.TrueColor), tea.WithFilter(watch))
 	if len(steps) > 0 {
 		x.t.Errorf("還有 %d 步沒做就離開了，最後的畫面是\n%s", len(steps), paintless(strings.Join(m.frame(), "\n")))
@@ -103,7 +106,7 @@ func TestProgramPrintsLinkOutside(t *testing.T) {
 	l := newLab(t)
 	uid := l.person("hq", "", "gitlab")
 	x := l.terminal()
-	x.after("按 Enter 回去", "\r")
+	x.after("按 Enter 返回", "\r")
 	again, err := x.run(context.Background(), Options{Desk: l.login("mgr.mei", ""), Store: l.store}, false,
 		step{ready, x.press("/" + uid + "\r")},
 		step{chosen(uid), x.press("p")},
@@ -189,15 +192,15 @@ func TestProgramCtrlCWhileDoing(t *testing.T) {
 	}
 	out := x.out()
 	tail := out[strings.LastIndex(out, "\x1b[?1049l"):]
-	for _, want := range []string{"還在做「產生測試" + uid, "設密碼連結好了", l.cfg.PasswordLink.URL + "#", "只能用一次", "✓"} {
+	for _, want := range []string{"正在執行「產生測試" + uid, "的密碼連結已產生", l.cfg.PasswordLink.URL + "#", "只能使用一次", "✓"} {
 		if !strings.Contains(tail, want) {
 			t.Errorf("離開之後沒有印「%s」：%q", want, tail)
 		}
 	}
-	if strings.Contains(tail, "不會留在這裡") {
+	if strings.Contains(tail, "這裡不會保留") {
 		t.Error("已經在一般的畫面上了，還說連結不會留在這裡")
 	}
-	if !strings.Contains(squeeze(paintless(out)), squeeze("還沒做完。等它做完會列出")) {
+	if !strings.Contains(squeeze(paintless(out)), squeeze("尚未完成，完成後會列出")) {
 		t.Error("第一次 Ctrl+C 沒有說還沒做完")
 	}
 	if !l.look(uid).PwdReset {
@@ -212,7 +215,7 @@ func TestProgramCtrlC(t *testing.T) {
 	l := newLab(t)
 	x := l.terminal()
 	again, err := x.run(context.Background(), Options{Desk: l.login("mgr.mei", ""), Store: l.store}, false, step{ready, x.press("\x03")})
-	if again || err != nil || strings.Contains(x.out(), "還在做") {
+	if again || err != nil || strings.Contains(x.out(), "正在執行") {
 		t.Errorf("again %v，err %v", again, err)
 	}
 }
@@ -225,7 +228,7 @@ func TestProgramStoppedWhileShowingLink(t *testing.T) {
 	defer stop()
 	x := l.terminal()
 	go func() {
-		for !strings.Contains(x.out(), "按 Enter 回去") {
+		for !strings.Contains(x.out(), "按 Enter 返回") {
 			time.Sleep(5 * time.Millisecond)
 		}
 		stop()
@@ -245,11 +248,12 @@ func TestProgramStoppedWhileShowingLink(t *testing.T) {
 }
 
 func TestRunNeedsSomethingToShow(t *testing.T) {
-	if again, err := Run(context.Background(), Options{}); again || err == nil || !strings.Contains(err.Error(), "沒有東西可以看") {
+	l := newLab(t)
+	if _, again, err := Run(context.Background(), Options{Config: l.cfg}); again || err == nil || !strings.Contains(err.Error(), "這台也沒有登入紀錄") {
 		t.Errorf("again %v，err %v", again, err)
 	}
-	l := newLab(t) // 測試的時候標準輸入不是終端機
-	if again, err := Run(context.Background(), Options{Config: l.cfg, Store: l.store}); again || err == nil || !strings.Contains(err.Error(), "要在終端機裡") {
+	// 測試的時候標準輸入不是終端機
+	if _, again, err := Run(context.Background(), Options{Config: l.cfg, Store: l.store}); again || err == nil || !strings.Contains(err.Error(), "需要在終端機執行") {
 		t.Errorf("again %v，err %v", again, err)
 	}
 }

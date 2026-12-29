@@ -15,9 +15,9 @@ import (
 // listed 是 ? 列出來的按鍵。
 func (u *ui) listed() []string {
 	u.t.Helper()
-	u.press("?").sees("全部按鍵")
+	u.press("?").sees(u.m.t("按鍵說明", "Keyboard shortcuts"))
 	var out []string
-	for _, l := range u.m.top().(*page).lines(200) {
+	for _, l := range u.m.top().(*page).lines(u.m, 200) {
 		name, _, _ := strings.Cut(strings.TrimSpace(l.Text), "   ")
 		out = append(out, name)
 	}
@@ -37,28 +37,28 @@ func TestKeysByRole(t *testing.T) {
 	here, there := l.person("hq", "", "gitlab"), l.person("branch", "", "gitlab")
 	l.lock("hq", here)
 	l.lock("branch", there)
-	all := strings.Fields("/ o u p s d f e n m g l L H a r G c ! t ? q")
+	all := strings.Fields("/ o u p s d f e n m g l L H a r G c ! t T ? q")
 	for _, x := range []struct {
 		user, uid string
 		keys      string
 	}{
-		{"admin.wang", here, "/ o u p s d f e n m g l L H a r G c ! t ? q"},
-		{"admin", here, "/ o u p s d f e n m g l L H a r G c ! t ? q"},
-		{"mgr.mei", here, "/ u p s d f e n l a c t ? q"},
-		{"desk.lee", here, "/ u p f l a c t ? q"},
-		{"branch.mgr", there, "/ u p s d f e n l a c t ? q"},
+		{"admin.wang", here, "/ o u p s d f e n m g l L H a r G c ! t T ? q"},
+		{"admin", here, "/ o u p s d f e n m g l L H a r G c ! t T ? q"},
+		{"mgr.mei", here, "/ u p s d f e n l a c t T ? q"},
+		{"desk.lee", here, "/ u p f l a c t T ? q"},
+		{"branch.mgr", there, "/ u p s d f e n l a c t T ? q"},
 	} {
 		u := l.open(x.user)
 		// 按下去之後會看到的，都不會真的寫入
 		does := map[string]string{
-			"/": "找人:  ", "o": "只看總部", "u": "y 解鎖", "p": "y 產生連結", "s": "可以用的服務", "d": "y 停用", "f": "要怎麼修？", "e": "的資料",
-			"n": "新增使用者", "m": "的管理權限", "g": "的管理權限、主機群組、sudo", "l": "這是拿來查問題的", "L": "全部的登入紀錄", "H": "只列對誰：", "a": "uid=" + x.uid + ",ou=", "r": "底下有",
-			"G": "每個群組有誰", "c": "對應的指令", "!": "整台 server 的檢查結果", "t": "畫面換成亮色", "?": "自動、亮色、暗色",
+			"/": "搜尋： ", "o": "僅總部", "u": "y 解鎖", "p": "y 產生密碼連結", "s": "測試" + x.uid + " (" + x.uid + ") 的服務", "d": "y 停用", "f": "要怎麼修？", "e": "編輯測試",
+			"n": "新增使用者", "m": "的管理權限", "g": "的管理權限、主機群組、sudo", "l": "僅供排查，不能作為證據", "L": "所有登入紀錄", "H": "篩選：對象：", "a": "uid=" + x.uid + ",ou=", "r": "下層",
+			"G": "新增服務或變更服務帳號", "c": "複製", "!": "系統檢查（", "t": "主題：亮色", "?": "自動、亮色、暗色",
 		}
-		does["f"] = "y 解鎖" // 只有一種修法就直接問
-		does["m"] = "搬到分部" // 只有一個地方可以搬就不用選
+		does["f"] = "y 解鎖"   // 只有一種修法就直接問
+		does["m"] = "y 移至分部" // 只有一個地方可以搬就不用選
 		if x.user != "admin.wang" && x.user != "admin" {
-			does["l"] = "：他最近 24 小時的失敗"
+			does["l"] = "：最近 24 小時的失敗登入"
 		}
 		listed, want := u.pick(x.uid).listed(), strings.Fields(x.keys)
 		for _, k := range all {
@@ -68,6 +68,10 @@ func TestKeysByRole(t *testing.T) {
 					t.Fatalf("? 有沒有列出來是 %v", got)
 				}
 				before := u.pick(x.uid).body()
+				if k == "T" { // 名單會重新讀，別的測試的人可能變了，不能整個畫面比
+					u.press("T").sees("Switched to English", "press / to search").press("T").sees("已切換為中文", "按 / 搜尋", x.uid)
+					return
+				}
 				if k == "q" {
 					if u.press("q", "q"); !u.left {
 						t.Fatal("在主畫面按 q 沒有離開")
@@ -85,13 +89,13 @@ func TestKeysByRole(t *testing.T) {
 				}
 				u.press(k).sees(does[k])
 				if _, sure := u.m.top().(*confirm); sure {
-					u.press("n").sees("沒有做，什麼都沒改")
+					u.press("n").sees("已取消，未變更")
 				}
 				switch k {
 				case "o":
-					u.press("o").sees("只看分部").press("o").misses("只看").pick(x.uid)
+					u.press("o").sees("僅分部").press("o").misses("僅").pick(x.uid)
 				case "t":
-					u.press("t").sees("畫面換成暗色").press("t").sees("畫面換成自動")
+					u.press("t").sees("主題：暗色").press("t").sees("主題：自動")
 				}
 				// 每一種小畫面都能用 Esc 回來
 				if u.press("esc").body() != before {
@@ -106,10 +110,10 @@ func TestKeysByRole(t *testing.T) {
 func TestHelpTwice(t *testing.T) {
 	u := newLab(t).open("admin.wang")
 	before := u.body()
-	if u.press("?").sees("找人，打姓名、帳號或 email"); u.press("?").body() != before {
+	if u.press("?").sees("以姓名、帳號或 email 搜尋"); u.press("?").body() != before {
 		t.Errorf("沒有關掉\n%s", u.screen())
 	}
-	u.press("!", "?").sees("換亮暗：自動、亮色、暗色").press("?").sees("整台 server 的檢查結果")
+	u.press("!", "?").sees("切換主題：自動、亮色、暗色").press("?").sees("系統檢查（")
 }
 
 // 現在對這個人不能做的不列出來，按了要說為什麼，不能沒反應。
@@ -117,14 +121,14 @@ func TestKeysThatDoNotFitNow(t *testing.T) {
 	l := newLab(t)
 	free := l.person("hq", "", "gitlab")
 	for _, x := range []struct{ name, user, uid, key, why string }{
-		{"沒被鎖", "desk.lee", free, "u", "沒有被鎖"},
-		{"沒問題", "desk.lee", free, "f", "他沒有問題要修"},
+		{"沒被鎖", "desk.lee", free, "u", "未鎖定，請使用者重新登入"},
+		{"沒問題", "desk.lee", free, "f", "沒有需要修復的問題"},
 		{"幫自己產生連結", "mgr.mei", "mgr.mei", "p", "自己"},
 		{"停用自己", "mgr.mei", "mgr.mei", "d", "自己"},
 		{"搬自己", "admin.wang", "admin.wang", "m", "自己"},
-		{"受保護的人的服務", "mgr.mei", "yiting.chen", "s", "只有系統管理員能改"},
-		{"受保護的人的資料", "mgr.mei", "yiting.chen", "e", "只有系統管理員能改"},
-		{"受保護的人的密碼", "desk.lee", "yiting.chen", "p", "只有系統管理員能改"},
+		{"受保護的人的服務", "mgr.mei", "yiting.chen", "s", "需要系統管理員權限"},
+		{"受保護的人的資料", "mgr.mei", "yiting.chen", "e", "需要系統管理員權限"},
+		{"受保護的人的密碼", "desk.lee", "yiting.chen", "p", "需要系統管理員權限"},
 	} {
 		t.Run(x.name, func(t *testing.T) {
 			u := l.with(t).open(x.user).pick(x.uid)
@@ -156,14 +160,14 @@ func TestFixTellsWhoCan(t *testing.T) {
 		l.personNamed("hq", uid, uid, 62000+len(code))
 	}
 	for _, x := range []struct{ user, uid, ask string }{
-		{"desk.lee", made, "這要請組織管理員"},
-		{"desk.lee", "early.one", "這要請組織管理員"},
-		{"desk.lee", "early.two", "要請系統管理員"}, // 這個服務只有系統管理員能動
-		{"mgr.mei", "early.two", "要請系統管理員"},
-		{"desk.lee", bare, "要請系統管理員"}, // 組織管理員也補不了
-		{"mgr.mei", bare, "要請系統管理員"},
-		{"desk.lee", vip, "只有系統管理員能改"},
-		{"mgr.mei", vip, "只有系統管理員能改"},
+		{"desk.lee", made, "請聯絡組織管理員"},
+		{"desk.lee", "early.one", "請聯絡組織管理員"},
+		{"desk.lee", "early.two", "請聯絡系統管理員處理"}, // 這個服務只有系統管理員能動
+		{"mgr.mei", "early.two", "請聯絡系統管理員處理"},
+		{"desk.lee", bare, "請聯絡系統管理員處理"}, // 組織管理員也補不了
+		{"mgr.mei", bare, "請聯絡系統管理員處理"},
+		{"desk.lee", vip, "需要系統管理員權限"},
+		{"mgr.mei", vip, "需要系統管理員權限"},
 	} {
 		if u := l.open(x.user).pick(x.uid); !strings.Contains(u.press("f").bottom(), x.ask) {
 			t.Errorf("%s 看 %s，按 f 說的是 %s", x.user, x.uid, u.bottom())
@@ -181,12 +185,12 @@ func TestTypingIsNotShortcuts(t *testing.T) {
 	h := u.m.stack[0].(*home)
 	u.press("/").typed("branch.")
 	first := h.who.uid
-	if u.press("down").sees("找人: branch."); !strings.HasPrefix(first, "branch.") || !strings.HasPrefix(h.who.uid, "branch.") || h.who.uid == first { // email 的網域裡也有 branch.，不能算
+	if u.press("down").sees("搜尋：branch."); !strings.HasPrefix(first, "branch.") || !strings.HasPrefix(h.who.uid, "branch.") || h.who.uid == first { // email 的網域裡也有 branch.，不能算
 		t.Errorf("找到之後不能用 ↑ ↓ 選：從 %s 到 %s", first, h.who.uid)
 	}
 	u.press("esc").pick(uid)
 
-	u.press("/").typed(words).sees("找人: "+words, "名單裡沒有「"+words)
+	u.press("/").typed(words).sees("搜尋："+words, "找不到「"+words)
 	u.press("esc").sees(uid)
 	if h.who.uid != uid {
 		t.Errorf("清掉搜尋之後跑掉了，變成 %s", h.who.uid)
@@ -216,9 +220,9 @@ func TestPaste(t *testing.T) {
 	l := newLab(t)
 	u := l.open("admin.wang")
 	paste := func(s string) *ui { u.send(tea.PasteMsg{Content: s}); return u }
-	paste("ming").misses("找人: ming") // 不是在打字，不能當成按鍵
+	paste("ming").misses("搜尋：ming") // 不是在打字，不能當成按鍵
 	u.press("/")
-	paste("ming.\x1b[31mwang\n").sees("找人: ming.[31mwang")
+	paste("ming.\x1b[31mwang\n").sees("搜尋：ming.[31mwang")
 	u.press("esc", "/")
 	paste("ming.wang").press("enter").press("e", "tab")
 	paste("小\r\n名").sees("[小明小 名")
@@ -243,7 +247,7 @@ cn: same.name
 sn: 分部的那個
 EOF`) // relax 才不會被「不能重複」擋下來
 	u := l.open("admin.wang")
-	u.press("/").typed("same.name").press("enter").sees("分不出來")
+	u.press("/").typed("same.name").press("enter").sees("無法判斷要變更哪一個")
 	for _, k := range []string{"u", "p", "s", "d", "e", "m", "g", "l", "c"} {
 		if u.press(k); len(u.m.stack) != 1 {
 			t.Fatalf("分不出是誰還是可以按 %s\n%s", k, u.screen())

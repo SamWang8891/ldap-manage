@@ -18,7 +18,6 @@ func TestRawKeepsOldValue(t *testing.T) {
 	l := newLab(t)
 	uid := l.person("hq")
 	entry, d := l.cfg.PersonDN(l.cfg.Org("hq"), uid), l.as("admin.wang")
-	name := "測試" + uid + " (" + uid + ")"
 	last := func(target string) store.Audit {
 		t.Helper()
 		a, err := l.store.Audits(store.AuditQuery{Targets: []string{target}})
@@ -34,17 +33,17 @@ func TestRawKeepsOldValue(t *testing.T) {
 	})
 	l.ok(err)
 	if want := []string{
-		"# " + name + " 的 loginShell 會從 /bin/bash 改成 /bin/zsh", "# " + name + " 的 title 會加上維護", "# " + name + " 的 sambaDomainName 會拿掉 example",
+		"# 變更 loginShell：/bin/bash → /bin/zsh", "# 加入 title：維護", "# 移除 sambaDomainName：example",
 		"dn: " + entry, "changetype: modify", "delete: loginShell", "loginShell: /bin/bash", "-", "add: loginShell", "loginShell: /bin/zsh", "-",
 		"add: title", "title:: 57at6K23", "-", "delete: sambaDomainName", "sambaDomainName: example",
 	}; !slices.Equal(plan.Will, want) {
 		t.Errorf("得到\n%s\n應該是\n%s", strings.Join(plan.Will, "\n"), strings.Join(want, "\n"))
 	}
 	r := l.run(plan, nil)
-	if !slices.Equal(r.Notes, []string{"改錯的話，操作紀錄裡有原本的值"}) {
+	if !slices.Equal(r.Notes, []string{"原值保留在操作紀錄"}) {
 		t.Errorf("提醒是 %q", r.Notes)
 	}
-	if a := last(uid); a.Action != "改原始資料" || a.Detail != "loginShell 從 /bin/bash 改成 /bin/zsh；title 加上維護；sambaDomainName 拿掉 example" {
+	if a := last(uid); a.Action != "改原始資料" || a.Detail != "變更 loginShell：/bin/bash → /bin/zsh；加入 title：維護；移除 sambaDomainName：example" {
 		t.Errorf("記了 %+v", a)
 	}
 
@@ -73,13 +72,13 @@ func TestRawKeepsOldValue(t *testing.T) {
 	t.Cleanup(func() { _ = l.root.Remove(group) })
 	l.run(d.RawCreate(group, []directory.Attr{attr("objectClass", "posixGroup"), attr("cn", "t-raw-unix"), attr("gidNumber", "61801"), attr("memberUid", "a", "b")}))
 	l.run(d.RawModify(group, []directory.Mod{directory.Delete("memberUid", "a", "b"), directory.Add("memberUid", "c")}))
-	if a := last(group); a.Detail != "memberUid 拿掉 a、b，加上 c" {
+	if a := last(group); a.Detail != "移除 memberUid：a、b；加入 memberUid：c" {
 		t.Errorf("記了 %+v", a)
 	}
 	made := l.cfg.PersonDN(l.cfg.Org("hq"), "T.Raw.Made")
 	t.Cleanup(func() { _ = l.root.Remove(made) })
 	l.run(d.RawCreate(made, []directory.Attr{attr("objectClass", "inetOrgPerson"), attr("uid", "T.Raw.Made"), attr("cn", "T.Raw.Made"), attr("sn", "x")}))
-	if a := last("t.raw.made"); a.Action != "建原始資料" || a.Detail != "建立 "+made {
+	if a := last("t.raw.made"); a.Action != "建原始資料" || a.Detail != "新增 "+made {
 		t.Errorf("記了 %+v", a)
 	}
 }
@@ -93,7 +92,7 @@ func TestRawChangedByOthers(t *testing.T) {
 	before, err := d.RawModify(entry, mods)
 	l.ok(err)
 	l.ok(l.root.Modify(entry, directory.Replace("mail", mail("yours"))))
-	want := "mail 剛剛被別人改過了，現在是 " + mail("yours") + "，所以沒有寫入。看一下要不要再改"
+	want := "mail 剛有變更，目前值：" + mail("yours") + "。未寫入，請重新確認"
 	if _, err := d.RawModify(entry, mods); !Is(err, NotNow) || err.Error() != want {
 		t.Errorf("得到 %v", err)
 	}
@@ -101,7 +100,7 @@ func TestRawChangedByOthers(t *testing.T) {
 		t.Errorf("看的時候還沒有被改，按下去才發現：%+v", r)
 	}
 	l.ok(l.root.Modify(entry, directory.Replace("mail")))
-	if _, err := d.RawModify(entry, mods); err == nil || !strings.Contains(err.Error(), "現在是空的") {
+	if _, err := d.RawModify(entry, mods); err == nil || !strings.Contains(err.Error(), "目前沒有值") {
 		t.Errorf("得到 %v", err)
 	}
 	// 其中一個已經改好的，只送還沒改的
@@ -148,7 +147,7 @@ func TestRawCut(t *testing.T) {
 		_, err = plan.again()
 		l.ok(err)
 		proxy.CutAt(proxy.Count()+1, true)
-		if r := plan.Run(); !directory.Is(r.Err, directory.Unreachable) || !strings.Contains(strings.Join(r.Notes, ""), "再做一次就好") {
+		if r := plan.Run(); !directory.Is(r.Err, directory.Unreachable) || !strings.Contains(strings.Join(r.Notes, ""), "請再執行一次") {
 			t.Fatalf("%s：斷線了要說不確定：%+v", x.name, r)
 		}
 		if !x.done() {
@@ -163,7 +162,7 @@ func TestRawCut(t *testing.T) {
 		t.Error("沒有這一筆，名字也打錯")
 	}
 	l.ok(l.root.Create(group, append(attrs[:2:2], attr("gidNumber", "61803"))...))
-	if _, err := l.as("admin.wang").RawCreate(group, attrs); !Is(err, NotNow) || !strings.Contains(err.Error(), "已經有這一筆了") {
+	if _, err := l.as("admin.wang").RawCreate(group, attrs); !Is(err, NotNow) || !strings.Contains(err.Error(), "已有內容不同的同名資料") {
 		t.Errorf("內容不一樣的不能當作做好了：%v", err)
 	}
 }
@@ -189,18 +188,18 @@ func TestRawErrors(t *testing.T) {
 		plan func() (*Plan, error)
 		want string
 	}{
-		{"cn", create(dn("t.copy"), person("t.copy", attr("cn", one))...), "cn 的值 " + one + " 已經有別筆在用：" + dn(one)},
-		{"mail", modify(directory.Replace("mail", one+"@example.org")), "mail 的值 " + one + "@example.org 已經有別筆在用：" + dn(one)},
-		{"uidNumber", modify(directory.Replace("uidNumber", fmt.Sprint(p.UIDNumber))), "uidNumber 的值 " + fmt.Sprint(p.UIDNumber) + " 已經有別筆在用：" + dn(one)},
-		{"sambaSID", modify(directory.Replace("sambaSID", p.SambaSID)), "sambaSID 的值 " + p.SambaSID + " 已經有別筆在用：" + dn(one)},
-		{"少了欄位", create(dn("t.copy"), person("t.copy")...), "少了 cn 這個欄位，objectClass 是 inetOrgPerson 的一定要有"},
-		{"不能有的欄位", modify(directory.Add("sudoUser", "x")), "不能有 sudoUser 這個欄位，現在的 objectClass 不允許"},
+		{"cn", create(dn("t.copy"), person("t.copy", attr("cn", one))...), "cn 的值「" + one + "」已由其他資料使用：" + dn(one)},
+		{"mail", modify(directory.Replace("mail", one+"@example.org")), "mail 的值「" + one + "@example.org」已由其他資料使用：" + dn(one)},
+		{"uidNumber", modify(directory.Replace("uidNumber", fmt.Sprint(p.UIDNumber))), "uidNumber 的值「" + fmt.Sprint(p.UIDNumber) + "」已由其他資料使用：" + dn(one)},
+		{"sambaSID", modify(directory.Replace("sambaSID", p.SambaSID)), "sambaSID 的值「" + p.SambaSID + "」已由其他資料使用：" + dn(one)},
+		{"少了欄位", create(dn("t.copy"), person("t.copy")...), "缺少必填屬性 cn（objectClass：inetOrgPerson）"},
+		{"不能有的欄位", modify(directory.Add("sudoUser", "x")), "目前的 objectClass 不允許屬性 sudoUser"},
 		{"只能一個", modify(directory.Add("uidNumber", "7")), "uidNumber 只能有一個值"},
-		{"格式", modify(directory.Replace("uidNumber", "abc")), "uidNumber 的格式不對：abc"},
-		{"沒有這種欄位", modify(directory.Add("nosuchthing", "x")), "LDAP 不認識 nosuchthing 這個欄位，看一下有沒有打錯"},
-		{"沒有這種 objectClass", modify(directory.Add("objectClass", "nosuchclass")), "objectClass 有 LDAP 不認識的值，看一下有沒有打錯"},
-		{"上一層不在", create("cn=x,ou=nowhere,"+base, attr("objectClass", "organizationalRole"), attr("cn", "x")), "上一層 ou=nowhere," + base + " 不存在"},
-		{"拿掉 DN 裡的名字", modify(directory.Delete("uid", two)), "DN 裡的 uid 要和欄位裡的一樣"},
+		{"格式", modify(directory.Replace("uidNumber", "abc")), "uidNumber 格式錯誤：abc"},
+		{"沒有這種欄位", modify(directory.Add("nosuchthing", "x")), "LDAP 沒有屬性 nosuchthing，請檢查拼字"},
+		{"沒有這種 objectClass", modify(directory.Add("objectClass", "nosuchclass")), "LDAP 沒有此 objectClass，請檢查拼字"},
+		{"上一層不在", create("cn=x,ou=nowhere,"+base, attr("objectClass", "organizationalRole"), attr("cn", "x")), "找不到上層：ou=nowhere," + base},
+		{"拿掉 DN 裡的名字", modify(directory.Delete("uid", two)), "DN 中的 uid 必須與屬性值相同"},
 	} {
 		plan, err := x.plan()
 		l.ok(err)
@@ -221,7 +220,7 @@ func TestSameGroupNumber(t *testing.T) {
 	group := func(number string) []directory.Attr {
 		return []directory.Attr{attr("objectClass", "posixGroup"), attr("cn", "t-raw-gid"), attr("gidNumber", number)}
 	}
-	want := []string{"gidNumber 10002 和 cn=maintainer 一樣，兩個群組在主機上會變成同一個"}
+	want := []string{"gidNumber 10002 與 cn=maintainer 重複，主機會視為同一群組"}
 	if plan, err := d.RawCreate(entry, group("10002")); err != nil || !slices.Equal(plan.Warn, want) {
 		t.Errorf("得到 %+v %v", plan, err)
 	}
@@ -264,7 +263,7 @@ func TestRawCopy(t *testing.T) {
 		attr("uidNumber", "53015"), attr("sambaSID", "S-1"), attr("mail", "hj.lin@example.org"), attr("sshPublicKey", "ssh-rsa A"), attr("homeDirectory", "/home/hj.lin"),
 		attr("sambaPwdLastSet", "1"), attr("userPassword", "Private-Value"), attr("description", "ldapdesk:creating at=2026-01-01T00:00:00Z by=x", "到年底"),
 	}))
-	const fill = " (不能和原本那筆一樣，請填)"
+	const fill = " (不可與原資料相同，請填寫)"
 	if want := "objectClass=inetOrgPerson+posixAccount\nuid=copy.test\ncn=copy.test+Lin\nsn=林\ngidNumber=10000\nuidNumber=" + fill + "\nsambaSID=" + fill + "\nmail=" + fill +
 		"\nsshPublicKey=" + fill + "\nhomeDirectory=/home/copy.test\ndescription=到年底"; got != want {
 		t.Errorf("得到\n%s\n應該是\n%s", got, want)
@@ -273,7 +272,7 @@ func TestRawCopy(t *testing.T) {
 	unix := l.cfg.Access.PosixGroupsBase
 	got = show(d.RawCopy("cn=maintainer,"+unix, "cn=ci-runners,"+unix, []directory.Attr{attr("objectClass", "posixGroup"), attr("gidNumber", "10002"), attr("memberUid", "jh.lin")}))
 	got = regexp.MustCompile(`gidNumber=100(0[4-9]|[1-9]\d) `).ReplaceAllString(got, "gidNumber=沒有人用的 ") // 別的測試也在建群組，下一個不一定是 10004
-	if want := "objectClass=posixGroup\ngidNumber=沒有人用的 (換成沒有人用的號碼)\nmemberUid=jh.lin\ncn=ci-runners"; got != want {
+	if want := "objectClass=posixGroup\ngidNumber=沒有人用的 (已改為未使用的編號)\nmemberUid=jh.lin\ncn=ci-runners"; got != want {
 		t.Errorf("得到\n%s\n應該是\n%s", got, want)
 	}
 	if _, err := l.as("mgr.mei").RawCopy("cn=a,"+unix, "cn=b,"+unix, nil); !Is(err, NoRight) {

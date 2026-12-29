@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -10,8 +9,8 @@ import (
 
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/desk"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/setup"
-	"ldapdesk/internal/words"
 )
 
 // setup 照設定檔產生要在 LDAP server 上跑的檔案，不用連線。--user 是第一個系統管理員。
@@ -27,13 +26,13 @@ func (a *app) setup(args []string) (int, error) {
 		return exitError, err
 	}
 	if a.user == "" {
-		if a.user, err = a.ask(words.Say("第一個", cfg.Labels.Admin, "的帳號：")); err != nil {
+		if a.user, err = a.ask(a.t("第一個%s的帳號：", "Username (first %s): ", cfg.Labels.Admin)); err != nil {
 			return exitError, err
 		}
 	}
 	user, ok := config.CleanUID(a.user)
 	if !ok || user == desk.AdminUID {
-		return exitError, errUsage("--user 要是平常用的帳號，不能是 " + desk.AdminUID)
+		return exitError, errUsage{lang.Err("--user 必須是一般帳號，不可為%s", "--user must be a regular account, not %s", desk.AdminUID)}
 	}
 	org, err := a.whichOrg(cfg, user, false)
 	if err != nil {
@@ -47,8 +46,9 @@ func (a *app) setup(args []string) (int, error) {
 	if err := writeAll(where[0], files); err != nil {
 		return exitError, err
 	}
-	fmt.Fprintf(a.err, "寫好了。%s uid=%s,%s，打錯的話刪掉這個資料夾再產生一次\n", words.Say("第一個", cfg.Labels.Admin, "會是"), user, org.OU)
-	fmt.Fprintln(a.err, "把整個資料夾放到跑 slapd 的那台，照裡面的 README.md 做")
+	a.tell(a.t("檔案已產生。第一個%s：%s。若有錯誤，請刪除此資料夾並重新產生", "Files created. First %s: %s. If that's wrong, delete the folder and run setup again",
+		cfg.Labels.Admin, "uid="+user+","+org.OU))
+	a.tell(a.t("請將整個資料夾複製到執行 slapd 的主機，並依 README.md 操作", "Copy the whole folder to the host that runs slapd, then follow its README.md"))
 	return exitOK, nil
 }
 
@@ -62,12 +62,12 @@ func writeAll(dir string, files map[string]string) (err error) {
 		made = up
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return fmt.Errorf("建不了資料夾：%w", err)
+		return lang.Err("無法建立資料夾：%s", "Can't create the folder: %s", err)
 	}
 	if old, err := os.ReadDir(dir); err != nil {
-		return fmt.Errorf("讀不到資料夾：%w", err)
+		return lang.Err("無法讀取資料夾：%s", "Can't read the folder: %s", err)
 	} else if len(old) > 0 { // 裡面可能有備份的規則或改過的 settings.sh，不要蓋掉
-		return fmt.Errorf("%s 裡面已經有東西了，換一個新的資料夾", dir)
+		return lang.Err("資料夾不是空的：%s。請改用新的資料夾", "The folder isn't empty: %s. Use a new one", dir)
 	}
 	var done []string
 	defer func() {
@@ -88,7 +88,7 @@ func writeAll(dir string, files map[string]string) (err error) {
 		}
 		done = append(done, filepath.Join(dir, name))
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(files[name]), mode); err != nil {
-			return fmt.Errorf("寫不進去：%w", err)
+			return lang.Err("無法寫入檔案：%s", "Can't write the file: %s", err)
 		}
 	}
 	return nil

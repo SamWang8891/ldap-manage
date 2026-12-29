@@ -63,7 +63,7 @@ install -m 644 config.example.yaml config.yaml
 (umask 077; openssl rand -base64 32 > link_key); chown 65532:65532 link_key
 ```
 
-`link_key` 是產生設密碼連結用的金鑰，不要給別人看，也不要放進 git。
+`link_key` 是產生密碼連結用的金鑰，不要給別人看，也不要放進 git。
 
 ### 3. 寫設定檔
 
@@ -94,7 +94,7 @@ docker inspect <slapd 的容器> -f '{{range .Mounts}}{{.Destination}} 在 {{.So
 
 reverse proxy 直接裝在這台、不是容器的話，沒有網路可以填。先照〈reverse proxy 要做的事〉最後那一段開一個，再回來。
 
-看設定檔有沒有寫錯。有錯會一次全部列出來，改到它說「設定檔沒有寫錯」再往下做：
+看設定檔有沒有寫錯。有錯會一次全部列出來，改到它說「設定檔正確」再往下做：
 
 ```bash
 cd /srv/ldapdesk
@@ -121,9 +121,9 @@ docker compose run --rm tui check
 server/acl-backup.sh | docker compose run --rm -T tui acl check
 ```
 
-第一個會問帳號和密碼，用剛剛那個系統管理員。登得進去，就代表網路和憑證都好了。找到的問題會寫怎麼修，修到它說「沒有找到問題」。它還會說「這台看不到登入紀錄」，因為還沒啟動，不用管。
+第一個會問帳號和密碼，用剛剛那個系統管理員。登得進去，就代表網路和憑證都好了。找到的問題會寫怎麼修，修到它說「未發現問題」。它還會說「這台沒有登入紀錄」，因為還沒啟動，不用管。
 
-第二個要說「和設定檔產生的一樣」。
+第二個要說「與設定檔產生的規則一致」。
 
 ### 7. 啟動
 
@@ -134,7 +134,7 @@ docker compose ps
 docker compose logs
 ```
 
-三個都要是 `Up`。`ldapdesk-admin` 和 `ldapdesk-portal` 會寫「開始服務」，`ldapdesk-collect` 會寫「開始讀 log」，之後沒有別的話就是正常。
+三個都要是 `Up`。`ldapdesk-admin` 和 `ldapdesk-portal` 會寫「開始服務」，`ldapdesk-collect` 會寫「開始讀取 log」，之後沒有別的話就是正常。
 
 ### 8. 設 reverse proxy
 
@@ -207,7 +207,7 @@ alias ldapdesk='ssh -t <這台> sudo docker compose --project-directory /srv/lda
 
 `ldapdesk` 打開畫面，`ldapdesk doctor zh.xu` 檢查一個人，`ldapdesk help` 看有哪些指令。已經在這台上的話，把 `ssh -t <這台>` 拿掉就好。
 
-不想連進這台的話，也可以下載單一個執行檔在自己的電腦上開，但是看不到登入紀錄，也不能產生設密碼連結，看 [`../README.md`](../README.md)〈只要終端機介面〉。
+不想連進這台的話，也可以下載單一個執行檔在自己的電腦上開，但是看不到登入紀錄，也不能產生密碼連結，看 [`../README.md`](../README.md)〈只要終端機介面〉。
 
 放在腳本裡的話，密碼存在 `/root/ldapdesk.pw`，`chown 65532:65532` 和 `chmod 600`。結束碼 0 是沒有問題，1 是有找到，2 是沒有查成。一行一個問題：帳號、問題的代號、服務的代號：
 
@@ -232,7 +232,7 @@ docker compose restart
 
 改的是 `.env` 的話，`restart` 沒有用，要 `docker compose up -d --force-recreate`。
 
-有些設定會影響 LDAP 的權限規則。改完跑這個，說「和設定檔產生的一樣」就不用再做什麼：
+有些設定會影響 LDAP 的權限規則。改完跑這個，說「與設定檔產生的規則一致」就不用再做什麼：
 
 ```bash
 cd /srv/ldapdesk
@@ -287,7 +287,7 @@ docker compose restart
 docker compose run --rm tui doctor --all
 ```
 
-給出去還沒用的連結會全部失效。最後那個指令列出來「還沒設密碼」的人，都要再給一次新的連結。「還沒換成自己的密碼」的人不用，他手上沒有連結。
+給出去還沒用的連結會全部失效。最後那個指令列出來「未設定密碼」的人，都要再給一次新的連結。「需變更密碼」的人不用，他手上沒有連結。
 
 ## 備份和還原
 
@@ -369,7 +369,7 @@ server/acl-backup.sh | docker compose run --rm -T tui acl check
 
 升級時換過權限規則的話，最後那個會說有差別，一樣照〈改設定〉換回來。
 
-舊的版本說打不開資料庫的話，再把升級前的那份換回來。升級之後的登入紀錄會補上，操作紀錄不會，要看就到 `data.new` 裡找：
+舊的版本說「無法開啟資料庫」的話，再把升級前的那份換回來。升級之後的登入紀錄會補上，操作紀錄不會，要看就到 `data.new` 裡找：
 
 ```bash
 cd /srv/ldapdesk
@@ -422,24 +422,24 @@ docker compose logs --tail 20
 | `manifest unknown` 或 `not found`，前面是 `ghcr.io/…` | `.env` 的 `LDAPDESK_VERSION` 沒有這一版。要和 Releases 上寫的一樣，前面有 `v` |
 | `denied` 或 `unauthorized`，前面是 `ghcr.io/…` | 這個 image 沒有公開，或這台登入過 `ghcr.io` 但是過期了。後面那種 `docker logout ghcr.io` 再試一次 |
 | `pull access denied for ldapdesk` | 用自己建的 image，但是這台沒有 `.env` 寫的那個版本，用 `docker image ls 'ldapdesk*'` 看有哪些 |
-| 「讀不到設定檔 /config.yaml：… permission denied」 | `chmod 644 config.yaml`，裡面沒有密碼，給別人看到沒關係 |
-| 「讀不到 secrets.link_key_file 寫的檔案：permission denied」 | `chown 65532:65532 link_key` |
-| 「打不開資料庫」 | `chown -R 65532:65532 data` |
-| 「讀不到放 log 的資料夾：… permission denied」 | `LDAPDESK_LOG_GID` 不對，用 `stat -c %g <LDAPDESK_LOG_DIR>` 看 |
-| 「還沒有 /logs/slapd.log」 | slapd 還沒有寫到檔案，看 `server/README.md` 第 2 步 |
+| 「無法讀取設定檔：… permission denied」 | `chmod 644 config.yaml`，裡面沒有密碼，給別人看到沒關係 |
+| 「secrets.link_key_file：執行 ldapdesk 的使用者沒有這個檔案的讀取權限」 | `chown 65532:65532 link_key` |
+| 「無法開啟資料庫」 | `chown -R 65532:65532 data` |
+| 「無法讀取 log 的資料夾：… permission denied」 | `LDAPDESK_LOG_GID` 不對，用 `stat -c %g <LDAPDESK_LOG_DIR>` 看 |
+| 「log 檔尚未建立：/logs/slapd.log」 | slapd 還沒有寫到檔案，看 `server/README.md` 第 2 步 |
 | 沒有錯誤，但是從來沒有登入紀錄 | slapd 的 log 等級少了 `stats`，看同一步 |
 | 登入紀錄本來有，後來停了，也沒有錯誤 | 放 log 的資料夾整個換過（例如還原了 LDAP 的備份），容器還在看舊的。`docker compose restart ldapdesk-collect`，少掉的會補上 |
 | `docker compose ps` 寫 `Restarting` | `docker compose logs <那個容器>` 會說原因。是設定檔的話，`docker compose run --rm tui config check` 一次列出全部 |
-| 「連不到 LDAP，或是它太久沒有回應。請稍後再試」、「連不到 … (設定檔的 ldap.url)」 | 看下面 |
-| 「LDAP 的憑證驗不過，所以沒有連上去」 | 看下面 |
-| 「人太多，超過 LDAP 一次能給的筆數」 | 照 `server/README.md` 第 11 步做 |
-| 「密碼要在終端機上打」 | 指令後面接了 `>` 或 `\|`，或是 `ssh` 少了 `-t` |
+| 「無法連線到 LDAP，請稍後重試」、「無法連線到 LDAP：…。請檢查設定檔的 ldap.url，並確認 slapd 執行中」 | 看下面 |
+| 「LDAP 憑證驗證失敗，未連線」 | 看下面 |
+| 「超過 LDAP 的查詢筆數上限」 | 照 `server/README.md` 第 11 步做 |
+| 「密碼需在終端機輸入，使用 docker 時請加上 -it」 | 指令後面接了 `>` 或 `\|`，或是 `ssh` 少了 `-t` |
 | 改了設定但是沒有變 | `docker compose restart`。改的是 `.env` 就用 `docker compose up -d --force-recreate` |
 | 管理網頁是 `403 Forbidden` | 這是 reverse proxy 說的。把 nginx 設定裡 `allow` 那一行，或 APISIX 的 `ip-restriction`，改成你們的網段 |
 | 502，或轉很久 | 剛重開的話等 10 秒再試。還是一樣就看容器有沒有起來。有的話是 reverse proxy 還在連舊的 IP，重開它就會好 |
-| 「瀏覽器沒有收下 cookie」 | 網址不是 `https://`，或 reverse proxy 沒有把 cookie 送過來 |
-| 「這個動作不是從我們的網頁送出來的」 | `web.admin.url` 或 `web.portal.url` 和瀏覽器上的網址不一樣 |
-| 很多人同時被擋，說試太多次 | `X-Forwarded-For` 沒有送過來，或 `trusted_proxies` 不對。這時候 `docker compose logs` 裡每個人的 `ip=` 都一樣 |
+| 「瀏覽器未接受 cookie」（自助頁）、「瀏覽器封鎖 cookie」（管理網頁） | 網址不是 `https://`，或 reverse proxy 沒有把 cookie 送過來 |
+| 「請求來源不符，未執行」 | `web.admin.url` 或 `web.portal.url` 和瀏覽器上的網址不一樣 |
+| 很多人同時被擋，說「失敗次數過多」 | `X-Forwarded-For` 沒有送過來，或 `trusted_proxies` 不對。這時候 `docker compose logs` 裡每個人的 `ip=` 都一樣 |
 
 **連不到 LDAP**，從同一個網路連連看：
 
@@ -467,7 +467,7 @@ services:
 
 以前用 LAM、LTB Self Service Password 或自己寫的腳本管帳號的話，ldapdesk 用順了，再照 `server/README.md` 第 12 步一次關一個：
 
-- 舊的自助頁，在 reverse proxy 把網址轉到新的，以前存的書籤才打得開。改密碼的轉到自助頁的 `/`，放 SSH key 的轉到 `/keys`。
+- 舊的自助頁，在 reverse proxy 把網址轉到新的，以前存的書籤才打得開。改密碼的轉到自助頁的 `/`，放 SSH 金鑰的轉到 `/keys`。
 - 先停掉就好：`docker update --restart=no <舊的容器>; docker stop <舊的容器>`。過幾個禮拜沒有人要用，再把容器、設定和網域刪掉。
 - 它們存過的服務帳號密碼用 `service passwd <代號>` 換掉。
-- 還留著的如果能改密碼，要照第 3 步設定，不然登入密碼和 NAS 的密碼會不一樣。也不要再用 LAM 鎖人，ldapdesk 看不懂那種鎖。
+- 還留著的如果能改密碼，要照第 3 步設定，不然登入密碼和 Samba 的密碼會不一樣。也不要再用 LAM 鎖人：重設密碼就會解開，而且 ldapdesk 要等有人用管理帳號 `admin` 登入過才看得出來。

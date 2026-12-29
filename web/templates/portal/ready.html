@@ -1,16 +1,15 @@
-{{define "title"}}密碼設好了{{end}}
+{{define "title"}}{{t "密碼已設定" "Password set"}}{{end}}
 
 {{define "main"}}
 <div class="intro">
-<h1>{{.Person}}，<br>密碼設好了</h1>
-{{if .Services}}<p>現在可以用這個帳號和新密碼登入：</p>
-{{template "doors" .Services}}
-{{with .NoURL}}<p>{{.}}</p>{{end}}{{else}}<p>{{.Ask}}</p>{{end}}
+<h1>{{.Person}}{{t "，" ","}}<br>{{t "密碼已設定" "your password is set"}}</h1>
+{{if .Services}}<p>{{t "可以使用新密碼登入：" "Sign in with your new password:"}}</p>
+{{template "doors" .Services}}{{else}}<p>{{.Ask}}</p>{{end}}
 </div>
 {{template "whose" .}}
 {{with .Places}}<section class="warning">
-<h2>以前用過這個帳號的話，這些地方也要換成新密碼</h2>
+<h2>{{t "請更新以下位置儲存的舊密碼" "Update your old password in these places"}}</h2>
 {{template "stale" .}}
 </section>{{end}}
-<p>以後要改密碼或放 SSH key，到這裡：<a href="{{.Home}}">{{.Home}}</a>{{with .Org}}，組織選「{{.}}」{{end}}。可以先加到書籤。</p>
+<p>{{t "變更密碼或管理 SSH 金鑰：" "Change your password or manage SSH keys: "}}<a href="{{.Home}}">{{.Home}}</a>{{with .Org}}{{t "（組織：%s）" " (organization: %s)" .}}{{end}}</p>
 {{end}}

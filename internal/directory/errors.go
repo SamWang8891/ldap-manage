@@ -10,6 +10,7 @@ import (
 	"github.com/go-ldap/ldap/v3"
 
 	"ldapdesk/internal/config"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/words"
 )
 
@@ -61,90 +62,82 @@ type Error struct {
 
 func (e *Error) Unwrap() error { return e.err }
 
-func (e *Error) Error() string {
+func (e *Error) Error() string { return e.In(lang.Default) }
+
+// In 是可以直接給人看的句子。
+func (e *Error) In(l lang.Lang) string {
+	who := e.cfg.LabelsIn(l)
 	switch e.Kind {
 	case BadLogin:
 		if e.Orgs {
-			return "帳號或密碼不對。也看一下組織有沒有選對"
+			return l.T("帳號或密碼錯誤，也請確認組織", "Incorrect username or password. Check the organization too")
 		}
-		return "帳號或密碼不對"
+		return l.T("帳號或密碼錯誤", "Incorrect username or password")
 	case AccountLocked:
-		ask, _ := e.ask()
+		ask := words.Or(l, who.Manager, who.Helpdesk)
 		if e.cfg == nil || e.cfg.Lockout.Duration <= 0 { // 不會自己解開
-			return words.Say("帳號被鎖住，或是已經停用。請找", ask)
+			return l.T("帳號已鎖定或已停用，請聯絡%s", "Account locked or disabled. Contact your %s", ask)
 		}
-		return words.Say("帳號被鎖住，或是已經停用。等", words.Minutes(time.Duration(e.cfg.Lockout.Duration)*time.Second), "再試，還是不行就找", ask)
+		return l.T("帳號已鎖定或已停用。請%s後重試，或聯絡%s", "Account locked or disabled. Try again in %s, or contact your %s",
+			words.Minutes(l, time.Duration(e.cfg.Lockout.Duration)*time.Second), ask)
 	case NoRight:
-		return "你的權限不能做這件事"
+		return l.T("權限不足", "Permission denied")
 	case WrongOld:
-		return "目前的密碼不對"
+		return l.T("目前密碼錯誤", "Current password is incorrect")
 	case Duplicate:
 		switch e.Field {
 		case "uid", "cn":
-			return "這個帳號已經有人用了"
+			return l.T("帳號已有人使用", "Username already in use")
 		case "mail":
-			return "這個 email 已經有人用了"
+			return l.T("Email 已有人使用", "Email already in use")
 		}
-		return "編號和別人重複了，請再試一次"
+		return l.T("編號重複，請重試", "Duplicate ID number. Try again")
 	case WeakPassword:
-		return e.weak()
+		return e.weak(l)
 	case Already:
-		return "本來就有了"
+		return l.T("已存在", "Already set")
 	case Gone:
-		return "本來就沒有了"
+		return l.T("已移除", "Already removed")
 	case NotFound:
-		return "找不到這筆資料，可能剛被改掉了"
+		return l.T("找不到這筆資料，可能剛有變更", "Entry not found. It may have just changed")
 	case Exists:
-		return "這個帳號已經有了"
+		return l.T("帳號已存在", "Account already exists")
 	case LastMember:
-		return "群組至少要有一個成員，不能拿掉最後一個"
+		return l.T("群組至少需要一個成員", "A group needs at least one member")
 	case NotEmpty:
-		return "底下還有其他資料，不能刪"
+		return l.T("底下還有資料，無法刪除", "Entry has children and can't be deleted")
 	case TooMany:
-		_, admin := e.ask()
-		return words.Say("人太多，超過 LDAP 一次能給的筆數。請", admin, "照 setup 產生的 README.md 第 11 步放寬")
+		return l.T("超過 LDAP 的查詢筆數上限。請%s依 setup 產生的 README.md 第 11 步調整", "LDAP size limit exceeded. Ask your %s to follow step 11 of the README.md that setup generated", who.Admin)
 	case Unreachable:
 		if e.BadCert {
-			_, admin := e.ask()
-			return words.Say("LDAP 的憑證驗不過，所以沒有連上去。請", admin, "看一下設定檔 ldap.url 的主機名稱，和憑證上的是不是一樣、過期了沒、發憑證的 CA 這台信不信任")
+			return l.T("LDAP 憑證驗證失敗，未連線。請%s確認 ldap.url 的主機名稱、憑證期限與 CA", "LDAP certificate verification failed, not connected. Ask your %s to check the ldap.url host name, the expiry date, and the CA", who.Admin)
 		}
-		return "連不到 LDAP，或是它太久沒有回應。請稍後再試"
+		return l.T("無法連線到 LDAP，請稍後重試", "Can't reach LDAP. Try again later")
 	}
 	if e.Raw == "" {
-		return "沒有成功"
+		return l.T("操作失敗", "Failed")
 	}
-	return "沒有成功：" + e.Raw
+	return l.T("操作失敗：%s", "Failed: %s", e.Raw)
 }
 
-// ask 是要叫他去找誰：能幫他解鎖的人，和管整台 server 的人。
-func (e *Error) ask() (unlock, admin string) {
-	l := config.DefaultLabels
-	if e.cfg != nil {
-		l = e.cfg.Labels
-	}
-	return words.Or(l.Manager, l.Helpdesk), l.Admin
-}
-
-var kindNames = map[string]string{"upper": "大寫", "lower": "小寫", "digit": "數字", "symbol": "符號"}
-
-func (e *Error) weak() string {
+func (e *Error) weak(l lang.Lang) string {
 	switch e.Weak {
 	case TooShort:
-		return "新密碼太短"
+		return l.T("新密碼太短", "New password is too short")
 	case UsedBefore:
-		return "這個密碼最近用過，換一個"
+		return l.T("近期用過這組密碼，請換一組", "Password was used recently. Choose another")
 	case ChangeForbidden:
-		_, admin := e.ask()
-		return words.Say("這個帳號不能自己改密碼，請找", admin)
+		return l.T("此帳號不能自行變更密碼，請聯絡%s", "This account can't change its own password. Contact your %s", e.cfg.LabelsIn(l).Admin)
 	}
-	if len(e.Missing) > 0 {
-		names := make([]string, len(e.Missing))
-		for i, m := range e.Missing {
-			names[i] = kindNames[m]
-		}
-		return "新密碼要有" + strings.Join(names, "、")
+	names := map[string]string{"upper": l.T("大寫", "uppercase"), "lower": l.T("小寫", "lowercase"), "digit": l.T("數字", "a number"), "symbol": l.T("符號", "a symbol")}
+	var missing []string
+	for _, m := range e.Missing {
+		missing = append(missing, names[m])
 	}
-	return "新密碼太簡單，換一個"
+	if len(missing) > 0 {
+		return l.T("新密碼缺少：%s", "New password needs: %s", l.Join(missing))
+	}
+	return l.T("新密碼太簡單", "New password is too simple")
 }
 
 // Is 說 err 是不是某一種 LDAP 錯誤。

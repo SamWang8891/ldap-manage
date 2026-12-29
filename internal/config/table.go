@@ -1,6 +1,8 @@
 package config
 
-// Table 是管理網頁「表格」有哪幾欄，順序就是畫面上的順序。沒寫的那一種資料用預設的幾欄。
+import "ldapdesk/internal/lang"
+
+// Table 是管理網站「表格」有哪幾欄，順序就是畫面上的順序。沒寫的那一種資料用預設的幾欄。
 type Table struct {
 	Person []ShowField `yaml:"person"`
 	Group  []ShowField `yaml:"group"`
@@ -20,7 +22,7 @@ func (c *Config) checkTable(p *problems) {
 func (p *problems) twice(at string, show []ShowField, seen map[string]bool) {
 	for _, f := range show {
 		if seen[f.Attr] {
-			p.add("%s 的 %s 寫了兩次 (第 %d 行)", at, f.Attr, f.Line)
+			p.add(at, lang.Err("%s重複，在第%d 行", "%s is listed twice, on line %d", f.Attr, f.Line))
 		}
 		seen[f.Attr] = true
 	}

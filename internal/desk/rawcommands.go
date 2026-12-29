@@ -12,13 +12,13 @@ import (
 // mods 是還沒寫入的改動。made 是還沒建立的一筆的全部欄位，有的話就只給建立它的指令。
 func (d *Desk) RawCommands(entry string, mods []directory.Mod, made []directory.Attr) ([]Command, error) {
 	if !d.rights.Admin {
-		return nil, d.onlyAdmin("能看任何一筆資料")
+		return nil, d.onlyAdmin()
 	}
 	if strings.ContainsFunc(entry, unicode.IsControl) {
-		return nil, notNow("這一筆的名字裡有看不見的字，做不出可以照著貼的指令")
+		return nil, refuse(NotNow, "名稱含有控制字元，無法產生指令", "The name has control characters, so no command can be generated")
 	}
 	if slices.ContainsFunc(mods, func(m directory.Mod) bool { return isSecret(m.Attr) }) || slices.ContainsFunc(made, func(a directory.Attr) bool { return isSecret(a.Name) }) {
-		return nil, notNow("密碼不能放在指令裡")
+		return nil, refuse(NotNow, "指令不可包含密碼", "Commands can't include passwords")
 	}
 	login := " -H " + quote(d.cfg.LDAP.URL) + " -D " + quote(d.conn.DN()) + " -W"
 	send := func(tool string, ldif []string) string {
@@ -31,15 +31,15 @@ func (d *Desk) RawCommands(entry string, mods []directory.Mod, made []directory.
 				ldif = append(ldif, ldifLine(a.Name, v))
 			}
 		}
-		return []Command{{"建立這一筆", send("ldapadd", ldif)}}, nil
+		return []Command{{d.t("新增此筆資料", "Create this entry"), send("ldapadd", ldif)}}, nil
 	}
 	search := "ldapsearch -LLL -o ldif-wrap=no" + login + " -b " + quote(entry)
 	out := []Command{
-		{"看這一筆，加上系統欄位", search + " -s base '(objectClass=*)' '*' '+'"},
-		{"底下有哪些", search + " -s one '(objectClass=*)' 1.1"},
+		{d.t("檢視此筆資料（含系統屬性）", "View this entry with system attributes"), search + " -s base '(objectClass=*)' '*' '+'"},
+		{d.t("列出下層", "List children"), search + " -s one '(objectClass=*)' 1.1"},
 	}
 	if len(mods) > 0 {
-		out = slices.Insert(out, 0, Command{"把還沒寫入的改動寫進去", send("ldapmodify", ldifModify(entry, mods))})
+		out = slices.Insert(out, 0, Command{d.t("套用未儲存的變更", "Apply unsaved changes"), send("ldapmodify", ldifModify(entry, mods))})
 	}
 	return out, nil
 }

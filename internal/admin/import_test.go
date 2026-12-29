@@ -17,6 +17,7 @@ import (
 	"ldapdesk/internal/desk"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/labtest"
+	"ldapdesk/internal/lang"
 )
 
 // fresh 是還沒有人用的帳號，測試結束就刪掉。
@@ -72,14 +73,14 @@ func TestImport(t *testing.T) {
 		n[0] + ",匯,四,總部,,\n" +
 		"admin.wang,匯,五,總部,,Mantis\n" +
 		n[3] + ",匯,六,分部,,,Mantis\n"
-	b := l.as("admin.wang").open("/people/new").press("用檔案新增很多人").want(200, "下載範本", "每一欄寫什麼", "總部、分部")
-	b.press("檢查每一行").want(422, "還沒有人")
-	b.sendFile("/import", nil, []byte(file)).want(422, "有 5 行要改，還沒有新增任何人")
+	b := l.as("admin.wang").open("/people/new").press("從檔案匯入").want(200, "下載範本", "欄位", "必填", "選填", "多個以「、」分隔", "總部、分部")
+	b.press("預覽").want(422, "沒有可匯入的使用者")
+	b.sendFile("/import", nil, []byte(file)).want(422, "5 行有錯誤，未建立任何帳號")
 	want := []string{
-		"第 5 行 (" + n[1] + ")組織：不能寫「火星」。可以寫 總部、分部", "第 5 行 (" + n[1] + ")角色：沒有「神」這個角色", "第 5 行 (" + n[1] + ")服務：沒有「沒有的」這個服務",
-		"第 6 行 (" + n[2] + ")姓：姓不能空白", "第 7 行 (" + n[0] + ")帳號：和第 3 行的帳號一樣",
-		"第 8 行 (admin.wang)帳號：這個帳號已經有人用了：王小山 (admin.wang)。可以用 admin.wang2",
-		"第 9 行 (" + n[3] + ")比第一行多了幾格。好幾個服務之間要用頓號「、」，不要用逗號",
+		"第 5 行（" + n[1] + "）組織：找不到「火星」。可填總部或分部", "第 5 行（" + n[1] + "）角色：找不到角色「神」", "第 5 行（" + n[1] + "）服務：找不到服務「沒有的」",
+		"第 6 行（" + n[2] + "）姓：請輸入姓", "第 7 行（" + n[0] + "）帳號：與第 3 行的帳號相同",
+		"第 8 行（admin.wang）帳號：帳號已有人使用：王小山 (admin.wang)。可改用 admin.wang2",
+		"第 9 行（" + n[3] + "）欄位數超過第一行。多個服務請以「、」分隔，不要用逗號",
 	}
 	if got := b.wrongs(); !slices.Equal(got, want) {
 		t.Errorf("得到 %q\n應該 %q", got, want)
@@ -88,14 +89,14 @@ func TestImport(t *testing.T) {
 		t.Errorf("字要留著讓他改：%q", got)
 	}
 
-	b.press("跳過這 5 行，先建其他 1 位").want(200, "新增 1 個人", "匯一 ("+n[0]+")：總部，", "GitLab", "第 5、6、7、8、9 行有問題，這次不會建")
+	b.press("略過這些行，建立其餘 1 個使用者").want(200, "新增 1 個使用者", "匯一 ("+n[0]+")：總部，", "GitLab", "第 5、6、7、8、9 行有錯誤，這次不會建立")
 	if l.exists(n[0]) {
 		t.Fatal("還沒按就建了")
 	}
-	b.press("回去改").want(200)
+	b.press("返回編輯").want(200)
 	fixed := strings.NewReplacer("火星", "分部", ",神,", ",,", "、沒有的", "", n[2]+",,", n[2]+",匯,", n[0]+",匯,四", "#"+n[0]+",匯,四", "admin.wang,", "#admin.wang,", ",,,Mantis", ",,Mantis").Replace(file)
-	b.fill("text", fixed).press("檢查每一行").want(200, "新增 4 個人", "匯二 ("+n[1]+")：分部，Mantis", "還沒有任何服務").not("有問題，這次不會建")
-	b.press("建立 4 個帳號").want(200, "4 個人的帳號建好了", "把每個人的話傳給他").not("還沒有建好的")
+	b.fill("text", fixed).press("預覽").want(200, "新增 4 個使用者", "匯二 ("+n[1]+")：分部，Mantis", "沒有任何服務，設定密碼後仍無法登入").not("有錯誤，這次不會建立")
+	b.press("新增 4 個使用者").want(200, "已新增 4 個使用者", "傳送密碼連結").not("未建立或建立未完成")
 	at := b.where()
 	seen := map[string]bool{}
 	for i, uid := range n {
@@ -109,9 +110,9 @@ func TestImport(t *testing.T) {
 		}
 	}
 	// 重新整理看到同一份，別人和登出之後都看不到
-	b.open(at).want(200, "4 個人的帳號建好了")
-	b.open("/import").want(200, "用檔案建好的人")
-	if again := b.batches(" 建的 4 位"); len(again) != 1 || again[0] != at { // 不小心關掉也找得回來
+	b.open(at).want(200, "已新增 4 個使用者")
+	b.open("/import").want(200, "本次登入期間的匯入")
+	if again := b.batches("建立 4 個使用者"); len(again) != 1 || again[0] != at { // 不小心關掉也找得回來
 		t.Errorf("得到 %q，應該是 %s", again, at)
 	}
 	l.as("admin.two").open(at).want(410)
@@ -147,28 +148,28 @@ func TestImportRights(t *testing.T) {
 	l := newLab(t)
 	n := l.fresh(2)
 	m := l.as("mgr.mei").open("/import").want(200).not("分部", "Harbor 管理員")
-	m.fill("text", "帳號\t姓\t名\t組織\t服務\n"+n[0]+"\t權\t一\t\tMantis\n"+n[1]+"\t權\t二\t分部\tHarbor 管理員").press("檢查每一行").want(422)
-	if got := m.wrongs(); !slices.Equal(got, []string{"第 3 行 (" + n[1] + ")組織：不能寫「分部」。可以寫 總部", "第 3 行 (" + n[1] + ")服務：沒有「Harbor 管理員」這個服務"}) {
+	m.fill("text", "帳號\t姓\t名\t組織\t服務\n"+n[0]+"\t權\t一\t\tMantis\n"+n[1]+"\t權\t二\t分部\tHarbor 管理員").press("預覽").want(422)
+	if got := m.wrongs(); !slices.Equal(got, []string{"第 3 行（" + n[1] + "）組織：找不到「分部」。可填總部", "第 3 行（" + n[1] + "）服務：找不到服務「Harbor 管理員」"}) {
 		t.Errorf("得到 %q", got)
 	}
-	m.press("跳過這 1 行，先建其他 1 位").press("建立 1 個帳號").want(200, "1 個人的帳號建好了", "第 3 行有問題，跳過了", "還沒有建好的")
-	if text := m.page.String(); strings.Index(text, "把每個人的話傳給他") > strings.Index(text, "還沒有建好的") {
+	m.press("略過這些行，建立其餘 1 個使用者").press("新增 1 個使用者").want(200, "已新增 1 個使用者", "已略過有錯誤的第 3 行", "未建立或建立未完成")
+	if text := m.page.String(); strings.Index(text, "傳送密碼連結") > strings.Index(text, "未建立或建立未完成") {
 		t.Error("要傳出去的話要在前面，按了別的就看不到了")
 	}
-	m.press("把沒建的 1 位拿回來改").want(200, " 建的 1 位")
+	m.press("編輯未建立的 1 個使用者").want(200, "建立 1 個使用者")
 	if got := m.one("貼上的格子", func(n *node) bool { return n.tag == "textarea" }).raw(); got != "帳號,姓,名,組織,服務\n"+n[1]+",權,二,分部,Harbor 管理員\n" {
 		t.Errorf("得到 %q", got)
 	}
 	// 接著把剩下的建好，前面那一批的連結還是找得到
-	m.fill("text", "帳號,姓,名\n"+n[1]+",權,二\n").press("檢查每一行").press("建立 1 個帳號").want(200, "權二").press("再用檔案新增").want(200)
-	batches := m.batches(" 建的 1 位")
+	m.fill("text", "帳號,姓,名\n"+n[1]+",權,二\n").press("預覽").press("新增 1 個使用者").want(200, "權二").press("匯入其他檔案").want(200)
+	batches := m.batches("建立 1 個使用者")
 	if len(batches) != 2 {
 		t.Fatalf("兩批都要在，得到 %q", batches)
 	}
 	m.open(batches[0]).want(200, "權二").not("權一")
-	m.open(batches[1]).want(200, "1 個人的帳號建好了", "權一").not("沒建的 1 位", "還沒有建好的") // 另一位後來建好了
+	m.open(batches[1]).want(200, "已新增 1 個使用者", "權一").not("編輯未建立的", "未建立或建立未完成") // 另一位後來建好了
 	// 不是系統管理員的，沒有表格和全部欄位可以填
-	m.sendFile("/import", nil, []byte("帳號,姓,名,部門\n"+n[1]+",權,,資訊")).want(422, "這幾欄不會用到：部門。要填的話，請"+l.cfg.Labels.Admin+"填").not("全部欄位")
+	m.sendFile("/import", nil, []byte("帳號,姓,名,部門\n"+n[1]+",權,,資訊")).want(422, "未使用的欄位：部門。如需填寫請聯絡"+l.cfg.Labels.Admin+"").not("「屬性」", "批次編輯")
 	l.as("desk.lee").open("/import").want(403)
 	l.as("desk.lee").open("/import/template").want(403)
 }
@@ -177,9 +178,9 @@ func TestImportRights(t *testing.T) {
 func TestImportNone(t *testing.T) {
 	l := newLab(t, func(c *config.Config) { c.Account.UIDNumber.Min, c.Account.UIDNumber.Max = 500, 499 }) // 編號都用完了
 	uid := l.fresh(1)[0]
-	b := l.as("admin.wang").open("/import").fill("text", "帳號,姓,名,組織\n"+uid+",無,一,總部").press("檢查每一行").press("建立 1 個帳號")
-	b.want(200, "帳號都沒有建立", "編號用完了")
-	b.open("/import?again="+b.at.Query().Get("id")).want(200, "新增 1 個人").press("建立 1 個帳號").want(200, "編號用完了").press("回去改").want(200)
+	b := l.as("admin.wang").open("/import").fill("text", "帳號,姓,名,組織\n"+uid+",無,一,總部").press("預覽").press("新增 1 個使用者")
+	b.want(200, "未建立任何帳號", "uidNumber 已用完")
+	b.open("/import?again="+b.at.Query().Get("id")).want(200, "新增 1 個使用者").press("新增 1 個使用者").want(200, "uidNumber 已用完").press("返回編輯").want(200)
 	if got := b.one("貼上的格子", func(n *node) bool { return n.tag == "textarea" }).raw(); !strings.Contains(got, uid) {
 		t.Errorf("打過的字不見了：%q", got)
 	}
@@ -191,16 +192,16 @@ func TestImportNone(t *testing.T) {
 func TestImportTemplate(t *testing.T) {
 	l := newLab(t)
 	b := l.as("admin.wang").open("/import").press("下載範本")
-	if b.code != 200 || !strings.HasPrefix(b.page.text, "\ufeff帳號,姓,名,組織,") || !strings.Contains(b.page.text, "服務可以寫：") {
+	if b.code != 200 || !strings.HasPrefix(b.page.text, "\ufeff帳號,姓,名,組織,") || !strings.Contains(b.page.text, "服務可填：") {
 		t.Fatalf("得到 %d %q", b.code, b.page.text)
 	}
 	// 範本什麼都不改就送出來，不會建出範例那一位；拿掉 # 就是可以用的一行
-	b.sendFile("/import", nil, []byte(b.page.text)).want(422, "還沒有人")
+	b.sendFile("/import", nil, []byte(b.page.text)).want(422, "沒有可匯入的使用者")
 	uid := l.fresh(1)[0]
-	b.sendFile("/import", nil, []byte("帳號,姓,名,組織,部門\n"+uid+",匯,,總部,資訊")).want(422, "這幾欄不會用到：部門。人建好之後，可以到「全部欄位」或表格填")
-	b.sendFile("/import", nil, []byte("帳號,姓,名,組織,部門\n"+uid+",匯,欄,總部,資訊")).want(200, "新增 1 個人", "這幾欄不會用到：部門。")
+	b.sendFile("/import", nil, []byte("帳號,姓,名,組織,部門\n"+uid+",匯,,總部,資訊")).want(422, "未使用的欄位：部門。建立後可在「屬性」或「批次編輯」填寫")
+	b.sendFile("/import", nil, []byte("帳號,姓,名,組織,部門\n"+uid+",匯,欄,總部,資訊")).want(200, "新增 1 個使用者", "未使用的欄位：部門")
 	b.open("/import/template")
-	b.sendFile("/import", nil, []byte(strings.Replace(b.page.text, "#zh.xu", uid, 1))).want(200, "新增 1 個人", "許志豪 ("+uid+")：總部，")
+	b.sendFile("/import", nil, []byte(strings.Replace(b.page.text, "#zh.xu", uid, 1))).want(200, "新增 1 個使用者", "許志豪 ("+uid+")：總部，")
 }
 
 // 帳號要怎麼取，每個地方說的都是設定檔寫的那一種。
@@ -225,7 +226,7 @@ func TestNameRuleEverywhere(t *testing.T) {
 	})
 	b := l.as("admin.wang")
 	b.open("/people/"+l.person("hq")+"/rename").want(200, rule).not("小寫英文")
-	b.open("/import").want(200, rule+" 一定要寫").not("小寫英文", "zh.xu", "頓號隔開") // 這裡沒有服務
+	b.open("/import").want(200, rule+" 必填").not("小寫英文", "zh.xu", "多個以「、」分隔") // 這裡沒有服務
 	b.open("/import/template")
 	if text := b.page.text; !strings.Contains(text, "#帳號"+rule) || strings.Contains(text, "zh.xu") || strings.Contains(text, "服務") {
 		t.Errorf("範本是 %q", text)
@@ -247,7 +248,7 @@ func TestReadPeople(t *testing.T) {
 		"分號": "帳號;姓;名\nzh.xu;許;志豪", "Tab": "帳號\t姓\t名\nzh.xu\t許\t志豪", "LDAP 的名稱": "givenName,UID,sn\n志豪,zh.xu,許",
 		"前面有說明": "\"#說明;,\",,\n帳號,姓,名\nzh.xu,許,志豪", "舊的 Mac": "帳號,姓,名\rzh.xu,許,志豪\r",
 	} {
-		text, err := decodeText([]byte(data))
+		text, err := decodeText(lang.ZH, []byte(data))
 		if err != nil {
 			t.Errorf("%s：%v", name, err)
 			continue
@@ -257,8 +258,8 @@ func TestReadPeople(t *testing.T) {
 			t.Errorf("%s：得到 %+v %+v", name, f.people, f.wrong)
 		}
 	}
-	for data, want := range map[string]string{"PK\x03\x04...": "這是 Excel 的檔案", "\xd0\xcf\x11\xe0": "這是 Excel 的檔案", "\xff\xff\x00": "看不懂", "a\x00b": "看不懂"} {
-		if _, err := decodeText([]byte(data)); err == nil || !strings.Contains(err.Error(), want) {
+	for data, want := range map[string]string{"PK\x03\x04...": "這是 Excel 檔案", "\xd0\xcf\x11\xe0": "這是 Excel 檔案", "\xff\xff\x00": "無法辨識檔案編碼", "a\x00b": "無法辨識檔案編碼"} {
+		if _, err := decodeText(lang.ZH, []byte(data)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q 得到 %v", data, err)
 		}
 	}
@@ -268,10 +269,10 @@ func TestReadPeople(t *testing.T) {
 		t.Errorf("得到 %+v %v %v", f.people, f.wrong, f.unused)
 	}
 	for text, want := range map[string]string{
-		"zh.xu,許,志豪":                "1 第一行要是欄位的名稱，少了「帳號」、「姓」、「名」",
-		"帳號,姓\na,b":                 "1 第一行要是欄位的名稱，少了「名」",
-		"帳號,姓,名,sn\na,b,c,d":        "1 有兩欄都是「姓」，留一欄",
-		"帳號,姓,名\na,b,c\nd,\"e,f\ng": `3 有單獨一個 " 的引號，從這裡開始讀不下去。拿掉它，或前後都要有`,
+		"zh.xu,許,志豪":                "1 第一行需為欄位名稱，缺少：帳號、姓、名",
+		"帳號,姓\na,b":                 "1 第一行需為欄位名稱，缺少：名",
+		"帳號,姓,名,sn\na,b,c,d":        "1 欄位「姓」重複",
+		"帳號,姓,名\na,b,c\nd,\"e,f\ng": `3 引號 " 未成對，無法讀取這一行之後的內容`,
 	} {
 		f := readPeople(text, can)
 		if !f.broken || len(f.wrong) != 1 || fmt.Sprint(f.wrong[0].Line, " ", f.wrong[0].Text) != want {
@@ -299,6 +300,6 @@ func TestImportTooMany(t *testing.T) {
 		fmt.Fprintf(&file, "many.%03d,匯,%d,%s\n", i, i, map[bool]string{true: "火星", false: "總部"}[i == 0])
 	}
 	b := l.as("admin.wang")
-	b.sendFile("/import", nil, []byte(file.String())).want(422, "一次最多 200 位，檔案裡有 201 位").not("跳過這")
-	b.sendFile("/import", url.Values{"text": {"x"}}, []byte("帳號\n")).want(422, "少了「姓」、「名」").not("跳過這")
+	b.sendFile("/import", nil, []byte(file.String())).want(422, "一次最多 200 個使用者，檔案中有 201 個").not("略過這些行")
+	b.sendFile("/import", url.Values{"text": {"x"}}, []byte("帳號\n")).want(422, "缺少：姓、名").not("略過這些行")
 }

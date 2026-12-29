@@ -6,12 +6,12 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/go-ldap/ldap/v3"
 
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 )
 
 // rawChange 是一個欄位要怎麼改：拿掉哪些值、加上哪些值。
@@ -22,7 +22,7 @@ type rawChange struct {
 }
 
 // rawChanges 對照現在的樣子，算出每個欄位真的要改什麼。已經是那樣的不會在裡面。
-func rawChanges(now *directory.Entry, mods []directory.Mod) ([]rawChange, error) {
+func rawChanges(now *directory.Entry, mods []directory.Mod) ([]rawChange, *outdated) {
 	var names []string
 	byName := map[string][]directory.Mod{}
 	for _, m := range mods {
@@ -49,8 +49,8 @@ func rawChanges(now *directory.Entry, mods []directory.Mod) ([]rawChange, error)
 			}
 		}
 		if !whole {
-			if err := c.compare(have); err != nil {
-				return nil, err
+			if old := c.compare(have); old != nil {
+				return nil, old
 			}
 		}
 		if len(c.gone)+len(c.made) > 0 {
@@ -60,8 +60,22 @@ func rawChanges(now *directory.Entry, mods []directory.Mod) ([]rawChange, error)
 	return out, nil
 }
 
+// outdated 是要拿掉的值已經不在了。have 是現在的值。
+type outdated struct {
+	attr string
+	have []string
+}
+
+// In 說現在是什麼，放在原因後面。
+func (o *outdated) In(l lang.Lang) string {
+	if len(o.have) == 0 {
+		return l.T("目前沒有值", "It's empty now")
+	}
+	return l.T("目前值：%s", "Current value: %s", rawText(l, o.attr, o.have))
+}
+
 // compare 對照現在的值，只留下還要做的。要拿掉的值有的已經不在了，就是別人剛剛改過。
-func (c *rawChange) compare(have []string) error {
+func (c *rawChange) compare(have []string) *outdated {
 	in := func(list []string, v string) bool { return slices.Contains(list, v) }
 	gone := slices.DeleteFunc(slices.Clone(c.gone), func(v string) bool { return in(c.made, v) }) // 又加回來的，等於沒有動
 	made := slices.DeleteFunc(slices.Clone(c.made), func(v string) bool { return in(c.gone, v) })
@@ -72,7 +86,7 @@ func (c *rawChange) compare(have []string) error {
 	c.gone = slices.DeleteFunc(slices.Clone(gone), func(v string) bool { return !has(have, v, made) })
 	c.made = slices.DeleteFunc(made, func(v string) bool { return has(without(have, c.gone), v, gone) })
 	if len(c.gone)+len(c.made) > 0 && len(c.gone) < len(gone) {
-		return notNow(c.attr + " 剛剛被別人改過了，" + rawNow(c.attr, have) + "，所以沒有寫入。看一下要不要再改")
+		return &outdated{c.attr, have}
 	}
 	c.mods = nil
 	if len(c.gone) > 0 {
@@ -82,13 +96,6 @@ func (c *rawChange) compare(have []string) error {
 		c.mods = append(c.mods, directory.Add(c.attr, c.made...))
 	}
 	return nil
-}
-
-func rawNow(attr string, have []string) string {
-	if len(have) == 0 {
-		return "現在是空的"
-	}
-	return beside("現在是", rawText(attr, have), "")
 }
 
 // without 是 list 裡面不在 other 的。
@@ -114,35 +121,24 @@ func sameValue(a, b string) bool {
 	return err == nil && err2 == nil && x == y
 }
 
-// text 是這個欄位改了什麼。will 是還沒做的時候放在前面的「會」。
-func (c rawChange) text(will string) string {
-	old, now := rawText(c.attr, c.gone), rawText(c.attr, c.made)
+// text 是這個欄位改了什麼。值都放在冒號後面：/bin/bash 這種放在中文中間，前後要不要空格程式看不出來。
+func (c rawChange) text(l lang.Lang) string {
+	old, now := rawText(l, c.attr, c.gone), rawText(l, c.attr, c.made)
 	switch {
 	case len(c.made) == 0:
-		return beside(c.attr+" "+will+"拿掉", old, "")
+		return l.T("移除%s：%s", "Remove %s: %s", c.attr, old)
 	case len(c.gone) == 0:
-		return beside(c.attr+" "+will+"加上", now, "")
+		return l.T("加入%s：%s", "Add %s: %s", c.attr, now)
 	case len(c.gone) > 1 || len(c.made) > 1:
-		return beside(beside(c.attr+" "+will+"拿掉", old, "，")+"加上", now, "")
+		return l.T("移除%[1]s：%[2]s；加入%[1]s：%[3]s", "Remove %[1]s: %[2]s; add %[1]s: %[3]s", c.attr, old, now)
 	}
-	return beside(beside(c.attr+" "+will+"從", old, "改成"), now, "")
-}
-
-// beside 把值放在中文中間。開頭或最後不是中文的要空一格，words.Say 只認得英文和數字，不認得 /bin/bash 的斜線。
-func beside(before, value, after string) string {
-	if value != "" && value[0] < utf8.RuneSelf {
-		before += " "
-	}
-	if value != "" && value[len(value)-1] < utf8.RuneSelf && after != "" && after != "，" {
-		after = " " + after
-	}
-	return before + value + after
+	return l.T("變更%s：%s", "Change %s: %s", c.attr, old+" → "+now)
 }
 
 // rawText 是給人看的值。這些字會留在操作紀錄裡，所以可能是密碼的欄位只說有幾個值。
-func rawText(attr string, values []string) string {
+func rawText(l lang.Lang, attr string, values []string) string {
 	if unsaid(attr) {
-		return fmt.Sprintf("(%d 個值，不寫出來)", len(values))
+		return l.T("（%d個值，不顯示）", lang.N(len(values), "(%d value, hidden)", "(%d values, hidden)"), len(values))
 	}
 	shown := make([]string, len(values))
 	for i, v := range values {
@@ -150,7 +146,7 @@ func rawText(attr string, values []string) string {
 			shown[i] = fmt.Sprintf("(%d bytes)", len(v))
 		}
 	}
-	return strings.Join(shown, "、")
+	return l.Join(shown)
 }
 
 // unsaid 是看名字可能是別的程式放的密碼、金鑰的欄位。secretAttrs 不能改，這些可以，但是值不能留在紀錄裡。
@@ -191,7 +187,7 @@ func (d *Desk) sameNumber(find finder, entry, attr string, numbers []string, gro
 			}
 			for _, g := range same {
 				if !dn.Equal(g.DN, entry) {
-					warn = append(warn, fmt.Sprintf("gidNumber %s 和 cn=%s 一樣，兩個群組在主機上會變成同一個", n, g.Get("cn")))
+					warn = append(warn, d.t("%s與%s重複，主機會視為同一群組", "%s is also used by %s. Hosts treat them as the same group", "gidNumber "+n, "cn="+g.Get("cn")))
 				}
 			}
 		}
@@ -205,7 +201,7 @@ func (d *Desk) sameNumber(find finder, entry, attr string, numbers []string, gro
 		}
 	case strings.EqualFold(attr, "uidNumber"):
 		if d.o.Store == nil && len(numbers) > 0 {
-			warn = append(warn, noStore+"，查不到這個編號是不是刪掉的人的")
+			warn = append(warn, d.t("%s，無法確認此編號是否曾屬於已刪除的使用者", "%s. Can't tell whether this number belonged to a deleted user", noStore))
 		}
 		for _, n := range numbers {
 			same, err := find("(uidNumber="+ldap.EscapeFilter(n)+")", func(e *directory.Entry) bool { return slices.Contains(e.All("uidNumber"), n) }, "1.1")
@@ -214,7 +210,7 @@ func (d *Desk) sameNumber(find finder, entry, attr string, numbers []string, gro
 			}
 			for _, e := range same {
 				if !dn.Equal(e.DN, entry) {
-					warn = append(warn, say("uidNumber", n, "和", RawName(e.DN), "一樣，兩個人在主機上會變成同一個"))
+					warn = append(warn, d.t("%s與%s重複，主機會視為同一使用者", "%s is also used by %s. Hosts treat them as the same user", "uidNumber "+n, RawName(e.DN)))
 				}
 			}
 			owner, err := d.ownerBefore(n)
@@ -222,7 +218,7 @@ func (d *Desk) sameNumber(find finder, entry, attr string, numbers []string, gro
 				return nil, err
 			}
 			if owner != "" {
-				warn = append(warn, say("uidNumber", n, "是", owner, "的，他的帳號刪掉了，但是檔案可能還在主機上"))
+				warn = append(warn, d.t("%s曾屬於已刪除的%s，主機上可能仍有其檔案", "%s belonged to %s, now deleted. Their files may still be on hosts", "uidNumber "+n, owner))
 			}
 		}
 	}
@@ -236,7 +232,7 @@ var (
 	reNaming     = regexp.MustCompile(`(?:value of )?naming attribute '([^']+)' is not present`)
 )
 
-// rawError 把 server 不收的原因換成是哪個欄位的哪個值。原文是英文的，而且說「帳號有人用了」時指的可能是別的欄位。
+// rawError 把 server 不收的原因換成是哪個欄位的哪個值。原文是英文的，而且說「帳號已有人使用」時指的可能是別的欄位。
 func (d *Desk) rawError(entry string, changes []rawChange, err error) error {
 	e, ok := errors.AsType[*directory.Error](err)
 	if !ok {
@@ -244,55 +240,59 @@ func (d *Desk) rawError(entry string, changes []rawChange, err error) error {
 	}
 	switch e.Kind {
 	case directory.Duplicate:
-		return notNow(d.rawTaken(entry, e.Field, changes))
+		return d.rawTaken(entry, e.Field, changes)
 	case directory.Exists:
-		return notNow("已經有這一筆了")
+		return refuse(NotNow, "此筆資料已存在", "Entry already exists")
 	case directory.NotFound:
 		if _, err := d.conn.Entry(dn.Parent(entry), "1.1"); directory.Is(err, directory.NotFound) {
-			return notNow(say("上一層", dn.Parent(entry), "不存在"))
+			return noParent(dn.Parent(entry))
 		}
-		return notNow("這一筆已經不在了，可能剛被刪掉")
+		return refuse(NotNow, "此筆資料已不存在，可能剛刪除", "Entry not found. It may have just been deleted")
 	}
 	if m := reNeeds.FindStringSubmatch(e.Raw); m != nil && e.Kind != directory.LastMember {
-		return notNow(say("少了", m[2], "這個欄位，objectClass 是", m[1], "的一定要有"))
+		return refuse(NotNow, "缺少必填屬性%s（objectClass：%s）", "Missing attribute %s, required by objectClass %s", m[2], m[1])
 	}
 	if m := reNotAllowed.FindStringSubmatch(e.Raw); m != nil {
 		if m[2] == "not allowed" {
-			return notNow(say("不能有", m[1], "這個欄位，現在的 objectClass 不允許"))
+			return refuse(NotNow, "目前的 objectClass 不允許屬性%s", "The current objectClass doesn't allow attribute %s", m[1])
 		}
-		return notNow(say(m[1], "只能有一個值"))
+		return refuse(NotNow, "%s只能有一個值", "%s can only have one value", m[1])
 	}
 	if m := reNaming.FindStringSubmatch(e.Raw); m != nil {
-		return notNow(say("DN 裡的", m[1], "要和欄位裡的一樣"))
+		return refuse(NotNow, "DN 中的%s必須與屬性值相同", "%s in the DN must match the attribute value", m[1])
 	}
 	if m := reSchemaAttr.FindStringSubmatch(e.Raw); m != nil {
 		switch {
 		case strings.HasSuffix(m[2], "syntax") && strings.EqualFold(m[1], "objectClass"):
-			return notNow("objectClass 有 LDAP 不認識的值，看一下有沒有打錯")
+			return refuse(NotNow, "LDAP 沒有此 objectClass，請檢查拼字", "LDAP doesn't have this objectClass. Check the spelling")
 		case strings.HasSuffix(m[2], "syntax"):
-			return notNow(m[1] + " 的格式不對：" + valuesOf(changes, m[1]))
+			return refuse(NotNow, "%s格式錯誤：%s", "Invalid %s: %s", m[1], valuesOf(d.cfg.Lang, changes, m[1]))
 		case strings.HasSuffix(m[2], "already exists"):
-			return notNow(say(m[1], "已經有一樣的值了"))
+			return refuse(NotNow, "%s已有相同的值", "%s already has this value", m[1])
 		case strings.HasSuffix(m[2], "undefined"):
-			return notNow(say("LDAP 不認識", m[1], "這個欄位，看一下有沒有打錯"))
+			return refuse(NotNow, "LDAP 沒有屬性%s，請檢查拼字", "LDAP doesn't have attribute %s. Check the spelling", m[1])
 		default:
-			return notNow(say(m[1], "剛剛被別人改過了。重新打開這一筆，看一下要不要再改"))
+			return refuse(NotNow, "%s剛有變更，請重新開啟此筆資料確認", "%s just changed. Open the entry again and review it", m[1])
 		}
 	}
 	return err
 }
 
-func valuesOf(changes []rawChange, attr string) string {
+func noParent(entry string) error {
+	return refuse(NotNow, "找不到上層：%s", "Parent entry not found: %s", entry)
+}
+
+func valuesOf(l lang.Lang, changes []rawChange, attr string) string {
 	for _, c := range changes {
 		if strings.EqualFold(c.attr, attr) {
-			return rawText(attr, c.made)
+			return rawText(l, attr, c.made)
 		}
 	}
 	return ""
 }
 
 // rawTaken 說是哪個欄位的值和別筆一樣，和那一筆是誰。
-func (d *Desk) rawTaken(entry, field string, changes []rawChange) string {
+func (d *Desk) rawTaken(entry, field string, changes []rawChange) error {
 	for _, c := range changes {
 		if !strings.EqualFold(c.attr, field) || unsaid(c.attr) {
 			continue
@@ -302,11 +302,11 @@ func (d *Desk) rawTaken(entry, field string, changes []rawChange) string {
 			found, _ := d.conn.Search(d.cfg.LDAP.Base, directory.Sub, "("+c.attr+"="+ldap.EscapeFilter(v)+")", "1.1")
 			for _, e := range found {
 				if !dn.Equal(e.DN, entry) {
-					return beside(c.attr+" 的值", v, "已經有別筆在用："+e.DN)
+					return refuse(NotNow, "%s的值「%s」已由其他資料使用：%s", `%s "%s" is already used by %s`, c.attr, v, e.DN)
 				}
 			}
 		}
-		return beside(c.attr+" 的值", rawText(c.attr, c.made), "已經有別筆在用")
+		return refuse(NotNow, "%s的值「%s」已由其他資料使用", `%s "%s" is already in use`, c.attr, rawText(d.cfg.Lang, c.attr, c.made))
 	}
-	return say(field, "的值已經有別筆在用")
+	return refuse(NotNow, "%s的值已由其他資料使用", "This %s value is already in use", field)
 }

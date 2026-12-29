@@ -23,6 +23,13 @@ func (f *filter) add(cond string, args ...any) {
 	f.args = append(f.args, args...)
 }
 
+// one 只要這一筆，0 是不限。
+func (f *filter) one(id int64) {
+	if id != 0 {
+		f.add("id = ?", id)
+	}
+}
+
 func (f *filter) equal(column, value string) {
 	if value != "" {
 		f.add(column+" = ?", value)

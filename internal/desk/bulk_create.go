@@ -3,12 +3,12 @@ package desk
 import (
 	"cmp"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/fields"
+	"ldapdesk/internal/lang"
 )
 
 // NewLine 是檔案裡的一行：要新增的一個人。
@@ -57,11 +57,11 @@ func (d *Desk) checkMany(list []NewLine) (*directory.Snapshot, []newcomer, []Lin
 			if !ok { // LDAP 的問題，不是這一行寫錯
 				return nil, nil, nil, err
 			}
-			wrong = append(wrong, LineError{n.Line, e.Field, e.Text})
+			wrong = append(wrong, LineError{n.Line, e.Field, d.cfg.Err(e)})
 		}
 		if x.uid != "" {
 			if at, ok := seen[x.uid]; ok {
-				wrong = append(wrong, LineError{n.Line, "uid", fmt.Sprintf("和第 %d 行的帳號一樣", at)})
+				wrong = append(wrong, LineError{n.Line, "uid", d.t("與第 %d 行的帳號相同", "Same username as line %d", at)})
 			} else {
 				seen[x.uid] = n.Line
 			}
@@ -79,13 +79,13 @@ func (d *Desk) checkLine(s *directory.Snapshot, n NewPerson, look func(uid, addr
 		}
 	}
 	var err error
-	x.sn, err = cleanName("sn", "姓", n.SN)
+	x.sn, err = cleanName("sn", d.t("姓", "Last name"), n.SN)
 	add(err)
-	x.given, err = cleanName("given_name", "名", n.GivenName)
+	x.given, err = cleanName("given_name", d.t("名", "First name"), n.GivenName)
 	add(err)
 	if x.org, err = d.mayCreate(n.Org); err != nil { // 帳號和服務要知道是哪個組織才能檢查
 		if e, ok := errors.AsType[*Error](err); ok && e.Kind == NoRight {
-			err = badInput("org", e.Text)
+			err = wrongInput("org", "%s", "%s", e)
 		}
 		add(err)
 		return x, wrong
@@ -94,7 +94,7 @@ func (d *Desk) checkLine(s *directory.Snapshot, n NewPerson, look func(uid, addr
 	add(err)
 	if x.codes, err = d.checkServices(s, d.rights.In(x.org.ID), n.Services); err != nil {
 		if e, ok := errors.AsType[*Error](err); ok {
-			err = badInput("services", e.Text)
+			err = wrongInput("services", "%s", "%s", e)
 		}
 		add(err)
 	}
@@ -130,18 +130,18 @@ func (d *Desk) CreateMany(list []NewLine) (*Plan, error) {
 	return d.plan(func() (*Plan, error) {
 		switch n := len(list); {
 		case n == 0:
-			return nil, badInput("file", "檔案裡沒有要新增的人")
+			return nil, wrongInput("file", "檔案中沒有要新增的使用者", "There are no users to create in this file")
 		case n > MostAtOnce:
-			return nil, badInput("file", fmt.Sprintf("一次最多 %d 位，檔案裡有 %d 位。分成幾個檔案，一個一個來", MostAtOnce, n))
+			return nil, wrongInput("file", "一次最多 %d 個使用者，檔案中有 %d 個。請分成多個檔案", "You can create up to %d users at a time, and this file has %d. Split it into several files", MostAtOnce, n)
 		}
 		s, people, wrong, err := d.checkMany(list)
 		if err != nil {
 			return nil, err
 		}
 		if len(wrong) > 0 { // 檢查過才會到這裡，是中間有人用掉了
-			return nil, badInput("file", fmt.Sprintf("第 %d 行：%s", wrong[0].Line, wrong[0].Text))
+			return nil, wrongInput("file", "第 %d 行：%s", "Line %d: %s", wrong[0].Line, wrong[0].Text)
 		}
-		p, c := &Plan{Button: fmt.Sprintf("建立 %d 個帳號", len(people)), nothing: "帳號都沒有建立"}, &crowd{of: fields.APerson}
+		p, c := &Plan{nothing: d.t("未建立任何帳號", "No accounts were created")}, &crowd{d: d, of: fields.APerson}
 		var made []Made
 		for i, x := range people {
 			c.steps = append(c.steps, d.oneOfMany(s, x, list[i].Line, &made))
@@ -150,8 +150,9 @@ func (d *Desk) CreateMany(list []NewLine) (*Plan, error) {
 		for _, x := range people {
 			used = union(used, x.codes)
 		}
-		p.Title, p.done, p.notDone = "新增 "+n, n+"的帳號建好了", "沒有全部建好"
-		p.notes = append([]string{expiredLink}, d.afterAdd(used)...)
+		p.Title, p.done, p.notDone = d.t("新增%s", "Create %s", n), d.t("已新增%s", "Created %s", n), d.t("部分帳號未建立完成", "Some accounts weren't fully created")
+		p.Button = p.Title
+		p.notes = append([]string{expiredLink.In(d.cfg.Lang)}, d.afterAdd(used)...)
 		if err := d.heedMany(p, s, people); err != nil {
 			return nil, err
 		}
@@ -159,7 +160,7 @@ func (d *Desk) CreateMany(list []NewLine) (*Plan, error) {
 		if err != nil {
 			return nil, err
 		}
-		p.Will = append(p.Will, "每個人會有自己的連結，做完的那一頁可以一個一個複製，傳給他們設密碼")
+		p.Will = append(p.Will, d.t("每個使用者各有一個密碼連結，完成後可逐一複製並傳送", "Each user gets a password link. Copy and send them when this is done"))
 		sum := p.after
 		p.after = func(r *Report) {
 			sum(r)
@@ -172,11 +173,11 @@ func (d *Desk) CreateMany(list []NewLine) (*Plan, error) {
 // oneOfMany 是建其中一個人，自己就是一整個動作。
 func (d *Desk) oneOfMany(s *directory.Snapshot, x newcomer, line int, made *[]Made) step {
 	one := d.creating(s, x)
-	services := "沒有服務"
+	services := d.t("沒有服務", "no services")
 	if len(x.codes) > 0 {
 		services = d.serviceNames(x.codes)
 	}
-	return step{text: x.who() + "：" + x.org.Name + "，" + services, who: x.uid, soft: true, run: func() (State, string, error) {
+	return step{text: d.t("%s：%s，%s", "%s: %s, %s", x.who(), x.org.Name, services), who: x.uid, soft: true, run: func() (State, string, error) {
 		r := d.work(one)
 		if r.Steps[0].State == Done { // 帳號已經有了，後面沒做完也要讓他找得到
 			*made = append(*made, Made{line, x.uid, x.who(), r})
@@ -187,7 +188,7 @@ func (d *Desk) oneOfMany(s *directory.Snapshot, x newcomer, line int, made *[]Ma
 		case r.Nothing:
 			return Failed, "", r.Err
 		}
-		return Failed, "", partly{fmt.Errorf("%s：%w。%s", cmp.Or(one.notDone, r.Title), r.Err, strings.Join(r.Notes, "。"))}
+		return Failed, "", partly{lang.Err("%s：%s。%s", "%s: %s. %s", cmp.Or(one.notDone, r.Title), r.Err, strings.Join(r.Notes, d.t("。", ". ")))}
 	}}
 }
 
@@ -206,21 +207,21 @@ func (d *Desk) heedMany(p *Plan, s *directory.Snapshot, people []newcomer) error
 			first[x.name()] = x.uid
 		}
 		if len(twins) > 0 {
-			same = append(same, say(x.who(), "和", strings.Join(twins, "、")))
+			same = append(same, d.t("%s與%s", "%s and %s", x.who(), d.cfg.Lang.Join(twins)))
 		}
 		before, err := d.usedBefore(x.org, x.uid)
 		if err != nil {
 			return err
 		}
 		if before != "" {
-			used = append(used, x.who()+"："+before)
+			used = append(used, d.t("%s：%s", "%s: %s", x.who(), before))
 		}
 	}
 	if len(same) > 0 {
-		p.heed("這幾位同名，先確認不是同一個人：" + strings.Join(same, "；"))
+		p.heed(d.t("以下使用者同名，請先確認不是同一人：%s", "These users have the same name. Make sure they aren't the same person: %s", strings.Join(same, d.t("；", "; "))))
 	}
 	if len(none) > 0 {
-		p.heed("還沒有任何服務，設好密碼也進不去任何地方：" + strings.Join(none, "、"))
+		p.heed(d.t("以下使用者沒有任何服務，設定密碼後仍無法登入：%s", "These users have no services, so they can't sign in anywhere even after setting a password: %s", d.cfg.Lang.Join(none)))
 	}
 	for _, s := range used {
 		p.heed(s)

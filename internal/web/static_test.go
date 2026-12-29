@@ -47,13 +47,7 @@ func TestBaseCSS(t *testing.T) {
 		}
 	}
 
-	// SPEC.md 第 10 節
-	for _, color := range []string{"#0F4C5C", "#A03C08", "#B5480F", "#FBE7DA", "#EEF1F0", "#14211F", "#52625F"} {
-		if !strings.Contains(css, color) {
-			t.Errorf("少了 %s", color)
-		}
-	}
-	for _, font := range []string{`"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif`, `"IBM Plex Mono", monospace`} {
+	for _, font := range []string{`"Source Sans 3", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif`, `"Source Code Pro", ui-monospace, monospace`} {
 		if !strings.Contains(css, font) {
 			t.Errorf("少了字型 %s", font)
 		}
@@ -132,17 +126,15 @@ func TestColorsAreVariables(t *testing.T) {
 
 // 暗色漏掉一個，那個地方就會留著亮色。
 func TestDarkHasEveryColor(t *testing.T) {
-	for _, selector := range []string{":root", ".portal"} {
-		light, dark := colors(t, "static/base.css", selector), colors(t, "static/dark.css", selector)
-		if len(light) == 0 {
-			t.Fatalf("base.css 的 %s 裡找不到顏色", selector)
-		}
-		if a, b := slices.Sorted(maps.Keys(light)), slices.Sorted(maps.Keys(dark)); !slices.Equal(a, b) {
-			t.Errorf("%s\nbase.css 有 %q\ndark.css 有 %q", selector, a, b)
-		}
+	light, dark := colors(t, "static/base.css", ":root"), colors(t, "static/dark.css", ":root")
+	if len(light) == 0 {
+		t.Fatal("base.css 的 :root 裡找不到顏色")
 	}
-	if rest := setting.ReplaceAllString(read(t, "static/dark.css"), ""); strings.Count(rest, "{") != 2 {
-		t.Error("dark.css 只能有 :root 和 .portal 的顏色，其他樣子寫在 base.css")
+	if a, b := slices.Sorted(maps.Keys(light)), slices.Sorted(maps.Keys(dark)); !slices.Equal(a, b) {
+		t.Errorf("base.css 有 %q\ndark.css 有 %q", a, b)
+	}
+	if rest := setting.ReplaceAllString(read(t, "static/dark.css"), ""); strings.Count(rest, "{") != 1 {
+		t.Error("dark.css 只能有 :root 的顏色，其他樣子寫在 base.css")
 	}
 }
 
@@ -154,26 +146,23 @@ func TestContrast(t *testing.T) {
 		fronts string
 		backs  string
 	}{
-		{text, "ink ink-soft ink-weak main warn", "page surface info-back warn-back chart-back"},
-		{text, "bar-ink bar-soft", "bar"},
+		{text, "ink ink-soft ink-weak main bad", "page surface info-back bad-back chart-back"},
+		{text, "ink ink-soft ink-weak", "off-back"},
+		{text, "warn good", "page surface info-back"},
+		{text, "warn", "warn-back"},
+		{text, "good", "good-back"},
 		{text, "fill-ink", "fill fill-hover danger"},
-		{shape, "edge", "page surface info-back warn-back"},
-		{shape, "fill danger", "page surface info-back warn-back"},
-		{shape, "warn-mark main", "page surface chart-back warn-back"},
-		{shape, "warn-edge", "warn-back"},
-		{shape, "bar-edge", "bar"},
+		{shape, "edge", "page surface info-back bad-back"},
+		{shape, "fill danger", "page surface info-back bad-back"},
+		{shape, "main bad good", "bad-band chart-back"},
 	}
 	for _, file := range []string{"static/base.css", "static/dark.css"} {
-		site := colors(t, file, ":root")
-		portal := maps.Clone(site)
-		maps.Copy(portal, colors(t, file, ".portal"))
-		for which, c := range map[string]map[string]string{"管理網頁": site, "自助頁": portal} {
-			for _, p := range pairs {
-				for front := range strings.FieldsSeq(p.fronts) {
-					for back := range strings.FieldsSeq(p.backs) {
-						if got := contrast(t, c["--"+front], c["--"+back]); got < p.least {
-							t.Errorf("%s %s：%s 在 %s 上只有 %.2f:1，至少要 %.1f:1", file, which, front, back, got, p.least)
-						}
+		c := colors(t, file, ":root")
+		for _, p := range pairs {
+			for front := range strings.FieldsSeq(p.fronts) {
+				for back := range strings.FieldsSeq(p.backs) {
+					if got := contrast(t, c["--"+front], c["--"+back]); got < p.least {
+						t.Errorf("%s：%s 在 %s 上只有 %.2f:1，至少要 %.1f:1", file, front, back, got, p.least)
 					}
 				}
 			}

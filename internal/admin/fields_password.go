@@ -8,7 +8,6 @@ import (
 	"ldapdesk/internal/desk"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/secret"
-	"ldapdesk/internal/words"
 )
 
 type passwordView struct {
@@ -16,7 +15,7 @@ type passwordView struct {
 	*desk.PasswordPage
 	UID    string
 	Name   string
-	Link   string // 產生設密碼連結的網址，這台不能產生的話是空的
+	Link   string // 產生密碼連結的網址，這台不能產生的話是空的
 	Action string
 	Keep   bool
 	Fresh  field
@@ -51,7 +50,7 @@ func (c *call) setPassword() error {
 	case a == nil && q.Has("id"):
 		return errGone
 	case a == nil:
-		a = &ask{id: rand.Text(), path: c.r.URL.Path, target: uid, build: func() (*desk.Plan, error) { return nil, errGone }}
+		a = &ask{id: rand.Text(), path: c.r.URL.Path, target: uid, build: func(d *desk.Desk) (*desk.Plan, error) { return nil, errGone }}
 		c.v.add(a)
 		return c.redirect(withQuery(c.r.URL.EscapedPath(), map[string][]string{"id": {a.id}}))
 	case c.r.Method != http.MethodPost:
@@ -72,7 +71,7 @@ func (c *call) givePassword(a *ask, uid string) error {
 	case err != nil:
 		return err
 	case typed.Reveal() != again.Reveal():
-		return &desk.Error{Kind: desk.BadInput, Field: "again", Text: "兩次打的不一樣"}
+		return &desk.Error{Kind: desk.BadInput, Field: "again", Text: c.t("兩次輸入的密碼不一致", "The passwords don't match")}
 	}
 	r := plan.Run()
 	if r.Nothing && (directory.Is(r.Err, directory.WeakPassword) || desk.Is(r.Err, desk.Changed) || desk.Is(r.Err, desk.Over)) {
@@ -93,9 +92,9 @@ func (c *call) showPassword(uid string, page *desk.PasswordPage, wrong error) er
 		return err
 	}
 	view := &passwordView{
-		frame: c.frame(words.Say("設定", v.Person.Name(), "的密碼"), "/people"), PasswordPage: page, UID: uid, Name: fullName(v.Person),
-		Action: c.r.URL.RequestURI(), Back: menuItem{Name: "回到全部欄位", URL: personURL(uid) + "/fields"},
-		Fresh: field{Name: "password", Label: "新密碼", Hint: page.Rules}, Again: field{Name: "again", Label: "再打一次"},
+		frame: c.frame(c.t("設定%s的密碼", "Set password for %s", v.Person.Name()), "/people"), PasswordPage: page, UID: uid, Name: fullName(v.Person),
+		Action: c.r.URL.RequestURI(), Back: menuItem{Name: c.t("返回所有屬性", "Back to all attributes"), URL: personURL(uid) + "/fields"},
+		Fresh: field{Name: "password", Label: c.t("新密碼", "New password"), Hint: page.Rules}, Again: field{Name: "again", Label: c.t("確認新密碼", "Confirm new password")},
 	}
 	if c.d.CanLink() {
 		view.Link = personURL(uid) + "/link"
@@ -108,13 +107,13 @@ func (c *call) showPassword(uid string, page *desk.PasswordPage, wrong error) er
 		case desk.Is(wrong, desk.Over):
 			return wrong
 		case x == nil: // LDAP 不收
-			view.Fresh.Error = wrong.Error()
+			view.Fresh.Error = c.err(wrong)
 		case x.Field == "again":
-			view.Again.Error = x.Text
+			view.Again.Error = c.err(x)
 		case x.Field == "password":
-			view.Fresh.Error = x.Text
+			view.Fresh.Error = c.err(x)
 		case x.Kind == desk.Changed:
-			view.Error = x.Text
+			view.Error = c.err(x)
 		default:
 			return wrong
 		}

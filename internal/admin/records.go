@@ -2,13 +2,14 @@ package admin
 
 import (
 	"cmp"
-	"fmt"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"ldapdesk/internal/desk"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/loginlog"
 	"ldapdesk/internal/store"
 	"ldapdesk/internal/words"
@@ -28,6 +29,8 @@ type logRow struct {
 	Bad, Locks      bool
 	IP, Conn        string // 不是系統管理員的話是空的
 	Who             personLink
+	URL             string // 打開這一筆
+	On              bool   // 右邊現在看的就是它
 }
 
 func (c *call) logRow(l desk.Login) logRow {
@@ -35,11 +38,11 @@ func (c *call) logRow(l desk.Login) logRow {
 	if l.Whose != "" {
 		who.URL = personURL(l.Whose)
 	}
-	return logRow{At: c.stamp(l.At), Where: where(l), Text: l.Text, Bad: l.Bad, Locks: l.Locks, IP: l.IP, Conn: l.Conn, Who: who}
+	return logRow{At: c.stamp(l.At), Where: where(c.s.o.Config.Lang, l), Text: l.Text, Bad: l.Bad, Locks: l.Locks, IP: l.IP, Conn: l.Conn, Who: who}
 }
 
 // where 是哪個服務。不知道的話要說，旁邊放那台機器的名字。改密碼、解鎖、重新啟動本來就不是從哪個服務來的，不用說。
-func where(l desk.Login) string {
+func where(in lang.Lang, l desk.Login) string {
 	switch l.What {
 	case loginlog.PasswordChanged, loginlog.Unlocked, loginlog.Restart:
 		return l.Where
@@ -48,20 +51,18 @@ func where(l desk.Login) string {
 	case l.App != "":
 		return l.Where
 	case l.Where != "":
-		return unknownApp + " (" + l.Where + ")"
+		return in.T("未知服務 (%s)", "Unknown service (%s)", l.Where)
 	}
-	return unknownApp
+	return in.T("未知服務", "Unknown service")
 }
-
-const unknownApp = "不知道是哪個服務"
 
 // stamp 是表格裡的時間，要有日期和秒，兩筆才分得出先後。
 func (c *call) stamp(t time.Time) string {
 	t = t.In(c.s.o.Config.Location())
 	if t.Year() != c.now().In(t.Location()).Year() {
-		return t.Format("2006/1/2 15:04:05")
+		return t.Format(c.t("2006/1/2 15:04:05", "Jan 2, 2006, 3:04:05 PM"))
 	}
-	return t.Format("1/2 15:04:05")
+	return t.Format(c.t("1/2 15:04:05", "Jan 2, 3:04:05 PM"))
 }
 
 // peopleOf 是帳號和 email 對到哪個人。有的服務是用 email 登入的。
@@ -135,7 +136,7 @@ func (c *call) period() period {
 		}
 		t, err := time.ParseInLocation(minuteFormat, s, c.s.o.Config.Location())
 		if err != nil {
-			p.Wrong = "時間看不懂，要像 " + c.now().In(c.s.o.Config.Location()).Format(minuteFormat)
+			p.Wrong = c.t("時間格式錯誤，格式：%s", "Invalid time. Use the format %s", c.now().In(c.s.o.Config.Location()).Format(minuteFormat))
 		}
 		return t
 	}
@@ -157,20 +158,21 @@ func (c *call) periods() (out []menuItem) {
 		name         string
 		since, until time.Time
 	}{
-		{"過去 1 小時", now.Add(-time.Hour), time.Time{}},
-		{"今天", today, time.Time{}},
-		{"昨晚 (18:00 到 08:00)", today.Add(-6 * time.Hour), today.Add(8 * time.Hour)},
-		{"過去 7 天", now.AddDate(0, 0, -7), time.Time{}},
+		{c.t("過去 1 小時", "Past hour"), now.Add(-time.Hour), time.Time{}},
+		{c.t("今天", "Today"), today, time.Time{}},
+		{c.t("昨晚 (18:00 到 08:00)", "Last night (6 PM to 8 AM)"), today.Add(-6 * time.Hour), today.Add(8 * time.Hour)},
+		{c.t("過去 7 天", "Past 7 days"), now.AddDate(0, 0, -7), time.Time{}},
 	} {
 		q := c.r.URL.Query()
 		q.Del("before")
+		q.Del("row")
 		q.Del("until")
 		q.Set("since", x.since.Format(minuteFormat))
 		if !x.until.IsZero() {
 			q.Set("until", x.until.Format(minuteFormat))
 		}
 		to := withQuery(c.r.URL.EscapedPath(), q)
-		out = append(out, menuItem{Name: x.name, URL: to + "#results", On: q.Get("since") == c.r.URL.Query().Get("since") && q.Get("until") == c.r.URL.Query().Get("until")})
+		out = append(out, menuItem{Name: x.name, URL: to, On: q.Get("since") == c.r.URL.Query().Get("since") && q.Get("until") == c.r.URL.Query().Get("until")})
 	}
 	return out
 }
@@ -178,33 +180,38 @@ func (c *call) periods() (out []menuItem) {
 // found 是找到幾筆，寫在表格上面。沒有條件、也只有一頁的時候也說，不然看不出來有沒有找。
 // total 是每一頁加起來有幾筆，不知道就給 0。
 func (c *call) found(rows, total int, older string) string {
-	which := "最新的"
-	if c.r.URL.Query().Has("before") {
-		which = "比較早的"
-	} else if older == "" {
+	before := c.r.URL.Query().Has("before")
+	if !before && older == "" {
 		total = rows
 	}
-	switch {
-	case rows == 0:
-		return "沒有符合的紀錄"
-	case total == rows:
-		return fmt.Sprintf("找到 %d 筆", rows)
-	case total > 0:
-		return fmt.Sprintf("找到 %d 筆，這是%s %d 筆", total, which, rows)
-	case older != "":
-		return fmt.Sprintf("這是%s %d 筆，後面還有", which, rows)
+	if rows == 0 {
+		return c.t("無符合的紀錄", "No matching entries")
 	}
-	return fmt.Sprintf("這是%s %d 筆", which, rows)
+	if total == rows {
+		return c.t("共 %d 筆", lang.N(rows, "%d entry", "%d entries"), rows)
+	}
+	which := c.t("最新 %d 筆", "newest %d", rows)
+	if before {
+		which = c.t("較早的 %d 筆", "%d older", rows)
+	}
+	switch {
+	case total > 0:
+		return c.t("共 %d 筆，顯示%s", lang.N(total, "%d entry, showing %s", "%d entries, showing %s"), total, which)
+	case older != "":
+		return c.t("顯示%s，尚有更早的紀錄", "Showing %s, more available", which)
+	}
+	return c.t("顯示%s", "Showing %s", which)
 }
 
-// olderURL 是「看更早的」，其他條件不變。
+// olderURL 是「更早的紀錄」，其他條件不變。
 func (c *call) olderURL(next time.Time) string {
 	if next.IsZero() {
 		return ""
 	}
 	q := c.r.URL.Query()
+	q.Del("row")
 	q.Set("before", strconv.FormatInt(next.UnixMicro(), 10))
-	return withQuery(c.r.URL.EscapedPath(), q) + "#results"
+	return withQuery(c.r.URL.EscapedPath(), q)
 }
 
 // newestURL 是翻到比較早的之後，回到最新的。
@@ -214,15 +221,16 @@ func (c *call) newestURL() string {
 		return ""
 	}
 	q.Del("before")
-	return withQuery(c.r.URL.EscapedPath(), q) + "#results"
+	q.Del("row")
+	return withQuery(c.r.URL.EscapedPath(), q)
 }
 
 // titleOf 有在找誰的話寫在前面，分頁很多的時候才分得出來。
-func titleOf(who, title string) string {
+func (c *call) titleOf(who, title string) string {
 	if who == "" {
 		return title
 	}
-	return words.Say(who, "的"+title)
+	return c.t("%s的%s", "%[2]s for %[1]s", who, title)
 }
 
 // stranger 說這個名字是不是外面的人亂打的。cn= 開頭的是服務帳號和 cn=admin，not_people 是主機拿來查人的，都是我們的。
@@ -230,9 +238,9 @@ func (c *call) stranger(uid string) bool {
 	return uid != "" && !strings.HasPrefix(uid, "cn=") && !c.s.o.Config.IsNotPerson(uid)
 }
 
-// appOptions 是可以選的服務。網址裡的不在名單上也要留著，再按一次「找」才會是一樣的結果。
+// appOptions 是可以選的服務。網址裡的不在名單上也要留著，再按一次「搜尋」才會是一樣的結果。
 func (c *call) appOptions(b *desk.Board, now string) []option {
-	out := []option{{Name: "全部", On: now == ""}}
+	out := []option{{Name: c.t("全部", "All"), On: now == ""}}
 	for _, a := range desk.AppNames(c.s.o.Config, b.Snap) {
 		out = append(out, option{a.Code, a.Name, a.Code == now})
 	}
@@ -242,9 +250,9 @@ func (c *call) appOptions(b *desk.Board, now string) []option {
 	return out
 }
 
-func whatOptions(now string) []option {
+func whatOptions(l lang.Lang, now string) []option {
 	var out []option
-	for _, r := range desk.Results() {
+	for _, r := range desk.Results(l) {
 		value := string(r.What)
 		if r.OnlyFailures {
 			value = "failed"
@@ -261,15 +269,21 @@ type auditView struct {
 	Whom          []string // 打的名字找到誰
 	Found         string
 	Period        period
+	Filters       int // 篩選裡填了幾個
 	Rows          []auditRow
 	Older         string
 	Newest        string
+	One           *auditRow // 右邊打開的那一筆
+	CloseURL      string
+	Similar       []menuItem
 }
 
 type auditRow struct {
 	At, Actor, Via, Action, Detail, Result string
 	Bad                                    bool
 	Target                                 personLink
+	URL                                    string // 打開這一筆
+	On                                     bool   // 右邊現在看的就是它
 }
 
 // audit 是操作紀錄。
@@ -290,34 +304,97 @@ func (c *call) audit() error {
 		return err
 	}
 	v := &auditView{
-		frame: c.frame(titleOf(strings.TrimSpace(cmp.Or(q.Get("target"), q.Get("actor"))), "操作紀錄"), "/audit"), Actor: q.Get("actor"), Target: q.Get("target"), Period: when,
-		Actions: actionOptions(f.Action), Older: c.olderURL(next), Newest: c.newestURL(), Found: c.found(len(list), 0, c.olderURL(next)),
+		frame: c.frame(c.titleOf(strings.TrimSpace(cmp.Or(q.Get("target"), q.Get("actor"))), c.t("操作紀錄", "Audit log")), "/audit"), Actor: q.Get("actor"), Target: q.Get("target"), Period: when,
+		Actions: c.actionOptions(f.Action), Older: c.olderURL(next), Newest: c.newestURL(), Found: c.found(len(list), 0, c.olderURL(next)),
 	}
 	for _, typed := range []string{f.Actor, f.Target} {
 		if note := b.Who(typed).Note; typed != "" && note != "" && !slices.Contains(v.Whom, note) {
 			v.Whom = append(v.Whom, note)
 		}
 	}
-	people := peopleOf(b)
-	via := map[string]string{"web": "網頁", "tui": "終端機", "cli": "指令"}
+	v.Filters, v.CloseURL = c.filled("actor", "action", "since", "until"), c.rowURL(0)
+	rows, open := c.auditRows(b), c.row()
+	add := func(a store.Audit) auditRow {
+		x := rows(a)
+		x.URL, x.On = c.rowURL(a.ID), a.ID == open
+		if x.On {
+			v.One = &x
+			v.Similar = c.similar("/audit", [][3]string{{c.t("此對象的操作", "Changes to this target"), "target", a.Target}, {c.t("此操作者的操作", "Changes by this actor"), "actor", a.Actor}})
+		}
+		return x
+	}
 	for _, a := range list {
-		x := auditRow{At: c.stamp(a.At), Actor: a.Actor, Via: via[a.Via], Action: a.Action, Detail: a.Detail, Result: "成功", Target: personLink{UID: a.Target}}
+		v.Rows = append(v.Rows, add(a))
+	}
+	if open > 0 && v.One == nil { // 後來又多了很多筆，不在這一頁了
+		found, err := b.Audits(desk.AuditFilter{ID: open})
+		if err != nil {
+			return err
+		}
+		for _, a := range found {
+			add(a)
+		}
+	}
+	return c.show("audit", v)
+}
+
+// auditRows 把操作紀錄換成畫面上的樣子。
+func (c *call) auditRows(b *desk.Board) func(store.Audit) auditRow {
+	cfg, people := c.s.o.Config, peopleOf(b)
+	via := map[string]string{"web": words.App(cfg, "ldapdesk-admin"), "tui": words.App(cfg, "ldapdesk-tui"), "cli": words.App(cfg, "ldapdesk-cli")}
+	return func(a store.Audit) auditRow {
+		x := auditRow{At: c.stamp(a.At), Actor: a.Actor, Via: via[a.Via], Action: desk.ActionName(cfg.Lang, a.Action), Detail: a.Detail, Result: c.t("成功", "Success"), Target: personLink{UID: a.Target}}
 		if p, ok := people[a.Target]; ok {
 			x.Target = p
 		}
 		if a.Result != "ok" {
 			x.Result, x.Bad = a.Result, true
 		}
-		v.Rows = append(v.Rows, x)
+		return x
 	}
-	return c.show("audit", v)
+}
+
+// row 是右邊打開的是哪一筆，沒有是 0。
+func (c *call) row() int64 {
+	id, _ := strconv.ParseInt(c.r.URL.Query().Get("row"), 10, 64)
+	return max(id, 0)
+}
+
+// rowURL 是打開這一筆的網址，條件不變。0 是關掉。
+func (c *call) rowURL(id int64) string {
+	q := c.r.URL.Query()
+	q.Del("row")
+	if id > 0 {
+		q.Set("row", strconv.FormatInt(id, 10))
+	}
+	return withQuery(c.r.URL.EscapedPath(), q)
+}
+
+// filled 是這幾個條件填了幾個，寫在「篩選」旁邊。
+func (c *call) filled(names ...string) (n int) {
+	for _, name := range names {
+		if strings.TrimSpace(c.r.URL.Query().Get(name)) != "" {
+			n++
+		}
+	}
+	return n
+}
+
+// similar 是和這一筆有關的其他紀錄：名稱、條件、值。沒有值的不列。
+func (c *call) similar(path string, list [][3]string) (out []menuItem) {
+	for _, x := range list {
+		if x[2] != "" {
+			out = append(out, menuItem{Name: x[0], URL: withQuery(path, url.Values{x[1]: {x[2]}})})
+		}
+	}
+	return out
 }
 
 // actionOptions 是可以選的動作。
-func actionOptions(now string) []option {
-	out := []option{{Name: "全部的更動", On: now == ""}}
-	for _, a := range desk.Actions() {
-		out = append(out, option{a, a, a == now})
+func (c *call) actionOptions(now string) []option {
+	out := []option{{Name: c.t("全部變更", "All changes"), On: now == ""}}
+	for _, a := range desk.Actions(c.s.o.Config.Lang) {
+		out = append(out, option{a.ID, a.Name, a.ID == now})
 	}
 	return out
 }

@@ -63,6 +63,7 @@ var serverRules = []struct {
 		w.Snap.Sudo[0].Users = []string{"%sudo-admins", "ALL", "all", "#1000", "+hosts", "!someone", "root", "", "left.sudo.rule"}
 	}, []string{"leftover_names left.sudo.rule admins-all"}},
 	{"sudo 規則裡的人大小寫不同，還是他，不是殘留的名字", func(w *world) {
+		w.manager()
 		w.Snap.Sudo[0].Users = []string{"Ming.Wang"}
 	}, []string{"admin_unprotected ming.wang admins-all"}},
 
@@ -82,20 +83,24 @@ var serverRules = []struct {
 		w.Snap.Sudo[0].Users = []string{"left.long.ago"}
 	}, []string{"leftover_names left.long.ago app-gitlab,sudo-admins,admins-all"}},
 
-	{"服務的管理員沒有受保護", func(w *world) { w.join(w.p, "app-harbor-admins") },
+	{"服務的管理員沒有受保護", func(w *world) { w.manager(); w.join(w.p, "app-harbor-admins") },
 		[]string{"admin_unprotected ming.wang app-harbor-admins"}},
-	{"服務的管理員有受保護", func(w *world) { w.join(w.p, "app-harbor-admins", "ldap-protected") }, nil},
-	{"服務的管理員是系統管理員", func(w *world) { w.join(w.p, "app-harbor-admins", "ldap-admins") }, nil},
-	{"服務的管理員是組織管理員", func(w *world) { w.join(w.p, "app-harbor-admins", "ldap-managers-hq") },
+	{"同上，但是只有系統管理員能重設他的密碼", func(w *world) { w.join(w.p, "app-harbor-admins") }, nil},
+	{"服務的管理員有受保護", func(w *world) { w.manager(); w.join(w.p, "app-harbor-admins", "ldap-protected") }, nil},
+	{"服務的管理員是系統管理員", func(w *world) { w.manager(); w.join(w.p, "app-harbor-admins", "ldap-admins") }, nil},
+	{"服務的管理員是組織管理員", func(w *world) { w.manager(); w.join(w.p, "app-harbor-admins", "ldap-managers-hq") },
 		[]string{"admin_unprotected ming.wang app-harbor-admins"}},
 	{"主機群組和 sudo 規則裡的人沒有受保護", func(w *world) {
+		w.manager()
 		w.Snap.Posix[0].Members = []string{"ming.wang"}
 		w.Snap.Sudo[0].Users = []string{"ming.wang"}
 	}, []string{"admin_unprotected ming.wang maintainer,admins-all"}},
 	{"放在別的地方的主機群組，不知道能做什麼就不說", func(w *world) {
+		w.manager()
 		w.Snap.Posix[0].Members, w.Snap.Posix[0].Elsewhere = []string{"ming.wang"}, true
 	}, nil},
 	{"放在別的地方，但是 sudo 規則寫到它", func(w *world) {
+		w.manager()
 		w.Snap.Posix[0].Members, w.Snap.Posix[0].Elsewhere = []string{"ming.wang"}, true
 		w.Snap.Sudo[0].Users = []string{"%maintainer"}
 	}, []string{"admin_unprotected ming.wang maintainer"}},
@@ -199,6 +204,7 @@ var serverRules = []struct {
 
 	{"好幾個問題，現在就要處理的在前面，再照代號和名字排", func(w *world) {
 		w.LogAt = ago(time.Hour)
+		w.manager()
 		w.join(w.p, "app-harbor-admins")
 		w.join(w.person("a.one", hq), "app-harbor-admins")
 		w.Snap.Posix[0].Members = []string{"left.b", "left.a"}
@@ -249,7 +255,8 @@ func TestServer(t *testing.T) {
 					t.Errorf("check --ids 用空格分欄，名字裡不能有空格：%q %q", f.Who, f.Where)
 				}
 				for _, s := range []string{f.Title, f.Fix} {
-					if bad := clumsy(s, true); bad != "" || s == "" {
+					// 要管 server 的人自己改的屬性，照原本的名字寫
+					if bad := clumsy(strings.ReplaceAll(s, "pwdReset", ""), true); bad != "" || s == "" || strings.HasSuffix(s, "。") {
 						t.Errorf("%s：%s\n%s", f.ID, bad, s)
 					}
 				}
@@ -269,11 +276,11 @@ func TestHashReadable(t *testing.T) {
 	}
 	in.Hashes = 3
 	f := Server(in)[0]
-	if f.ID != "hash_readable" || !strings.Contains(f.Title, "3 個人的 NT hash") {
+	if f.ID != "hash_readable" || !strings.Contains(f.Title, "可讀取 3 個使用者的 NT hash") {
 		t.Errorf("得到 %+v", f)
 	}
 	in.MoreHashes = true
-	if f := Server(in)[0]; !strings.Contains(f.Title, "至少 3 個人的 NT hash") {
+	if f := Server(in)[0]; !strings.Contains(f.Title, "至少 3 個使用者的 NT hash") {
 		t.Errorf("得到 %+v", f)
 	}
 }
@@ -287,12 +294,12 @@ func TestFindingActions(t *testing.T) {
 		button string
 		logins string
 	}{
-		{"已經不在的人", func(w *world) { w.Snap.Posix[1].Members = []string{"left.long.ago"} }, false, "從 sudo-admins 拿掉 left.long.ago", ""},
+		{"已經不在的人", func(w *world) { w.Snap.Posix[1].Members = []string{"left.long.ago"} }, false, "從 sudo-admins 移除", ""},
 		{"已經不在的人，留在好幾個地方", func(w *world) {
 			w.Snap.Posix[0].Members, w.Snap.Posix[1].Members = []string{"left.long.ago"}, []string{"left.long.ago"}
-		}, false, "把 left.long.ago 全部拿掉", ""},
-		{"沒有受保護的管理員", func(w *world) { w.join(w.p, "app-harbor-admins") }, false, "加進受保護", ""},
-		{"停用中的人要用停用收乾淨，不是保護他", func(w *world) { w.join(w.p, "app-harbor-admins"); w.p.PwdEnd = ago(time.Hour) }, false, "", ""},
+		}, false, "全部移除", ""},
+		{"沒有受保護的管理員", func(w *world) { w.manager(); w.join(w.p, "app-harbor-admins") }, false, "加入受保護", ""},
+		{"停用中的人要用停用收乾淨，不是保護他", func(w *world) { w.manager(); w.join(w.p, "app-harbor-admins"); w.p.PwdEnd = ago(time.Hour) }, false, "", ""},
 		{"服務帳號登不進去", func(w *world) { w.serviceDenied("harbor", ago(time.Hour)) }, true, "", "cn=harbor"},
 		{"管理帳號登入失敗", func(w *world) { w.admin(loginlog.Denied, ago(time.Hour)) }, true, "", "cn=admin"},
 		{"LDAP 一直重開", func(w *world) {
@@ -329,7 +336,7 @@ func TestChecked(t *testing.T) {
 		return found, Checked(in, found)
 	}
 	found, all := checked(func(*world, *ServerInput) {})
-	if len(found) != 0 || len(all) != 13 || !slices.Contains(all, "登入紀錄收到 14:31") {
+	if len(found) != 0 || len(all) != 13 || !slices.Contains(all, "登入紀錄更新至 14:31") {
 		t.Errorf("得到 %q %q", lines(found), all)
 	}
 	for _, s := range all {
@@ -342,11 +349,11 @@ func TestChecked(t *testing.T) {
 		set  func(w *world, in *ServerInput)
 		gone []string // 少了哪幾句，用裡面的字認
 	}{
-		{"有問題的那一項", func(w *world, _ *ServerInput) { w.Snap.Posix[0].Members = []string{"left.long.ago"} }, []string{"已經不在的人"}},
+		{"有問題的那一項", func(w *world, _ *ServerInput) { w.Snap.Posix[0].Members = []string{"left.long.ago"} }, []string{"已不存在的使用者"}},
 		{"用 cn=admin 登入，沒辦法檢查", func(_ *world, in *ServerInput) { in.Hashes = -1 }, []string{"NT hash"}},
-		{"讀不到密碼政策", func(w *world, _ *ServerInput) { w.Snap.Policy = nil }, []string{"設定檔一樣"}},
-		{"這台沒有登入紀錄", func(_ *world, in *ServerInput) { in.LogAt = time.Time{} }, []string{"服務帳號都登得進", "重開", "登入失敗", "登入紀錄收到"}},
-		{"登入紀錄停住了", func(_ *world, in *ServerInput) { in.LogAt = ago(time.Hour) }, []string{"服務帳號都登得進", "重開", "登入失敗", "登入紀錄收到"}},
+		{"讀不到密碼政策", func(w *world, _ *ServerInput) { w.Snap.Policy = nil }, []string{"設定檔一致"}},
+		{"這台沒有登入紀錄", func(_ *world, in *ServerInput) { in.LogAt = time.Time{} }, []string{"服務帳號都能登入", "重新啟動", "登入失敗", "登入紀錄更新至"}},
+		{"登入紀錄停住了", func(_ *world, in *ServerInput) { in.LogAt = ago(time.Hour) }, []string{"服務帳號都能登入", "重新啟動", "登入失敗", "登入紀錄更新至"}},
 	} {
 		_, got := checked(x.set)
 		if len(got) != 13-len(x.gone) {
@@ -367,70 +374,70 @@ func TestServerWords(t *testing.T) {
 		title, fix string
 	}{
 		{"已經不在的人", func(w *world) { w.Snap.Posix[1].Members = []string{"left.long.ago"} },
-			"left.long.ago 已經不在了，但是名字還留在 sudo-admins",
-			"把這個名字拿掉。留著的話，以後有同名的人就會直接拿到那裡的權限。"},
+			"left.long.ago 已不存在，但仍列在 sudo-admins",
+			"移除此名稱，否則日後同名的使用者會直接取得這些權限"},
 		{"已經不在的人，留在好幾個地方", func(w *world) {
 			w.cn("app-gitlab").Members = []string{dn.Key("uid=left.long.ago," + hq)}
 			w.Snap.Posix[1].Members, w.Snap.Sudo[0].Users = []string{"left.long.ago"}, []string{"left.long.ago"}
 		},
-			"left.long.ago 已經不在了，但是名字還留在 3 個地方：GitLab、sudo-admins、sudo 規則 admins-all",
-			"把這個名字拿掉。留著的話，以後有同名的人就會直接拿到那裡的權限。"},
+			"left.long.ago 已不存在，但仍列在 GitLab、sudo-admins、sudo 規則 admins-all",
+			"移除此名稱，否則日後同名的使用者會直接取得這些權限"},
 		{"搬過組織的人", func(w *world) { w.leaveAll(); w.join(w.p, "app-vpn"); w.move(w.p, "ou=branch,"+base) },
-			"ming.wang 不在 VPN 記的那個位置了，可能是搬過組織",
-			"把舊的那一筆拿掉。確定是同一個人、而且還需要的話，再把他加進去一次。"},
+			"ming.wang 的 DN 和 VPN 的紀錄不符，可能移動過組織",
+			"移除舊的紀錄。確認是同一個使用者且仍需要後，再重新加入"},
 		{"編號一樣", func(w *world) { w.person("yiting.chen", hq).UIDNumber = w.p.UIDNumber },
-			"ming.wang 和 yiting.chen 的使用者編號一樣，都是 50001",
-			"把其中一個人換成新的編號。編號一樣的話，主機會把他們當成同一個人。"},
+			"uidNumber 重複：ming.wang 和 yiting.chen 都是 50001",
+			"變更其中一個。主機會將相同 uidNumber 視為同一個使用者"},
 		{"還沒套密碼政策", func(w *world) { w.Snap.Policy.CountInterval = 0 },
-			"打錯的次數幾秒後不算（0 是一直算）：server 是 0，設定檔寫 900",
-			"照 setup 產生的 README.md 第 5 步做。不做的話打錯的次數會一直累積，存著舊密碼的程式就算很久才試一次，也會把人鎖住。"},
+			"失敗次數重置秒數（0 為不重置）不一致：server 為 0，設定檔為 900",
+			"依 setup 產生的 README.md 第 5 步處理。否則失敗次數會持續累積，間隔很久的舊密碼重試也會鎖定帳號"},
 		{"打錯的次數多久不算不一樣", func(w *world) { w.Snap.Policy.CountInterval = 600 },
-			"打錯的次數幾秒後不算（0 是一直算）：server 是 600，設定檔寫 900",
-			"把設定檔的 lockout.count_interval 改成 600，或把 server 的改成 900。不一樣的話，誰被鎖住、幾點解開都會算錯。"},
+			"失敗次數重置秒數（0 為不重置）不一致：server 為 600，設定檔為 900",
+			"將設定檔的 lockout.count_interval 改為 600，或將 server 改為 900。不一致時，鎖定狀態和解鎖時間會顯示錯誤"},
 		{"server 沒有打開鎖定", func(w *world) { w.Snap.Policy.NoLockout, w.Snap.Policy.MaxFailure = true, 0 },
-			"server 沒有打開鎖定，密碼打錯幾次都不會鎖",
-			"在 server 的密碼政策 default 裡設 pwdLockout: TRUE 和 pwdMaxFailure: 5。不開的話，誰都可以一直猜密碼。"},
+			"Server 未啟用鎖定，密碼可無限次嘗試",
+			"在密碼政策 default 設定 pwdLockout: TRUE 和 pwdMaxFailure: 5"},
 		{"鎖的時間不一樣", func(w *world) { w.Snap.Policy.Duration = 90 },
-			"被鎖住幾秒後自己解開：server 是 90，設定檔寫 900",
-			"把設定檔的 lockout.duration 改成 90，或把 server 的改成 900。不一樣的話，誰被鎖住、幾點解開都會算錯。"},
+			"自動解鎖秒數不一致：server 為 90，設定檔為 900",
+			"將設定檔的 lockout.duration 改為 90，或將 server 改為 900。不一致時，鎖定狀態和解鎖時間會顯示錯誤"},
 		{"角色裡的服務不見了", func(w *world) { w.Snap.Missing = []string{"cn=app-vpn,ou=Groups," + base} },
-			"設定檔的角色裡有 vpn 這個服務，但是 LDAP 裡沒有",
-			"用 ldapdesk service add vpn 建起來，或把它從設定檔的 roles 拿掉。"},
+			"設定檔 roles 的服務 vpn 不在 LDAP 中",
+			"執行 ldapdesk service add vpn，或從設定檔的 roles 移除"},
 		{"服務帳號登不進去", func(w *world) { w.serviceDenied("harbor", ago(29*time.Minute)) },
-			"服務帳號 harbor 登不進 LDAP，最近一次是 14:02，之後還沒看到它成功過",
-			"看一下用這個帳號的服務或主機：設定裡的密碼對不對，有沒有用加密連線，是不是有人一直打錯把它鎖住了。不修的話，大家都會登不進去。修好之後，這一條最多會再留一天。"},
-		{"沒有受保護的管理員", func(w *world) { w.Snap.Sudo[0].Users = []string{"ming.wang"} },
-			"王小明 (ming.wang) 有 sudo 規則 admins-all 的權限，但是沒有受保護",
-			"把他加進「受保護」。不然組織管理員或 helpdesk 重設他的密碼，就等於拿到他的管理員權限。"},
+			"服務帳號 harbor 登入 LDAP 失敗，最近一次：14:02",
+			"檢查使用此帳號的服務或主機：密碼設定、加密連線，以及是否因密碼錯誤而鎖定。修正前，所有人都無法登入該服務或主機。修正後，此項最多再顯示一天"},
+		{"沒有受保護的管理員", func(w *world) { w.manager(); w.Snap.Sudo[0].Users = []string{"ming.wang"} },
+			"王小明 (ming.wang) 有管理權限（sudo 規則 admins-all），但未受保護",
+			"加入「受保護」。否則組織管理員或 Helpdesk 重設密碼後，即可取得這些管理權限"},
 		// helpdesk 本來就不能重設組織管理員的密碼，位置不對的人則是誰都不能，所以不能說大家都可以
-		{"沒有受保護的管理員是組織管理員", func(w *world) { w.join(w.p, "app-harbor-admins", "ldap-managers-hq") },
-			"王小明 (ming.wang) 有 Harbor 管理員的權限，但是沒有受保護",
-			"把他加進「受保護」。不然組織管理員或 helpdesk 重設他的密碼，就等於拿到他的管理員權限。"},
+		{"沒有受保護的管理員是組織管理員", func(w *world) { w.manager(); w.join(w.p, "app-harbor-admins", "ldap-managers-hq") },
+			"王小明 (ming.wang) 有管理權限（Harbor 管理員），但未受保護",
+			"加入「受保護」。否則組織管理員或 Helpdesk 重設密碼後，即可取得這些管理權限"},
 		{"保護沒生效", func(w *world) { w.joinBroken(w.p, "ldap-protected") },
-			"王小明 (ming.wang) 在受保護的名單裡，但是保護沒有完全生效，組織管理員可能還能停用他，或刪掉他的 SSH key",
-			"把他移出受保護的名單，再加一次。"},
+			"王小明 (ming.wang) 在「受保護」中，但保護未完全生效",
+			"組織管理員可能仍能停用此帳號或刪除 SSH 金鑰。從「受保護」移除後重新加入"},
 		{"兩個主機群組的編號一樣", func(w *world) { w.Snap.Posix[0].GIDNumber, w.Snap.Posix[1].GIDNumber = 10002, 10002 },
-			"maintainer 和 sudo-admins 的 gidNumber 一樣，都是 10002",
-			"把其中一個群組換成新的編號。編號一樣的話，主機會把它們當成同一個群組。"},
+			"gidNumber 重複：maintainer 和 sudo-admins 都是 10002",
+			"變更其中一個。主機會將相同 gidNumber 視為同一個群組"},
 		{"服務帳號兩樣都不對", func(w *world) {
 			w.Snap.Accounts = append(w.Snap.Accounts, &directory.ServiceAccount{DN: "cn=old-app,ou=services," + base, CN: "old-app", PwdReset: true})
 		},
-			"old-app 沒有用服務帳號的密碼政策",
-			"把它的密碼政策改成 services 那一份。不改的話，密碼錯幾次它就會被鎖住，靠它的服務或主機會全部登不進去。拿掉它「要先改密碼」的設定。"},
+			"old-app 未使用服務帳號的密碼政策",
+			"將密碼政策改為 services。否則密碼錯誤數次後就會鎖定，使用此帳號的服務或主機將全部無法登入。移除 pwdReset"},
 		{"管理帳號登入失敗", func(w *world) { w.admin(loginlog.Denied, ago(day)); w.admin(loginlog.Denied, ago(29*time.Minute)) },
-			"有人用管理帳號 admin 登入失敗 2 次，最近一次是 14:02",
-			"先問其他系統管理員是不是自己打錯。都不是的話，去看那台機器：172.19.0.1 (放服務的主機)。"},
+			"admin 登入失敗 2 次，最近一次：14:02",
+			"先詢問其他系統管理員是否為本人操作。若都不是，檢查來源主機：172.19.0.1（放服務的主機）"},
 		{"管理帳號從好幾台登入失敗，有的不知道是哪一台", func(w *world) {
 			w.admin(loginlog.Denied, ago(4*time.Hour)).IP = ""
 			w.admin(loginlog.Denied, ago(3*time.Hour)).IP = "192.0.2.7"
 			w.admin(loginlog.Denied, ago(2*time.Hour))
 			w.admin(loginlog.Denied, ago(29*time.Minute)).IP = "192.0.2.7"
 		},
-			"有人用管理帳號 admin 登入失敗 4 次，最近一次是 14:02",
-			"先問其他系統管理員是不是自己打錯。都不是的話，去看這幾台機器：192.0.2.7、172.19.0.1 (放服務的主機)。"},
+			"admin 登入失敗 4 次，最近一次：14:02",
+			"先詢問其他系統管理員是否為本人操作。若都不是，檢查來源主機：192.0.2.7、172.19.0.1（放服務的主機）"},
 		{"登入紀錄停住了", func(w *world) { w.LogAt = ago(29 * time.Minute) },
-			"登入紀錄停在 14:02，之後的都看不到",
-			"看 ldapdesk collect 有沒有在跑，slapd 有沒有繼續寫 log。放 log 的資料夾整個換過的話 (例如還原了 LDAP 的備份)，要重開 collect。"},
+			"登入紀錄停在 14:02",
+			"確認 ldapdesk collect 正在執行，且 slapd 持續寫入 log。若 log 的資料夾曾整個更換，例如還原備份，需重新啟動 collect"},
 	} {
 		t.Run(x.name, func(t *testing.T) {
 			w := newWorld(t)

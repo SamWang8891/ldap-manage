@@ -8,10 +8,13 @@ import (
 
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 )
 
 // ruleAttrs 是 sudo 規則裡會寫到群組名稱的欄位，和群組在那裡前面要加什麼。
-var ruleAttrs = []struct{ attr, before string }{{"sudoUser", "%"}, {"sudoRunAsUser", "%"}, {"sudoRunAs", "%"}, {"sudoRunAsGroup", ""}}
+var ruleAttrs = []struct{ attr, before string }{
+	{attr: "sudoUser", before: "%"}, {attr: "sudoRunAsUser", before: "%"}, {attr: "sudoRunAs", before: "%"}, {attr: "sudoRunAsGroup"},
+}
 
 // ruleWith 是一條寫著某個群組的 sudo 規則。
 type ruleWith struct {
@@ -19,12 +22,12 @@ type ruleWith struct {
 	add, cut []directory.Mod // 加上新的名稱、拿掉舊的名稱。只是找的話是空的
 }
 
-func ruleNames(list []ruleWith) string {
+func ruleNames(l lang.Lang, list []ruleWith) string {
 	var out []string
 	for _, r := range list {
 		out = append(out, r.name)
 	}
-	return strings.Join(out, "、")
+	return l.Join(out)
 }
 
 // rulesWith 找出寫著這個群組的 sudo 規則。
@@ -87,11 +90,11 @@ func (d *Desk) RenameGroup(entry, name string) (*Plan, error) {
 			return nil, err
 		}
 		if !x.renamable() {
-			return nil, notNow("這裡只能改主機群組的名稱")
+			return nil, refuse(NotNow, "這裡只能重新命名主機群組", "Only host groups can be renamed here")
 		}
 		if !started {
 			if old = RawName(x.entry.DN); name == old {
-				return nil, badInput("cn", "已經是這個名稱了")
+				return nil, wrongInput("cn", "與目前的名稱相同", "This is already the name")
 			}
 			if err := d.freeName(name, x.entry.DN); err != nil {
 				return nil, err
@@ -103,17 +106,17 @@ func (d *Desk) RenameGroup(entry, name string) (*Plan, error) {
 		}
 		// 新的名稱在改群組之前就加進每一條規則了。沒有的話不是停在一半，是根本沒有這個群組
 		if started && (len(rules) == 0 || slices.ContainsFunc(rules, func(r ruleWith) bool { return len(r.add) > 0 })) {
-			return nil, &Error{Kind: NotFound, Text: "沒有 " + old + " 這個群組，可能已經改成 " + name + " 了"}
+			return nil, refuse(NotFound, "找不到群組%s，可能已重新命名為%s", "Group %s not found. It may already be renamed to %s", old, name)
 		}
 		plan := &Plan{
-			Title: say("把主機群組", old, "改成", name), Button: "改成 " + name, action: "改主機群組名稱", target: old,
-			Will: []string{say("群組", old, "改成", name, "，編號和裡面的人不變")},
-			Warn: append(d.powerful(name), "主機上直接寫著 "+old+" 的設定檔不會跟著改，例如本機的 sudo 設定、只准哪些群組登入的設定、分享資料夾的設定。要自己改"),
-			done: say("群組改成", name, "了"), notDone: "群組名稱沒有改完。再做一次會接下去",
+			Title: d.t("將主機群組%s重新命名為%s", "Rename host group %s to %s", old, name), Button: d.t("重新命名為%s", "Rename to %s", name), action: actHostGroupName, target: old,
+			Will: []string{d.t("將群組%s重新命名為%s，編號和成員不變", "Rename group %s to %s. Its number and members stay the same", old, name)},
+			Warn: append(d.powerful(name), d.t("主機上使用%s的設定檔不會更新，例如本機 sudoers、允許登入的群組、共用資料夾，須自行修改", "Config files on hosts that use %s aren't updated, such as local sudoers, allowed sign-in groups, and file shares. Change them by hand", old)),
+			done: d.t("已重新命名為%s", "Renamed to %s", name), notDone: d.t("重新命名未完成，再執行一次即可繼續", "The rename isn't finished. Run it again to continue"),
 			notes: []string{d.hostsRemember()},
 		}
 		if len(rules) > 0 {
-			plan.Will = append(plan.Will, say("這些 sudo 規則裡的名稱會跟著改：", ruleNames(rules)))
+			plan.Will = append(plan.Will, d.t("更新這些 sudo 規則中的名稱：%s", "Update the name in these sudo rules: %s", ruleNames(d.cfg.Lang, rules)))
 		}
 		if !started {
 			if err := d.gate(x.snap).ruled(plan, name, rules); err != nil {
@@ -122,16 +125,16 @@ func (d *Desk) RenameGroup(entry, name string) (*Plan, error) {
 		}
 		for _, r := range rules {
 			if len(r.add) > 0 {
-				plan.steps = append(plan.steps, d.ruleStep(say("在 sudo 規則", r.name, "加上新的名稱"), r.dn, r.add))
+				plan.steps = append(plan.steps, d.ruleStep(d.t("在 sudo 規則%s加入新名稱", "Add the new name to sudo rule %s", r.name), r.dn, r.add))
 			}
 		}
 		if !started {
-			plan.steps = append(plan.steps, step{text: say("群組改成", name), run: func() (State, string, error) {
+			plan.steps = append(plan.steps, step{text: d.t("群組重新命名為%s", "Rename the group to %s", name), run: func() (State, string, error) {
 				return Done, "", write(func() error { _, err := d.conn.Rename(x.entry.DN, name); return err }, d.exists(to))
 			}})
 		}
 		for _, r := range rules {
-			plan.steps = append(plan.steps, d.ruleStep(say("從 sudo 規則", r.name, "拿掉舊的名稱"), r.dn, r.cut))
+			plan.steps = append(plan.steps, d.ruleStep(d.t("從 sudo 規則%s移除舊名稱", "Remove the old name from sudo rule %s", r.name), r.dn, r.cut))
 		}
 		return plan, nil
 	})

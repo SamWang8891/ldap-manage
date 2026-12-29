@@ -20,13 +20,13 @@ func TestFields(t *testing.T) {
 	}
 
 	for text, want := range map[string]string{
-		"- title: x\n      show: [{uid: {nmae: 帳號}}]":                      "第 4 行：不認得的欄位 nmae，這裡只能寫 name 和 choices",
-		"- title: x\n      show: [{uid: 帳號}]":                              "第 4 行：欄位要寫成",
-		"- title: x\n      show: [[uid]]":                                  "第 4 行：欄位要寫成",
-		"- title: x\n      show: ['']":                                     "第 4 行：欄位要寫成",
-		"- title: x\n      shwo: [uid]":                                    "第 4 行：不認得的欄位 shwo",
-		"- show: [uid]":                                                    "fields.person 第 1 段沒有寫 title",
-		"- title: x\n      show: [uid]\n    - title: y\n      show: [uid]": "fields.person 的 uid 寫了兩次 (第 6 行)",
+		"- title: x\n      show: [{uid: {nmae: 帳號}}]":                      "第 4 行：未知的設定 nmae，這裡只能用 name 和 choices",
+		"- title: x\n      show: [{uid: 帳號}]":                              "第 4 行：格式需為",
+		"- title: x\n      show: [[uid]]":                                  "第 4 行：格式需為",
+		"- title: x\n      show: ['']":                                     "第 4 行：格式需為",
+		"- title: x\n      shwo: [uid]":                                    "第 4 行：未知的設定 shwo",
+		"- show: [uid]":                                                    "fields.person 第 1 項的 title：必填",
+		"- title: x\n      show: [uid]\n    - title: y\n      show: [uid]": "fields.person：uid 重複，在第 6 行",
 	} {
 		c, err := Parse([]byte("fields:\n  person:\n    " + text + "\n"))
 		if err == nil {
@@ -35,6 +35,7 @@ func TestFields(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s\n得到 %v\n要有 %s", text, err, want)
 		}
+		english(t, err)
 	}
 }
 

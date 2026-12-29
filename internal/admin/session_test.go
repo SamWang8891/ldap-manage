@@ -36,7 +36,7 @@ func TestLogin(t *testing.T) {
 	if got := b.page.all(func(n *node) bool { return n.tag == "form" && n.class("card") })[0].values().Get("org"); got != "hq" {
 		t.Errorf("上次選的是總部，現在先選好的是 %q", got)
 	}
-	b.not("過期") // 自己登出的不用說
+	b.not("連線逾時", "此帳號已在其他地方登入") // 自己登出的不用說
 
 	// 帳號前後的空白、大寫、全形字都認得
 	b.open("/login").login(" Ｍgr.MEI ", labtest.People).want(200)
@@ -47,7 +47,7 @@ func TestLogin(t *testing.T) {
 	// cn=admin 不屬於哪個組織，選了哪個都是同一個人，所以後登入的會把前面的換掉
 	b = l.browser().open("/login").tick("總部", true).login("admin", labtest.Admin).want(200, "分部")
 	l.browser().open("/login").tick("分部", true).login("admin", labtest.Admin).want(200, "分部")
-	b.open("/people").want(401, "你在別的地方又登入了")
+	b.open("/people").want(401, "此帳號已在其他地方登入")
 }
 
 func TestLoginCookies(t *testing.T) {
@@ -84,18 +84,18 @@ func TestLoginRefused(t *testing.T) {
 		text, field        string
 		log                string // log 裡要有的，空的是不用記
 	}{
-		{"沒有帳號", "hq", "  ", "x", 422, "帳號沒有填", "uid", ""},
-		{"沒有密碼", "hq", "mgr.mei", "", 422, "密碼沒有填", "password", ""},
-		{"沒有選組織", "", "mgr.mei", "x", 422, "先選是哪個組織", "", ""},
-		{"亂打的組織", "nope", "mgr.mei", "x", 422, "先選是哪個組織", "", ""},
-		{"密碼錯", "hq", "desk.lee", "nope", 401, "帳號或密碼不對。也看一下組織有沒有選對", "", "who=desk.lee"},
-		{"組織選錯", "branch", "admin.two", "Lab-Password-1", 401, "帳號或密碼不對。也看一下組織有沒有選對", "", "who=admin.two"},
-		{"沒有這個人", "hq", "nobody.here", "nope", 401, "帳號或密碼不對", "", "who=nobody.here"},
-		{"帳號的格式不對", "hq", "my secret*", "nope", 401, "帳號或密碼不對", "", "帳號的格式不對"},
-		{"沒有角色", "hq", plain, "Lab-Password-1", 403, "這裡是管理用的。要改自己的密碼請到自助頁", "", "who=" + plain},
-		{"被鎖住", "hq", locked, "Lab-Password-1", 401, "帳號被鎖住，或是已經停用", "", "who=" + locked},
-		{"停用中", "hq", off, "Lab-Password-1", 401, "帳號被鎖住，或是已經停用", "", "who=" + off},
-		{"要先改密碼", "hq", must, "Lab-Password-1", 409, "要先到自助頁換成自己的才能用", "", "who=" + must},
+		{"沒有帳號", "hq", "  ", "x", 422, "請輸入帳號", "uid", ""},
+		{"沒有密碼", "hq", "mgr.mei", "", 422, "請輸入密碼", "password", ""},
+		{"沒有選組織", "", "mgr.mei", "x", 422, "請選擇組織", "", ""},
+		{"亂打的組織", "nope", "mgr.mei", "x", 422, "請選擇組織", "", ""},
+		{"密碼錯", "hq", "desk.lee", "nope", 401, "帳號或密碼錯誤，也請確認組織", "", "who=desk.lee"},
+		{"組織選錯", "branch", "admin.two", "Lab-Password-1", 401, "帳號或密碼錯誤，也請確認組織", "", "who=admin.two"},
+		{"沒有這個人", "hq", "nobody.here", "nope", 401, "帳號或密碼錯誤", "", "who=nobody.here"},
+		{"帳號的格式不對", "hq", "my secret*", "nope", 401, "帳號或密碼錯誤", "", "帳號格式錯誤"},
+		{"沒有角色", "hq", plain, "Lab-Password-1", 403, "此帳號沒有管理權限。變更密碼請到自助網站", "", "who=" + plain},
+		{"被鎖住", "hq", locked, "Lab-Password-1", 401, "帳號已鎖定或已停用。請 15 分鐘後重試，或聯絡組織管理員或 Helpdesk", "", "who=" + locked},
+		{"停用中", "hq", off, "Lab-Password-1", 401, "帳號已鎖定或已停用。請 15 分鐘後重試，或聯絡組織管理員或 Helpdesk", "", "who=" + off},
+		{"要先改密碼", "hq", must, "Lab-Password-1", 409, "請先到自助網站變更初始密碼", "", "who=" + must},
 	} {
 		t.Run(x.name, func(t *testing.T) {
 			b := l.browser()
@@ -129,7 +129,7 @@ func TestLoginRefused(t *testing.T) {
 				t.Errorf("選的組織變成 %q", after.Get("org"))
 			}
 			log := l.logged()[before:]
-			if x.log == "" && log != "" || x.log != "" && (strings.Count(log, "登入被拒絕") != 1 || !strings.Contains(log, x.log) || !strings.Contains(log, "ip=127.0.0.1")) {
+			if x.log == "" && log != "" || x.log != "" && (strings.Count(log, "登入失敗") != 1 || !strings.Contains(log, x.log) || !strings.Contains(log, "ip=127.0.0.1")) {
 				t.Errorf("log 是 %s", log)
 			}
 			if strings.Contains(log, "my secret") { // 有人會把密碼打在帳號那一格
@@ -155,9 +155,9 @@ func TestLoginLimit(t *testing.T) {
 		b.login(uid, secret.New("nope")).want(401)
 	}
 	for _, name := range []string{uid, strings.ToUpper(uid), " " + uid + " "} { // 換寫法也是同一個人
-		b.login(name, labtest.People).want(429, "錯太多次了，請等 20 分鐘再試")
+		b.login(name, labtest.People).want(429, "失敗次數過多，請於 20 分鐘後重試")
 	}
-	if !strings.Contains(l.logged(), "試太多次") {
+	if !strings.Contains(l.logged(), "失敗次數過多") {
 		t.Errorf("log 是 %s", l.logged())
 	}
 	if !l.can(uid, labtest.People) {
@@ -171,7 +171,7 @@ func TestLoginLimit(t *testing.T) {
 	plain := l.person("hq")
 	b = l.browser().open("/login")
 	for range l.cfg.Lockout.MaxFailure + 1 {
-		b.login(plain, labtest.People).want(403, "這裡是管理用的")
+		b.login(plain, labtest.People).want(403, "此帳號沒有管理權限")
 	}
 }
 
@@ -192,7 +192,7 @@ func TestListTooLong(t *testing.T) {
 	short()
 	b := l.browser().open("/login")
 	for range l.cfg.Lockout.MaxFailure + 1 {
-		b.login(boss, labtest.People).want(500, "人太多，超過 LDAP 一次能給的筆數").not("剛剛送出的沒有做")
+		b.login(boss, labtest.People).want(500, "超過 LDAP 的查詢筆數上限").not("未執行任何變更")
 	}
 	enough()
 	b.login(boss, labtest.People).want(200)
@@ -200,13 +200,13 @@ func TestListTooLong(t *testing.T) {
 	// 登入之後才變成這樣，按下去的事沒有做，要說清楚，不然他不知道要不要再按一次
 	b.open("/people/" + uid + "/disable").want(200)
 	short()
-	b.press("停用帳號").want(500, "人太多", "。剛剛送出的沒有做", "回到他的頁面")
-	b.open(b.where()).want(500).not("剛剛送出的沒有做") // 只是打開來看
+	b.press("停用帳號").want(500, "超過 LDAP 的查詢筆數上限", "。未執行任何變更", "返回使用者頁面")
+	b.open(b.where()).want(500).not("未執行任何變更") // 只是打開來看
 	enough()
 	if !l.can(uid, labtest.People) {
 		t.Fatal("其實做了")
 	}
-	b.open(b.where()).press("停用帳號").done(full(uid) + " 停用好了")
+	b.open(b.where()).press("停用帳號").done(full(uid) + " 已停用")
 }
 
 // 密碼送到了，只是沒有等到回答：LDAP 可能已經算他錯一次，網頁也要算。不算的話，多試幾次就把本人鎖住了。
@@ -217,9 +217,9 @@ func TestLoginLostAnswer(t *testing.T) {
 	b := l.browser().open("/login")
 	for range l.cfg.Lockout.MaxFailure - 2 {
 		proxy.CutAt(2, true) // 第一個請求是在 LDAP 的 log 留記號，第二個才是登入
-		b.login(uid, secret.New("nope")).want(503, "連不到 LDAP，或是它太久沒有回應。請稍後再試")
+		b.login(uid, secret.New("nope")).want(503, "無法連線到 LDAP，請稍後重試")
 	}
-	b.login(uid, labtest.People).want(429, "錯太多次了")
+	b.login(uid, labtest.People).want(429, "失敗次數過多")
 }
 
 // 連不到 LDAP 的時候密碼沒有送出去，不能算他錯。
@@ -228,7 +228,7 @@ func TestLoginUnreachable(t *testing.T) {
 	l := newLab(t, func(c *config.Config) { url, c.LDAP.URL = c.LDAP.URL, "ldap://127.0.0.1:1" })
 	b := l.browser().open("/login")
 	for range l.cfg.Lockout.MaxFailure + 1 {
-		b.login("mgr.mei", labtest.People).want(503, "連不到 LDAP，或是它太久沒有回應。請稍後再試")
+		b.login("mgr.mei", labtest.People).want(503, "無法連線到 LDAP，請稍後重試")
 	}
 	if !strings.Contains(l.logged(), "refused") { // 真正的原因只在 log 裡
 		t.Errorf("log 是 %s", l.logged())
@@ -272,7 +272,7 @@ func TestSessionExpires(t *testing.T) {
 	l.pass(29 * time.Minute)
 	b.open("/people/jh.lin").want(200) // 一直有在用就不會過期
 	l.pass(30 * time.Minute)
-	b.open("/people/jh.lin?q=lin").want(401, "登入過期了").not("別的地方")
+	b.open("/people/jh.lin?q=lin").want(401, "連線逾時").not("此帳號已在其他地方登入")
 	if b.id("uid").attrs["value"] != "mgr.mei" || !b.id("password").has("autofocus") {
 		t.Error("要幫他填好帳號，他只要打密碼")
 	}
@@ -285,14 +285,14 @@ func TestSessionExpires(t *testing.T) {
 	uid := l.person("hq")
 	b.open("/people/" + uid + "/disable").want(200)
 	l.pass(30 * time.Minute)
-	b.press("停用帳號").want(401, "登入過期了", "剛剛送出的沒有做")
-	b.login("mgr.mei", labtest.People).want(200, "還沒做。按下去會：")
+	b.press("停用帳號").want(401, "連線逾時", "未執行任何變更")
+	b.login("mgr.mei", labtest.People).want(200, "將執行")
 	if !l.can(uid, labtest.People) {
 		t.Error("沒有登入還是做了")
 	}
 	// 別的分頁先發現過期，cookie 已經丟掉了，這一頁還開著：一樣要說沒有做
 	b.http.Jar, _ = cookiejar.New(nil)
-	b.press("停用帳號").want(401, "登入過期了", "剛剛送出的沒有做")
+	b.press("停用帳號").want(401, "連線逾時", "未執行任何變更")
 	if !l.can(uid, labtest.People) {
 		t.Error("沒有登入還是做了")
 	}
@@ -304,8 +304,8 @@ func TestSessionExpires(t *testing.T) {
 		b.open("/people").want(200)
 	}
 	l.pass(20 * time.Minute)
-	b.open("/people").want(401, "登入過期了")
-	b.open("/people").want(401).not("登入過期了") // cookie 已經丟掉了，不用再說一次
+	b.open("/people").want(401, "連線逾時")
+	b.open("/people").want(401).not("連線逾時") // cookie 已經丟掉了，不用再說一次
 }
 
 // 在別的地方登入，舊的就不能用了。
@@ -313,7 +313,7 @@ func TestLoginElsewhere(t *testing.T) {
 	l := newLab(t)
 	old := l.as("mgr.mei")
 	now := l.as("mgr.mei")
-	old.open("/people").want(401, "你在別的地方又登入了").not("過期")
+	old.open("/people").want(401, "此帳號已在其他地方登入").not("連線逾時")
 	if old.id("uid").attrs["value"] != "mgr.mei" || !old.id("password").has("autofocus") {
 		t.Error("要幫他填好帳號，他只要打密碼")
 	}
@@ -374,19 +374,19 @@ func TestConnectionLost(t *testing.T) {
 	uid := l.person("hq")
 	b := l.as("mgr.mei")
 	proxy.CutAt(1, false)
-	b.open("/people/jh.lin").want(401, "和 LDAP 的連線斷了，請再登入一次")
+	b.open("/people/jh.lin").want(401, "與 LDAP 的連線中斷，請重新登入")
 	b.login("mgr.mei", labtest.People).want(200, "林建宏")
-	if !strings.Contains(l.logged(), "和 LDAP 的連線斷了") {
+	if !strings.Contains(l.logged(), "與 LDAP 的連線中斷") {
 		t.Errorf("log 是 %s", l.logged())
 	}
 
 	b.open("/people/" + uid + "/disable").want(200)
 	proxy.CutAt(1, false)
-	b.press("停用帳號").want(401, "和 LDAP 的連線斷了", "剛剛送出的沒有做")
+	b.press("停用帳號").want(401, "與 LDAP 的連線中斷", "未執行任何變更")
 	if !l.can(uid, labtest.People) || len(l.audits(uid)) != 0 {
 		t.Error("說沒有做，其實做了")
 	}
-	b.login("mgr.mei", labtest.People).press("停用帳號").want(200, "停用好了")
+	b.login("mgr.mei", labtest.People).press("停用帳號").done(full(uid) + " 已停用")
 }
 
 // 登入之後被拿掉角色、停用、改密碼：看不到東西，按下去也不會做。
@@ -410,7 +410,7 @@ func TestRightsRemoved(t *testing.T) {
 			watching.t, pressing.t = t, t
 			pressing.open("/login").login(uid, labtest.People).open("/people/" + target + "/disable").want(200)
 			change(uid)
-			pressing.press("停用帳號").want(401, "你的權限或密碼有變動，請重新登入", "剛剛送出的沒有做")
+			pressing.press("停用帳號").want(401, "權限或密碼已變更，請重新登入", "未執行任何變更")
 			if !l.can(target, labtest.People) {
 				t.Error("還是做了")
 			}
@@ -421,10 +421,10 @@ func TestRightsRemoved(t *testing.T) {
 	// 結果的頁面也一樣，上面有連結
 	uid, target := l.person("hq"), l.person("hq")
 	l.ok(l.root.Modify(manager, directory.Add("uniqueMember", l.dn("hq", uid))))
-	b := l.browser().open("/login").login(uid, labtest.People).open("/people/"+target+"/link").press("產生連結").want(200, "只能用一次")
+	b := l.browser().open("/login").login(uid, labtest.People).open("/people/"+target+"/link").press("產生密碼連結").want(200, "連結只能使用一次")
 	l.secret(b)
 	l.ok(l.root.Modify(manager, directory.Delete("uniqueMember", l.dn("hq", uid))))
-	b.open(b.where()).want(401, "你的權限或密碼有變動，請重新登入").not("只能用一次")
+	b.open(b.where()).want(401, "權限或密碼已變更，請重新登入").not("連結只能使用一次", l.cfg.PasswordLink.URL)
 
 	// 按下去之後、動手之前才被拿掉。desk 會再看一次，什麼都沒有做，所以不能當成做過了
 	uid, target = l.person("hq"), l.person("hq")
@@ -432,12 +432,12 @@ func TestRightsRemoved(t *testing.T) {
 	b = l.browser().open("/login").login(uid, labtest.People).open("/people/" + target + "/disable").want(200)
 	a := l.visitor(b).waiting[0]
 	build := a.build
-	a.build = func() (*desk.Plan, error) {
-		p, err := build()
+	a.build = func(d *desk.Desk) (*desk.Plan, error) {
+		p, err := build(d)
 		l.ok(l.root.Modify(manager, directory.Delete("uniqueMember", l.dn("hq", uid))))
 		return p, err
 	}
-	b.press("停用帳號").want(401, "你的權限或密碼有變動，請重新登入", "剛剛送出的沒有做")
+	b.press("停用帳號").want(401, "權限或密碼已變更，請重新登入", "未執行任何變更")
 	if !l.can(target, labtest.People) {
 		t.Error("還是做了")
 	}
@@ -448,7 +448,7 @@ func TestNoCookies(t *testing.T) {
 	l := newLab(t)
 	b := l.browser()
 	b.http.Jar = nil
-	b.open("/login").login("mgr.mei", labtest.People).want(200, "帳號和密碼都對，但是瀏覽器沒有收下 cookie")
+	b.open("/login").login("mgr.mei", labtest.People).want(200, "密碼正確，但瀏覽器封鎖 cookie")
 }
 
 // 從別的網站點連結過來，瀏覽器不會帶登入的 cookie。先停一下再自己打開，就不用重新登入。
@@ -475,7 +475,7 @@ func TestFromAnotherSite(t *testing.T) {
 	x := *b
 	x.user = ""
 	x.http = &http.Client{Transport: crossSite{l.web.Client().Transport}}
-	x.open("/people/jh.lin?q=lin").want(200, "請稍等", "按這裡打開")
+	x.open("/people/jh.lin?q=lin").want(200, "正在重新導向", "未自動跳轉時，按此繼續")
 	meta := x.one("會自己打開的", func(n *node) bool { return n.attrs["http-equiv"] == "refresh" })
 	if meta.attrs["content"] != "0; url=/people/jh.lin?q=lin" {
 		t.Errorf("會打開 %s", meta.attrs["content"])
@@ -497,17 +497,17 @@ func (c crossSite) RoundTrip(r *http.Request) (*http.Response, error) {
 	return c.RoundTripper.RoundTrip(r)
 }
 
-// 每一頁都能換亮暗，換完回到原本那一頁。
+// 每一頁都能換淺色深色，換完回到原本那一頁。
 func TestTheme(t *testing.T) {
 	l := newLab(t)
 	b := l.browser().open("/people/jh.lin").want(401)
 	scheme := func() string {
-		return b.one("亮暗", func(n *node) bool { return n.attrs["name"] == "color-scheme" }).attrs["content"]
+		return b.one("淺色深色", func(n *node) bool { return n.attrs["name"] == "color-scheme" }).attrs["content"]
 	}
 	if scheme() != "light dark" {
 		t.Errorf("一開始是 %s", scheme())
 	}
-	if b.press("暗色"); b.where() != "/people/jh.lin" || scheme() != "dark" {
+	if b.press("深色"); b.where() != "/people/jh.lin" || scheme() != "dark" {
 		t.Errorf("在 %s，是 %s", b.where(), scheme())
 	}
 	b.login("mgr.mei", labtest.People).want(200, "林建宏")
@@ -516,10 +516,10 @@ func TestTheme(t *testing.T) {
 		if scheme() != "dark" {
 			t.Errorf("%s 是 %s", page, scheme())
 		}
-		if b.press("亮色"); b.where() != at || scheme() != "light" {
+		if b.press("淺色"); b.where() != at || scheme() != "light" {
 			t.Errorf("在 %s 換完到了 %s，是 %s", at, b.where(), scheme())
 		}
-		b.press("暗色")
+		b.press("深色")
 	}
 	for _, only := range []string{"/theme", "/logout"} { // 只收 POST 的，重新整理會變成 GET
 		if b.open(only).want(200).where() != "/people" {
@@ -555,7 +555,7 @@ func TestTreePieceKeepsTheReason(t *testing.T) {
 		}
 	}
 	page := treeURL(l.cfg.LDAP.Base)
-	b.open(page).want(401, "登入過期了")
+	b.open(page).want(401, "連線逾時")
 	if b.id("uid").attrs["value"] != "admin.wang" {
 		t.Error("要幫他填好帳號")
 	}

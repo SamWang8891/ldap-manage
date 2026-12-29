@@ -40,7 +40,7 @@ func TestSetPassword(t *testing.T) {
 		pw := fmt.Sprintf("By-Hand-%s-Pw9", strings.ToUpper(uid[1:]))
 		page, err := d.BeforePassword(uid)
 		l.ok(err)
-		if got := strings.Join(page.Will, "|"); !strings.Contains(got, "馬上失效") || !strings.Contains(got, "NAS") {
+		if got := strings.Join(page.Will, "|"); !strings.Contains(got, "立即失效") || !strings.Contains(got, "Samba") {
 			t.Errorf("按之前寫的是 %q", got)
 		}
 		r := l.byHand(d, uid, pw, keep)
@@ -54,9 +54,9 @@ func TestSetPassword(t *testing.T) {
 		e, err := l.root.Entry(p.DN, "sambaNTPassword")
 		l.ok(err)
 		if !strings.EqualFold(e.Get("sambaNTPassword"), ntHash(pw)) {
-			t.Error("NAS 的密碼沒有一起換")
+			t.Error("Samba 的密碼沒有一起換")
 		}
-		if notes := strings.Join(r.Notes, "|"); strings.Contains(notes, "自己的") == keep || !strings.Contains(notes, "告訴他") {
+		if notes := strings.Join(r.Notes, "|"); strings.Contains(notes, "自己的") == keep || !strings.Contains(notes, "告知使用者") {
 			t.Errorf("做完寫的是 %q", notes)
 		}
 		// 密碼只有打的人知道：操作紀錄、報告的每一個字都沒有
@@ -87,14 +87,14 @@ func TestSetPasswordRights(t *testing.T) {
 		want    Kind
 		text    string
 	}{
-		{"mgr.mei", normal, NoRight, "只有系統管理員"},
-		{"desk.lee", normal, NoRight, "只有系統管理員"},
-		{"mgr.mei", guarded, NoRight, "只有系統管理員"},
-		{"branch.mgr", away, NoRight, "只有系統管理員"},
-		{"mgr.mei", away, NotFound, "沒有"},
-		{"admin.wang", stopped, NotNow, "先恢復"},
-		{"admin.wang", "admin.wang", NotNow, "自助頁"},
-		{"admin.wang", "no.such", NotFound, "沒有"},
+		{"mgr.mei", normal, NoRight, "需要系統管理員權限"},
+		{"desk.lee", normal, NoRight, "需要系統管理員權限"},
+		{"mgr.mei", guarded, NoRight, "需要系統管理員權限"},
+		{"branch.mgr", away, NoRight, "需要系統管理員權限"},
+		{"mgr.mei", away, NotFound, "找不到使用者"},
+		{"admin.wang", stopped, NotNow, "恢復帳號"},
+		{"admin.wang", "admin.wang", NotNow, "自助網站"},
+		{"admin.wang", "no.such", NotFound, "找不到使用者"},
 	} {
 		d := l.as(x.by)
 		_, look := d.BeforePassword(x.uid)
@@ -119,7 +119,7 @@ func TestSetPasswordRules(t *testing.T) {
 	d, uid := l.as("admin.wang"), l.person("hq")
 	page, err := d.BeforePassword(uid)
 	l.ok(err)
-	for pw, want := range map[string]string{"": "太短", "Short-1": "太短", "all-lower-case-1": "大寫", "Has-" + uid + "-Name1": "他的帳號"} {
+	for pw, want := range map[string]string{"": "至少需要", "Short-1": "至少需要", "all-lower-case-1": "大寫", "Has-" + uid + "-Name1": "帳號名稱"} {
 		if _, err := d.SetPassword(uid, NewPassword{Password: secret.New(pw), Seen: page.Seen}); !Is(err, BadInput) || !strings.Contains(err.Error(), want) || pw != "" && strings.Contains(err.Error(), pw) {
 			t.Errorf("%q：%v，應該說「%s」", pw, err, want)
 		}
@@ -144,7 +144,7 @@ func TestSetPasswordIsNoLink(t *testing.T) {
 	l.run(mei.NewLink(uid))
 	page, err := d.BeforePassword(uid)
 	l.ok(err)
-	if got := strings.Join(page.Will, "|"); !strings.Contains(got, "mgr.mei 在 ") || !strings.Contains(got, "那個連結就不能用了") {
+	if got := strings.Join(page.Will, "|"); !strings.Contains(got, "mgr.mei 於 ") || !strings.Contains(got, "該連結會失效") {
 		t.Errorf("他手上有連結的時候寫的是 %q", got)
 	}
 	time.Sleep(1100 * time.Millisecond)
@@ -167,7 +167,7 @@ func TestSetPasswordIsNoLink(t *testing.T) {
 			all = append(all, r.Text)
 		}
 		got := strings.Join(all, "|")
-		if !strings.Contains(got, "還沒換成自己的密碼") || !strings.Contains(got, "admin.wang") || strings.Contains(got, "給過他連結") || strings.Contains(got, "過期") {
+		if !strings.Contains(got, "需變更密碼") || !strings.Contains(got, "admin.wang") || strings.Contains(got, "連結產生者") || strings.Contains(got, "過期") {
 			t.Errorf("登入紀錄有沒有 %v，他的頁面寫的是 %q", logged, got)
 		}
 	}
@@ -175,7 +175,7 @@ func TestSetPasswordIsNoLink(t *testing.T) {
 	l.ok(err)
 	logins, err := list.LoginsOf(uid, LoginFilter{})
 	l.ok(err)
-	if len(logins) != 1 || logins[0].What != loginlog.PasswordChanged || !strings.Contains(logins[0].Text, "幫他設了密碼") {
+	if len(logins) != 1 || logins[0].What != loginlog.PasswordChanged || !strings.Contains(logins[0].Text, "由 admin.wang 設定密碼") {
 		t.Errorf("登入紀錄寫的是 %+v", logins)
 	}
 }

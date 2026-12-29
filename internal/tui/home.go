@@ -2,13 +2,13 @@ package tui
 
 import (
 	"cmp"
-	"fmt"
 	"slices"
 
 	tea "charm.land/bubbletea/v2"
 
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/desk"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/store"
 	"ldapdesk/internal/words"
 )
@@ -20,7 +20,7 @@ type who struct{ uid, org string }
 
 // home 是主畫面：左邊名單，右邊選到的人。從登入紀錄、群組這些地方打開一個人的時候也用它，那時候只有右邊。
 type home struct {
-	from string // 從哪裡打開的，例如「登入紀錄」。主畫面是空的
+	from lang.Text // 從哪裡打開的，例如「登入紀錄」。主畫面是空的
 
 	who    who
 	at     int    // who 在名單的第幾個，他不見的時候選旁邊的
@@ -47,6 +47,9 @@ type home struct {
 
 func newHome() *home { return &home{find: newInput("")} }
 
+// single 是只有右邊、從別的地方打開的。
+func (h *home) single() bool { return h.from != lang.Text{} }
+
 // home 是最下面那一層的主畫面。連不到 LDAP 的時候沒有，是 nil。
 func (m *model) home() *home {
 	h, _ := m.stack[0].(*home)
@@ -54,7 +57,7 @@ func (m *model) home() *home {
 }
 
 // openPerson 打開一個人，疊在現在這一頁上面，Esc 就回來。
-func (m *model) openPerson(uid, from string) tea.Cmd {
+func (m *model) openPerson(uid string, from lang.Text) tea.Cmd {
 	h := &home{from: from, find: newInput(""), who: who{uid: uid}}
 	h.settle(m, h.list(m))
 	m.push(h)
@@ -67,7 +70,7 @@ func (h *home) list(m *model) []desk.Item {
 	var here, others []desk.Item
 	for _, i := range m.people {
 		switch {
-		case h.from != "":
+		case h.single():
 			if i.UID == h.who.uid && (h.who.org == "" || i.Org == h.who.org) {
 				here = append(here, i)
 			}
@@ -141,7 +144,7 @@ type fixed struct {
 // did 在做完一件事、名單還沒更新的時候，記下那個人本來在哪裡。找出來的人不用，他還會想看著那個人。
 func (h *home) did(m *model) {
 	list := h.list(m)
-	if h.from != "" || h.sought || h.find.Value() != "" || h.at >= len(list) || list[h.at].UID != h.who.uid || list[h.at].Part != desk.ForYou {
+	if h.single() || h.sought || h.find.Value() != "" || h.at >= len(list) || list[h.at].UID != h.who.uid || list[h.at].Part != desk.ForYou {
 		return
 	}
 	h.fixed = &fixed{h.who.uid, cmp.Or(list[h.at].Name, h.who.uid), h.at}
@@ -167,10 +170,10 @@ func (h *home) goOn(m *model) {
 	switch {
 	case h.who.uid != f.uid:
 	case left == 0:
-		m.say(words.Say(f.name, "處理好了，沒有別人要處理了"))
+		m.say(m.t("%s已處理，沒有待處理的使用者", "%s is done. No one else needs attention", f.name))
 	default:
 		h.choose(list, min(f.at, left-1))
-		m.say(words.Say(f.name, fmt.Sprintf("處理好了，還有 %d 個", left)))
+		m.say(m.t("%s已處理，尚有%d 位待處理", lang.N(left, "%s is done. %d more needs attention", "%s is done. %d more need attention"), f.name, left))
 	}
 }
 
@@ -260,17 +263,17 @@ func (h *home) draw(m *model, w, hgt int) []string {
 	}
 	if m.board == nil {
 		if m.ldapErr == nil {
-			out = append(out, m.look.row(w, Line{Dim, "讀取中…"}))
+			out = append(out, m.look.row(w, Line{Dim, m.loadingText()}))
 		}
 		return out
 	}
 	hgt -= len(out)
 	switch {
-	case h.from != "":
+	case h.single():
 		out = append(out, h.drawPerson(m, w, hgt)...)
 	case h.wide(m):
-		left := max(40, min(w*2/5, 76))
-		right := min(w-left-3, 100) // 一行太長反而不好讀
+		left := max(40, min(w*2/5, 76)) + m.stateWide() - usual // 狀況比較長的時候整個名單加寬，不去擠姓名和帳號
+		right := min(w-left-3, 100)                             // 一行太長反而不好讀
 		a, b := h.drawList(m, left, hgt, len(out)), h.drawPerson(m, right, hgt)
 		gap, rest := m.look.row(3), m.look.row(w-left-3-right)
 		for i := range a {
@@ -284,7 +287,7 @@ func (h *home) draw(m *model, w, hgt int) []string {
 	return out
 }
 
-// notices 是最上面那幾行：整台 server 的檢查結果，和資料不是最新的時候要說的話。
+// notices 是最上面那幾行：系統檢查的結果，和資料不是最新的時候要說的話。
 func (h *home) notices(m *model, w int) []string {
 	var out []string
 	add := func(k Kind, s string) { out = append(out, m.look.lines(w, text(k, "", s, w))...) }
@@ -292,38 +295,43 @@ func (h *home) notices(m *model, w int) []string {
 		if m.board == nil {
 			return what
 		}
-		return what + "。下面是 " + words.Clock(m.cfg, m.board.Snap.At, m.o.Now()) + " 的資料"
+		return m.t("%s。以下為%s的資料", "%s. Showing data from %s", what, words.Clock(m.cfg, m.board.Snap.At, m.o.Now()))
 	}
 	switch {
-	case !m.desk.Alive() && h.from == "":
-		add(Bad, "✗ "+old("和 LDAP 斷線了")+"。按 Enter 重新登入")
+	case !m.desk.Alive() && !h.single():
+		add(Bad, "✗ "+m.t("%s。按 Enter 重新登入", "%s. Press Enter to sign in again", old(m.lostText())))
 	case m.desk.Alive() && m.ldapErr != nil:
-		add(Bad, "✗ "+old(m.ldapErr.Error())+"。每 30 秒會再試一次")
+		add(Bad, "✗ "+m.t("%s。%s重試", "%s. Retrying %s", old(m.cfg.Err(m.ldapErr)), words.Every(m.cfg.Lang, ldapEvery)))
 	}
-	if m.board == nil || h.from != "" {
+	if m.board == nil || h.single() {
 		return out
 	}
 	if m.desk.Rights().Admin {
 		switch n, now := len(m.findings), m.urgent(); {
 		case m.serverErr != nil:
-			add(Bad, "✗ 整台 server 沒有檢查完："+m.serverErr.Error())
+			add(Bad, "✗ "+m.t("系統檢查未完成：%s", "Health check incomplete: %s", m.serverErr))
 		case n == 0:
 			if h.wide(m) || !h.right { // 窄的畫面只看得到他，沒有問題就不用佔他的地方
-				add(Plain, "整台 server 沒有問題")
+				out = append(out, m.look.row(w, Line{Good, "✓"}, Line{Plain, " " + m.t("系統檢查正常", "No health issues")}))
 			}
 		default:
-			kind, some := Plain, fmt.Sprintf("整台 server 有 %d 個問題", n)
+			var sum []Line
 			if now > 0 {
-				kind, some = Bad, some+fmt.Sprintf("，%d 個要現在處理", now)
+				sum = append(sum, Line{Bad, "✗ " + m.t("緊急 %d", "%d critical", now)}, Line{Plain, "  "})
+			} else {
+				sum = append(sum, Line{Bad, "! "})
 			}
-			out = append(out, m.look.row(w, Line{kind, some}, Line{Plain, "  按 "}, Line{Key, "!"}, Line{Plain, " 看"}))
+			if rest := n - now; rest > 0 {
+				sum = append(sum, Line{Plain, m.t("警告 %d", lang.N(rest, "%d warning", "%d warnings"), rest) + "  "})
+			}
+			out = append(out, m.look.row(w, append(sum, Line{Dim, m.t("按 ! 檢視", "Press ! to view")})...))
 		}
 	}
 	switch note := m.board.LogNote(); {
 	case !m.desk.HasLogins():
-		add(Dim, note+"，做的事也不會記進操作紀錄")
+		add(Dim, m.t("%s，操作不會記入操作紀錄", "%s. Actions aren't written to the audit log", note))
 	case m.logErr != nil:
-		add(Bad, "✗ 登入紀錄讀不到："+m.logErr.Error())
+		add(Bad, "✗ "+m.noLogins(m.logErr))
 	case note != "":
 		add(Bad, "✗ "+note)
 	}
@@ -334,14 +342,14 @@ func (h *home) drawPerson(m *model, w, hgt int) []string {
 	hgt = max(hgt, 1)
 	v := h.person(m)
 	if v == nil {
-		text := "選一個人，這裡會寫他的狀況"
+		text := m.t("選擇使用者以檢視狀態", "Select a user to see their status")
 		switch {
 		case m.dated:
-			text = "讀取中…"
+			text = m.loadingText()
 		case h.viewErr != nil && len(h.list(m)) > 0:
-			text = h.viewErr.Error()
-		case h.from != "":
-			text = "名單裡沒有 " + h.who.uid + " 了"
+			text = m.cfg.Err(h.viewErr)
+		case h.single():
+			text = m.t("找不到%s", "%s not found", h.who.uid)
 		}
 		var out []Line
 		for _, l := range Wrap(Clean(text), w) {
@@ -362,7 +370,7 @@ func (h *home) drawPerson(m *model, w, hgt int) []string {
 	end := h.down + hgt
 	if more := len(list) - end; more > 0 {
 		end--
-		return append(m.look.lines(w, list[h.down:end]), m.look.row(w, Line{Dim, fmt.Sprintf("↓ 還有 %d 行，按空白鍵往下看", more+1)}))
+		return append(m.look.lines(w, list[h.down:end]), m.look.row(w, Line{Dim, m.t("↓ 還有%d 行，按空白鍵捲動", "↓ %d more lines, press Space to scroll", more+1)}))
 	}
 	return m.fill(m.look.lines(w, list[h.down:]), w, hgt)
 }
@@ -371,12 +379,12 @@ func (h *home) drawPerson(m *model, w, hgt int) []string {
 func (h *home) lines(m *model, v *desk.View, w, logins int) []Line {
 	show := *v
 	if len(v.After.Lines) > 0 && !v.After.Fresh { // 停用很久了，多半都做完了
-		show.After.Lines = []string{"停用超過七天了，按 f 可以再看一次"}
+		show.After.Lines = []string{m.t("停用超過 7 天，按 f 檢視", "Disabled over 7 days ago. Press f to view")}
 	}
-	list := Person(&show, m.cfg.Location(), m.o.Now(), w, logins)
+	list := Person(m.cfg, &show, m.o.Now(), w, logins)
 	if len(h.changes) > 0 {
-		list = append(list, Line{}, Line{Head, "最近的改動，按 H 看全部"})
-		actor, _ := auditWide(h.changes, w)
+		list = append(list, Line{}, Line{Head, m.t("最近變更（按 H 檢視全部）", "Recent changes (press H for all)")})
+		actor, _ := auditWide(m.cfg.Lang, h.changes, w)
 		for _, a := range h.changes {
 			list = append(list, Line{Plain, Fit("  "+m.auditText(a, actor, 0), w)})
 		}
@@ -409,10 +417,10 @@ type part struct {
 func (h *home) parts(m *model, list []desk.Item) []part {
 	var out []part
 	for i, x := range list {
-		p := part{x.Part.Title(), Head, i}
+		p := part{x.Part.Title(m.cfg.Lang), Head, i}
 		switch {
 		case h.org != "" && x.Org != h.org:
-			p.title = "其他組織：" + m.orgName(x.Org)
+			p.title = m.t("其他組織：%s", "Other organization: %s", m.orgName(x.Org))
 		case x.Part == desk.ForYou:
 			p.kind = Bad
 		}
@@ -420,8 +428,8 @@ func (h *home) parts(m *model, list []desk.Item) []part {
 			out = append(out, p)
 		}
 	}
-	if len(out) == 1 && out[0].title == desk.Rest.Title() { // 沒有別的段，寫「其他人」很奇怪
-		out[0].title = "使用者"
+	if len(out) == 1 && list[0].Part == desk.Rest && (h.org == "" || list[0].Org == h.org) { // 沒有別的段，寫「其他人」很奇怪
+		out[0].title = m.t("使用者", "Users")
 	}
 	return out
 }
@@ -430,7 +438,7 @@ func (m *model) orgName(id string) string {
 	if o := m.cfg.Org(id); o != nil {
 		return o.Name
 	}
-	return "不在組織裡"
+	return m.t("無組織", "No organization")
 }
 
 // row 是選到的人在名單的第幾列。每一段前面有一個小標題，段和段中間空一行。
@@ -488,10 +496,10 @@ func (h *home) drawList(m *model, w, hgt, above int) []string {
 
 // drawFind 是名單最上面那一行。
 func (h *home) drawFind(m *model, n, w, above int) string {
-	const label, hint = "找人: ", "  Esc 看全部"
+	label, hint := m.t("搜尋：", "Search: "), "  "+m.t("Esc 顯示全部", "Esc to show all")
 	switch q := h.find.Value(); {
 	case h.typing && h.find.marked:
-		const hint = "  打字就換掉"
+		hint := "  " + m.replaceText()
 		room := min(Width(Clean(q))+1, w-Width(label)-Width(hint))
 		return m.look.row(w, slices.Concat([]Line{{Key, label}}, m.typed(h.find, Width(label), above, room), []Line{{Dim, hint}})...)
 	case h.typing:
@@ -500,28 +508,25 @@ func (h *home) drawFind(m *model, n, w, above int) string {
 		room := min(Width(Clean(q)), w-Width(label)-Width(hint))
 		return m.look.row(w, Line{Key, label}, Line{Plain, Fit(Clean(q), room)}, Line{Dim, hint})
 	}
-	return m.look.row(w, Line{Dim, fmt.Sprintf("%d 個人，按 / 找人", n)})
+	return m.look.row(w, Line{Dim, m.t("%d 個使用者，按 / 搜尋", lang.N(n, "%d user, press / to search", "%d users, press / to search"), n)})
 }
 
-// nobody 是找不到人的時候要說的。說在哪裡找的、接下來可以怎麼辦，不然他會跟真的有帳號的人說沒有這個人。
+// nobody 是找不到人的時候要說的。沒有找過全部的組織就要說在哪裡找的，不然他會跟真的有帳號的人說沒有這個人。
 func (h *home) nobody(m *model) string {
 	q := h.find.Value()
 	if q == "" {
-		return "這裡沒有人"
+		return m.t("沒有使用者", "No users")
 	}
-	where, all := "", len(m.desk.Managed()) == len(m.cfg.Orgs)
-	if !all || len(m.cfg.Orgs) == 1 {
-		var names []string
-		for _, o := range m.desk.Managed() {
-			names = append(names, o.Name)
-		}
-		where = words.Say(words.List(names), "的")
+	s := m.t("找不到「%s」。可用姓氏或帳號搜尋", `No match for "%s". Try a last name or username`, q)
+	if len(m.desk.Managed()) == len(m.cfg.Orgs) {
+		return s
 	}
-	s := where + "名單裡沒有「" + q + "」。名字可能聽錯了，只打姓再找一次，或問他的帳號。"
-	if !all {
-		s += words.Say("他是別的組織的話，請他找那邊的", words.Or(m.cfg.Labels.Helpdesk, m.cfg.Labels.Manager), "。")
+	var names []string
+	for _, o := range m.desk.Managed() {
+		names = append(names, o.Name)
 	}
-	return s
+	return m.t("%s。僅搜尋%s，其他組織請聯絡該組織的%s", "%s. Only %s was searched. For other organizations, contact their %s",
+		s, words.List(m.cfg.Lang, names), words.Or(m.cfg.Lang, m.cfg.Labels.Helpdesk, m.cfg.Labels.Manager))
 }
 
 // twins 是好幾個組織都有人叫的姓名。同一個組織裡的看帳號就分得出來。
@@ -536,6 +541,11 @@ func twins(list []desk.Item) map[string]bool {
 	return out
 }
 
+const usual = 12 // 狀況那一欄平常多寬
+
+// stateWide 是狀況那一欄多寬。太長的切掉，右邊寫的是完整的。
+func (m *model) stateWide() int { return min(Widest(usual, m.people, desk.Item.Short), 20) }
+
 // columns 是名單每一欄多寬。
 type columns struct{ name, uid, org int } // org 是 0 的話沒有那一欄
 
@@ -543,7 +553,8 @@ type columns struct{ name, uid, org int } // org 是 0 的話沒有那一欄
 // 不然一個很長的帳號就會讓每個人的姓名都看不到。
 // 用全部的人算，不是只用找到的，不然打字的時候欄位會一直跳。
 func (m *model) columns(w int) columns {
-	const least, most, short = 8, 23, 12 // 狀況最多 12 格。兩欄都最寬的時候，名單最寬 (76 格) 還放得下組織
+	const least, most = 8, 23 // 兩欄都最寬的時候，名單最寬還放得下組織
+	short := m.stateWide()
 	longest := Widest(least, m.people, func(x desk.Item) string { return x.Name })
 	name, uid := min(longest, most), min(Widest(least, m.people, func(x desk.Item) string { return x.UID }), most)
 	org := Width(m.orgName(""))

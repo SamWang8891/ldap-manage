@@ -1,10 +1,12 @@
 package tui
 
 import (
-	"fmt"
 	"slices"
 
 	tea "charm.land/bubbletea/v2"
+
+	"ldapdesk/internal/lang"
+	"ldapdesk/internal/words"
 )
 
 const atOnce = 500 // 紀錄一次讀幾筆
@@ -61,19 +63,21 @@ func (f *feed[T]) press(k tea.KeyPressMsg, limit int, more func() tea.Cmd) (tea.
 }
 
 // rows 畫清單，不一定用滿 h 行。
-func (f *feed[T]) rows(m *model, w, h int, empty string, row func(x T) []Line) []string {
+func (f *feed[T]) rows(m *model, w, h int, row func(x T) []Line) []string {
 	switch {
 	case !f.loaded:
-		return []string{m.look.row(w, Line{Dim, "讀取中…"})}
+		return []string{m.look.row(w, Line{Dim, m.loadingText()})}
 	case len(f.list) == 0:
-		return m.look.lines(w, text(Dim, "", empty, w))
+		return m.look.lines(w, text(Dim, "", m.t("沒有符合的紀錄", "No matching entries"), w))
 	}
 	var out []string
 	if f.newer > 0 {
-		out = append(out, m.look.row(w, Line{Key, fmt.Sprintf("↑ 上面有 %d 筆新的，按 Home 看", f.newer)}))
+		out = append(out, m.look.row(w, Line{Key, m.t("↑ %d 筆新紀錄，按 Home 檢視", lang.N(f.newer, "↑ %d new entry, press Home to view", "↑ %d new entries, press Home to view"), f.newer)}))
 	}
 	return append(out, f.pick.rows(m, len(f.list), w, h-len(out), func(i int) []Line { return row(f.list[i]) })...)
 }
+
+func (m *model) loadingText() string { return m.t("讀取中…", "Loading…") }
 
 // at 是選到的那一筆，沒有的話是 nil。
 func (f *feed[T]) at() *T {
@@ -85,6 +89,9 @@ func (f *feed[T]) at() *T {
 
 // feedPage 是紀錄那一種畫面共同的排法：標題、上面的話、清單、選到的那一筆寫完整、最下面的說明。
 func feedPage(m *model, title string, top, foot []Line, w, h int, rows func(h int) []string) []string {
+	if long := m.t("%s，%s更新", "%s, updates %s", title, words.Every(m.cfg.Lang, loginsEvery)); Width(long) <= w { // 放不下就不寫多久更新一次
+		title = long
+	}
 	return titled(m, title, w, h, func(h int) []string {
 		foot := limit(foot, h/3)
 		out := m.look.lines(w, limit(top, h/3))

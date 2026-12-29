@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"ldapdesk/internal/directory"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/loginlog"
 	"ldapdesk/internal/store"
 )
@@ -31,19 +32,19 @@ func TestWho(t *testing.T) {
 	for _, x := range []struct{ typed, uids, note string }{
 		{" " + strings.ToUpper(one) + " ", one, ""},
 		{"OTHER." + two + "@example.org", two, ""},
-		{"許志豪" + one, one, "找的是" + same + " (" + one + ")"},
-		{"志豪" + one + " 許", one, "找的是" + same + " (" + one + ")"},
-		{same, one + " " + two + " " + same, same + " 有 2 位：" + one + "、" + two + "，都列出來了"},
-		{same[3:], one + " " + two, same[3:] + " 有 2 位：" + one + "、" + two + "，都列出來了"},
+		{"許志豪" + one, one, "搜尋對象：" + same + " (" + one + ")"},
+		{"志豪" + one + " 許", one, "搜尋對象：" + same + " (" + one + ")"},
+		{same, one + " " + two + " " + same, "「" + same + "」符合 2 個使用者，已全部列出：" + one + "、" + two},
+		{same[3:], one + " " + two, "「" + same[3:] + "」符合 2 個使用者，已全部列出：" + one + "、" + two},
 		{"admin", "cn=admin", "admin 是管理帳號，不是使用者"},
 		{"cn=admin", "cn=admin", "cn=admin 是管理帳號，不是使用者"},
 		{"VPN", "cn=vpn-reader", "VPN 是服務，不是使用者"},
 		{"vpn-reader", "cn=vpn-reader vpn", "vpn-reader 是服務，不是使用者"},
 		{"app-mantis", "mantis cn=mantis " + l.cfg.ServiceGroupDN("mantis"), "app-mantis 是服務，不是使用者"},
-		{"sssd-reader", "sssd-reader", "sssd-reader 是設定檔 not_people 裡的帳號，不是使用者"},
+		{"sssd-reader", "sssd-reader", "sssd-reader 是設定檔 not_people 中的帳號，不是使用者"},
 		{"maintainer", "cn=maintainer,ou=unix," + base, "maintainer 是群組，不是使用者"},
 		{"admins-all", "cn=admins-all,ou=SUDOers," + base, "admins-all 是 sudo 規則，不是使用者"},
-		{"Left.Long.Ago", "left.long.ago", "名單裡沒有「Left.Long.Ago」"},
+		{"Left.Long.Ago", "left.long.ago", "找不到使用者「Left.Long.Ago」"},
 		{"  ", "", ""},
 	} {
 		got := admin.Who(x.typed)
@@ -70,7 +71,7 @@ func TestWho(t *testing.T) {
 	mgr, err := l.as("branch.mgr").Load()
 	l.ok(err)
 	for _, typed := range []string{one, same, "mantis", "admin"} {
-		if got := mgr.Who(typed); got.Note != "名單裡沒有「"+typed+"」" {
+		if got := mgr.Who(typed); got.Note != "找不到使用者「"+typed+"」" {
 			t.Errorf("分部的人找「%s」，得到 %+v", typed, got)
 		}
 	}
@@ -179,7 +180,7 @@ func TestGaveALink(t *testing.T) {
 	for _, x := range list {
 		got = append(got, x.Text)
 	}
-	if want := []string{"admin.wang 改了密碼", "mgr.mei 改了密碼", "他自己改了密碼", "mgr.mei 給了設密碼連結"}; !slices.Equal(got, want) {
+	if want := []string{"由 admin.wang 變更密碼", "由 mgr.mei 變更密碼", "由使用者變更密碼", "由 mgr.mei 產生密碼連結"}; !slices.Equal(got, want) {
 		t.Errorf("得到 %q，應該是 %q", got, want)
 	}
 }
@@ -203,8 +204,8 @@ func TestAuditsByKind(t *testing.T) {
 	}{
 		{AuditFilter{}, "建服務 " + say("打開", l.cfg.SambaName()) + " 停用 改服務 改原始資料 產生設密碼連結 解鎖"}, // 只是看過的不要擠在裡面
 		{AuditFilter{Action: sawLogins}, sawLogins},
-		{AuditFilter{Action: "解鎖和密碼"}, "產生設密碼連結 解鎖"},
-		{AuditFilter{Action: "停用和恢復"}, say("打開", l.cfg.SambaName()) + " 停用"},
+		{AuditFilter{Action: "password"}, "產生設密碼連結 解鎖"},
+		{AuditFilter{Action: "disable"}, say("打開", l.cfg.SambaName()) + " 停用"},
 		{AuditFilter{Action: "停用"}, "停用"},
 		{AuditFilter{Action: "沒有這種"}, ""},
 		{AuditFilter{Target: "測試" + uid}, "改原始資料 產生設密碼連結 解鎖"}, // 以前改原始資料記的是 DN
@@ -223,43 +224,40 @@ func TestAuditsByKind(t *testing.T) {
 	}
 }
 
-// 多了一種動作的話，要放進操作紀錄可以選的那幾種，不然選不到。
+// 多了一種動作的話，要放進操作紀錄可以選的那幾種，不然選不到，畫面上也只看得到代號。
 func TestActionsAreComplete(t *testing.T) {
+	b, err := os.ReadFile("audits.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := regexp.MustCompile(`(?m)^\t(?:act|finish|saw)\w+\s+= "([^"]+)"`).FindAllStringSubmatch(string(b), -1)
+	if len(found) < 40 {
+		t.Errorf("只找到 %d 種動作，這個測試看的寫法可能改了", len(found))
+	}
+	for _, m := range found {
+		if ActionName(lang.EN, m[1]) == m[1] {
+			t.Errorf("%s 在操作紀錄裡選不到", m[1])
+		}
+	}
 	files, err := filepath.Glob("*.go")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var known []string
-	for _, k := range kinds {
-		known = append(known, k.actions...)
-	}
-	var src string
 	for _, f := range files {
-		if !strings.HasSuffix(f, "_test.go") {
-			b, err := os.ReadFile(f)
-			if err != nil {
-				t.Fatal(err)
-			}
-			src += string(b)
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m := regexp.MustCompile(`\b[aA]ction(:| =) "[^"]+"`).Find(b); m != nil && !strings.HasSuffix(f, "_test.go") {
+			t.Errorf("%s 的 %s 要寫成 audits.go 裡的常數", f, m)
 		}
 	}
-	found := 0
-	for _, m := range regexp.MustCompile(`(?:action:|Action:|\baction =|plan\.action = .*,)\s+("[^"]+"|\w+)[,}\n]`).FindAllStringSubmatch(src, -1) {
-		name := m[1]
-		if c := regexp.MustCompile(`(?m)\b` + name + `\s+= ("[^"]+")$`).FindStringSubmatch(src); c != nil { // 寫成常數的
-			name = c[1]
-		}
-		if name == "action" { // 變數，不是名稱
-			continue
-		}
-		if found++; !slices.Contains(known, strings.Trim(name, `"`)) {
-			t.Errorf("%s 在操作紀錄裡選不到", name)
+	for old, want := range map[string]string{"打開 NAS": "Enable Samba", "把 檔案 打開": "Enable Samba", "沒有這種": "沒有這種"} {
+		if got := ActionName(lang.EN, old); got != want {
+			t.Errorf("%s 是 %s，應該是 %s", old, got, want)
 		}
 	}
-	if found < 12 {
-		t.Errorf("只找到 %d 種動作，這個測試看的寫法可能改了", found)
-	}
-	if got := Actions(); len(got) != len(kinds) || got[len(got)-1] != sawLogins {
+	if got := Actions(lang.ZH); len(got) != len(kinds) || got[len(got)-1].ID != "viewed" {
 		t.Errorf("得到 %q", got)
 	}
 }

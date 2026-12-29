@@ -16,7 +16,7 @@ import (
 	"ldapdesk/internal/secret"
 )
 
-// 誰改過這個人：他的畫面列最近三筆，H 看全部，可以過濾。只有系統管理員看得到。
+// 誰改過這個人：他的畫面列最近三筆，H 看全部，可以篩選。只有系統管理員看得到。
 func TestWhoChangedHim(t *testing.T) {
 	l := newLab(t)
 	uid, other := l.person("hq", "", "gitlab"), l.person("hq", "", "gitlab")
@@ -24,41 +24,41 @@ func TestWhoChangedHim(t *testing.T) {
 	for _, x := range []string{uid, other} {
 		m.pick(x).press("s", "down", "down", "down", "space", "enter", "y").sees("✓ 加入 Mantis").press("enter")
 	}
-	m.pick(uid).misses("最近的改動")
+	m.pick(uid).misses("最近變更")
 	if m.press("H"); len(m.m.stack) != 1 {
 		t.Errorf("組織管理員看得到操作紀錄\n%s", m.screen())
 	}
 
 	u := l.open("admin.wang").pick(uid)
 	u.size(160, 50)
-	u.sees("最近的改動，按 H 看全部", "mgr.mei 更新服務：加入 Mantis")
-	u.press("H").sees("只列對誰："+uid, "mgr.mei "+uid+" 更新服務：加入 Mantis", "mgr.mei 在終端機", "這裡只有用 ldapdesk 做的事").misses(other)
-	u.press("/").sees("["+uid, "< 全部的更動 >").press("tab", "backspace", "enter").sees(uid, other) // 清掉就是全部的人
-	u.press("/").typed("許美").press("tab", "tab", "left", "left").press("enter").sees("誰做的：許美", "做了什麼：", "沒有符合的紀錄")
-	u.press("esc").sees("只列對誰：" + uid).misses(other)
-	u.press("H").sees(uid, other).misses("只列對誰", "H 每個人的").press("esc").sees("只列對誰：" + uid).misses(other) // 再按一次 H 是每個人的
+	u.sees("最近變更（按 H 檢視全部）", "mgr.mei 更新服務：加入 Mantis")
+	u.press("H").sees("篩選：對象："+uid, "mgr.mei "+uid+" 更新服務：加入 Mantis", "mgr.mei → ", "僅記錄透過 ldapdesk 的操作").misses(other)
+	u.press("/").sees("["+uid, "< 全部變更 >").press("tab", "backspace", "enter").sees(uid, other) // 清掉就是全部的人
+	u.press("/").typed("許美").press("tab", "tab", "left", "left").press("enter").sees("操作者：許美", "動作：", "沒有符合的紀錄")
+	u.press("esc").sees("篩選：對象：" + uid).misses(other)
+	u.press("H").sees(uid, other).misses("篩選：", "H 所有對象").press("esc").sees("篩選：對象：" + uid).misses(other) // 再按一次 H 是每個人的
 	u.hold = true
 	u.press("/", "tab").typed("mgr.mei").press("enter").misses("更新服務") // 舊的那些不符合新的條件
 	u.flush()
 	u.press("esc")
-	u.press("esc").sees("最近的改動").press("p", "y").press("enter").sees("mgr.mei 更新服務：加入 Mantis", "admin.wang 產生設密碼連結").misses("設一次性密碼") // 步驟沒有多說什麼就不寫
-	u.press("H", "enter").sees("Esc 回操作紀錄").press("esc", "esc")
+	u.press("esc").sees("最近變更").press("p", "y").press("enter").sees("mgr.mei 更新服務：加入 Mantis", "admin.wang 產生密碼連結").misses("設定一次性密碼") // 步驟沒有多說什麼就不寫
+	u.press("H", "enter").sees("Esc 返回").press("esc", "esc")
 }
 
-// 整台檢查：一個一個選，選到的才寫怎麼修。能在這裡修的按 f，跟誰有關的按 Enter 去看他。
+// 系統檢查：一個一個選，選到的才寫怎麼修。能在這裡修的按 f，跟誰有關的按 Enter 去看他。
 func TestServerPage(t *testing.T) {
 	l := newLab(t)
 	uid := l.person("hq", "", "gitlab")
 	l.ok(l.root.Modify("cn=maintainer,"+l.cfg.Access.PosixGroupsBase, directory.Add("memberUid", uid)))
-	u := l.open("admin.wang").sees("整台 server 有", "個問題", "按 ! 看").press("!").sees("整台 server 的檢查結果", "檢查的", "有空再清")
+	u := l.open("admin.wang").sees("警告", "按 ! 檢視").press("!").sees("系統檢查（", "警告")
 	s := u.m.top().(*server)
 	for s.on.ID != "admin_unprotected" || s.on.Who != uid {
 		if at := s.pick.at; u.press("down") != nil && s.pick.at == at {
 			t.Fatalf("沒有這個問題\n%s", u.screen())
 		}
 	}
-	u.sees("> 測試"+uid, "Enter 看這個人", "f 加進受保護")
-	u.press("enter").sees("測試"+uid, "Esc 回整台檢查").press("esc")
+	u.sees("> 測試"+uid, "Enter 檢視", "f 加入受保護")
+	u.press("enter").sees("測試"+uid, "Esc 返回").press("esc")
 	if s.on.Who != uid {
 		t.Errorf("回來之後選到 %s", s.on.Who)
 	}
@@ -76,7 +76,7 @@ func TestServerPage(t *testing.T) {
 	}
 }
 
-// 現在就要處理的在前面，另外算；登入失敗的直接帶到過濾好的紀錄；沒有問題的時候寫檢查過什麼。
+// 現在就要處理的在前面，另外算；登入失敗的直接帶到篩選好的紀錄；沒有問題的時候寫檢查過什麼。
 func TestServerPageKinds(t *testing.T) {
 	l := newLab(t)
 	l.record(loginlog.Event{At: time.Now(), UID: "admin", App: "gitlab", What: loginlog.Denied})
@@ -86,11 +86,11 @@ func TestServerPageKinds(t *testing.T) {
 		{ID: "x", Who: "a", Title: "第二個", Fix: "怎麼修第二個"},
 		{ID: "y", Who: "b", Title: "第三個", Fix: "怎麼修第三個", Where: "app-mantis"},
 	}
-	u.sees("整台 server 有 3 個問題，1 個要現在處理")
-	u.press("!").sees("現在就要處理", "> 有人在猜管理密碼", "看是哪一台", "有空再清", "第二個").misses("怎麼修第二個")
-	u.press("enter").sees("人是 admin", "密碼錯").press("esc")
+	u.sees("✗ 緊急 1  警告 2  按 ! 檢視")
+	u.press("!").sees("緊急", "> 有人在猜管理密碼", "看是哪一台", "警告", "第二個").misses("怎麼修第二個")
+	u.press("enter").sees("使用者：admin", "密碼錯誤").press("esc")
 	u.press("down").sees("> 第二個", "怎麼修第二個").misses("看是哪一台", "Enter", "f ")
-	u.press("down").sees("Enter 看這個群組").press("enter").sees("服務：Mantis (app-mantis)").press("esc", "esc")
+	u.press("down").sees("Enter 檢視").press("enter").sees("服務：Mantis (app-mantis)").press("esc", "esc")
 	for h := leastH; h < 30; h++ {
 		u.size(50, h)
 		if u.press("!", "end"); !strings.Contains(squeeze(u.screen()), "怎麼修第三個") {
@@ -101,7 +101,7 @@ func TestServerPageKinds(t *testing.T) {
 	u.size(120, 40)
 
 	u.m.findings = nil
-	u.sees("整台 server 沒有問題").press("!").sees("✓ 沒有找到問題", "這裡不檢查備份、憑證到期和硬碟空間")
+	u.sees("系統檢查正常").press("!").sees("✓ 沒有問題", "未檢查：備份、憑證到期日、磁碟空間")
 	for _, c := range u.m.board.Checked() {
 		u.sees("✓ " + c)
 	}

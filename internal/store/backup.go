@@ -2,11 +2,12 @@ package store
 
 import (
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"time"
+
+	"ldapdesk/internal/lang"
 )
 
 const (
@@ -18,7 +19,7 @@ const (
 // 日期照 now 的時區。dir 沒有的話會建。
 func (s *Store) Backup(dir string, now time.Time, keep int) error {
 	if err := s.backup(dir, now, keep); err != nil {
-		return fmt.Errorf("資料庫備份失敗：%w", err)
+		return lang.Err("資料庫備份失敗：%s", "Database backup failed: %s", err)
 	}
 	return nil
 }

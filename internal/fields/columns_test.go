@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"ldapdesk/internal/config"
+	"ldapdesk/internal/lang"
 )
 
 func keys(list []*Field) (keys, labels []string) {
@@ -27,15 +28,15 @@ func TestColumns(t *testing.T) {
 	list, left = schema.Columns(c, APerson)
 	got, labels := keys(list)
 	same(t, "欄位", got, []string{"departmentNumber", "sn", "givenName", "sambaAcctFlags.X"})
-	same(t, "名稱", labels, []string{"組別", "他姓什麼", "名", "密碼不會過期"})
+	same(t, "名稱", labels, []string{"組別", "他姓什麼", "名", "密碼永不過期"})
 	same(t, "放不進去的", left, []string{"nope", "userPassword"})
 	if len(list[0].Picks) != 2 {
 		t.Error("fields 只給的選項不見了")
 	}
-	if catalog["departmentnumber"].Label != "部門" {
+	if catalog[lang.ZH]["departmentnumber"].Label != "部門" {
 		t.Error("設定檔的名稱蓋掉了 catalog")
 	}
-	same(t, "check 說的", schema.Mistakes(c), []string{"設定檔第 3 行：table.person 的 nope 不是 LDAP 認得的欄位", "設定檔第 4 行：table.person 的 userPassword 是密碼，不會放進表格"})
+	same(t, "check 說的", schema.Mistakes(c), []string{"設定檔第 3 行：table.person 的 nope 不是 LDAP 屬性", "設定檔第 4 行：table.person 的 userPassword 是密碼，不會顯示"})
 }
 
 // 設定範例寫的就是預設的，註解是畫面上的名稱。

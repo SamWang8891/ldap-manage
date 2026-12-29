@@ -36,13 +36,13 @@ func TestUnexpected(t *testing.T) {
 	} {
 		w := httptest.NewRecorder()
 		l.site.guard(x.do).ServeHTTP(w, httptest.NewRequest("GET", "/some/page", nil))
-		if w.Code != 500 || !strings.Contains(w.Body.String(), "出了點問題，請再試一次") || !strings.Contains(w.Body.String(), "還是不行的話，請告訴系統管理員。") || !strings.Contains(w.Body.String(), `href="/"`) {
+		if w.Code != 500 || !strings.Contains(w.Body.String(), "發生錯誤，請重試") || !strings.Contains(w.Body.String(), "持續發生時，請聯絡系統管理員") || !strings.Contains(w.Body.String(), `href="/"`) {
 			t.Errorf("%s：得到 %d\n%s", name, w.Code, w.Body)
 		}
 		if strings.Contains(w.Body.String(), "inner-detail") || strings.Contains(w.Body.String(), "goroutine") || strings.Count(w.Body.String(), "<html") != 1 {
 			t.Errorf("%s：細節跑到畫面上了\n%s", name, w.Body)
 		}
-		if s := l.logged(); !strings.Contains(s, "沒想到的錯誤") || !strings.Contains(s, "path=/some/page") || !strings.Contains(s, x.logged) || !strings.Contains(s, x.message) {
+		if s := l.logged(); !strings.Contains(s, "未預期的錯誤") || !strings.Contains(s, "path=/some/page") || !strings.Contains(s, x.logged) || !strings.Contains(s, x.message) {
 			t.Errorf("%s：要記得找得到原因\n%s", name, s)
 		}
 	}
@@ -75,8 +75,8 @@ func TestBadRequests(t *testing.T) {
 	}
 	long := "uid=" + strings.Repeat("x", 100<<10)
 	form(long, int64(len(long))).want(413)
-	form(long, -1).want(413, "看不懂送來的內容", "可能太長") // 沒有先說多長
-	form("uid=%zz", 7).want(400, "看不懂送來的內容", "回登入頁")
+	form(long, -1).want(413, "無法讀取送出的內容", "內容過長") // 沒有先說多長
+	form("uid=%zz", 7).want(400, "無法讀取送出的內容", "返回登入頁")
 
 	p := l.person("hq")
 	b := p.browser()
@@ -89,11 +89,11 @@ func TestBadRequests(t *testing.T) {
 	}
 	b.get("/").want(200)
 	// 放在網址裡的不算，不然密碼會留在瀏覽紀錄和 proxy 的 log 裡
-	b.post("/password?old=Lab-Password-1&new=Fine-Pass-777&again=Fine-Pass-777").want(422, "請輸入目前的密碼。請輸入新密碼。三格都要重打")
+	b.post("/password?old=Lab-Password-1&new=Fine-Pass-777&again=Fine-Pass-777").want(422, "密碼未變更。請輸入目前密碼。請輸入新密碼。請重新輸入三個欄位")
 	l.browser().post("/login?org=hq&uid="+p.uid+"&password=Lab-Password-1").want(422, "請輸入帳號", "請輸入密碼")
 }
 
-// 登入頁出錯之後按下一步，不能說「帳號密碼是對的，但是瀏覽器沒有收下 cookie」，他根本還沒登入成功。
+// 登入頁出錯之後按下一步，不能說「帳號密碼正確，但瀏覽器未接受 cookie」，他根本還沒登入成功。
 func TestBackFromLogin(t *testing.T) {
 	l := newLab(t)
 	b := l.browser()
@@ -109,7 +109,7 @@ func TestBackFromLogin(t *testing.T) {
 		for a.code == http.StatusSeeOther {
 			a = b.follow(a)
 		}
-		a.want(200, "登入之後可以改密碼").without("cookie")
+		a.want(200, "變更密碼、管理 SSH 金鑰").without("cookie")
 	}
 }
 
@@ -121,14 +121,14 @@ func TestTwoPages(t *testing.T) {
 		c.Services.List[i].AfterAdd = "用 `ssh -p 2222 wiki.example.org` 連"
 	})
 	const (
-		needless = "SSH key 是用終端機連主機的時候用的。不知道這是什麼的話，你不需要它，這一頁不用填。"
-		inUse    = "SSH key 是用終端機連主機的時候用的。不知道這是什麼的話，這一頁不用動。"
-		closed   = `<details class="new"><summary class="button outline">新增一把</summary>`
-		opened   = `<details class="new" open><summary class="button outline">新增一把</summary>`
+		needless = "SSH 金鑰用於從終端機登入主機，不使用終端機則不需要"
+		inUse    = "SSH 金鑰用於從終端機登入主機"
+		closed   = `<details class="new"><summary class="button outline">新增 SSH 金鑰</summary>`
+		opened   = `<details class="new" open><summary class="button outline">新增 SSH 金鑰</summary>`
 	)
 	tabs := func(a *answer, on string) *answer {
 		t.Helper()
-		for _, x := range [][2]string{{"/", "變更密碼"}, {"/keys", "SSH key"}} {
+		for _, x := range [][2]string{{"/", "變更密碼"}, {"/keys", "SSH 金鑰"}} {
 			current := ""
 			if x[0] == on {
 				current = ` aria-current="page"`
@@ -157,30 +157,41 @@ func TestTwoPages(t *testing.T) {
 
 	p := l.person("hq", "gitlab", "vpn", "harbor-admins")
 	b := p.browser() // 登入之後是改密碼
-	a := tabs(b.get("/"), "/").want(200, "目前的密碼", "你可以用的服務 GitLab 第一次要先用網頁登入", "沒有連結的，網址和用法請問組織管理員。 需要別的服務，請找組織管理員。").without("Harbor")
+	a := tabs(b.get("/"), "/").want(200, "目前密碼", "可用的服務 GitLab 第一次要先用網頁登入", "需要其他服務時，請聯絡組織管理員").without("Harbor", "詢問網址")
 	shows(a, `<a href="https://git.example.org">GitLab</a>`)
 	tabs(b.change("", "", ""), "/").want(422)
-	tabs(l.person("hq").browser().get("/"), "/").want(200, "現在還沒有可以用的服務，需要的話請找組織管理員。").without("沒有連結的", "剛改完密碼")
+	tabs(l.person("hq").browser().get("/"), "/").want(200, "尚無可用的服務，請聯絡組織管理員").without("需要其他服務", "儲存的舊密碼")
 	shows(l.person("hq", "wikijs").browser().get("/"), `<p>用 <code>ssh -p 2222 wiki.example.org</code> 連</p>`) // 設定檔裡的指令
 
-	a = tabs(b.get("/keys"), "/keys").want(200, needless).without("服務", "分不出是哪一把")
-	if h1 := "SSH key "; !strings.HasPrefix(a.text, h1+needless) {
+	a = tabs(b.get("/keys"), "/keys").want(200, needless).without("服務", "<summary>辨識金鑰")
+	if h1 := "SSH 金鑰 "; !strings.HasPrefix(a.text, h1+needless) {
 		t.Errorf("這一句要在最前面\n%s", a.text)
 	}
 	shows(a, closed)
 	shows(tabs(b.post("/keys", "key", "x"), "/keys").want(422, needless), opened) // 填錯了要看得到
 	one := newEd25519(t) + " one"
-	a = tabs(b.follow(b.post("/keys", "key", one).wantTo("/keys")), "/keys").want(200, "SSH key 新增好了：one", inUse, "新增一把").without("你不需要它", "<details class=\"new\"", "分不出是哪一把")
-	if strings.Index(a.text, "新增好了") > strings.Index(a.text, inUse) {
+	a = tabs(b.follow(b.post("/keys", "key", one).wantTo("/keys")), "/keys").want(200, "已新增 SSH 金鑰：one", inUse).without("則不需要", "<details class=\"new\"", "<summary>辨識金鑰")
+	shows(a, "<h2>新增 SSH 金鑰</h2>")
+	if strings.Index(a.text, "已新增") > strings.Index(a.text, inUse) {
 		t.Errorf("剛剛做了什麼要在最上面\n%s", a.text)
 	}
 	p.set(directory.Add("sshPublicKey", newEd25519(t)+" two"))
-	tabs(b.get("/keys"), "/keys").want(200, "分不出是哪一把？")
+	shows(tabs(b.get("/keys"), "/keys").want(200), "<summary>辨識金鑰</summary>")
 	p.set(directory.Delete("sshPublicKey"))
 	shows(tabs(b.get("/keys"), "/keys").want(200, needless), closed)
+
+	head := func(path string) string { // 標題以外都要一樣，換 tab 的時候只會換內容
+		s, _, _ := strings.Cut(b.get(path).want(200).body, "</head>")
+		before, after, _ := strings.Cut(s, "<title>")
+		_, after, _ = strings.Cut(after, "</title>")
+		return before + after
+	}
+	if one, two := head("/"), head("/keys"); one != two {
+		t.Errorf("兩個 tab 載入的檔案不一樣，換過去會缺\n%s\n%s", one, two)
+	}
 }
 
-// 自助頁沒多久就會自動登出，所以存成書籤的 SSH key 那一頁，打開的時候大多要先登入。登入之後要到他本來要去的那一頁。
+// 自助網站沒多久就會自動登出，所以存成書籤的 SSH key 那一頁，打開的時候大多要先登入。登入之後要到他本來要去的那一頁。
 func TestBackToKeys(t *testing.T) {
 	l := newLab(t)
 	p := l.person("hq")
@@ -200,11 +211,11 @@ func TestBackToKeys(t *testing.T) {
 		t.Errorf("自己登出的時候也要記得\n%s", a.body)
 	}
 	l.pass(10 * time.Minute)
-	b.follow(b.post("/keys", "key", "x").wantTo("/login?why=over-post&to=/keys")).want(200, "剛剛按的沒有做")
+	b.follow(b.post("/keys", "key", "x").wantTo("/login?why=over-post&to=/keys")).want(200, "未執行，登入已失效")
 	login(labtest.People.Reveal()).wantTo("/keys")
 	w := httptest.NewRecorder()
 	l.site.trouble(w, httptest.NewRequest("GET", "/keys", nil), &directory.Error{Kind: directory.Unreachable})
-	if !strings.Contains(w.Body.String(), `href="/keys">再試一次`) {
+	if !strings.Contains(w.Body.String(), `href="/keys">重試`) {
 		t.Errorf("連不到的時候，再試的是同一頁\n%s", w.Body)
 	}
 
@@ -218,7 +229,7 @@ func TestBackToKeys(t *testing.T) {
 	given := l.pw()
 	p.reset(given, true)
 	b = l.browser()
-	b.follow(b.follow(login(given.Reveal()).wantTo("/keys")).wantTo("/")).want(200, "先換成你自己的密碼")
+	b.follow(b.follow(login(given.Reveal()).wantTo("/keys")).wantTo("/")).want(200, "請變更密碼")
 }
 
 // 只有設定檔裡的 proxy 說的 IP 才算數。
@@ -251,33 +262,33 @@ func TestLabels(t *testing.T) {
 	})
 	p := l.person("hq")
 	pages := map[string]*answer{}
-	pages["登入"] = l.browser().get("/login").want(200, "第一次用，或忘記密碼：請 Team Lead 或服務台給你一個設密碼的連結。")
-	pages["沒有連結"] = l.browser().get("/start").want(200, "請 Team Lead 或服務台給你一個。")
-	pages["不完整"] = l.browser().open("x").want(400, "請傳連結給你的人再給你一個。")
+	pages["登入"] = l.browser().get("/login").want(200, "首次使用或忘記密碼，請向 Team Lead 或服務台索取密碼連結")
+	pages["沒有連結"] = l.browser().get("/start").want(200, "沒有連結或忘記密碼，請向 Team Lead 或服務台索取密碼連結")
+	pages["不完整"] = l.browser().open("x").want(400, "請向提供連結的人索取新連結")
 	token := p.link()
-	pages["設密碼"] = l.browser().open(token).want(200, "過期的話，請傳連結給你的人再給你一個。")
+	pages["設密碼"] = l.browser().open(token).want(200, "過期後請向提供連結的人索取新連結")
 	p.set(directory.Replace("pwdAccountLockedTime", directory.FormatTime(time.Now())))
-	pages["鎖住"] = l.browser().set(token, l.pw()).want(403, "30 分鐘後再打開同一個連結，還是不行就找 Team Lead 或服務台。")
-	pages["鎖住，登入"] = l.browser().login(p, labtest.People).want(403, "過 30 分鐘再登入", "請找 Team Lead 或服務台，他們")
+	pages["鎖住"] = l.browser().set(token, l.pw()).want(403, "請於 30 分鐘後重新開啟同一個連結，仍無法使用時請聯絡 Team Lead 或服務台")
+	pages["鎖住，登入"] = l.browser().login(p, labtest.People).want(403, "30 分鐘後再登入", "請聯絡 Team Lead 或服務台查詢")
 	p.set(directory.Replace("pwdAccountLockedTime"), directory.Replace("sambaAcctFlags", "[DU         ]"))
-	pages["停用"] = l.browser().set(token, l.pw()).want(403, "請找 Team Lead。")
+	pages["停用"] = l.browser().set(token, l.pw()).want(403, "帳號已停用，請聯絡 Team Lead")
 	p.set(directory.Replace("sambaAcctFlags", "[U          ]"))
 	b := l.browser()
-	pages["設好了"] = b.follow(b.set(token, l.pw())).want(200, "需要的話請找 Team Lead。")
-	pages["用過了"] = l.browser().open(token).want(410, "請 Team Lead 或服務台再給你一個新的。")
+	pages["設好了"] = b.follow(b.set(token, l.pw())).want(200, "尚無可用的服務，請聯絡 Team Lead")
+	pages["用過了"] = l.browser().open(token).want(410, "請立即向 Team Lead 或服務台索取新連結")
 	stale := p.link()
 	p.reset(l.pw(), true)
-	pages["有新的"] = l.browser().set(stale, l.pw()).want(410, "這個連結已經不能用了")
+	pages["有新的"] = l.browser().set(stale, l.pw()).want(410, "連結已失效")
 	expires := l.now().Add(time.Hour)
 	old := p.linkWith(l.pw(), expires)
 	l.pass(2 * time.Hour)
-	pages["過期"] = l.browser().open(old).want(410, "這個連結過期了")
+	pages["過期"] = l.browser().open(old).want(410, "連結已過期")
 	p.reset(labtest.People, false)
 	p.set(directory.Replace("sambaAcctFlags", "[DU         ]"))
-	pages["停用，登入"] = l.browser().login(p, labtest.People).want(403, "請找 Team Lead")
+	pages["停用，登入"] = l.browser().login(p, labtest.People).want(403, "請聯絡 Team Lead")
 	w := httptest.NewRecorder()
 	l.site.oops(w, httptest.NewRequest("GET", "/", nil), errors.New("x"))
-	if !strings.Contains(w.Body.String(), "請告訴平台組。") {
+	if !strings.Contains(w.Body.String(), "請聯絡平台組") {
 		t.Error("出錯的時候要找誰，也要照設定檔")
 	}
 	for name, a := range pages {

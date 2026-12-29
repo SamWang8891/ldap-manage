@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/loginlog"
 	"ldapdesk/internal/words"
 )
@@ -14,22 +15,24 @@ import (
 type retry struct {
 	app   string
 	times []time.Time // 每一次失敗。一輪可能連試好幾次
+	ips   []string    // 從哪裡來的，最近的在前面
 	loginlog.Pattern
+	lang lang.Lang
 }
 
 func (r retry) often() string {
 	if r.Every == 0 {
-		return "一直"
+		return r.lang.T("不規律", "irregular")
 	}
-	return words.Every(r.Every)
+	return words.Every(r.lang, r.Every)
 }
 
 // why 是為什麼這樣判斷。看不出多久一次的時候，不能說得那麼肯定。
 func (r retry) why() string {
 	if r.Every == 0 {
-		return "可能是還有地方存著舊密碼。"
+		return r.lang.T("可能仍有裝置儲存舊密碼", "A device may still have the old password saved")
 	}
-	return "應該是程式在自動重試，不是有人在猜密碼。"
+	return r.lang.T("應為程式自動重試，不是有人猜測密碼", "Likely a program retrying, not someone guessing the password")
 }
 
 // fails 是在 window 這麼久裡面，它通常會失敗幾次，數到 limit 為止。
@@ -49,21 +52,25 @@ func (r retry) fails(window time.Duration, limit int) int {
 }
 
 func (c *checkup) retries() []retry {
-	times := map[string][]time.Time{}
-	for _, e := range c.Logins {
+	times, ips := map[string][]time.Time{}, map[string][]string{}
+	for _, e := range slices.Backward(c.Logins) {
 		if e.What.Failed() {
 			times[e.App] = append(times[e.App], e.At)
+			if e.IP != "" && !slices.Contains(ips[e.App], e.IP) {
+				ips[e.App] = append(ips[e.App], e.IP)
+			}
 		}
 	}
 	apps := slices.Collect(maps.Keys(times))
 	c.Cfg.SortServices(apps)
 	var out []retry
 	for _, app := range apps {
+		slices.Reverse(times[app]) // 舊的在前
 		p, ok := loginlog.FindRetry(times[app], c.Now)
 		if !ok || !p.Going || c.lockedOut(app, p) {
 			continue
 		}
-		out = append(out, retry{app, times[app], p})
+		out = append(out, retry{app, times[app], ips[app], p, c.Cfg.Lang})
 	}
 	return out
 }
@@ -107,56 +114,69 @@ func (c *checkup) lockedOut(app string, p loginlog.Pattern) bool {
 	return locked && last.Sub(first) < cmp.Or(p.Every*9/10, 10*time.Minute)
 }
 
-// target 接在「登入」後面。
-func (c *checkup) target(app string) string {
-	if app == "" {
-		return "，不知道是哪個服務"
+// source 是從哪個服務來的，例如「GitLab，192.0.2.24」。IP 只給可以看的人，設定檔有寫名稱的加上名稱。
+func (c *checkup) source(name string, ips ...string) string {
+	name = cmp.Or(name, c.t("不明", "Unknown"))
+	ips = slices.DeleteFunc(slices.Clone(ips), func(ip string) bool { return ip == "" })
+	if !c.ShowIP || len(ips) == 0 {
+		return name
 	}
-	return words.App(c.Cfg, app)
+	for i, ip := range ips {
+		if known := c.Cfg.Logins.KnownIPs[ip]; known != "" {
+			ips[i] = c.t("%s（%s）", "%s (%s)", ip, known)
+		}
+	}
+	return c.t("%s，%s", "%s, %s", name, c.Cfg.Lang.Join(ips))
 }
 
 // since 是從什麼時候開始的。只看得到 24 小時的紀錄，那時候就在試的，可能好幾天前就開始了。
 func (c *checkup) since(r retry) string {
 	if r.Since.Sub(c.Now.Add(-day)) <= cmp.Or(2*r.Every, 30*time.Minute) {
-		return "這 24 小時都沒停過"
+		return c.t("至少 24 小時前", "At least 24 hours ago")
 	}
-	return say("從", c.clock(r.Since), "開始沒停過")
+	return c.clock(r.Since)
 }
 
-// clearFirst 說是哪些程式會再把他鎖住，要先清掉哪裡的密碼。少說一個，解鎖之後還是會被鎖。
-func (c *checkup) clearFirst(again []retry) string {
-	r, apps, more := again[0], []string{again[0].app}, ""
-	if len(again) > 1 {
-		var names []string
-		for _, x := range again[1:] {
-			apps = append(apps, x.app)
-			names = append(names, cmp.Or(words.App(c.Cfg, x.app), "另一個服務"))
+// retryFacts 是這些程式的來源、頻率、從什麼時候開始、舊密碼存在哪裡。不只一個的話每個都要列，少說一個，解鎖之後還是會再鎖。
+func (c *checkup) retryFacts(all []retry) []Fact {
+	var out []Fact
+	var apps []string
+	first := all[0]
+	for _, r := range all {
+		text := c.source(words.App(c.Cfg, r.app), r.ips...)
+		if len(all) > 1 {
+			text = c.t("%s，%s", "%s, %s", text, r.often())
 		}
-		more = say("，", list(names), "也有")
+		out, apps = append(out, c.from(text)), append(apps, r.app)
+		if r.Since.Before(first.Since) {
+			first = r
+		}
 	}
-	what := say("有程式", r.often(), "用舊密碼登入", c.target(r.app), "，", c.since(r), more, "。換密碼不會讓它停，先請他清掉", saved(c.Cfg, apps...))
-	if c.Unlock != "" {
-		return what + "。"
+	if len(all) == 1 {
+		out = append(out, Fact{c.t("頻率", "Frequency"), capital(first.often())})
 	}
-	return what + "，再解鎖。"
+	return append(out, Fact{c.t("開始時間", "Since"), c.since(first)}, Fact{c.t("儲存位置", "Saved on"), saved(c.Cfg, apps...)})
+}
+
+// keepsTrying 是一直重試的時候一定要說的：給新的密碼沒有用。
+func (c *checkup) keepsTrying() string {
+	return c.t("重設密碼不會停止重試", "Resetting the password won't stop the retries")
 }
 
 func (c *checkup) retrying() {
 	for _, r := range c.retries() {
-		x := Problem{
-			ID: Retrying, Title: say("有程式一直用舊密碼登入", c.target(r.app)), Short: "舊密碼重試",
-			Detail: r.why(), Fixes: []Fix{Steps}, App: r.app, Copy: StepsFor(c.Cfg, r.app),
+		title := c.t("重複使用舊密碼登入", "Repeated sign-ins with an old password")
+		if r.app != "" {
+			title = c.t("重複使用舊密碼登入%s", "Repeated sign-ins to %s with an old password", words.App(c.Cfg, r.app))
 		}
-		x.Told = slices.ContainsFunc(c.found, func(p Problem) bool {
-			return p.ID == Locked && p.App == r.app && slices.Contains(p.Fixes, Steps)
+		c.add(Problem{
+			ID: Retrying, Title: title, Short: c.t("舊密碼重試", "Old password"),
+			Facts:  append([]Fact{c.cause(r.why())}, c.retryFacts([]retry{r})...),
+			Detail: sentences(c.Cfg.Lang, c.t("更新來源儲存的密碼", "Update the password saved at the source"), c.keepsTrying()),
+			Fixes:  []Fix{Steps}, App: r.app, Copy: StepsFor(c.Cfg, r.app),
+			Told: slices.ContainsFunc(c.found, func(p Problem) bool {
+				return p.ID == Locked && p.App == r.app && slices.Contains(p.Fixes, Steps)
+			}),
 		})
-		if !x.Told {
-			often := ""
-			if r.Every > 0 {
-				often = r.often() + "一次，"
-			}
-			x.Detail = say(often, c.since(r), "，", r.why(), "換密碼不會讓它停，先請他清掉", saved(c.Cfg, r.app), "。")
-		}
-		c.add(x)
 	}
 }

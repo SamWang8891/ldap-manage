@@ -17,10 +17,11 @@ func (c *serverCheck) services() {
 	}
 	_, where := dn.First(dn.Key(c.Cfg.Services.Base))
 	if c.noServices() {
+		prefix := c.Cfg.Services.Prefix
 		c.add(Finding{
-			ID: "missing_entry", Who: c.Cfg.Services.Prefix, Where: where,
-			Title: "LDAP 裡沒有 " + c.Cfg.Services.Prefix + " 開頭的群組，所以一個服務都看不到",
-			Fix:   "先看設定檔的 services.prefix 有沒有寫錯。沒有寫錯的話，就是還沒有建過服務。",
+			ID: "missing_entry", Who: prefix, Where: where,
+			Title: c.t("LDAP 沒有「%s」開頭的群組，無法顯示任何服務", `LDAP has no groups that start with "%s", so no services are shown`, prefix),
+			Fix:   c.t("檢查設定檔的 services.prefix。若設定正確，表示尚未建立服務", "Check services.prefix in the config file. If it's correct, no services have been created yet"),
 		})
 		return
 	}
@@ -36,9 +37,9 @@ func (c *serverCheck) services() {
 		name := c.Cfg.Services.Prefix + s.Code
 		c.add(Finding{
 			ID: "missing_entry", Who: name, Where: where,
-			Title: say("設定檔的 services.list 有", s.Code, "，但是 LDAP 裡沒有", name, "這個群組"),
-			Fix: c.withoutPrefix(s.Code, say("先看代號有沒有打錯。還沒建的話用 ldapdesk service add", s.Code)+
-				"，不用了就從設定檔拿掉。"),
+			Title: c.t("設定檔 services.list 的%s在 LDAP 沒有群組%s", "%s is in services.list, but LDAP has no group %s", s.Code, name),
+			Fix: c.withoutPrefix(s.Code, c.t("檢查代號是否正確。尚未建立請執行 ldapdesk service add%s，不再使用請從設定檔移除",
+				"Check the code. If the service isn't set up yet, run ldapdesk service add %s. If it's no longer used, remove it from the config file", s.Code)),
 		})
 	}
 }
@@ -52,8 +53,8 @@ func (c *serverCheck) serviceAccount(s config.Service) {
 	_, where := dn.First(dn.Key(base))
 	c.add(Finding{
 		ID: "missing_entry", Who: s.Account, Where: where,
-		Title: say("設定檔寫", s.Code, "的服務帳號是", s.Account, "，但是 LDAP 裡沒有"),
-		Fix:   "把設定檔的 account 改對。不改的話，登入紀錄認不出它是哪個服務。",
+		Title: c.t("LDAP 沒有%s的服務帳號%s", "LDAP has no service account %[2]s for %[1]s", s.Code, s.Account),
+		Fix:   c.t("修正設定檔的 account，否則登入紀錄無法辨識此服務", "Fix account in the config file. Otherwise, sign-ins can't be matched to this service"),
 	})
 }
 
@@ -73,5 +74,5 @@ func (c *serverCheck) withoutPrefix(code, other string) string {
 	if !ok {
 		return other
 	}
-	return say("代號不用加", c.Cfg.Services.Prefix, "，改成", short) + "。"
+	return c.t("代號不需包含%s，請改為%s", "Leave %s out of the code. Change it to %s", c.Cfg.Services.Prefix, short)
 }

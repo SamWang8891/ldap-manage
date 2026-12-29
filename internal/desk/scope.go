@@ -2,7 +2,6 @@ package desk
 
 import (
 	"cmp"
-	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -13,7 +12,6 @@ import (
 	"ldapdesk/internal/fields"
 	"ldapdesk/internal/loginlog"
 	"ldapdesk/internal/scope"
-	"ldapdesk/internal/words"
 )
 
 // 服務帳號的範圍：看得到哪些人、看得到和改得了哪些欄位。真正擋的是 LDAP 的規則 (internal/acl)，
@@ -62,10 +60,12 @@ func (d *Desk) scopeFields(s scope.Scope, nt bool, asked []string) (out []ScopeF
 		out = append(out, x)
 	}
 	if nt || s.Limited && s.CanSee(scope.NTHash) {
-		out = append(out, ScopeField{ID: scope.NTHash, Name: "NT hash", Hint: "有它就等於有密碼。只有用 NT hash 登入的服務才需要", Attrs: []string{"sambaNTPassword"}, MaySee: true, See: nt && s.CanSee(scope.NTHash), Asked: holds(asked, "sambaNTPassword")})
+		out = append(out, ScopeField{ID: scope.NTHash, Name: "NT hash", Hint: d.t("等同密碼，只有以 NT hash 驗證密碼的服務需要", "Equivalent to a password. Only services that check passwords with the NT hash need it"), Attrs: []string{"sambaNTPassword"}, MaySee: true, See: nt && s.CanSee(scope.NTHash), Asked: holds(asked, "sambaNTPassword")})
 	}
-	return append(out, ScopeField{ID: scope.Password, Name: "密碼", Hint: "可以幫別人改密碼，例如改密碼的網頁", MayChange: true, Change: s.CanChange(scope.Password)})
+	return append(out, ScopeField{ID: scope.Password, Name: d.passwordName(), Hint: d.t("可變更其他使用者的密碼", "Can change other users' passwords"), MayChange: true, Change: s.CanChange(scope.Password)})
 }
+
+func (d *Desk) passwordName() string { return d.t("密碼", "Password") }
 
 // holds 說有沒有這個欄位，LDAP 不分大小寫。
 func holds(list []string, attr string) bool {
@@ -93,7 +93,7 @@ func (d *Desk) canRead(s scope.Scope, attr string, nt bool) bool {
 		return true
 	}
 	return slices.ContainsFunc(d.cfg.Services.Scope.Fields, func(f config.ScopeField) bool {
-		// 改得了就讀得到，但是只有人的欄位。群組那些要勾「看」
+		// 可寫入就可讀取，但是只有人的欄位。群組那些要另外勾讀取
 		return s.CanSee(f.ID) && d.opens(f, attr) || s.CanChange(f.ID) && (holds(f.See, attr) || holds(f.Change, attr))
 	})
 }
@@ -113,15 +113,18 @@ func inScope(s *directory.Snapshot, sc scope.Scope) (out []*directory.Person) {
 	return out
 }
 
+// nobody 說這個範圍是不是一個人都看不到。
+func nobody(s scope.Scope) bool { return s.Limited && !s.Everyone && len(s.Within) == 0 }
+
 // scopeWho 是看得到哪些人，寫成一句話。設定檔沒有的照 LDAP 裡的寫法。
 func (d *Desk) scopeWho(s scope.Scope) string {
 	switch {
 	case !s.Limited:
-		return "不限制"
+		return d.t("不限制", "Unrestricted")
 	case s.Everyone:
-		return "全部的人"
-	case len(s.Within) == 0:
-		return "誰都看不到"
+		return d.t("所有使用者", "All users")
+	case nobody(s):
+		return d.t("沒有任何使用者", "No users")
 	}
 	left := slices.Sorted(slices.Values(s.Within)) // 照同樣的順序寫，才不會只是順序不一樣就說改了
 	var out []string
@@ -133,34 +136,34 @@ func (d *Desk) scopeWho(s scope.Scope) string {
 	for _, x := range left {
 		out = append(out, d.withinWords(x))
 	}
-	return strings.Join(out, "、")
+	return d.cfg.Lang.Join(out)
 }
 
 func (d *Desk) withinWords(entry string) string {
 	for _, o := range d.cfg.Orgs {
 		if dn.Equal(o.OU, entry) {
-			return say(o.Name, "的人")
+			return d.t("%s的使用者", "Users in %s", o.Name)
 		}
 	}
 	if code := d.cfg.ServiceCode(entry); code != "" {
-		return say("能用", d.cfg.ServiceName(code), "的人")
+		return d.t("可登入%s的使用者", "Users with access to %s", d.cfg.ServiceName(code))
 	}
-	return say(entry, "裡的人")
+	return d.t("%s內的使用者", "Users in %s", entry)
 }
 
 // scopeSee 和 scopeChange 是看得到、改得了哪些，用設定檔取的名稱。
 func (d *Desk) scopeSee(s scope.Scope) string {
 	if !s.Limited {
-		return "除了密碼全部都看得到"
+		return d.t("密碼以外的所有屬性", "All attributes except passwords")
 	}
-	return strings.Join(append([]string{"基本資料"}, d.fieldNames(s.See)...), "、")
+	return d.cfg.Lang.Join(append([]string{d.t("基本資料", "Basic info")}, d.fieldNames(s.See)...))
 }
 
 func (d *Desk) scopeChange(s scope.Scope) string {
 	if !s.Limited || len(s.Change) == 0 {
 		return ""
 	}
-	return strings.Join(d.fieldNames(s.Change), "、")
+	return d.cfg.Lang.Join(d.fieldNames(s.Change))
 }
 
 // fieldNames 照設定檔的順序。設定檔沒有的代號放最後，照原樣寫。
@@ -175,30 +178,26 @@ func (d *Desk) fieldNames(ids []string) (out []string) {
 		take(f.ID, f.Name)
 	}
 	take(scope.NTHash, "NT hash")
-	take(scope.Password, "密碼")
+	take(scope.Password, d.passwordName())
 	return append(out, left...)
 }
 
 // scopeWords 是整個範圍寫成一行，給清單、指令和操作紀錄用。
 func (d *Desk) scopeWords(s scope.Scope) string {
-	text := d.scopeWho(s)
-	if !s.Limited {
-		return text + "，" + d.scopeSee(s)
+	if nobody(s) {
+		return d.scopeWho(s)
 	}
-	if text == d.scopeWho(scope.Scope{Limited: true}) {
-		return text
-	}
-	text += "：" + d.scopeSee(s)
+	text := d.t("%s：%s", "%s: %s", d.scopeWho(s), d.scopeSee(s))
 	if c := d.scopeChange(s); c != "" {
-		text += "。可以改" + c
+		return d.t("%s。可寫入%s", "%s. Can write %s", text, c)
 	}
 	return text
 }
 
-// changes 是範圍從 old 變成 now 差在哪裡。
+// scopeChanges 是範圍從 old 變成 now 差在哪裡。
 func (d *Desk) scopeChanges(snap *directory.Snapshot, old, now scope.Scope) (out []string) {
 	if a, b := d.scopeWho(old), d.scopeWho(now); a != b {
-		out = append(out, fmt.Sprintf("看得到的人從「%s」變成「%s」：%d 個人裡的 %d 個", a, b, len(inScope(snap, scope.Scope{})), len(inScope(snap, now))))
+		out = append(out, d.t("可見使用者由「%s」改為「%s」（%d 個，共 %d 個）", `Change visible users from "%s" to "%s" (%d of %d)`, a, b, len(inScope(snap, now)), len(inScope(snap, scope.Scope{}))))
 	}
 	see := func(s scope.Scope) []string {
 		var ids []string
@@ -218,25 +217,26 @@ func (d *Desk) scopeChanges(snap *directory.Snapshot, old, now scope.Scope) (out
 		}
 		return s.Change
 	}
+	names := func(ids []string) string { return d.cfg.Lang.Join(d.fieldNames(ids)) }
 	a, b := see(old), see(now)
 	if lost := without(a, b); len(lost) > 0 {
-		out = append(out, "會看不到："+strings.Join(d.fieldNames(lost), "、"))
+		out = append(out, d.t("無法再讀取：%s", "No longer readable: %s", names(lost)))
 	}
 	if !old.Limited && now.Limited {
-		out = append(out, "其他沒有列在這一頁的欄位也會看不到")
+		out = append(out, d.t("未列於此頁的其他屬性也無法再讀取", "Attributes not listed on this page are no longer readable either"))
 	}
 	if more := without(b, a); len(more) > 0 {
-		out = append(out, "多看得到："+strings.Join(d.fieldNames(more), "、"))
+		out = append(out, d.t("新增可讀取：%s", "Newly readable: %s", names(more)))
 	}
 	if old.Limited && !now.Limited {
-		out = append(out, "除了密碼，全部的欄位都看得到")
+		out = append(out, d.t("可讀取密碼以外的所有屬性", "All attributes except passwords become readable"))
 	}
 	a, b = change(old), change(now)
 	if lost := without(a, b); len(lost) > 0 {
-		out = append(out, "不能再改："+strings.Join(d.fieldNames(lost), "、"))
+		out = append(out, d.t("無法再寫入：%s", "No longer writable: %s", names(lost)))
 	}
 	if more := without(b, a); len(more) > 0 {
-		out = append(out, "可以改："+strings.Join(d.fieldNames(more), "、"))
+		out = append(out, d.t("新增可寫入：%s", "Newly writable: %s", names(more)))
 	}
 	return out
 }
@@ -310,7 +310,8 @@ func (d *Desk) labels(schema *fields.Schema, attrs []string) (out []string) {
 	return out
 }
 
-// ScopeWarning 是勾「改」之前要知道的，畫面上放一次就好。
+// ScopeWarning 是勾寫入之前要知道的，畫面上只放一次。
 func ScopeWarning(c *config.Config) string {
-	return words.Say("拿到這個服務密碼的人，也能改勾了「改」的。不管勾什麼，都改不了", c.Labels.Admin+"、受保護的人、"+c.Labels.Manager, "和", c.Labels.Helpdesk)
+	never := []string{c.Labels.Admin, c.T("受保護的使用者", "protected users"), c.Labels.Manager, c.Labels.Helpdesk}
+	return c.T("取得此服務密碼的人，可變更可寫入的屬性。以下對象一律無法變更：%s", "Anyone with this service's password can change the writable attributes. These can never be changed: %s", c.Lang.Join(never))
 }

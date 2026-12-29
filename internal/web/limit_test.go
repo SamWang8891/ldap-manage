@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"ldapdesk/internal/config"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/secret"
 )
 
@@ -367,9 +368,9 @@ func TestRefusedSaysLonger(t *testing.T) {
 	for range l.accounts.limit - 1 {
 		try("ming.wang", "ip")
 	}
-	said := l.Refused(errors.New("不對"), "ming.wang", "ip", secret.New("x"))
-	if wait, ok := l.Try("ming.wang", "ip"); ok || !strings.HasSuffix(said, Blocked(wait)) {
-		t.Errorf("說的是「%s」，其實是「%s」", said, Blocked(wait))
+	said := l.Refused(lang.ZH, errors.New("不對"), "ming.wang", "ip", secret.New("x"))
+	if wait, ok := l.Try("ming.wang", "ip"); ok || !strings.HasSuffix(said, Blocked(lang.ZH, wait)) {
+		t.Errorf("說的是「%s」，其實是「%s」", said, Blocked(lang.ZH, wait))
 	}
 }
 
@@ -384,19 +385,19 @@ func TestRefused(t *testing.T) {
 		if _, ok := l.Try(account, ip); !ok {
 			t.Fatal("還沒用完就擋了")
 		}
-		return l.Refused(no, account, ip, pw)
+		return l.Refused(lang.ZH, no, account, ip, pw)
 	}
-	for i, want := range []string{"不對", "不對。再錯一次，就要等 19 分鐘才能再試", "不對。錯太多次了，請等 18 分鐘再試"} {
+	for i, want := range []string{"不對", "不對。再錯一次需等待 19 分鐘", "不對。失敗次數過多，請於 18 分鐘後重試"} {
 		if got := miss("ming.wang", fmt.Sprint(i), good); got != want {
 			t.Errorf("第 %d 次說「%s」，應該是「%s」", i+1, got, want)
 		}
 		clk.pass(61 * time.Second)
 	}
-	if wait, ok := l.Try("ming.wang", "ip"); ok || Blocked(wait) != "錯太多次了，請等 17 分鐘再試" {
-		t.Errorf("擋住的時候說「%s」", Blocked(wait))
+	if wait, ok := l.Try("ming.wang", "ip"); ok || Blocked(lang.ZH, wait) != "失敗次數過多，請於 17 分鐘後重試" {
+		t.Errorf("擋住的時候說「%s」", Blocked(lang.ZH, wait))
 	}
 	clk.pass(17 * time.Minute) // 第一次的已經不算了
-	if got := miss("Ming.Wang ", "ip", good); got != "不對。錯太多次了，請等 1 分鐘再試" {
+	if got := miss("Ming.Wang ", "ip", good); got != "不對。失敗次數過多，請於 1 分鐘後重試" {
 		t.Errorf("換個寫法還是同一個人，得到「%s」", got)
 	}
 	clk.pass(time.Hour)
@@ -406,11 +407,14 @@ func TestRefused(t *testing.T) {
 
 	for _, pw := range []string{" x", "x ", "x\u3000", "x\n"} {
 		clk.pass(time.Hour)
-		if got := miss("ming.wang", "ip", secret.New(pw)); got != "不對。密碼的前面或後面多了空白，拿掉再試一次" {
+		if got := miss("ming.wang", "ip", secret.New(pw)); got != "不對。密碼前後有空白，請移除" {
 			t.Errorf("%q：得到「%s」", pw, got)
 		}
 	}
 	clk.pass(time.Hour)
+	if got := l.Refused(lang.EN, lang.Err("不對", "Wrong"), "ming.wang", "ip", secret.New(" x")); got != "Wrong. Remove the spaces around your password" {
+		t.Errorf("英文是 %q", got)
+	}
 	if got := miss("ming.wang", "ip", secret.New("a b")); got != "不對" {
 		t.Errorf("中間的空白不用說，得到「%s」", got)
 	}
@@ -419,7 +423,7 @@ func TestRefused(t *testing.T) {
 	for i := range 18 { // 同一個 IP 換帳號試，快滿了也要說
 		miss(fmt.Sprintf("user%d", i), "office", good)
 	}
-	if got := miss("one.more", "office", good); got != "不對。再錯一次，就要等 15 分鐘才能再試" {
+	if got := miss("one.more", "office", good); got != "不對。再錯一次需等待 15 分鐘" {
 		t.Errorf("這個 IP 只剩一次，得到「%s」", got)
 	}
 }

@@ -3,9 +3,11 @@
 {{end}}
 
 {{define "main"}}{{template "icons"}}
+<div class="with-pages">
+{{template "advanced" .}}
 <div class="people tree{{if .Entry}} one{{end}}">
 {{- if .Entry}}
-<section class="list" id="list" aria-label="目錄樹">
+<section class="list" id="list" aria-label="{{t "目錄樹" "Directory tree"}}">
 {{template "tree-side" .}}
 </section>
 <main class="person" id="main">
@@ -13,22 +15,22 @@
 </main>
 {{- else}}
 <main class="list" id="main">
-<h1 class="visually-hidden">目錄樹</h1>
+<h1 class="visually-hidden">{{t "目錄樹" "Directory tree"}}</h1>
 {{template "tree-side" .}}
 </main>
 <div class="person nobody" id="nobody">
-<p class="muted">從樹上選一筆，看它的全部欄位。</p>
+<p class="muted">{{t "選擇項目以檢視屬性" "Select an entry to view its attributes"}}</p>
 </div>
 {{- end}}
+</div>
 </div>{{end}}
 
-{{define "tree-side"}}{{template "advanced" .}}
-<form class="tree-find" method="get" action="/tree" role="search" aria-label="{{if .InName}}在 {{.InName}} 底下找{{else}}在整個目錄找{{end}}">
+{{define "tree-side"}}<form class="tree-find" method="get" action="/tree" role="search" aria-label="{{if .InName}}{{t "在%s底下搜尋" "Search under %s" .InName}}{{else}}{{t "搜尋整個目錄" "Search the whole directory"}}{{end}}">
 {{- if .Place.In}}
 <input type="hidden" name="in" value="{{.Place.In}}">
 {{- end}}
-<input type="search" name="q" value="{{.Place.Q}}" aria-label="名字、DN 或搜尋條件" placeholder="名字、DN 或 (sudoUser=*)" autocomplete="off" autocapitalize="none" spellcheck="false"{{if .Error}} aria-invalid="true" aria-describedby="find-error"{{end}}>
-<button class="button">找</button>
+<input type="search" name="q" value="{{.Place.Q}}" aria-label="{{t "名稱、DN 或 filter" "Name, DN, or filter"}}" placeholder="{{t "名稱、DN 或 (sudoUser=*)" "Name, DN, or (sudoUser=*)"}}" autocomplete="off" autocapitalize="none" spellcheck="false"{{if .Error}} aria-invalid="true" aria-describedby="find-error"{{end}}>
+<button class="button">{{t "搜尋" "Search"}}</button>
 </form>
 {{- if .Place.Q}}
 <div class="found-tree">
@@ -36,9 +38,9 @@
 <p class="error" id="find-error">{{.}}</p>
 {{- end}}
 {{- with .Found}}
-<p role="status">{{if $.InName}}{{$.InName}} 底下{{end}}{{if .Nodes}}找到 {{if .Note}}{{.Note}}{{else}}{{.Total}} 筆{{end}}{{else}}沒有找到{{end}}</p>
+<p role="status">{{if $.InName}}{{t "%s底下：" "Under %s: " $.InName}}{{end}}{{if not .Nodes}}{{t "沒有符合的項目" "No matches"}}{{else if .Note}}{{.Note}}{{else}}{{t "符合%s筆" "Matches: %s" .Total}}{{end}}</p>
 {{- end}}
-<p class="links"><a href="{{.ClearURL}}">回到樹</a>{{if .Found}}{{if .Found.Nodes}} <a href="{{.ExportQ}}">匯出找到的</a>{{end}}{{end}}</p>
+<p class="links"><a href="{{.ClearURL}}">{{t "返回目錄樹" "Back to directory tree"}}</a>{{if .Found}}{{if .Found.Nodes}} <a href="{{.ExportQ}}">{{t "匯出結果" "Export results"}}</a>{{end}}{{end}}</p>
 </div>
 {{- with .Found}}{{if .Nodes}}
 <ul class="twigs">
@@ -52,5 +54,5 @@
 {{template "tree-node" .Top}}
 {{template "tree-level" .Top.Level}}
 </div>
-<p class="links tree-links"><a href="/tree/import">匯入 LDIF</a> <a href="/tree/export">匯出全部</a></p>
+<p class="links tree-links"><a href="/tree/import">{{t "匯入 LDIF" "Import LDIF"}}</a> <a href="/tree/export">{{t "匯出全部" "Export all"}}</a></p>
 {{- end}}{{end}}

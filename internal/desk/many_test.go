@@ -38,7 +38,7 @@ func TestAddPeople(t *testing.T) {
 	l.ok(l.root.Modify(dn(off), directory.Replace("pwdEndTime", directory.FormatTime(time.Now().Add(-time.Hour)))))
 	l.ok(l.root.Modify(dn(half), directory.Add("description", directory.Mark{Kind: directory.Creating, At: time.Now(), By: "mgr.mei"}.String())))
 	_, err := d.AddPeople(code, []string{b, "測試" + a, "nobody.a", off, half, far, "admin.wang", "nobody.b", ""})
-	want := "還沒有加任何人。名單裡沒有：nobody.a、" + far + "、nobody.b。同名的不只一位，請改打帳號：測試" + a + " (" + a + "、" + twin + ")。帳號停用中，要先恢復：測試" + off + " (" + off + ")。帳號還沒建完：測試" + half + " (" + half + ")。王小山 (admin.wang)："
+	want := "未加入任何使用者。找不到：nobody.a、" + far + "、nobody.b。有多位同名，請改用帳號：測試" + a + " (" + a + "、" + twin + ")。帳號已停用，請先恢復：測試" + off + " (" + off + ")。帳號建立未完成：測試" + half + " (" + half + ")。王小山 (admin.wang)："
 	if !Is(err, BadInput) || !strings.HasPrefix(err.Error(), want) {
 		t.Errorf("得到\n%v\n應該是\n%s", err, want)
 	}
@@ -56,12 +56,12 @@ func TestAddPeople(t *testing.T) {
 	plan, err := d.AddPeople(code, []string{"測試" + a, strings.ToUpper(b) + "@example.org", " " + c + " ", c + "@example.org", had})
 	l.ok(err)
 	name := func(uid string) string { return "測試" + uid + " (" + uid + ")" }
-	if want := []string{"把測試" + a + " (" + a + ") 加進 " + code, "把測試" + b + " (" + b + ") 加進 " + code, "把測試" + c + " (" + c + ") 加進 " + code, "跳過 1 位本來就可以用的：" + name(had)}; !slices.Equal(plan.Will, want) || plan.Title != "把 3 個人加進 "+code {
+	if want := []string{"將測試" + a + " (" + a + ") 加入 " + code, "將測試" + b + " (" + b + ") 加入 " + code, "將測試" + c + " (" + c + ") 加入 " + code, "略過 1 個已可使用的使用者：" + name(had)}; !slices.Equal(plan.Will, want) || plan.Title != "將 3 個使用者加入 "+code {
 		t.Errorf("得到 %s %q", plan.Title, plan.Will)
 	}
 	l.ok(l.root.Modify(group, directory.Add("uniqueMember", dn(b)))) // 別人也在加
 	r := l.run(d.AddPeople(code, []string{a, b, c, had}))
-	if len(r.Steps) != 2 || r.Title != "2 個人可以用 "+code+" 了" {
+	if len(r.Steps) != 2 || r.Title != "已將 2 個使用者加入 "+code {
 		t.Errorf("得到 %s %+v", r.Title, r.Steps)
 	}
 	if got := in(); !slices.Equal(got, []string{a, b, c, had}) {
@@ -71,11 +71,11 @@ func TestAddPeople(t *testing.T) {
 	for uid, times := range map[string]int{a: 1, b: 0, c: 1, had: 0, code: 0} {
 		got, err := l.store.Audits(store.AuditQuery{Targets: []string{uid}})
 		l.ok(err)
-		if len(got) != times || times == 1 && (got[0].Action != "更新服務" || got[0].Actor != "mgr.mei" || got[0].Result != "ok" || got[0].Detail != "把"+name(uid)+" 加進 "+code) {
+		if len(got) != times || times == 1 && (got[0].Action != "更新服務" || got[0].Actor != "mgr.mei" || got[0].Result != "ok" || got[0].Detail != "將"+name(uid)+" 加入 "+code) {
 			t.Errorf("%s 的操作紀錄得到 %+v", uid, got)
 		}
 	}
-	if _, err := d.AddPeople(code, []string{a, b}); !Is(err, NotNow) || !strings.Contains(err.Error(), "本來就可以用") {
+	if _, err := d.AddPeople(code, []string{a, b}); !Is(err, NotNow) || !strings.Contains(err.Error(), "已可使用 "+code) {
 		t.Errorf("都在了：%v", err)
 	}
 

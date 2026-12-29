@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"fmt"
 	"strings"
 	"time"
 
@@ -43,7 +42,7 @@ type confirm struct {
 
 	refused func() tea.Cmd // 還沒問就說不能做的時候叫
 
-	also      string // 按 p 可以多做一件事，例如「一起加進受保護」。沒有就是空的
+	also      string // 按 p 可以多做一件事，例如「同時設為受保護」。沒有就是空的
 	alsoBuild func(d *desk.Desk) (*desk.Plan, error)
 }
 
@@ -59,7 +58,7 @@ func (c *confirm) press(m *model, k tea.KeyPressMsg) (tea.Cmd, bool) {
 		return m.propose(c.alsoBuild, confirm{from: c.from, done: c.done}), true
 	case k.String() != "y":
 		m.close(c)
-		m.say("沒有做，什麼都沒改")
+		m.say(m.t("已取消，未變更", "Canceled. Nothing was changed"))
 		return nil, true
 	case !m.desk.Alive(): // 這一頁留著，重新登入之後會重算一次
 		return m.lost(), true
@@ -73,7 +72,7 @@ func (c *confirm) press(m *model, k tea.KeyPressMsg) (tea.Cmd, bool) {
 
 // typeSure 要他打一次名字，打對了才做。會做什麼剛剛看過了。
 func (m *model) typeSure(c *confirm) {
-	f := &form{title: c.plan.Title, button: c.plan.Button, fields: []*field{textField("typed", "打一次 "+c.plan.Type, "")}}
+	f := &form{title: c.plan.Title, button: c.plan.Button, fields: []*field{textField("typed", m.t("輸入%s以確認", "Type %s to confirm", c.plan.Type), "")}}
 	f.send = func() tea.Cmd {
 		switch err := c.plan.Typed(f.fields[0].value()); {
 		case err != nil:
@@ -89,13 +88,13 @@ func (m *model) typeSure(c *confirm) {
 	m.open(f)
 }
 
-func (c *confirm) keys(*model) []key {
-	out := []key{{on: "y", text: c.plan.Button}, {on: "esc", show: "其他鍵", text: "不做"}}
+func (c *confirm) keys(m *model) []key {
+	out := []key{{on: "y", text: c.plan.Button}, {on: "esc", show: m.t("其他鍵", "Other keys"), text: m.cancelText()}}
 	if c.also != "" {
 		out = append(out, key{on: "p", text: c.also})
 	}
 	if c.more() {
-		out = append(out, key{on: "up down", show: "↑ ↓", text: "看完整的內容"})
+		out = append(out, key{on: "up down", show: "↑ ↓", text: m.scrollText()})
 	}
 	return out
 }
@@ -105,9 +104,9 @@ func (c *confirm) draw(m *model, w, h int) []string {
 	if c.said != "" {
 		list = append(text(Bad, "! ", c.said, w), Line{})
 	}
-	head := "按 y 之後會做這些："
+	head := m.t("按 y 執行：", "When you press y:")
 	if c.plan.Type != "" {
-		head = "按 y，再打一次 " + c.plan.Type + "，會做這些："
+		head = m.t("按 y 並輸入%s後執行：", "When you press y and type %s:", c.plan.Type)
 	}
 	list = append(list, Line{Head, head})
 	for _, s := range c.plan.Will {
@@ -179,13 +178,14 @@ func (r *running) press(*model, tea.KeyPressMsg) (tea.Cmd, bool) { return nil, t
 func (r *running) keys(*model) []key { return nil }
 
 func (r *running) draw(m *model, w, h int) []string {
-	list := []Line{{Plain, "正在做，等一下…"}}
+	list := []Line{{Plain, m.t("執行中…", "Working…")}}
 	if took := m.o.Now().Sub(r.job.at); took >= 2*time.Second {
-		list = append(list, Line{Dim, fmt.Sprintf("已經 %d 秒了。LDAP 沒有回應的話，每一步最多等 10 秒", int(took.Seconds()))})
+		list = append(list, Line{Dim, m.t("已執行%d 秒。LDAP 無回應時，每個步驟最多等待 10 秒", "%d seconds so far. If LDAP doesn't respond, each step waits up to 10 seconds", int(took.Seconds()))})
 	}
 	if m.warned {
 		list = append(list, Line{})
-		list = append(list, text(Bad, "! ", "還沒做完。等它做完會列出每一步的結果；一定要現在離開的話再按一次 Ctrl+C，結果會印在一般的畫面上", w)...)
+		list = append(list, text(Bad, "! ", m.t("尚未完成，完成後會列出每個步驟的結果。再按一次 Ctrl+C 立即離開，結果會印在終端機上",
+			"Not finished yet. The result of each step shows here when it's done. Press Ctrl+C again to quit now, and the results are printed to the terminal"), w)...)
 	}
 	return titled(m, r.job.plan.Title, w, h, func(h int) []string { return m.fill(m.look.lines(w, list), w, h) })
 }
@@ -197,7 +197,7 @@ func (m *model) finished(d jobDone) tea.Cmd {
 	if desk.Is(r.Err, desk.Changed) { // 什麼都還沒做，給他看現在會做什麼
 		d.job.told = true
 		c := *asked
-		c.said = r.Err.Error()
+		c.said = m.cfg.Err(r.Err)
 		return m.propose(c.build, c)
 	}
 	if did(r) {
@@ -246,7 +246,7 @@ type result struct {
 func (r *result) press(m *model, k tea.KeyPressMsg) (tea.Cmd, bool) { return nil, r.scroll.press(k) }
 
 func (r *result) keys(m *model) []key {
-	out := []key{{on: "enter q esc", show: "Enter", text: "回去", do: func() tea.Cmd {
+	out := []key{{on: "enter q esc", show: "Enter", text: m.backText(), do: func() tea.Cmd {
 		m.close(r)
 		if h := m.home(); h != nil {
 			h.goOn(m)
@@ -257,13 +257,13 @@ func (r *result) keys(m *model) []key {
 		out = append(out, key{on: "c", text: c.Button, do: func() tea.Cmd { return m.printCopy(r.report.Title, c) }})
 	}
 	if m.over != nil {
-		out[0].text, out[0].do = "重新登入", func() tea.Cmd {
+		out[0].text, out[0].do = m.signInText(), func() tea.Cmd {
 			m.close(r)
 			return tea.Batch(m.expire(m.over), m.login()) // 沒有登入成功的話，expire 那一頁還在
 		}
 	}
 	if r.more() {
-		out = append(out, key{on: "up down", show: "↑ ↓", text: "捲動"})
+		out = append(out, key{on: "up down", show: "↑ ↓", text: m.scrollText()})
 	}
 	return out
 }
@@ -271,10 +271,11 @@ func (r *result) keys(m *model) []key {
 func (r *result) draw(m *model, w, h int) []string {
 	list := m.reportLines(r.report, w)
 	if !r.report.Expires.IsZero() { // 有給過連結。連結本身印出去之後就丟掉了
-		list = append(append(list, Line{}), text(Plain, "- ", "連結印在一般的畫面上，不會留在這裡。離開之後往上捲還看得到", w)...)
+		list = append(append(list, Line{}), text(Plain, "- ", m.t("連結已印在終端機上，這裡不會保留。離開後往上捲動即可看到",
+			"The link was printed to the terminal and isn't kept here. To see it again, quit and scroll up"), w)...)
 	}
 	if m.over != nil && !desk.Is(r.report.Err, desk.Over) { // 就是因為這個沒做成的話，上面已經寫了
-		list = append(append(list, Line{}), text(Bad, "! ", m.over.Error(), w)...)
+		list = append(append(list, Line{}), text(Bad, "! ", m.cfg.Err(m.over), w)...)
 	}
 	return titled(m, r.report.Title, w, h, func(h int) []string { return r.cut(m, m.look.lines(w, list), w, h) })
 }
@@ -288,10 +289,10 @@ func (m *model) reportLines(r *desk.Report, w int) []Line {
 		kind := map[desk.State]Kind{desk.Done: Good, desk.Skipped: Dim, desk.Failed: Bad, desk.Todo: Dim}[s.State]
 		say := s.Text
 		if s.State == desk.Todo {
-			say += "：還沒做到"
+			say = m.t("%s：未執行", "%s: not run", say)
 		}
 		if s.Note != "" {
-			say += "：" + s.Note
+			say = m.t("%s：%s", "%s: %s", say, s.Note)
 			told = told || s.State == desk.Failed
 		}
 		out = append(out, text(kind, mark, say, w)...)
@@ -303,13 +304,13 @@ func (m *model) reportLines(r *desk.Report, w int) []Line {
 		out = append(out, text(k, first, s, w)...)
 	}
 	if r.Err != nil && !told {
-		add(Bad, "✗ ", r.Err.Error())
+		add(Bad, "✗ ", m.cfg.Err(r.Err))
 	}
 	for _, s := range r.Notes {
 		add(Plain, "- ", words.Plain(s))
 	}
 	if len(r.Left) > 0 {
-		add(Bad, "! ", words.Say("還剩下這些要", m.cfg.Labels.Admin, "處理：")+strings.Join(r.Left, "、"))
+		add(Bad, "! ", m.t("仍需%s處理：%s", "Left for your %s: %s", m.cfg.Labels.Admin, m.cfg.Lang.Join(r.Left)))
 	}
 	return out
 }

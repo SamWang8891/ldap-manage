@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"ldapdesk/internal/lang"
 )
 
 const example = "../../config.example.yaml"
@@ -21,6 +23,14 @@ func load(t *testing.T) *Config {
 		t.Fatal(err)
 	}
 	return c
+}
+
+// english 確認這個錯誤用英文說的時候，沒有漏掉的中文。
+func english(t *testing.T, err error) {
+	t.Helper()
+	if got := lang.EN.Err(err); got == "" || regexp.MustCompile(`[\p{Han}：，。「」（）]`).MatchString(got) {
+		t.Errorf("英文是 %q", got)
+	}
 }
 
 func TestExample(t *testing.T) {
@@ -107,17 +117,17 @@ func TestNameRule(t *testing.T) {
 		t.Errorf("得到 %s", got)
 	}
 	c.Account.UIDPattern, c.Account.UIDRule = "^[a-z]+$", ""
-	if got := c.NameRule(); got != "要符合 ^[a-z]+$" {
+	if got := c.NameRule(); got != "需符合 ^[a-z]+$" {
 		t.Errorf("沒寫的時候得到 %s", got)
 	}
 }
 
 func TestLabels(t *testing.T) {
 	c, err := Parse([]byte("labels: {admin: 資訊組}\n"))
-	if want := (Labels{"資訊組", "組織管理員", "helpdesk"}); err != nil || c.Labels != want {
+	if want := (Labels{"資訊組", "組織管理員", "Helpdesk"}); err != nil || c.Labels != want {
 		t.Errorf("得到 %+v %v", c, err)
 	}
-	if c = load(t); c.Labels != (Labels{"系統管理員", "組織管理員", "helpdesk"}) { // 範例寫的就是預設值
+	if c = load(t); c.Labels != (Labels{"系統管理員", "組織管理員", "Helpdesk"}) { // 範例寫的就是預設值
 		t.Errorf("範例的角色名稱 = %+v", c.Labels)
 	}
 }
@@ -129,45 +139,45 @@ func TestMistakes(t *testing.T) {
 	}
 	good := string(b)
 	for _, x := range []struct{ name, old, new, want string }{
-		{"編號太大", "  gid_number: 10000", "  gid_number: 3000000000", "最多 2147483647"},
-		{"打錯欄位名稱", "  gid_number: 10000", "  gid_numbr: 10000", "不認得的欄位 gid_numbr"},
-		{"DN 沒寫到底", "ou: ou=hq,dc=example,dc=org", "ou: ou=hq", "要寫到底"},
-		{"沒有加密", "ldaps://ldap.example.org:636", "ldap://ldap.example.org", "只能連本機"},
-		{"編號的範圍反了", "max: 59999", "max: 49999", "不能比 min 小"},
-		{"編號包含系統帳號", "min: 50000", "min: 999", "至少要 1000"},
-		{"角色群組的名字像服務", "admins: cn=ldap-admins,", "admins: cn=app-ops,", "access.admins 要直接在 services.base 底下，而且名字不能是 app- 開頭"},
-		{"角色群組放在別的地方", "managers: cn=ldap-managers-hq,ou=Groups,", "managers: cn=ldap-managers-hq,ou=roles,", "第 1 個組織 (hq) 的 managers 要直接在 services.base 底下"},
-		{"服務帳號和人放在一起", "accounts_base: ou=services,", "accounts_base: OU=HQ, ", "services.accounts_base 不能放在組織的 OU 裡"},
-		{"cn=admin 和人放在一起", "admin_dn: cn=admin,", "admin_dn: cn=admin,ou=hq,", "ldap.admin_dn 不能放在組織的 OU 裡"},
-		{"DN 少了等號", "sudo_base: ou=SUDOers,", "sudo_base: SUDOers,", "不是可以用的 DN"},
-		{"組織的名稱換行", "name: 總部", `name: "總部\ndn: cn=config"`, "第 1 個組織 (hq) 的 name 不能換行"},
-		{"聯絡方式換行", "contact: 分機 1234 ", "contact: \"分機 1234\\n信箱\" ", "第 1 個組織 (hq) 的 contact 不能換行"},
-		{"角色的稱呼換行", "manager: 組織管理員", `manager: "組織\n管理員"`, "labels.manager 不能換行"},
-		{"每個人都沒有 Samba 的欄位", "posixAccount, sambaSamAccount", "posixAccount", "account.object_classes 少了 sambaSamAccount"},
-		{"每個人都不能登入主機", "posixAccount, sambaSamAccount", "sambaSamAccount", "account.object_classes 少了 posixAccount"},
+		{"編號太大", "  gid_number: 10000", "  gid_number: 3000000000", "account.gid_number：最大 2147483647"},
+		{"打錯欄位名稱", "  gid_number: 10000", "  gid_numbr: 10000", "未知的設定 gid_numbr"},
+		{"DN 沒寫到底", "ou: ou=hq,dc=example,dc=org", "ou: ou=hq", "需以 dc=example,dc=org 結尾"},
+		{"沒有加密", "ldaps://ldap.example.org:636", "ldap://ldap.example.org", "只能用於本機"},
+		{"編號的範圍反了", "max: 59999", "max: 49999", "max 不能小於 min"},
+		{"編號包含系統帳號", "min: 50000", "min: 999", "min 至少 1000"},
+		{"角色群組的名字像服務", "admins: cn=ldap-admins,", "admins: cn=app-ops,", "access.admins：需直接位於 services.base 底下，且名稱不能以「app-」開頭"},
+		{"角色群組放在別的地方", "managers: cn=ldap-managers-hq,ou=Groups,", "managers: cn=ldap-managers-hq,ou=roles,", "orgs 第 1 項 (hq) 的 managers：需直接位於 services.base 底下"},
+		{"服務帳號和人放在一起", "accounts_base: ou=services,", "accounts_base: OU=HQ, ", "services.accounts_base：不能位於組織的 OU 底下"},
+		{"cn=admin 和人放在一起", "admin_dn: cn=admin,", "admin_dn: cn=admin,ou=hq,", "ldap.admin_dn：不能位於組織的 OU 底下"},
+		{"DN 少了等號", "sudo_base: ou=SUDOers,", "sudo_base: SUDOers,", "不是有效的 DN"},
+		{"組織的名稱換行", "name: 總部", `name: "總部\ndn: cn=config"`, "orgs 第 1 項 (hq) 的 name：不能換行"},
+		{"聯絡方式換行", "contact: 分機 1234 ", "contact: \"分機 1234\\n信箱\" ", "orgs 第 1 項 (hq) 的 contact：不能換行"},
+		{"角色的稱呼換行", "manager: 組織管理員", `manager: "組織\n管理員"`, "labels.manager：不能換行"},
+		{"每個人都沒有 Samba 的欄位", "posixAccount, sambaSamAccount", "posixAccount", "account.object_classes：缺少 sambaSamAccount"},
+		{"每個人都不能登入主機", "posixAccount, sambaSamAccount", "sambaSamAccount", "account.object_classes：缺少 posixAccount"},
 		{"家目錄沒有帳號", "home: /home/{uid}", "home: /home/all", "account.home"},
 		{"家目錄有奇怪的字", "home: /home/{uid}", "home: '/home/{uid}] & [x'", "account.home"},
 		{"shell 不是路徑", "shell: /bin/bash", "shell: bash", "account.shell"},
-		{"服務帳號和別的服務的代號一樣", "account: vpn-reader", "account: gitlab", "services.list 第 4 個 (vpn) 的 account"},
-		{"OU 不在最上層", "ou: ou=hq,dc", "ou: ou=hq,ou=people,dc", "要直接在"},
-		{"兩個角色共用群組", "cn=ldap-helpdesk-hq", "cn=ldap-managers-hq", "是同一個群組"},
-		{"名稱規則有括號", `'^[a-z][a-z0-9._-]{1,30}$'`, `'^([a-z])[a-z0-9._-]{1,30}$'`, "不能有括號"},
-		{"名稱可以有任何字", `'^[a-z][a-z0-9._-]{1,30}$'`, `'^.+$'`, "account.uid_pattern 讓名字裡可以有 任何字"},
-		{"名稱可以有星號", `'^[a-z][a-z0-9._-]{1,30}$'`, `'^[a-z*]+$'`, "可以有 '*'，只能有英文、數字和 . _ -"},
-		{"名稱的範圍包到括號", `'^[a-z][a-z0-9._-]{1,30}$'`, `'^[A-z]+$'`, "可以有 '['"},
-		{"值的格式不對", "keep_days: 400", "keep_days: 很久", "的 keep_days 只能寫整數，不能有別的字"},
-		{"服務寫兩次", "code: harbor\n", "code: gitlab\n", "services.list 第 2 個的 code 是 gitlab，和第 1 個一樣，要換一個"},
-		{"服務沒有名稱", "      name: Harbor\n", "", "沒有寫 services.list 第 2 個 (harbor) 的 name"},
-		{"服務的網址不完整", "url: https://git.example.org", "url: git.example.org", "services.list 第 1 個 (gitlab) 的 url"},
-		{"服務的網址裡有密碼", "url: https://git.example.org", "url: https://bot:pw@git.example.org", "services.list 第 1 個 (gitlab) 的 url"},
-		{"服務帳號打錯", "account: vpn-reader", "account: VPN Reader", "services.list 第 4 個 (vpn) 的 account"},
+		{"服務帳號和別的服務的代號一樣", "account: vpn-reader", "account: gitlab", "services.list 第 4 項 (vpn) 的 account：需為小寫的服務帳號"},
+		{"OU 不在最上層", "ou: ou=hq,dc", "ou: ou=hq,ou=people,dc", "orgs 第 1 項 (hq) 的 ou：需直接位於 dc=example,dc=org 底下"},
+		{"兩個角色共用群組", "cn=ldap-helpdesk-hq", "cn=ldap-managers-hq", "不能與 orgs 第 1 項 (hq) 的 managers 是同一個群組"},
+		{"名稱規則有括號", `'^[a-z][a-z0-9._-]{1,30}$'`, `'^([a-z])[a-z0-9._-]{1,30}$'`, "不能有 ( )"},
+		{"名稱可以有任何字", `'^[a-z][a-z0-9._-]{1,30}$'`, `'^.+$'`, "account.uid_pattern：帳號只能有英文、數字和 . _ -，目前還允許：任意字元"},
+		{"名稱可以有星號", `'^[a-z][a-z0-9._-]{1,30}$'`, `'^[a-z*]+$'`, "目前還允許：'*'"},
+		{"名稱的範圍包到括號", `'^[a-z][a-z0-9._-]{1,30}$'`, `'^[A-z]+$'`, "目前還允許：'['"},
+		{"值的格式不對", "keep_days: 400", "keep_days: 很久", "行：keep_days 需為整數"},
+		{"服務寫兩次", "code: harbor\n", "code: gitlab\n", "services.list 第 2 項的 code：gitlab 與第 1 項重複"},
+		{"服務沒有名稱", "      name: Harbor\n", "", "services.list 第 2 項 (harbor) 的 name：必填"},
+		{"服務的網址不完整", "url: https://git.example.org", "url: git.example.org", "services.list 第 1 項 (gitlab) 的 url：需為完整的網址"},
+		{"服務的網址裡有密碼", "url: https://git.example.org", "url: https://bot:pw@git.example.org", "services.list 第 1 項 (gitlab) 的 url：需為完整的網址"},
+		{"服務帳號打錯", "account: vpn-reader", "account: VPN Reader", "services.list 第 4 項 (vpn) 的 account：需為小寫的服務帳號"},
 		{"不認得的時區", "Asia/Taipei", "Asia/Taibei", "web.timezone"},
-		{"網段打錯", "172.23.0.0/16", "172.23.0.0.0/16", "不是網段"},
+		{"網段打錯", "172.23.0.0/16", "172.23.0.0.0/16", "不是有效的 IP 或網段"},
 		{"密碼長度比一次性密碼還長", "min_length: 10", "min_length: 25", "password.min_length"},
 		{"密碼規則打錯", "require: [upper,", "require: [big,", "password.require"},
-		{"連結少了 /start", "password.example.org/start", "password.example.org", "password_link.url 的結尾要是 /start，例如 https://password.example.org/start。少了的話，使用者打開連結只會看到登入頁"},
-		{"連結的 /start 後面還有東西", "password.example.org/start", "password.example.org/start?a=1", "password_link.url 的結尾要是 /start"},
-		{"角色沒有名稱", "- name: 開發", "- name: ''", "第 2 個角色的 name 不能空白或重複"},
+		{"連結少了 /start", "password.example.org/start", "password.example.org", "password_link.url：需以 /start 結尾，例如 https://password.example.org/start，否則密碼連結只會開到登入頁"},
+		{"連結的 /start 後面還有東西", "password.example.org/start", "password.example.org/start?a=1", "password_link.url：需以 /start 結尾"},
+		{"角色沒有名稱", "- name: 開發", "- name: ''", "roles 第 2 項的 name：必填，且不能重複"},
 	} {
 		t.Run(x.name, func(t *testing.T) {
 			if !strings.Contains(good, x.old) {
@@ -180,6 +190,7 @@ func TestMistakes(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), x.want) {
 				t.Errorf("錯誤訊息應該有 %q，得到 %v", x.want, err)
 			}
+			english(t, err)
 		})
 	}
 	if _, err := Parse(nil); err == nil {
@@ -198,16 +209,16 @@ func TestYAMLMistakes(t *testing.T) {
 	}
 	good := string(b)
 	for _, x := range []struct{ name, old, new, want string }{
-		{"數字後面有字", "hours: 72", "hours: 3 days", " 行的 hours 只能寫整數，不能有別的字"},
-		{"只能寫是或不是", "nt_hash: true", "nt_hash: 要", " 行的 nt_hash 只能寫 true 或 false"},
-		{"清單寫成一個", "require: [upper, lower, digit]", "require: upper", " 行的 require 要寫成清單，例如 [甲, 乙]"},
-		{"一段寫成一個字", "  uid_number: {min: 50000, max: 59999}", "  uid_number: 50000", " 行的 uid_number 下面還要分項寫"},
-		{"一行有好幾項", "max: 59999}", "max: 很多}", " 行的值只能寫整數，不能有別的字"},
-		{"文字裡有冒號", "steps: 打開 VPN 的連線設定", "steps: Windows: 打開 VPN 的連線設定", " 行：文字裡有「: 」的話，整段要用引號包起來，或寫在 | 的下一行"},
-		{"用了 Tab", "  base: dc=example", "\tbase: dc=example", " 行：前面用了 Tab，要改成空格"},
-		{"少一個空格", "    mail_domain: example.org", "   mail_domain: example.org", " 行：前面的空格和上下幾行不一樣多，要對齊"},
-		{"多一個空格", "    mail_domain: example.org", "     mail_domain: example.org", " 行：前面的空格和上下幾行不一樣多，要對齊"},
-		{"少了右邊的括號", "not_people: [sssd-reader]", "not_people: [sssd-reader", "寫法不對，常見的是少了引號、括號或空格"},
+		{"數字後面有字", "hours: 72", "hours: 3 days", " 行：hours 需為整數"},
+		{"只能寫是或不是", "nt_hash: true", "nt_hash: 要", " 行：nt_hash 需為 true 或 false"},
+		{"清單寫成一個", "require: [upper, lower, digit]", "require: upper", " 行：require 需為清單，例如 [a, b]"},
+		{"一段寫成一個字", "  uid_number: {min: 50000, max: 59999}", "  uid_number: 50000", " 行：uid_number 需有子項目"},
+		{"一行有好幾項", "max: 59999}", "max: 很多}", " 行：值需為整數"},
+		{"文字裡有冒號", "steps: 打開 VPN 的連線設定", "steps: Windows: 打開 VPN 的連線設定", " 行：文字含有「: 」時，整段需加引號，或寫在 | 的下一行"},
+		{"用了 Tab", "  base: dc=example", "\tbase: dc=example", " 行：縮排不能用 Tab，請改用空格"},
+		{"少一個空格", "    mail_domain: example.org", "   mail_domain: example.org", " 行：縮排與前後幾行不一致"},
+		{"多一個空格", "    mail_domain: example.org", "     mail_domain: example.org", " 行：縮排與前後幾行不一致"},
+		{"少了右邊的括號", "not_people: [sssd-reader]", "not_people: [sssd-reader", " 行附近格式錯誤，通常是缺少引號、括號或空格"},
 	} {
 		at := strings.Index(good, x.old)
 		if at < 0 {
@@ -218,9 +229,10 @@ func TestYAMLMistakes(t *testing.T) {
 		switch {
 		case err == nil || !strings.Contains(err.Error(), x.want):
 			t.Errorf("%s：要說 %q，得到 %v", x.name, x.want, err)
-		case strings.HasPrefix(x.want, " 行") && err.Error() != "第 "+line+x.want:
+		case strings.HasPrefix(x.want, " 行：") && err.Error() != "第 "+line+x.want:
 			t.Errorf("%s：錯的是第 %s 行，得到 %v", x.name, line, err)
 		}
+		english(t, err)
 	}
 }
 
@@ -234,12 +246,12 @@ func TestWrongBase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = "ldap.base 寫的是 dc=exmaple,dc=org，但是其他 12 項的結尾都是 dc=example,dc=org。先看 ldap.base 有沒有打錯"
+	const want = "ldap.base：目前是 dc=exmaple,dc=org，但其他 12 項都以 dc=example,dc=org 結尾，請先確認 ldap.base 是否正確"
 	if err := c.Check(all...); err == nil || err.Error() != want {
 		t.Errorf("得到\n%v\n要\n%s", err, want)
 	}
 	c.LDAP.Base = "example.org"
-	if err := c.Check(all...); err == nil || err.Error() != "ldap.base 要是完整的 DN，例如 dc=example,dc=com" {
+	if err := c.Check(all...); err == nil || err.Error() != "ldap.base：需為完整的 DN，例如 dc=example,dc=com" {
 		t.Errorf("不是 DN 的時候只要說這一件，得到\n%v", err)
 	}
 }
@@ -254,8 +266,12 @@ func TestLoadLists(t *testing.T) {
 	if err := os.WriteFile(file, []byte(strings.NewReplacer("keep_days: 400", "keep_days: 0", "hours: 72", "hours: 0").Replace(string(b))), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Load(file, all...); err == nil || err.Error() != "設定檔 "+file+" 有 2 個地方要改：\nlogins.keep_days 要大於 0\npassword_link.hours 要大於 0" {
+	_, err = Load(file, all...)
+	if err == nil || err.Error() != "設定檔有 2 項錯誤（"+file+"）：\nlogins.keep_days：需大於 0\npassword_link.hours：需大於 0" {
 		t.Errorf("得到 %v", err)
+	}
+	if got := lang.EN.Err(err); got != "2 errors in the config file ("+file+"):\nlogins.keep_days: must be greater than 0\npassword_link.hours: must be greater than 0" {
+		t.Errorf("英文是 %s", got)
 	}
 }
 
@@ -265,14 +281,15 @@ func TestSameOrgID(t *testing.T) {
 	other := c.Orgs[0]
 	other.Name, other.OU, other.Managers, other.Helpdesk = "分部", "ou=branch,dc=example,dc=org", "cn=m,ou=Groups,dc=example,dc=org", "cn=h,ou=Groups,dc=example,dc=org"
 	c.Orgs = append(c.Orgs, other)
-	if err := c.Check(ForRules); err == nil || err.Error() != "第 2 個組織的 id 是 hq，和第 1 個一樣，要換一個" {
-		t.Errorf("得到 %v", err)
+	err := c.Check(ForRules)
+	if err == nil || err.Error() != "orgs 第 2 項的 id：hq 與第 1 項重複" || lang.EN.Err(err) != "orgs #2 id: hq is already used by #1" {
+		t.Errorf("得到 %v，英文是 %s", err, lang.EN.Err(err))
 	}
 }
 
 func TestLineNumber(t *testing.T) {
 	_, err := Parse([]byte("ldap:\n  url: x\n  bse: y\n"))
-	if err == nil || err.Error() != "第 3 行：不認得的欄位 bse" {
+	if err == nil || err.Error() != "第 3 行：未知的設定 bse" {
 		t.Errorf("得到 %v", err)
 	}
 }
@@ -299,7 +316,7 @@ func TestOnlyChecksWhatIsNeeded(t *testing.T) {
 	}{
 		{"ldap.admin_dn", func(c *Config) { c.LDAP.AdminDN = "cn=admin" }},
 		{"services.base", func(c *Config) { c.Services.Base = "ou=Groups" }},
-		{"services.list 第 2 個 (harbor) 的 account", func(c *Config) { c.Services.List[1].Account = c.Services.List[0].Code }},
+		{"services.list 第 2 項 (harbor) 的 account", func(c *Config) { c.Services.List[1].Account = c.Services.List[0].Code }},
 		{"not_people", func(c *Config) { c.NotPeople = []string{"SSSD-Reader"} }},
 	} {
 		c := load(t)
@@ -373,6 +390,36 @@ func TestCleanUID(t *testing.T) {
 	for _, in := range []string{"", " ", ".x", "a b", "王小明", "a,ou=x", "a*", "a)(uid=*", "a\x00b", "a\nb", strings.Repeat("a", 65), strings.Repeat("a", 1<<20), "\xff"} {
 		if got, ok := CleanUID(in); ok {
 			t.Errorf("%.20q 不該是帳號，得到 %q", in, got)
+		}
+	}
+}
+
+// 表單可能是換語言之前打開的，角色用哪一種語言的名稱都要找得到。
+func TestRoleInEitherLanguage(t *testing.T) {
+	b, err := os.ReadFile(example)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(b)
+	i := strings.Index(text, "\nroles:")
+	if i < 0 {
+		t.Fatal("範例裡沒有 roles")
+	}
+	name := regexp.MustCompile(`(?m)^  - name: .*$`)
+	at := name.FindStringIndex(text[i:])
+	text = text[:i+at[0]] + "  - name: {zh: 甲角色, en: Role A}" + text[i+at[1]:]
+	zh, err := Parse([]byte(text))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []*Config{zh.In(lang.ZH), zh.In(lang.EN), zh.In(lang.EN).In(lang.ZH)} {
+		for _, name := range []string{"甲角色", "Role A"} {
+			if r := c.Role(name); r == nil || r != &c.Roles[0] {
+				t.Errorf("%s 的設定用 %q 找到 %+v", c.Lang, name, r)
+			}
+		}
+		if c.Role("") != nil || c.Role("沒有") != nil {
+			t.Errorf("%s 的設定找到了沒有的角色", c.Lang)
 		}
 	}
 }

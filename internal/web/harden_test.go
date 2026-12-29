@@ -110,8 +110,12 @@ func TestCrossOrigin(t *testing.T) {
 				t.Errorf("得到 %d，有沒有執行 = %v，應該是 %d", res.StatusCode, ran, x.want)
 			}
 			if x.want == 403 {
-				if b, _ := io.ReadAll(res.Body); !strings.Contains(string(b), "請") || strings.Contains(string(b), "origin") {
-					t.Errorf("要用看得懂的中文說，得到 %q", b)
+				if b, _ := io.ReadAll(res.Body); string(b) != "Request came from another site and was blocked. Reopen the page and try again\n" {
+					t.Errorf("要用看得懂的話說，得到 %q", b)
+				}
+				r.Header.Set("Accept-Language", "zh-TW")
+				if b, _ := io.ReadAll(send(h, r).Body); string(b) != "請求來源不符，未執行。請重新開啟網頁後重試\n" {
+					t.Errorf("中文是 %q", b)
 				}
 			}
 		})
@@ -199,8 +203,8 @@ func TestStaticFiles(t *testing.T) {
 		return send(h, r)
 	}
 	for path, kind := range map[string]string{
-		"/static/base.css":                  "text/css; charset=utf-8",
-		"/static/fonts/plex-mono-400.woff2": "font/woff2",
+		"/static/base.css":                        "text/css; charset=utf-8",
+		"/static/fonts/source-code-pro-400.woff2": "font/woff2",
 	} {
 		res := get(path, "")
 		etag := res.Header.Get("ETag")

@@ -4,11 +4,11 @@
 {{define "main"}}<main class="page" id="main">
 <div class="name">
 <h1>{{.Title}}</h1>
-<span class="mono small muted">{{if .Kinds}}{{.Parent}}{{else}}在 {{.Parent}} 底下{{end}}</span>
+<span class="mono small muted">{{if .Kinds}}{{.Parent}}{{else}}{{t "位於%s底下" "Under %s" .Parent}}{{end}}</span>
 </div>
 {{- if .Kinds}}
 <section class="card slim" aria-labelledby="usual">
-<h2 id="usual">常用的</h2>
+<h2 id="usual">{{t "常用類型" "Common types"}}</h2>
 <ul class="plain">
 {{- range .Kinds}}
 <li><a href="{{.URL}}">{{.Name}}</a></li>
@@ -16,7 +16,7 @@
 </ul>
 </section>
 <form class="card slim" method="get" action="/tree/new">
-<h2>其他種類</h2>
+<h2>{{t "其他類型" "Other types"}}</h2>
 <input type="hidden" name="dn" value="{{.Parent}}">
 <div class="field">
 <label for="class">object class</label>
@@ -25,10 +25,10 @@
 <option value="{{.}}">{{.}}</option>
 {{- end}}
 </select>
-<span class="hint" id="class-note">不知道是什麼的話，到<a href="/schema">欄位總表</a>查</span>
+<span class="hint" id="class-note"><a href="/schema">{{t "查詢 schema" "Browse the schema"}}</a></span>
 </div>
 <div class="actions">
-<button class="button">選這一種</button>
+<button class="button">{{t "下一步" "Next"}}</button>
 <a class="button back" href="{{.Back.URL}}">{{.Back.Name}}</a>
 </div>
 </form>
@@ -40,7 +40,7 @@
 {{template "field" .Name}}
 {{- if .Named}}
 <div class="field">
-<label for="attr">名字放在哪個欄位</label>
+<label for="attr">{{t "命名屬性" "Naming attribute"}}</label>
 <select id="attr" name="attr">
 {{- range .Named}}
 <option value="{{.Value}}"{{if .On}} selected{{end}}>{{.Name}} ({{.Value}})</option>
@@ -52,12 +52,12 @@
 {{template "cell" .}}
 {{- end}}
 {{- if .From}}
-<p class="hint">會照抄的：{{.Kept}}。密碼不會跟過去。</p>
+<p class="hint">{{t "一併複製：%s。不包含密碼" "Also copied: %s. Passwords aren't included" .Kept}}</p>
 {{- else}}
-<p class="hint">其他欄位建好之後再填。</p>
+<p class="hint">{{t "其他屬性可在建立後編輯" "You can edit other attributes after you create it"}}</p>
 {{- end}}
 <div class="actions">
-<button class="button primary">看看會做什麼</button>
+<button class="button primary">{{t "預覽" "Review"}}</button>
 <a class="button back" href="{{.Back.URL}}">{{.Back.Name}}</a>
 </div>
 </form>

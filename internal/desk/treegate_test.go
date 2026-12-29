@@ -9,6 +9,7 @@ import (
 
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/scope"
 	"ldapdesk/internal/store"
 )
@@ -52,8 +53,8 @@ func TestEveryWayToDelete(t *testing.T) {
 
 	for name, way := range l.ways(d) {
 		for entry, want := range map[string]string{
-			full: "還有 1 個人", main: "主要群組", ruled: "t-way-rule", service: "還有 1 個人", used: "還有",
-			who:                             "頁面",
+			full: "仍有 1 個成員", main: "主要群組", ruled: "t-way-rule", service: "仍有 1 個成員", used: "仍有 1 個使用者、群組或電腦",
+			who:                             "使用者頁面",
 			l.cfg.Access.Admins:             "設定檔",
 			l.cfg.ServiceGroupDN("mantis"):  "",
 			l.cfg.Services.AccountsBase:     "",
@@ -89,7 +90,7 @@ func TestEveryWayToDeleteService(t *testing.T) {
 	for name, way := range l.ways(d) {
 		p, err := way(account)
 		l.ok(err)
-		if said := append(slices.Clone(p.Will), p.Warn...); !mentions(said, serviceDown) || !mentions(said, "還在用") {
+		if said := append(slices.Clone(p.Will), p.Warn...); !mentions(said, serviceDown(lang.ZH)) || !mentions(said, "仍在使用") {
 			t.Errorf("%s：要先說會怎樣：%q", name, said)
 		}
 	}
@@ -111,7 +112,7 @@ func TestEveryWayToDeleteHost(t *testing.T) {
 	for i, entry := range []string{one, two} {
 		l.ok(l.root.Create(entry, attr("objectClass", "account", "posixAccount"), attr("cn", RawName(entry)), attr("uidNumber", strconv.Itoa(3401+i)), attr("gidNumber", "10000"), attr("homeDirectory", "/dev/null")))
 	}
-	group := l.hostGroup("t-wayhosts", 3403, "T-Way1$", "t-way2$", "someone")
+	group := l.hostGroup("t-wayhosts", 3413, "T-Way1$", "t-way2$", "someone")
 	l.run(d.DeleteEntry(one, "t-way1$"))
 	l.wantValues(group, "memberUid", "t-way2$", "someone")
 
@@ -141,7 +142,7 @@ func TestImportCountsWhatItDid(t *testing.T) {
 	}
 	last := "dn: " + group + "\nchangetype: delete\n\n"
 	for i := range clean {
-		if _, err := d.ImportLDIF(strings.Join(slices.Delete(slices.Clone(clean), i, i+1), "") + last); !Is(err, BadInput) || !strings.Contains(why(err), "不能刪") {
+		if _, err := d.ImportLDIF(strings.Join(slices.Delete(slices.Clone(clean), i, i+1), "") + last); !Is(err, BadInput) || !strings.Contains(why(err), "無法刪除") {
 			t.Errorf("少了第 %d 段還不能刪：%v", i+1, err)
 		}
 	}
@@ -176,7 +177,7 @@ func TestRenameSaysWhatBreaks(t *testing.T) {
 		}
 	}
 	for name, way := range renames(used, "sambaDomainName=T-REN-X") {
-		if _, err := way(); err == nil || !strings.Contains(why(err), "Samba 會找不到它") {
+		if _, err := way(); err == nil || !strings.Contains(why(err), "Samba 會找不到此網域") {
 			t.Errorf("%s：有人在用的網域不能改名：%v", name, err)
 		}
 	}
@@ -188,17 +189,17 @@ func TestRenameSaysWhatBreaks(t *testing.T) {
 	for name, way := range renames(group, "cn=t-rensay-b") {
 		p, err := way()
 		l.ok(err)
-		if !mentions(p.Warn, "t-rensay-old") || !mentions(p.Warn, "t-rensay-as") || !mentions(p.basis, "t-rensay-new 已經寫著") {
+		if !mentions(p.Warn, "t-rensay-old") || !mentions(p.Warn, "t-rensay-as") || !mentions(p.basis, "t-rensay-new 已使用名稱") {
 			t.Errorf("%s：要說哪些 sudo 規則會不對：%q", name, p.Warn)
 		}
 	}
 	p, err := d.RenameGroup(group, "t-rensay-b") // 在群組自己的頁面，舊的會一起改，新的還是要說
 	l.ok(err)
-	if !mentions(p.basis, "t-rensay-new 已經寫著") || mentions(p.Warn, "t-rensay-old") {
+	if !mentions(p.basis, "t-rensay-new 已使用名稱") || mentions(p.Warn, "t-rensay-old") {
 		t.Errorf("提醒 = %q", p.Warn)
 	}
 	for name, way := range renames(group, "cn=wheel") {
-		if p, err := way(); err != nil || !mentions(p.Warn, "主機本來可能就有") {
+		if p, err := way(); err != nil || !mentions(p.Warn, "主機可能已有本機群組") {
 			t.Errorf("%s：和主機本來的群組同名要提醒：%+v %v", name, p, err)
 		}
 	}
@@ -212,8 +213,8 @@ func TestRenameFollowsScope(t *testing.T) {
 	l := newLab(t)
 	d := l.as("admin.wang")
 	who := l.person("hq")
-	account := l.service("t-follow", d)
-	group, sub := l.cfg.ServiceGroupDN("t-follow"), l.unit("t-follow-to")
+	account := l.service("t-scoped", d)
+	group, sub := l.cfg.ServiceGroupDN("t-scoped"), l.unit("t-follow-to")
 	l.ok(l.root.Modify(group, directory.Add("uniqueMember", l.cfg.PersonDN(l.cfg.Org("hq"), who))))
 	want := func(to string) {
 		t.Helper()
@@ -224,13 +225,13 @@ func TestRenameFollowsScope(t *testing.T) {
 	want(group)
 	plan, err := d.MoveEntry(group, sub)
 	l.ok(err)
-	if !mentions(plan.Will, "t-follow") {
+	if !mentions(plan.Will, "t-scoped") {
 		t.Errorf("要說會改到誰：%q", plan.Will)
 	}
 	l.run(plan, nil)
-	moved := "cn=app-t-follow," + sub
+	moved := "cn=app-t-scoped," + sub
 	want(moved)
-	back := "dn: " + moved + "\nchangetype: modrdn\nnewrdn: cn=app-t-follow\ndeleteoldrdn: 1\nnewsuperior: " + dn.Parent(group) + "\n"
+	back := "dn: " + moved + "\nchangetype: modrdn\nnewrdn: cn=app-t-scoped\ndeleteoldrdn: 1\nnewsuperior: " + dn.Parent(group) + "\n"
 	l.run(d.ImportLDIF(back))
 	want(group)
 	if got := l.sees(account); !slices.Contains(got, who) {
@@ -267,7 +268,7 @@ func TestImportKeepsOwnLines(t *testing.T) {
 			continue
 		}
 		l.ok(err)
-		if !mentions(plan.Warn, "會留著") {
+		if !mentions(plan.Warn, "保留說明中 ldapdesk 的紀錄") {
 			t.Errorf("%s：要說會留著：%q", what, plan.Warn)
 		}
 		l.run(plan, nil)
@@ -277,12 +278,12 @@ func TestImportKeepsOwnLines(t *testing.T) {
 	}
 	plan, err := d.ImportLDIF(head + "delete: description\ndescription: " + scope.Mark + "\n")
 	l.ok(err)
-	if !mentions(plan.basis, "不限制") {
+	if !mentions(plan.basis, "不受限制") {
 		t.Errorf("真的要拿掉範圍的話要先說：%q", plan.Warn)
 	}
 	plan, err = d.RawModify(account, []directory.Mod{directory.Replace("description")})
 	l.ok(err)
-	if !mentions(plan.basis, "不限制") {
+	if !mentions(plan.basis, "不受限制") {
 		t.Errorf("一筆一筆改的也要說：%q", plan.Warn)
 	}
 }
@@ -301,9 +302,9 @@ func TestEveryWayToChangeMembers(t *testing.T) {
 		entry, attr, value, want string
 		add                      bool
 	}{
-		{group, "uniqueMember", left, "停用中", true},
-		{hosts, "memberUid", off, "停用中", true},
-		{l.cfg.Access.Admins, "uniqueMember", me, "不能把自己移出", false},
+		{group, "uniqueMember", left, "已停用", true},
+		{hosts, "memberUid", off, "已停用", true},
+		{l.cfg.Access.Admins, "uniqueMember", me, "無法移除自己", false},
 	} {
 		op, mod := "delete", directory.Delete(x.attr, x.value)
 		if x.add {
@@ -322,7 +323,7 @@ func TestEveryWayToChangeMembers(t *testing.T) {
 	}
 	plan, err := d.RawModify(hosts, []directory.Mod{directory.Add("memberUid", "ming.wang")})
 	l.ok(err)
-	if !mentions(plan.Warn, "不在「受保護」裡") {
+	if !mentions(plan.Warn, "未受保護") {
 		t.Errorf("加進主機群組要提醒：%q", plan.Warn)
 	}
 }
@@ -339,7 +340,7 @@ func TestEveryWayToCreate(t *testing.T) {
 		attrs []directory.Attr
 		want  string
 	}{
-		"cn=t-ruled," + l.cfg.Access.PosixGroupsBase: {group, "t-ruled-rule 已經寫著"},
+		"cn=t-ruled," + l.cfg.Access.PosixGroupsBase: {group, "t-ruled-rule 已使用名稱"},
 		l.cfg.PersonDN(l.cfg.Org("hq"), "t-was"):     {gone, "以前的人"},
 	} {
 		text := "dn: " + entry + "\n"
@@ -361,7 +362,7 @@ func TestEveryWayToCreate(t *testing.T) {
 	}
 	plan, err := d.ImportLDIF(two("t-twin-a") + two("t-twin-b"))
 	l.ok(err)
-	if !mentions(plan.Warn, "gidNumber 3443 和 cn=t-twin-a 一樣") {
+	if !mentions(plan.Warn, "gidNumber 3443 與 cn=t-twin-a 重複") {
 		t.Errorf("同一份檔案裡的兩個群組編號一樣要說：%q", plan.Warn)
 	}
 	if err := l.root.Create("cn=t-zero,"+l.cfg.Access.PosixGroupsBase, one("objectClass", "posixGroup"), one("gidNumber", "03443")); err == nil {

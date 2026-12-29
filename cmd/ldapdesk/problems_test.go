@@ -54,8 +54,8 @@ func TestProblems(t *testing.T) {
 	if len(without) != len(people)-len(needLogins) {
 		t.Fatalf("problems-expected.txt 裡沒有 %q", needLogins)
 	}
-	same(h.as("admin.wang", doctor...), without, "這台看不到登入紀錄，跟登入有關的問題沒有檢查")
-	same(h.as("admin.wang", check...), server, "這台看不到登入紀錄")
+	same(h.as("admin.wang", doctor...), without, "這台沒有登入紀錄，未檢查與登入有關的問題")
+	same(h.as("admin.wang", check...), server, "這台沒有登入紀錄")
 
 	// 有跑 collect 的那台要全部都有
 	h.withData()
@@ -72,11 +72,11 @@ func TestProblems(t *testing.T) {
 
 	// 沒有 --ids 的是給人看的：每一個問題寫什麼事、怎麼修
 	r := h.as("admin.wang", "check")
-	r.want(1, "✗ left.long.ago 已經不在了，但是名字還留在 sudo-admins\n  把這個名字拿掉", "密碼的存法還沒檢查過")
+	r.want(1, "✗ left.long.ago 已不存在，但仍列在 sudo-admins\n  移除此名稱", "密碼雜湊尚未檢查")
 	if n := strings.Count(r.out, "✗ "); n != len(server) {
 		t.Errorf("列了 %d 個問題，要 %d 個", n, len(server))
 	}
-	h.as("admin", "check").want(1, "✗ ", "要用個人帳號登入才能檢查")
+	h.as("admin", "check").want(1, "✗ ", "NT hash 的讀取權限需以個人帳號登入才能檢查")
 
 	labtest.Shell(t, `ldapmodify $ADM >/dev/null <<X
 dn: cn=sudo-admins,ou=unix,$B
@@ -104,12 +104,12 @@ changetype: modify
 replace: pwdPolicySubentry
 pwdPolicySubentry: cn=services,ou=Policies,$B
 X`)
-	h.as("admin.wang", "check").want(0, "", "沒有找到問題\n這裡不檢查備份、憑證到期和硬碟空間")
-	h.as("admin.wang", "check", "--ids").want(0, "", "沒有找到問題")
+	h.as("admin.wang", "check").want(0, "", "未發現問題\n未檢查：備份、憑證到期日、磁碟空間")
+	h.as("admin.wang", "check", "--ids").want(0, "", "未發現問題")
 
 	// 設定檔 fields 裡打錯的欄位，這時候才說，不會讓程式開不起來
 	h.edit("web:\n", "fields:\n  person:\n    - title: 其他\n      show: [loginShel]\nweb:\n")
-	h.as("admin.wang", "check").want(1, "loginShel", "密碼的存法：") // 上面用 admin 登入過了
+	h.as("admin.wang", "check").want(1, "loginShel", "密碼雜湊：") // 上面用 admin 登入過了
 	h.as("admin.wang", "check", "--ids").want(1, "unknown_field - -", "")
 }
 
@@ -117,6 +117,6 @@ func TestCheckIsForAdmins(t *testing.T) {
 	t.Parallel()
 	h := newLabHost(t)
 	for _, who := range []string{"mgr.mei", "desk.lee"} {
-		h.as(who, "check").want(2, "", "只有系統管理員能看整台 server 的檢查")
+		h.as(who, "check").want(2, "", "需要系統管理員權限")
 	}
 }

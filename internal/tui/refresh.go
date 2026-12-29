@@ -43,7 +43,7 @@ func (m *model) load() tea.Cmd {
 	m.readAt = m.loadedAt
 	turn, d := m.loads, m.desk
 	return func() tea.Msg {
-		n := news{turn: turn}
+		n := news{turn: turn, lang: d.Config().Lang}
 		n.board, n.err = d.Load()
 		if n.board != nil {
 			n.people = n.board.People("")
@@ -100,7 +100,26 @@ func (m *model) receive(n news) tea.Cmd {
 	}
 	m.board, m.people, m.ldapErr, m.logErr = n.board, n.people, nil, n.err
 	m.findings, m.serverNote, m.serverErr = n.findings, n.serverNote, n.serverErr
+	if n.lang != m.cfg.Lang { // 讀到一半換了語言
+		m.translate()
+	}
 	return m.refreshed()
+}
+
+// translate 把已經讀到的東西換成現在的語言。都不用再問 LDAP，所以斷線的時候也可以。
+func (m *model) translate() {
+	if m.board != nil {
+		m.board = m.board.In(m.cfg.Lang)
+		m.people = m.board.People("")
+		if m.desk.Rights().Admin && m.serverErr == nil {
+			m.findings, m.serverNote, m.serverErr = m.board.Server()
+		}
+	}
+	for _, s := range m.stack {
+		if r, ok := s.(*raw); ok {
+			r.translate(m.cfg.Lang)
+		}
+	}
 }
 
 // refreshed 是有新資料了，請每個畫面跟著更新。

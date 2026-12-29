@@ -4,77 +4,72 @@ package words
 
 import (
 	"cmp"
-	"fmt"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"ldapdesk/internal/config"
+	"ldapdesk/internal/lang"
 )
 
-// Say 把幾段字接成一句話，除了中文接中文，字和字相鄰的地方補一個空格。半形括號的外側也算。
-func Say(parts ...string) string {
-	var s strings.Builder
-	last := rune(0)
-	for _, p := range parts {
-		if p == "" {
-			continue
-		}
-		first, _ := utf8.DecodeRuneInString(p)
-		if (word(last) || last == ')') && (word(first) || first == '(') && !(han(last) && han(first)) {
-			s.WriteByte(' ')
-		}
-		s.WriteString(p)
-		last, _ = utf8.DecodeLastRuneInString(p)
+// Say 把幾段字接成一句話，除了中文接中文，字和字相鄰的地方補一個空格。只用來接名稱，整句話用 lang.T。
+var Say = lang.Say
+
+// List 把幾個名字接起來：「甲和乙」「甲、乙、丙」「a, b, and c」。
+func List(l lang.Lang, names []string) string {
+	switch n := len(names); n {
+	case 0, 1:
+		return strings.Join(names, "")
+	case 2:
+		return l.T("%s和%s", "%s and %s", names[0], names[1])
+	default:
+		return l.T("%s、%s", "%s, and %s", l.Join(names[:n-1]), names[n-1])
 	}
-	return s.String()
 }
 
-func han(r rune) bool  { return unicode.Is(unicode.Han, r) }
-func word(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
-
-// List 把幾個名字接起來，兩個的時候用「和」比較順。
-func List(names []string) string { return list("和", names) }
-
-// Or 是「甲或乙」「甲、乙或丙」。
-func Or(names ...string) string { return list("或", names) }
-
-func list(last string, names []string) string {
-	switch n := len(names); {
-	case n < 2:
+// Or 是「甲或乙」「甲、乙或丙」「a, b, or c」。
+func Or(l lang.Lang, names ...string) string {
+	switch n := len(names); n {
+	case 0, 1:
 		return strings.Join(names, "")
-	case n == 2 || last == "或":
-		return Say(strings.Join(names[:n-1], "、"), last, names[n-1])
+	case 2:
+		return l.T("%s或%s", "%s or %s", names[0], names[1])
+	default:
+		return l.T("%s或%s", "%s, or %s", l.Join(names[:n-1]), names[n-1])
 	}
-	return strings.Join(names, "、")
 }
 
 // Clock 是畫面上的時間，用設定檔的時區。同一天只寫幾點幾分，不然加上日期，不同年再加上年份。
 func Clock(c *config.Config, t, now time.Time) string {
 	t, now = t.In(c.Location()), now.In(c.Location())
+	day, hour := "1/2 ", "15:04"
+	if c.Lang == lang.EN {
+		day, hour = "Jan 2, ", "3:04 PM"
+	}
 	switch {
 	case t.Format(time.DateOnly) == now.Format(time.DateOnly):
-		return t.Format("15:04")
-	case t.Year() == now.Year():
-		return t.Format("1/2 15:04")
+		day = ""
+	case t.Year() != now.Year() && c.Lang == lang.EN:
+		day = "Jan 2, 2006, "
+	case t.Year() != now.Year():
+		day = "2006/1/2 "
 	}
-	return t.Format("2006/1/2 15:04")
+	return t.Format(day + hour)
 }
 
-// Every 是多久一次，例如「每 6 分鐘」。
-func Every(d time.Duration) string { return "每 " + Minutes(d) }
+// Every 是多久一次，例如「每 6 分鐘」「every 6 minutes」。
+func Every(l lang.Lang, d time.Duration) string { return l.T("每%s", "every %s", Minutes(l, d)) }
 
 // Minutes 是多久，例如「15 分鐘」「1 小時」。不到兩分鐘的寫幾秒，不然會變成 0 分鐘。
-func Minutes(d time.Duration) string {
+func Minutes(l lang.Lang, d time.Duration) string {
 	if d = d.Round(time.Second); d < 2*time.Minute && d != time.Minute {
-		return fmt.Sprintf("%d 秒", int(d.Seconds()))
+		n := int(d.Seconds())
+		return l.T("%d 秒", lang.N(n, "%d second", "%d seconds"), n)
 	}
 	m := int(d.Round(time.Minute).Minutes())
 	if m >= 60 && m%60 == 0 {
-		return fmt.Sprintf("%d 小時", m/60)
+		return l.T("%d 小時", lang.N(m/60, "%d hour", "%d hours"), m/60)
 	}
-	return fmt.Sprintf("%d 分鐘", m)
+	return l.T("%d 分鐘", lang.N(m, "%d minute", "%d minutes"), m)
 }
 
 // Plain 拿掉設定檔文字裡標指令用的反引號。複製出去的文字和終端機用這個。
@@ -108,15 +103,15 @@ func App(c *config.Config, code string) string {
 	case name != code:
 		return name
 	case code == "ldapdesk-portal":
-		return "自助頁"
+		return c.T("自助網站", "Self-service")
 	case code == "ldapdesk-admin":
-		return "管理網頁"
+		return c.T("管理網站", "Admin console")
 	case code == "ldapdesk-tui":
-		return "終端機介面"
+		return "TUI"
 	case code == "ldapdesk-cli":
-		return "ldapdesk 指令"
+		return "CLI"
 	case len(c.NotPeople) == 1 && c.IsNotPerson(code): // 不只一個就不知道哪個是主機的，寫它自己的名字
-		return "主機"
+		return c.T("主機", "Hosts")
 	}
 	return name
 }
@@ -126,7 +121,7 @@ func Notes(c *config.Config, codes []string, pick func(config.Service) string) [
 	var out []string
 	for _, code := range codes {
 		if s := c.Service(code); strings.TrimSpace(pick(s)) != "" {
-			out = append(out, cmp.Or(s.Name, code)+"："+strings.TrimSpace(pick(s)))
+			out = append(out, c.T("%s：%s", "%s: %s", cmp.Or(s.Name, code), strings.TrimSpace(pick(s))))
 		}
 	}
 	return out

@@ -2,7 +2,6 @@ package desk
 
 import (
 	"encoding/csv"
-	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -10,6 +9,7 @@ import (
 
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/store"
 )
 
@@ -32,25 +32,25 @@ func TestParseLDIF(t *testing.T) {
 		t.Errorf("刪、改名 = %+v", list[2:])
 	}
 	for text, want := range map[string]string{
-		"":                                               "沒有任何一筆",
-		"cn: a\n":                                        "第 1 行：每一筆的第一行要是 dn",
-		"dn: 亂寫\ncn: a\n":                                "第 1 行：dn 的格式不對",
-		"dn: cn=a\nTop-Secret\n":                         "第 2 行：要寫成",
-		"dn: cn=a\ncn:< file:///x\n":                     "第 2 行：cn 的值寫的是檔案",
+		"":                                               "沒有任何資料",
+		"cn: a\n":                                        "第 1 行：每筆資料的第一行必須是 dn",
+		"dn: 亂寫\ncn: a\n":                                "第 1 行：DN 格式錯誤",
+		"dn: cn=a\nTop-Secret\n":                         "第 2 行：格式應為",
+		"dn: cn=a\ncn:< file:///x\n":                     "第 2 行：cn 的值是檔案",
 		"dn: cn=a\ncn:: Top-Secret\n":                    "第 2 行：cn 的 base64",
-		"dn: cn=a\nchangetype: x\n":                      "第 2 行：changetype 要是",
-		"dn: cn=a\nchangetype: modify\n":                 "第 2 行：沒有寫要改什麼",
-		"dn: cn=a\ncn: a\ndn: cn=b\n":                    "第 3 行：這裡不能有",
-		"dn: cn=a\n":                                     "第 1 行：這一筆沒有",
+		"dn: cn=a\nchangetype: x\n":                      "第 2 行：changetype 必須是",
+		"dn: cn=a\nchangetype: modify\n":                 "第 2 行：未指定要修改的內容",
+		"dn: cn=a\ncn: a\ndn: cn=b\n":                    "第 3 行：此處不可有",
+		"dn: cn=a\n":                                     "第 1 行：此筆資料沒有",
 		"dn: cn=a\ncontrol: 1.2.3 true\n":                "第 2 行：不支援 control",
-		"dn: cn=a\ncn:: x\n\ndn: b\nc: 1":                "第 2 行：cn 的 base64 不完整\n第 4 行：dn 的格式不對",
+		"dn: cn=a\ncn:: x\n\ndn: b\nc: 1":                "第 2 行：cn 的 base64 不完整\n第 4 行：DN 格式錯誤",
 		"dn: cn=\xff\n":                                  "UTF-8",
-		"dn: cn=a\nchangetype: moddn\n":                  "newrdn 要像",
-		"dn: cn=a\nchangetype: delete\nx:":               "第 3 行：changetype: delete 後面",
-		"dn: cn=a\nchangetype: modify\nadd: cn\nsn: x\n": "第 4 行：上面說要改 cn",
+		"dn: cn=a\nchangetype: moddn\n":                  "newrdn 格式錯誤",
+		"dn: cn=a\nchangetype: delete\nx:":               "第 3 行：changetype: delete 之後",
+		"dn: cn=a\nchangetype: modify\nadd: cn\nsn: x\n": "第 4 行：應為 cn，此行卻是 sn",
 	} {
 		_, err := parseLDIF(text)
-		if e, ok := errors.AsType[*Error](err); !ok || e.Kind != BadInput || !strings.Contains(e.Text, want) || strings.Contains(e.Text, "Top-Secret") {
+		if !Is(err, BadInput) || !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "Top-Secret") {
 			t.Errorf("%q：得到 %v，應該有 %q", text, err, want)
 		}
 	}
@@ -121,7 +121,7 @@ changetype: delete
 `, "UNIT", unit)
 	plan, err := d.ImportLDIF(text)
 	l.ok(err)
-	if len(plan.Will) != 7 || !strings.Contains(plan.Will[4], "serialNumber 拿掉 1") || !strings.Contains(plan.Will[6], "1 筆現在就是這樣") {
+	if len(plan.Will) != 7 || !strings.Contains(plan.Will[4], "移除 serialNumber：1") || !strings.Contains(plan.Will[6], "略過 1 筆相同的資料") {
 		t.Errorf("每一筆都要先說：%q", plan.Will)
 	}
 	if !l.none("ou=in,"+unit) || l.none("cn=bye,"+unit) {
@@ -137,7 +137,7 @@ changetype: delete
 	if got := l.all("cn=old,"+unit, "serialNumber"); len(got) != 0 {
 		t.Errorf("serialNumber 還在：%q", got)
 	}
-	logs, err := l.board(d).Audits(AuditFilter{Action: "匯入和匯出"})
+	logs, err := l.board(d).Audits(AuditFilter{Action: "files"})
 	l.ok(err)
 	if len(logs) != 6 || !slices.ContainsFunc(logs, func(a store.Audit) bool { return a.Target == "cn=bye,"+unit && a.Result == "ok" }) {
 		t.Errorf("一筆記一次，得到 %d 筆", len(logs))
@@ -147,22 +147,22 @@ changetype: delete
 		"密碼":      {"dn: cn=p," + unit + "\nobjectClass: device\ncn: p\nuserPassword: Top-Secret-1\n", "第 4 行的 userPassword 是密碼"},
 		"折行的密碼":   {"dn: cn=p," + unit + "\nobjectClass: device\ncn: p\nuserPass\n word: Top-Secret-1\n", "第 4 行的 userPassword 是密碼"},
 		"別的程式的":   {"dn: cn=p," + unit + "\nobjectClass: device\ncn: p\nsambaClearTextPassword:: VG9wLVNlY3JldC0x\n", "第 4 行的 sambaClearTextPassword 是密碼"},
-		"上一層":     {"dn: cn=p,ou=no," + unit + "\nobjectClass: device\ncn: p\n", "第 1 行：上一層"},
+		"上一層":     {"dn: cn=p,ou=no," + unit + "\nobjectClass: device\ncn: p\n", "第 1 行：找不到上層"},
 		"外面":      {"dn: cn=p,dc=other\nobjectClass: device\ncn: p\n", "不在 " + base},
-		"不認識的欄位":  {"dn: cn=p," + unit + "\nobjectClass: device\ncn: p\nnope: 1\n", "LDAP 不認識 nope"},
-		"不允許的欄位":  {"dn: cn=p," + unit + "\nobjectClass: device\ncn: p\nuidNumber: 1\n", "不能有 uidNumber"},
-		"少了欄位":    {"dn: cn=p," + unit + "\nobjectClass: person\ncn: p\n", "少了 sn"},
-		"內容不同":    {"dn: cn=old," + unit + "\nobjectClass: device\ncn: old\ndescription: 乙\n", "description 不一樣"},
-		"刪人":      {"dn: uid=ming.wang,ou=hq," + base + "\nchangetype: delete\n", "他是使用者"},
+		"不認識的欄位":  {"dn: cn=p," + unit + "\nobjectClass: device\ncn: p\nnope: 1\n", "LDAP 沒有屬性 nope"},
+		"不允許的欄位":  {"dn: cn=p," + unit + "\nobjectClass: device\ncn: p\nuidNumber: 1\n", "不允許屬性 uidNumber"},
+		"少了欄位":    {"dn: cn=p," + unit + "\nobjectClass: person\ncn: p\n", "缺少必填屬性 sn"},
+		"內容不同":    {"dn: cn=old," + unit + "\nobjectClass: device\ncn: old\ndescription: 乙\n", "description 不同"},
+		"刪人":      {"dn: uid=ming.wang,ou=hq," + base + "\nchangetype: delete\n", "這是使用者"},
 		"刪設定的":    {"dn: " + l.cfg.LDAP.PeoplePolicy + "\nchangetype: delete\n", "ldap.people_policy"},
-		"換個寫法刪人":  {"dn: userid=ming.wang,ou=hq," + base + "\nchangetype: delete\n", "他是使用者"},
-		"用編號刪人":   {"dn: 0.9.2342.19200300.100.1.1=ming.wang,ou=hq," + base + "\nchangetype: delete\n", "他是使用者"},
-		"底下還有":    {"dn: ou=in," + unit + "\nchangetype: delete\n", "底下還有"},
-		"沒有這一筆":   {"dn: cn=no," + unit + "\nchangetype: modify\nadd: owner\nowner: " + unit + "\n", "沒有 cn=no"},
-		"系統的":     {"dn: cn=old," + unit + "\nchangetype: modify\nreplace: entryUUID\nentryUUID: x\n", "LDAP 自己記的"},
+		"換個寫法刪人":  {"dn: userid=ming.wang,ou=hq," + base + "\nchangetype: delete\n", "這是使用者"},
+		"用編號刪人":   {"dn: 0.9.2342.19200300.100.1.1=ming.wang,ou=hq," + base + "\nchangetype: delete\n", "這是使用者"},
+		"底下還有":    {"dn: ou=in," + unit + "\nchangetype: delete\n", "底下還有資料"},
+		"沒有這一筆":   {"dn: cn=no," + unit + "\nchangetype: modify\nadd: owner\nowner: " + unit + "\n", "找不到資料：cn=no"},
+		"系統的":     {"dn: cn=old," + unit + "\nchangetype: modify\nreplace: entryUUID\nentryUUID: x\n", "系統屬性"},
 		"DN 裡的密碼": {"dn: cn=p+userPassword=Top-Secret-1," + unit + "\nobjectClass: device\ncn: p\n", "userPassword 是密碼"},
 		"改名成密碼":   {"dn: cn=old," + unit + "\nchangetype: modrdn\nnewrdn: cn=old+userPassword=Top-Secret-1\ndeleteoldrdn: 0\n", "userPassword 是密碼"},
-		"不用做":     {"dn: cn=old," + unit + "\nobjectClass: device\ncn: old\n", "不用匯入"},
+		"不用做":     {"dn: cn=old," + unit + "\nobjectClass: device\ncn: old\n", "不需匯入"},
 	} {
 		if _, err := d.ImportLDIF(x.text); !Is(err, BadInput) || !strings.Contains(err.Error(), x.want) || strings.Contains(err.Error(), "Top-Secret") {
 			t.Errorf("%s：得到 %v", what, err)
@@ -184,13 +184,13 @@ func TestImportStopsAtFirstError(t *testing.T) {
 	plan, err := d.ImportLDIF(record("a", "") + record("b", "seeAlso: 不是 DN\n") + record("c", ""))
 	l.ok(err)
 	r := plan.Run()
-	if r.OK() || len(r.Steps) != 3 || r.Steps[0].State != Done || r.Steps[1].State != Failed || r.Steps[2].State != Todo || r.Nothing || !strings.Contains(r.Title, "停下來了") {
+	if r.OK() || len(r.Steps) != 3 || r.Steps[0].State != Done || r.Steps[1].State != Failed || r.Steps[2].State != Todo || r.Nothing || !strings.Contains(r.Title, "匯入中斷") {
 		t.Errorf("得到 %+v", r)
 	}
 	if l.none("cn=a,"+unit) || !l.none("cn=c,"+unit) {
 		t.Error("前面的要在，後面的不能做")
 	}
-	if n := strings.Join(r.Notes, "|"); !strings.Contains(n, "第 5 行") || !strings.Contains(n, "它前面的都拿掉") {
+	if n := strings.Join(r.Notes, "|"); !strings.Contains(n, "第 5 行") || !strings.Contains(n, "出錯那筆之前") {
 		t.Errorf("要說從哪一行接下去：%q", r.Notes)
 	}
 	plan, err = d.ImportLDIF(record("a", "") + record("b", "") + record("c", ""))
@@ -272,7 +272,7 @@ func TestImportRenameFollows(t *testing.T) {
 	if got := l.all(list, "seeAlso"); len(got) != 1 || !sameValue(got[0], b) {
 		t.Errorf("再匯入一次要接下去，seeAlso = %q", got)
 	}
-	if _, err := d.ImportLDIF(rename); !Is(err, BadInput) || !strings.Contains(err.Error(), "不用匯入") {
+	if _, err := d.ImportLDIF(rename); !Is(err, BadInput) || !strings.Contains(err.Error(), "不需匯入") {
 		t.Errorf("都做好了：%v", err)
 	}
 }
@@ -340,7 +340,7 @@ func TestExport(t *testing.T) {
 				}
 			}
 			if !table {
-				if !strings.HasPrefix(text, "# ") || !strings.Contains(text, leftOut) {
+				if !strings.HasPrefix(text, "# ") || !strings.Contains(text, LeftOut(lang.ZH)) {
 					t.Errorf("開頭要說沒有密碼：%s", text[:200])
 				}
 				continue
@@ -361,7 +361,7 @@ func TestExport(t *testing.T) {
 	if got := l.all("cn=z,"+unit, "description"); x.Count != 2 || !slices.Equal(got, []string{"一", "二"}) {
 		t.Errorf("匯回來 = %q", got)
 	}
-	logs, err := l.board(d).Audits(AuditFilter{Action: "匯入和匯出"})
+	logs, err := l.board(d).Audits(AuditFilter{Action: "files"})
 	l.ok(err)
 	if !slices.ContainsFunc(logs, func(a store.Audit) bool {
 		return a.Action == "匯出" && a.Target == unit && strings.Contains(a.Detail, "2 筆")
@@ -399,14 +399,14 @@ func TestImportSeesWhatItDid(t *testing.T) {
 	who := l.hq(uid)[0]
 	mark := directory.Mark{Kind: directory.Creating, At: time.Now(), By: "mgr.mei"}.String()
 	join := "dn: " + group + "\nchangetype: modify\nadd: uniqueMember\nuniqueMember: " + who + "\n\n"
-	if _, err := d.ImportLDIF("dn: " + who + "\nchangetype: modify\nadd: description\ndescription: " + mark + "\n\n" + join); !Is(err, BadInput) || !strings.Contains(why(err), "還沒建完") {
+	if _, err := d.ImportLDIF("dn: " + who + "\nchangetype: modify\nadd: description\ndescription: " + mark + "\n\n" + join); !Is(err, BadInput) || !strings.Contains(why(err), "建立未完成") {
 		t.Errorf("前面才說他還沒建完：%v", err)
 	}
 	made := "uid=t-made-now,ou=hq," + base
 	person := "dn: " + made + "\nobjectClass: inetOrgPerson\nuid: t-made-now\ncn: x\nsn: x\n\n"
 	plan, err := d.ImportLDIF(person + "dn: " + l.cfg.Access.Admins + "\nchangetype: modify\nadd: uniqueMember\nuniqueMember: " + made + "\n")
 	l.ok(err)
-	if !mentions(plan.Warn, "以後能改每個人的資料") {
+	if !mentions(plan.Warn, "將可變更所有使用者的資料") {
 		t.Errorf("前面才建的人加進系統管理員，也要說：%q", plan.Warn)
 	}
 	if got := plan.targets(); !slices.Contains(got, "t-made-now") {

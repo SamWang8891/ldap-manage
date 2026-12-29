@@ -1,7 +1,6 @@
 package desk
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -9,6 +8,7 @@ import (
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/password"
 	"ldapdesk/internal/words"
 )
@@ -24,35 +24,36 @@ func (d *Desk) disabling(uid string) (*Plan, error) {
 		return nil, err
 	}
 	if d.me(p) {
-		return nil, notNow("不能停用自己")
+		return nil, refuse(NotNow, "不能停用自己的帳號", "You can't disable your own account")
 	}
-	now, admin := d.o.Now(), d.rights.In(p.Org) == Admin
+	now, admin, he := d.o.Now(), d.rights.In(p.Org) == Admin, who(p)
 	take, left := d.closing(s, p, admin)
 	mods, will := d.shut(s, p, now, admin)
 	if len(mods) == 0 && len(take) == 0 {
 		if len(left) > 0 {
-			return nil, notNow(say(who(p), "已經停用了，還剩下這些要", d.cfg.Labels.Admin, "處理：") + strings.Join(left, "、"))
+			return nil, refuse(NotNow, "%s已停用，仍需%s移除：%s", "%s is already disabled. Your %s still needs to remove: %s", he, d.admin(), d.cfg.Lang.Join(left))
 		}
-		return nil, notNow(say(who(p), "已經停用了，不用再做"))
+		return nil, refuse(NotNow, "%s已停用", "%s is already disabled", he)
 	}
 
 	b := &Board{Snap: s, d: d}
 	plan := &Plan{
-		Title: say("停用", who(p)), Button: "停用帳號", action: "停用", target: p.UID,
-		done: say(who(p), "停用好了"), notDone: say(who(p), "的停用只做了一半"), goOn: goOn(finishDisable),
-		Warn: b.notHim(p), aside: []string{noteDown},
+		Title: d.t("停用%s", "Disable %s", he), Button: d.t("停用帳號", "Disable account"), action: actDisable, target: p.UID,
+		done: d.t("%s已停用", "%s disabled", he), notDone: d.t("%s停用未完成", "%s partly disabled", he), goOn: d.goOn(finishDisable),
+		Warn: b.notHim(p), aside: []string{noteDown.In(d.cfg.Lang)},
 	}
 	if off(p, now) {
-		plan.Title, plan.Button, plan.action = say("把", who(p), "的停用做完"), finishDisable, finishDisable
+		plan.Title, plan.Button, plan.action = d.t("完成停用%s", "Finish disabling %s", he), d.act(finishDisable), finishDisable
 	} else {
-		plan.Warn = append(plan.Warn, "按下去馬上停用，不能先排時間。已經登入的網頁和連線不會馬上斷，做完會列出要請人做什麼",
-			"按錯了可以恢復，但是他要用新的連結重新設密碼")
+		plan.Warn = append(plan.Warn,
+			d.t("立即生效，無法排程。已登入的網頁和連線不會中斷，完成後會列出後續處理", "Takes effect immediately and can't be scheduled. Open sessions stay connected, and you'll get a list of what to do next"),
+			d.t("可以恢復，但使用者需以新連結重新設定密碼", "You can restore the account, but the user will need a new link to set a password"))
 	}
 	if len(p.SSHKeys) > 0 {
-		plan.Warn = append(plan.Warn, "SSH key 刪掉就沒了，恢復也不會回來")
+		plan.Warn = append(plan.Warn, d.t("SSH 金鑰刪除後無法復原，恢復帳號也不會還原", "Deleted SSH keys can't be recovered, even if you restore the account"))
 	}
 	if len(mods) > 0 { // 一件一行，按下去的時候才比得出來多了哪一件
-		text := strings.Join(will, "、")
+		text := d.cfg.Lang.Join(will)
 		plan.Will = append(plan.Will, will...)
 		plan.steps = append(plan.steps, step{text: text, run: func() (State, string, error) {
 			return Done, "", write(func() error { return d.conn.Modify(p.DN, mods...) }, func() (bool, error) { return d.isShut(p) })
@@ -67,17 +68,19 @@ func (d *Desk) disabling(uid string) (*Plan, error) {
 		plan.heed(gap)
 	}
 	if d.halfRenamed(p) != nil { // 可能是急著停用，所以不擋。先關掉帳號，舊的名字之後再收
-		ask := "停用之後按「" + finishRename + "」，再按「" + finishDisable + "」"
+		ask := d.t("停用後請按「%s」，再按「%s」", `After disabling, select "%s", then "%s"`, d.act(finishRename), d.act(finishDisable))
 		if !admin {
-			ask = say("停用之後請", d.cfg.Labels.Admin, "按「"+finishRename+"」，再按「"+finishDisable+"」")
+			ask = d.t("停用後請%s按「%s」，再按「%s」", `After disabling, ask your %s to select "%s", then "%s"`, d.admin(), d.act(finishRename), d.act(finishDisable))
 		}
-		plan.heed("他的帳號名稱只改了一半，主機群組和 sudo 規則裡可能還是舊的名字，這次收不到。" + ask)
+		plan.heed(d.t("帳號名稱變更未完成，主機群組和 sudo 規則可能仍有舊名稱，這次無法移除。%s",
+			"The username change isn't finished, so host groups and sudo rules may still list the old name, which this can't remove. %s", ask))
 	}
 	if len(left) > 0 {
-		plan.Warn = append(plan.Warn, say("這些只有", d.cfg.Labels.Admin, "能收，做完要請他們接著處理：")+strings.Join(left, "、"))
+		plan.Warn = append(plan.Warn, d.t("完成後仍需%s移除：%s", "Your %s must remove these afterward: %s", d.admin(), d.cfg.Lang.Join(left)))
 	}
 	if others := s.OthersOf(p); len(others) > 0 {
-		plan.Warn = append(plan.Warn, "這些群組這個工具不管，停用不會把他移出："+strings.Join(others, "、")+"。做完要另外處理")
+		plan.Warn = append(plan.Warn, d.t("以下群組不由 ldapdesk 管理，停用時不會移除，需另外處理：%s",
+			"ldapdesk doesn't manage these groups. Disabling won't remove the user from them, so handle them separately: %s", d.cfg.Lang.Join(others)))
 	}
 	after := b.stillOpen(p, h, left, now)
 	plan.notes, plan.copy = after.Lines, after.Copy
@@ -86,7 +89,7 @@ func (d *Desk) disabling(uid string) (*Plan, error) {
 }
 
 // noteDown 是只剩標記要改的時候寫的。別人先停用了一部分就會這樣，不用因為多了這一件再看一次。
-const noteDown = "記下他原本的權限"
+var noteDown = lang.Text{ZH: "記錄原有權限", EN: "Record previous access"}
 
 // shut 是停用時對這個人自己的資料要做的改動，全部放在同一次，不會只做一半。已經都做過的回傳空的。
 func (d *Desk) shut(s *directory.Snapshot, p *directory.Person, now time.Time, admin bool) ([]directory.Mod, []string) {
@@ -95,17 +98,17 @@ func (d *Desk) shut(s *directory.Snapshot, p *directory.Person, now time.Time, a
 	if !p.PasswordOff(now) {
 		// 不用永久鎖定，因為那個只要有人重設密碼就解開了
 		mods = append(mods, directory.Replace("pwdEndTime", directory.FormatTime(now.Add(-time.Minute))))
-		will = append(will, "停用密碼")
+		will = append(will, d.t("停用密碼", "Disable password"))
 	}
 	if p.HasSamba() && p.SambaFlags != sambaOff {
 		mods = append(mods, directory.Replace("sambaAcctFlags", sambaOff))
 		if !p.SambaOff() {
-			will = append(will, say("停用", d.cfg.SambaName()))
+			will = append(will, d.t("停用 Samba", "Disable Samba"))
 		}
 	}
 	if n := len(p.SSHKeys); n > 0 {
 		mods = append(mods, directory.Delete("sshPublicKey"))
-		will = append(will, fmt.Sprintf("刪掉 %d 把 SSH key", n))
+		will = append(will, d.t("刪除 %d 把 SSH 金鑰", lang.N(n, "Delete %d SSH key", "Delete %d SSH keys"), n))
 	}
 	mark := disabledMark(d, s, p, now, admin).String()
 	old := marks(p)
@@ -115,7 +118,7 @@ func (d *Desk) shut(s *directory.Snapshot, p *directory.Person, now time.Time, a
 		}
 		mods = append(mods, directory.Add("description", mark))
 		if len(will) == 0 {
-			will = append(will, noteDown)
+			will = append(will, noteDown.In(d.cfg.Lang))
 		}
 	}
 	return mods, will
@@ -142,7 +145,7 @@ func (d *Desk) closing(s *directory.Snapshot, p *directory.Person, admin bool) (
 		}
 	}
 	for _, r := range s.SudoOf(p) {
-		if name := "sudo 規則 " + r.CN; admin {
+		if name := d.t("sudo 規則%s", "sudo rule %s", r.CN); admin {
 			take = append(take, d.listStep(name, r.DN, "sudoUser", p, false))
 		} else {
 			left = append(left, name)
@@ -233,26 +236,25 @@ func cnOf(group string) string {
 	return plain(name)
 }
 
-// gaps 是少了他之後，沒有人管或只剩一個人管的地方。
+// gaps 是少了他之後，沒有人管或只剩一個人管的地方。停用之前和之後都會寫。
 func (b *Board) gaps(p *directory.Person, h had) []string {
 	d, help := b.d, b.whoHelps()
 	others := func(list []*directory.Person) []*directory.Person {
 		return slices.DeleteFunc(slices.Clone(list), func(x *directory.Person) bool { return x == p })
 	}
 	var out []string
-	admin := d.cfg.Labels.Admin
 	if slices.Contains(h.roles, cnOf(d.cfg.Access.Admins)) {
 		switch left := others(help.admins); len(left) {
 		case 0:
 			attr, name := dn.First(d.cfg.LDAP.AdminDN)
-			out = append(out, say("少了他就沒有", admin, "了，只剩", attr+"="+name, "可以用"))
+			out = append(out, d.t("沒有其他%s，只剩%s可用", "No other %s. Only %s is left", d.admin(), attr+"="+name))
 		case 1:
-			out = append(out, say(admin, "只剩 1 位", "("+left[0].UID+")，建議再加一位"))
+			out = append(out, d.t("%s只剩 1 位：%s。建議再新增一位", "Only one %s is left: %s. Consider adding another", d.admin(), left[0].UID))
 		}
 	}
 	for _, o := range d.cfg.Orgs {
 		if d.rights.In(o.ID) != None && slices.Contains(h.roles, cnOf(o.Managers)) && len(others(help.managers[o.ID])) == 0 {
-			out = append(out, say("少了他，", o.Name, "就沒有", d.cfg.Labels.Manager, "了"))
+			out = append(out, d.t("%s沒有其他%s", "%s has no other %s", o.Name, d.manager()))
 		}
 	}
 	return out
@@ -272,40 +274,43 @@ func (b *Board) stillOpen(p *directory.Person, h had, left []string, at time.Tim
 	}
 	if slices.Contains(h.roles, cnOf(d.cfg.Access.Admins)) {
 		attr, name := dn.First(d.cfg.LDAP.AdminDN)
-		add(true, say("他可能知道這些共用的密碼，請換掉：LDAP 的", attr+"="+name, "，和每個服務帳號。服務帳號用 ldapdesk service passwd <代號> 換，換完要改那個服務的設定"))
+		add(true, d.t("請變更此使用者可能知道的共用密碼：LDAP 的%s和所有服務帳號。服務帳號以 `ldapdesk service passwd <代號>` 變更，並更新該服務的設定",
+			"Change the shared passwords this user may know: %s in LDAP and every service account. For service accounts, run `ldapdesk service passwd <code>`, then update that service's settings", attr+"="+name))
 	}
 	add(true, b.gaps(p, h)...)
 	if len(h.services) > 0 {
-		add(true, "請管這些服務的人把他登出或封鎖："+d.serviceNames(h.services)+"。已經登入的網頁和連線不會馬上斷，他自己建的 access token 也還能用")
+		add(true, d.t("請各服務的管理員登出或封鎖此使用者：%s。已登入的網頁、連線和 access token 仍有效",
+			"Ask each service's administrator to sign out or block this user: %s. Open sessions and access tokens still work", d.serviceNames(h.services)))
 		add(admin, words.Notes(d.cfg, h.services, func(x config.Service) string { return x.AfterDisable })...)
 	}
 	if h.hosts {
-		add(admin, "主機還沒完全擋住他：開著的連線不會斷。"+d.onHosts(p.UID))
+		add(admin, d.t("主機未完全封鎖，已開啟的連線不會中斷。%s", "Hosts aren't fully blocked, and open sessions stay connected. %s", d.onHosts(p.UID)))
 		if !admin {
-			lines = append(lines, say("主機還沒完全擋住他，請", d.cfg.Labels.Admin, "到每台主機把他登出"))
+			lines = append(lines, d.t("主機未完全封鎖，請%s到每台主機登出此使用者", "Hosts aren't fully blocked. Ask your %s to sign the user out on every host", d.admin()))
 		}
 	}
 	if len(left) > 0 { // 畫面上已經另外列出來了
-		add(false, "他還在這些裡面："+strings.Join(left, "、")+"。到他的頁面按「"+finishDisable+"」")
+		add(false, d.t("仍需移除：%s。請到使用者頁面按「%s」", `Still to remove: %s. Select "%s" on the user's page`, d.cfg.Lang.Join(left), d.act(finishDisable)))
 	}
 	if others := b.Snap.OthersOf(p); len(others) > 0 {
-		ask := "不該留的話，到群組頁打開那個群組的全部欄位，把他拿掉"
-		text := "他還在這些群組裡，這個工具不管它們：" + strings.Join(others, "、") + "。"
-		if add(admin, text+ask); !admin {
-			lines = append(lines, text+say("不該留的話，請", d.cfg.Labels.Admin, "把他拿掉"))
+		names := d.cfg.Lang.Join(others)
+		add(admin, d.t("仍在不由 ldapdesk 管理的群組：%s。若不應保留，請在該群組的「所有屬性」中移除",
+			`Still in groups that ldapdesk doesn't manage: %s. If that's not intended, remove the user under "All attributes" of the group`, names))
+		if !admin {
+			lines = append(lines, d.t("仍在不由 ldapdesk 管理的群組：%s。若不應保留，請%s移除", "Still in groups that ldapdesk doesn't manage: %s. If that's not intended, ask your %s to remove the user", names, d.admin()))
 		}
 	}
 	if len(all) == 0 {
 		return After{}
 	}
-	button := "複製這份清單"
+	button := d.t("複製清單", "Copy list")
 	if !admin {
-		button = say("複製給", d.cfg.Labels.Admin)
+		button = d.t("複製給%s", "Copy for %s", d.admin())
 	}
-	when := at.In(d.cfg.Location()).Format("1/2 15:04") // 收到的人可能過幾天才看，所以一定要寫日期
+	when := at.In(d.cfg.Location()).Format(d.t("1/2 15:04", "Jan 2, 3:04 PM")) // 收到的人可能過幾天才看，所以一定要寫日期
 	return After{
 		Lines: lines,
-		Copy:  Copy{Button: button, Text: say(who(p), "在", when, "停用了。還要請人做這些：") + "\n- " + strings.Join(all, "\n- ")},
+		Copy:  Copy{Button: button, Text: d.t("%s於%s停用。待處理：", "%s was disabled on %s. Still to do:", who(p), when) + "\n- " + strings.Join(all, "\n- ")},
 		Fresh: d.o.Now().Sub(at) < 7*day,
 	}
 }
@@ -315,7 +320,8 @@ func (d *Desk) onHosts(uid string) string {
 	if s := d.cfg.Access.AfterDisable; s != "" {
 		return strings.ReplaceAll(s, "{uid}", uid)
 	}
-	return "登入過的主機可能還會讓他進去。到每台主機把他登出，再刪掉他自己放在主機上的 SSH key 和排程"
+	return d.t("登入過的主機可能仍可進入。請到每台主機登出此使用者，並刪除留在主機上的 SSH 金鑰和排程",
+		"Hosts this user has used may still let them in. Sign the user out on every host, and delete any SSH keys and scheduled jobs left there")
 }
 
 // afterDisable 是停用的人的頁面上，停用之後還要做的事。和停用做完的那一頁是同一份。
@@ -376,37 +382,37 @@ func lostKeys(old []*directory.Mark) int {
 	return n
 }
 
-// addKeys 提醒他的 SSH key 要重新加。lost 是停用的時候刪掉幾把。
-func (p *Plan) addKeys(lost int, x *directory.Person) {
-	const again = "請他自己到自助頁重新加"
+// addKeys 提醒他的 SSH 金鑰要重新加。lost 是停用的時候刪掉幾把。
+func (d *Desk) addKeys(plan *Plan, lost int, p *directory.Person) {
 	switch {
 	case lost > 0:
-		p.Warn = append(p.Warn, "他的 SSH key 停用的時候刪掉了，不會回來，要"+again)
-		p.notes = append(p.notes, "他的 SSH key 停用的時候刪掉了，"+again)
-	case lost < 0 && len(x.SSHKeys) == 0:
-		p.notes = append(p.notes, "以前有加 SSH key 的話，停用的時候刪掉了，"+again)
+		text := d.t("SSH 金鑰已在停用時刪除，不會還原。使用者需到自助網站重新新增", "SSH keys were deleted when the account was disabled and won't come back. The user must add them again in self-service")
+		plan.Warn, plan.notes = append(plan.Warn, text), append(plan.notes, text)
+	case lost < 0 && len(p.SSHKeys) == 0:
+		plan.notes = append(plan.notes, d.t("原有的 SSH 金鑰已在停用時刪除，使用者需到自助網站重新新增", "Any SSH keys were deleted when the account was disabled. The user must add them again in self-service"))
 	}
 }
 
 // Restore 恢復停用的人，一定會換密碼並給新的連結。
 //
-// 先換密碼再打開帳號，不然中間那一下舊密碼可以登入。打開的時候把停用的標記換成「還沒建完」，
-// 記著要加回去的服務，所以中斷了也能用「把恢復做完」做完。
+// 先換密碼再啟用帳號，不然中間那一下舊密碼可以登入。啟用的時候把停用的標記換成「建立未完成」的，
+// 記著要加回去的服務，所以中斷了也能按「完成恢復」做完。
 func (d *Desk) Restore(uid string) (*Plan, error) {
 	return d.plan(func() (*Plan, error) {
 		s, p, err := d.person(uid, Manager)
 		if err != nil {
 			return nil, err
 		}
+		he := who(p)
 		switch now := d.o.Now(); {
 		case !off(p, now) && p.SambaBlocked():
-			return nil, notNow(say("他只有", d.cfg.SambaName(), "被停用，要按「把", d.cfg.SambaName(), "打開」"))
+			return nil, refuse(NotNow, "只有 Samba 停用，請按「%s」", `Only Samba is disabled. Select "%s"`, d.act(actSamba))
 		case !off(p, now):
-			return nil, notNow(say(who(p), "現在沒有停用，不用恢復") + d.board(s).holds(p))
+			return nil, d.board(s).already(p, d.t("%s未停用", "%s isn't disabled", he))
 		case !d.CanLink():
-			return nil, notNow(noKey)
+			return nil, errNoKey
 		case d.me(p):
-			return nil, notNow("不能恢復自己")
+			return nil, refuse(NotNow, "不能恢復自己的帳號", "You can't restore your own account")
 		}
 		old := marks(p)
 		back, left := d.comeBack(s, old...)
@@ -425,35 +431,39 @@ func (d *Desk) Restore(uid string) (*Plan, error) {
 
 		f := finish{desk: d, person: p.DN, uid: p.UID, name: p.Name(), mark: mark.String(), services: back, has: s.ServicesOf(p)}
 		plan := &Plan{
-			Title: say("恢復", who(p)), Button: "恢復帳號", action: actRestore, target: p.UID,
-			Will: []string{"加回這些服務：" + d.serviceNames(back), "你會拿到一個連結，傳給他，讓他自己設新密碼"},
-			done: say(who(p), "恢復好了"), notDone: say(who(p), "的恢復只做了一半"),
-			// 停在「打開帳號」之前的話，他還是停用的，頁面上是「恢復帳號」
-			goOn:  "到他的頁面按「" + finishRestore + "」或「恢復帳號」接著做，做過的會跳過",
+			Title: d.t("恢復%s", "Restore %s", he), Button: d.act(actRestore), action: actRestore, target: p.UID,
+			Will: []string{d.t("重新加入服務：%s", "Add back to services: %s", d.serviceNames(back)), d.linkToSend()},
+			done: d.t("%s已恢復", "%s restored", he), notDone: d.t("%s恢復未完成", "%s partly restored", he),
+			// 停在「啟用帳號」之前的話，他還是停用的，頁面上是「恢復帳號」
+			goOn: d.t("到使用者頁面按「%s」或「%s」繼續，已完成的步驟會略過", `Select "%s" or "%s" on the user's page to continue. Finished steps are skipped`,
+				d.act(finishRestore), d.act(actRestore)),
 			notes: d.afterAdd(back),
 		}
 		for _, m := range old { // 看過之後別人恢復又停用了一次的話，要加回去的可能不一樣了
 			plan.basis = append(plan.basis, m.Raw)
 		}
 		if !slices.ContainsFunc(old, func(m *directory.Mark) bool { return m.Kind == directory.Disabled }) {
-			plan.Warn = append(plan.Warn, "他不是用這個工具停用的，不知道他原本有哪些服務。恢復之後要自己勾")
+			plan.Warn = append(plan.Warn, d.t("此帳號不是由 ldapdesk 停用，無法得知原有服務。恢復後需自行選擇", "This account wasn't disabled in ldapdesk, so its previous services are unknown. Select them after restoring"))
 		}
-		plan.addKeys(mark.Keys, p)
-		plan.Warn = append(plan.Warn, "帳號被盜才停用的話，先請管各服務的人把他登出，刪掉他在那裡的 access token 和 SSH key，再來恢復。停用不會讓它們失效，恢復之後又能用了")
-		plan.notes = append(plan.notes, "設好密碼還是進不去某個服務的話，可能是那個服務也把他停用了，請管那個服務的人打開")
+		d.addKeys(plan, mark.Keys, p)
+		plan.Warn = append(plan.Warn, d.t("帳號若因遭盜用而停用，請先由各服務的管理員登出此使用者，並刪除 access token 和 SSH 金鑰。這些不會因停用而失效，恢復後可再次使用",
+			"If the account was compromised, first have each service's administrator sign the user out and delete their access tokens and SSH keys. Disabling doesn't revoke those, and they work again after you restore the account"))
+		plan.notes = append(plan.notes, d.t("設定密碼後仍無法登入某個服務時，可能是該服務也停用了帳號，請聯絡該服務的管理員",
+			"If the user still can't sign in to a service after setting a password, that service may have disabled the account too. Contact its administrator"))
 		if len(left) > 0 {
-			ask := "你再另外加"
+			names := d.cfg.Lang.Join(left)
+			warn := d.t("停用前的這些權限不會自動還原，需要時請自行加入：%s", "This earlier access isn't restored automatically. Add it yourself if needed: %s", names)
 			if d.rights.In(p.Org) != Admin {
-				ask = say("請", d.cfg.Labels.Admin, "另外加")
+				warn = d.t("停用前的這些權限不會自動還原，需要時請%s加入：%s", "This earlier access isn't restored automatically. Ask your %s to add it if needed: %s", d.admin(), names)
 			}
-			plan.Warn = append(plan.Warn, "他停用前還有這些權限，不會自動加回去，要的話"+ask+"："+strings.Join(left, "、"))
+			plan.Warn = append(plan.Warn, warn)
 		}
 		if past, ask := d.pastExpiry(p); past != "" {
-			plan.Warn = append(plan.Warn, past+"。恢復之後還是一樣，"+ask)
-			plan.notes = append(plan.notes, past+"，"+ask)
+			plan.Warn = append(plan.Warn, d.t("%s，恢復後仍無法登入。%s", "%s, and restoring the account won't change that. %s", past, ask))
+			plan.notes = append(plan.notes, d.t("%s。%s", "%s. %s", past, ask))
 		}
 		once := password.OneTime()
-		plan.steps = append([]step{d.oneTimeStep(p.DN, once), {text: "打開帳號", run: func() (State, string, error) {
+		plan.steps = append([]step{d.oneTimeStep(p.DN, once), {text: d.t("啟用帳號", "Enable account"), run: func() (State, string, error) {
 			return Done, "", write(func() error { return d.conn.Modify(p.DN, mods...) }, func() (bool, error) {
 				e, err := d.conn.Entry(p.DN, "pwdEndTime", "description")
 				return err == nil && e.Get("pwdEndTime") == "" && slices.Contains(e.All("description"), mark.String()), err

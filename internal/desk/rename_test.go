@@ -75,7 +75,7 @@ func TestRename(t *testing.T) {
 	d := l.as("admin.wang")
 	plan, err := d.Rename(uid, NewName{UID: " " + strings.ToUpper(uid) + "-New", Mail: true})
 	l.ok(err)
-	if all := strings.Join(slices.Concat(plan.Will, plan.Warn), "\n"); !strings.Contains(all, "t-list-"+uid) || !strings.Contains(all, "GitLab") || !strings.Contains(all, "新的人") || strings.Contains(all, "家目錄改成") {
+	if all := strings.Join(slices.Concat(plan.Will, plan.Warn), "\n"); !strings.Contains(all, "t-list-"+uid) || !strings.Contains(all, "GitLab") || !strings.Contains(all, "視為新使用者") || strings.Contains(all, "家目錄改為") {
 		t.Errorf("得到\n%s", all)
 	}
 	if r := l.run(plan, nil); !slices.Contains(r.Notes, l.cfg.Access.AfterChange) {
@@ -91,7 +91,7 @@ func TestRename(t *testing.T) {
 
 	other := l.person("hq")
 	for name, want := range map[string]string{
-		other: "已經有人用了", "root": "保留", "Bad Name": "小寫英文", "": "空白", uid + "-new": "已經是這個名字",
+		other: "已有人使用", "root": "保留", "Bad Name": "小寫英文", "": "請輸入帳號", uid + "-new": "與目前的帳號名稱相同",
 	} {
 		if _, err := d.Rename(uid+"-new", NewName{UID: name}); !Is(err, BadInput) || !strings.Contains(err.Error(), want) {
 			t.Errorf("改成 %q：%v", name, err)
@@ -169,7 +169,7 @@ func TestRenameTaken(t *testing.T) {
 	// 按下去之後、換名字之前被拿走
 	taken := false
 	for i := range plan.steps {
-		if run := plan.steps[i].run; strings.HasPrefix(plan.steps[i].text, "帳號改成") {
+		if run := plan.steps[i].run; strings.HasPrefix(plan.steps[i].text, "帳號名稱改為") {
 			plan.steps[i].run = func() (State, string, error) {
 				_, err := l.root.Rename(l.cfg.PersonDN(l.cfg.Org("hq"), l.person("hq")), x+"-x")
 				taken = err == nil
@@ -178,7 +178,7 @@ func TestRenameTaken(t *testing.T) {
 		}
 	}
 	r := d.work(plan)
-	if !taken || r.OK() || !strings.Contains(r.Title, "換一個名字") {
+	if !taken || r.OK() || !strings.Contains(r.Title, "改用其他名稱") {
 		t.Errorf("%v 要說換一個名字：%q %v", taken, r.Title, r.Err)
 	}
 	l.wantValues(who, "description")
@@ -202,7 +202,7 @@ func TestRenamePending(t *testing.T) {
 	uid, other := l.person("hq"), l.person("hq")
 	from, to := uid+"-from", uid+"-to"
 	l.ok(l.root.Modify(l.cfg.PersonDN(l.cfg.Org("hq"), uid), directory.Add("description", "ldapdesk:renaming from="+from+" to="+to+" home=no mail=no")))
-	for user, want := range map[string]string{"admin.wang": uid + " 的帳號名稱改到一半", "mgr.mei": "有人的帳號名稱改到一半"} {
+	for user, want := range map[string]string{"admin.wang": uid + " 變更帳號名稱未完成", "mgr.mei": "另一個帳號變更名稱未完成"} {
 		for _, name := range []string{from, strings.ToUpper(to)} {
 			if _, err := l.as(user).CheckUID("hq", name); !Is(err, BadInput) || !strings.Contains(err.Error(), want) {
 				t.Errorf("%s 看 %s：%v", user, name, err)
@@ -237,7 +237,7 @@ func TestHalfRenamed(t *testing.T) {
 		}
 	}
 	d := l.as("admin.wang")
-	for user, want := range map[string]string{"admin.wang": "停用之後按「把帳號名稱改完」", "mgr.mei": "停用之後請系統管理員按「把帳號名稱改完」"} {
+	for user, want := range map[string]string{"admin.wang": "停用後請按「完成變更帳號名稱」", "mgr.mei": "停用後請系統管理員按「完成變更帳號名稱」"} {
 		p, err := l.as(user).Disable(now)
 		l.ok(err)
 		if !slices.ContainsFunc(p.Warn, func(s string) bool { return strings.Contains(s, want) }) {
@@ -249,7 +249,7 @@ func TestHalfRenamed(t *testing.T) {
 	if ok, _ := l.can(now, labtest.People); ok {
 		t.Error("停用了還登得進去")
 	}
-	if _, err := d.Delete(now); !Is(err, NotNow) || !strings.Contains(err.Error(), "先按「把帳號名稱改完」") {
+	if _, err := d.Delete(now); !Is(err, NotNow) || !strings.Contains(err.Error(), "請先按「"+d.act(finishRename)+"」") {
 		t.Errorf("要先改完才能刪：%v", err)
 	}
 	l.run(d.Fix(now, diagnose.Problem{}, diagnose.FinishRename))
@@ -269,7 +269,7 @@ func TestNamedByCN(t *testing.T) {
 	l.ok(l.root.ModifyDN(l.cfg.PersonDN(l.cfg.Org("hq"), uid), "cn="+uid, true, ""))
 	entry := "cn=" + uid + "," + l.cfg.Org("hq").OU
 	t.Cleanup(func() { _ = l.root.Remove(entry) })
-	if _, err := l.as("admin.wang").Rename(uid, NewName{UID: uid + "-new"}); !Is(err, NotNow) || !strings.Contains(err.Error(), "不是 uid="+uid) {
+	if _, err := l.as("admin.wang").Rename(uid, NewName{UID: uid + "-new"}); !Is(err, NotNow) || !strings.Contains(err.Error(), "應為 uid="+uid) {
 		t.Errorf("得到 %v", err)
 	}
 	if v := l.page("desk.lee", uid); !slices.ContainsFunc(v.Problems, func(p diagnose.Problem) bool { return p.ID == diagnose.WrongName }) {
@@ -291,7 +291,7 @@ func TestHostGroups(t *testing.T) {
 		t.Errorf("編號不能重複：%v %v", one, two)
 	}
 	l.wantValues(entry, "description", "測試用")
-	for name, want := range map[string]string{"t-made": "已經有人用了", uid: "已經有人用了", "A b": "小寫英文", "": "小寫英文"} {
+	for name, want := range map[string]string{"t-made": "名稱已由", uid: "名稱已由", "A b": "小寫英文", "": "小寫英文"} {
 		if _, err := d.CreateGroup(NewGroup{Name: name}); !Is(err, BadInput) || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q：%v", name, err)
 		}
@@ -301,7 +301,7 @@ func TestHostGroups(t *testing.T) {
 	}
 
 	l.ok(l.root.Modify(entry, directory.Add("memberUid", uid)))
-	if _, err := d.DeleteGroup(entry); !Is(err, NotNow) || !strings.Contains(err.Error(), "還有 1 個人") {
+	if _, err := d.DeleteGroup(entry); !Is(err, NotNow) || !strings.Contains(err.Error(), "仍有 1 個成員") {
 		t.Errorf("還有人不能刪：%v", err)
 	}
 	l.ok(l.root.Modify(entry, directory.Replace("memberUid")))
@@ -356,7 +356,7 @@ func TestFiles(t *testing.T) {
 	l.run(d.AddFile(who, "userCertificate;binary", pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: cert})))
 	c, err = d.Files(who, "userCertificate;binary")
 	l.ok(err)
-	if len(c.Files) != 1 || c.Files[0].About != "憑證 CN=ming，2030-01-02 到期" || c.Files[0].Image {
+	if len(c.Files) != 1 || c.Files[0].About != "憑證 CN=ming，到期日 2030-01-02" || c.Files[0].Image {
 		t.Fatalf("得到 %+v", c.Files)
 	}
 	l.run(d.RemoveFile(who, "userCertificate;binary", c.Files[0].ID))

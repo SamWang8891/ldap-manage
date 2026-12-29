@@ -6,14 +6,16 @@
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
 <script src="/static/theme.js" defer></script>{{end}}
 
-{{define "theme"}}<form class="theme" method="post" action="/theme" aria-label="畫面亮暗">
+{{define "theme"}}<div class="switches"><form class="theme" method="post" action="/theme" aria-label="{{t "主題" "Theme"}}">
 {{- range .Choices}}
-<button name="theme" value="{{.Theme}}" aria-pressed="{{.On}}" data-media="{{.Theme.Media}}" data-scheme="{{.Theme.Scheme}}" title="{{.Name}}">
+<button name="theme" value="{{.Theme}}" aria-pressed="{{.On}}" data-media="{{.Theme.Media}}" data-scheme="{{.Theme.Scheme}}" title="{{t .Name.ZH .Name.EN}}">
 {{- /* 圖示用 currentColor，跟著旁邊的字換顏色 */ -}}
-<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<svg viewBox="0 0 24 24" class="icon" aria-hidden="true">
 {{- if eq .Theme "light"}}<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
 {{- else if eq .Theme "dark"}}<path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7z"/>
 {{- else}}<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>{{end -}}
-</svg><span class="visually-hidden">{{.Name}}</span></button>
+</svg><span class="visually-hidden">{{t .Name.ZH .Name.EN}}</span></button>
 {{- end}}
-</form>{{end}}
+</form>
+{{- /* 換語言要重新載入，填到一半的表單會不見，所以只放在這裡，不會自己換 */}}
+<form class="lang" method="post" action="/lang"><button name="lang" value="{{t "en" "zh"}}" lang="{{t "en" "zh-Hant-TW"}}" title="{{t "English" "繁體中文"}}">{{t "EN" "繁"}}</button></form>{{/* lang:same */}}</div>{{end}}

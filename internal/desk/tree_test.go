@@ -95,7 +95,7 @@ printf 'dn: ou=zz,`+big+`\nobjectClass: organizationalUnit\nou: zz\n\ndn: cn=in,
 	if some, _, err := d.TreeFind(big, "h159"); err != nil || some.Part || some.Total != 10 {
 		t.Errorf("在這底下找 = %+v %v", some, err)
 	}
-	if _, err := d.Export(Export{In: big}); !Is(err, NotNow) || !strings.Contains(err.Error(), "沒有匯出") {
+	if _, err := d.Export(Export{In: big}); !Is(err, NotNow) || !strings.Contains(err.Error(), "未匯出") {
 		t.Errorf("LDAP 沒有全部給的，不能匯出一份少了的：%v", err)
 	}
 	if list, err := d.Containers(); err != nil || !strings.Contains(strings.Join(names(list), " "), "t-big zz") || slices.Contains(names(list), "h1000") {

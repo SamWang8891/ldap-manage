@@ -46,13 +46,13 @@ func TestNotForgottenWhileDoing(t *testing.T) {
 	u.press("y")
 	done := u.queue
 	u.queue, u.hold = nil, false
-	if u.pass(idle + time.Hour).sees("正在做，等一下…"); u.left {
+	if u.pass(idle + time.Hour).sees("執行中…"); u.left {
 		t.Fatal("還沒做完就離開了")
 	}
 	open()
 	u.queue = done
 	u.flush()
-	if u.sees("停用好了"); l.look(uid).PwdEnd.IsZero() {
+	if u.sees(") 已停用"); l.look(uid).PwdEnd.IsZero() {
 		t.Error("LDAP 裡沒有做")
 	}
 	if u.pass(time.Second); !u.left {
@@ -72,7 +72,7 @@ func TestProgramForgotten(t *testing.T) {
 		t.Errorf("again %v，err %v", again, err)
 	}
 	out := x.out()
-	if tail := out[strings.LastIndex(out, "\x1b[?1049l")+1:]; !strings.Contains(tail, "8 小時沒有按鍵，自動離開了\n") {
+	if tail := out[strings.LastIndex(out, "\x1b[?1049l")+1:]; !strings.Contains(tail, "閒置 8 小時，已自動離開\n") {
 		t.Errorf("離開之後沒有說為什麼：%q", tail)
 	}
 }

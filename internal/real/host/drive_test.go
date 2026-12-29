@@ -72,21 +72,24 @@ func driveProblems(h *host) {
 	b := h.board()
 	for _, x := range []struct{ uid, drive, says string }{
 		{"ok", open, ""},
-		{"half_disabled", open, "NAS 還能登入"},
-		{"half_samba_only", disabled, "只有 NAS 被停用"},
-		{"half_in_group", disabled, "停用沒做完"},
-		{"disabled", disabled, "已停用"},
-		{"samba_old", open, "NAS 還是舊密碼"}, // 這是他的舊密碼，現在的反而進不去
+		{"half_disabled", open, "停用未完成。剩餘存取權：Samba、"},
+		{"half_samba_only", disabled, "Samba 已停用。"},
+		{"half_in_group", disabled, "停用未完成。剩餘存取權：Mantis。"},
+		{"disabled", disabled, "已停用。"},
+		{"samba_old", open, "Samba 密碼未同步。原因：Samba 可能仍為舊密碼。"}, // 這是他的舊密碼，現在的反而進不去
 	} {
 		want(h, x.uid+" 連磁碟機", h.drive(x.uid, lab), x.drive)
 		v, err := b.View(x.uid)
 		h.ok(err)
-		title := ""
+		says := ""
 		if len(v.Problems) > 0 {
-			title = v.Problems[0].Title
+			says = v.Problems[0].Title + "。"
+			for _, f := range v.Problems[0].Facts {
+				says += f.Name + "：" + f.Text + "。"
+			}
 		}
-		if x.says == "" && title != "" || !strings.Contains(title, x.says) {
-			h.Errorf("%s：磁碟機是 %s，ldapdesk 說「%s」", x.uid, x.drive, title)
+		if x.says == "" && says != "" || !strings.HasPrefix(says, x.says) {
+			h.Errorf("%s：磁碟機是 %s，ldapdesk 說「%s」", x.uid, x.drive, says)
 		}
 	}
 }

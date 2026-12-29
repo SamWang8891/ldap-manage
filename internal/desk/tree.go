@@ -52,7 +52,7 @@ var nodeAttrs = []string{"objectClass", "structuralObjectClass", "hasSubordinate
 // browse 確認登入的人還是系統管理員。和 load 查的是同一件事，但是只讀他自己和那個群組。
 func (d *Desk) browse() error {
 	if !d.rights.Admin {
-		return d.onlyAdmin("能看任何一筆資料")
+		return d.onlyAdmin()
 	}
 	if d.rights.Root {
 		return nil
@@ -113,7 +113,7 @@ func (d *Desk) TreeFind(in, typed string) (found *Level, to string, err error) {
 	if base := d.cfg.LDAP.Base; dn.Equal(typed, base) || dn.Under(typed, base) {
 		e, err := d.conn.Entry(typed, "1.1")
 		if directory.Is(err, directory.NotFound) {
-			return nil, "", badInput("q", "LDAP 裡沒有這一筆")
+			return nil, "", wrongInput("q", "找不到此 DN", "DN not found")
 		}
 		if err != nil {
 			return nil, "", err
@@ -125,7 +125,7 @@ func (d *Desk) TreeFind(in, typed string) (found *Level, to string, err error) {
 		return nil, "", err
 	}
 	if _, err := ldap.CompileFilter(filter); err != nil {
-		return nil, "", badInput("q", "看不懂這個搜尋條件，要像 (objectClass=sudoRole)")
+		return nil, "", wrongInput("q", "filter 格式錯誤，範例：(objectClass=sudoRole)", "Invalid filter. Example: (objectClass=sudoRole)")
 	}
 	found, err = d.nodes(in, directory.Sub, filter, nil)
 	return found, "", err
@@ -203,23 +203,23 @@ func (d *Desk) kindOf(e *directory.Entry) NodeKind {
 	attr, name := dn.First(e.DN)
 	switch {
 	case is("simpleSecurityObject") && dn.Under(e.DN, d.cfg.Services.AccountsBase), attr == "uid" && d.cfg.IsNotPerson(strings.ToLower(name)):
-		return NodeKind{"service", "服務帳號"}
+		return NodeKind{"service", d.t("服務帳號", "Service account")}
 	case is("posixGroup"):
-		return NodeKind{"hosts", "主機群組"}
+		return NodeKind{"hosts", d.t("主機群組", "Host group")}
 	case is("groupOfUniqueNames", "groupOfNames"):
-		return NodeKind{"group", "群組"}
+		return NodeKind{"group", d.t("群組", "Group")}
 	case is("sudoRole"):
-		return NodeKind{"sudo", "sudo 規則"}
+		return NodeKind{"sudo", d.t("sudo 規則", "sudo rule")}
 	case is("pwdPolicy"):
-		return NodeKind{"policy", "密碼政策"}
+		return NodeKind{"policy", d.t("密碼政策", "Password policy")}
 	case is("sambaDomain"):
-		return NodeKind{"samba", "Samba 網域"}
+		return NodeKind{"samba", d.t("Samba 網域", "Samba domain")}
 	case is("inetOrgPerson") && attr == "uid" && !strings.HasSuffix(name, "$"):
-		return NodeKind{"person", "使用者"}
+		return NodeKind{"person", d.t("使用者", "User")}
 	case fields.SortOf(classes, name) == fields.AHost:
-		return NodeKind{"host", "主機"}
+		return NodeKind{"host", d.t("主機", "Host")}
 	case is("organizationalUnit", "organization", "dcObject", "domain", "locality", "country"):
-		return NodeKind{"unit", "單位"}
+		return NodeKind{"unit", d.t("單位", "Container")}
 	}
 	return NodeKind{"", cmp.Or(e.Get("structuralObjectClass"), first(classes))}
 }

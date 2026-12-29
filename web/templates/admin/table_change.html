@@ -5,7 +5,7 @@
 {{- end}}
 <form class="card slim" method="post">
 <section aria-labelledby="now">
-<h2 id="now">現在是</h2>
+<h2 id="now">{{t "目前的值" "Current values"}}</h2>
 <ul class="plain counts">
 {{- range .Now}}
 <li><span>{{.Text}}</span> <span class="muted">{{.Count}}</span></li>
@@ -14,7 +14,7 @@
 </section>
 {{- if .Hows}}
 <fieldset>
-<legend>怎麼改</legend>
+<legend>{{t "變更方式" "Action"}}</legend>
 <div class="checks loose">
 {{- range .Hows}}
 <label class="check"><input type="radio" name="how" value="{{.Value}}"{{if .On}} checked{{end}}>{{.Name}}</label>
@@ -38,13 +38,13 @@
 <span class="hint" id="{{.Cell.ID}}-hint">{{.Cell.Hint}}</span>
 {{- end}}
 {{- if .Mine}}
-<span class="hint">寫 <code>{uid}</code> 的地方，會換成每個人自己的帳號。</span>
+<span class="hint"><code>{uid}</code>{{t " 會替換為各使用者的帳號" " is replaced with each user's username"}}</span>
 {{- end}}
 </div>
-<div class="actions"><button class="button primary">看看會改什麼</button> <a class="button" href="{{.Back.URL}}">{{.Back.Name}}</a></div>
+<div class="actions"><button class="button primary">{{t "預覽" "Review"}}</button> <a class="button" href="{{.Back.URL}}">{{.Back.Name}}</a></div>
 </form>
 <details class="slim did">
-<summary>要改的 {{.Count}}</summary>
+<summary>{{t "已選取%s" "%s selected" .Count}}</summary>
 <ul class="members">
 {{- range .Names}}
 <li>{{.}}</li>

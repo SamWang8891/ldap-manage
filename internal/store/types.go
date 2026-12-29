@@ -9,6 +9,7 @@ import (
 
 // LoginQuery 是要找哪些登入紀錄。空的欄位代表不限制。
 type LoginQuery struct {
+	ID           int64         // 只要這一筆，0 是不限
 	UIDs         []string      // 符合其中一個就算。帳號和 email 都放進來，有的服務是用 email 登入
 	App          string        // 服務代號
 	IP           string        // 完整的要完全一樣，不完整的是開頭
@@ -40,6 +41,7 @@ type Audit struct {
 
 // AuditQuery 是要找哪些操作紀錄。空的欄位代表不限制。
 type AuditQuery struct {
+	ID              int64 // 只要這一筆，0 是不限
 	Actors, Targets []string
 	Actions         []string
 	Except          string // 不要這一種動作

@@ -1,5 +1,5 @@
 {{define "main"}}<main class="page narrow" id="main">
-<h1>登入 ldapdesk</h1>
+<h1>{{t "登入 ldapdesk" "Sign in to ldapdesk"}}</h1>
 {{- if .Reason}}
 <div class="info" role="status">{{template "text" .Reason}}</div>
 {{- end}}
@@ -10,7 +10,7 @@
 <input type="hidden" name="next" value="{{.Next}}">
 {{- if .Orgs}}
 <fieldset{{if eq .Field "org"}} aria-describedby="wrong"{{end}}>
-<legend>組織</legend>
+<legend>{{t "組織" "Organization"}}</legend>
 <div class="choices">
 {{- range $i, $x := .Orgs}}
 <label class="choice"><input type="radio" name="org" value="{{.Value}}"{{if .On}} checked{{end}}{{if and (eq $i 0) (eq $.Focus "org")}} autofocus{{end}}>{{.Name}}</label>
@@ -19,20 +19,20 @@
 </fieldset>
 {{- end}}
 <div class="field">
-<label for="uid">帳號</label>
+<label for="uid">{{t "帳號" "Username"}}</label>
 <input id="uid" name="uid" class="mono" value="{{.UID}}" autocomplete="username" autocapitalize="none" spellcheck="false" required
 {{- if eq .Field "uid"}} aria-invalid="true" aria-describedby="wrong"{{end}}
 {{- if eq .Focus "uid"}} autofocus{{end}}>
 </div>
 <div class="field">
-<label for="password">密碼</label>
+<label for="password">{{t "密碼" "Password"}}</label>
 <input id="password" name="password" type="password" autocomplete="current-password" required
 {{- if eq .Field "password"}} aria-invalid="true" aria-describedby="wrong"{{end}}
 {{- if eq .Focus "password"}} autofocus{{end}}>
 </div>
-<button class="button primary">登入</button>
+<button class="button primary">{{t "登入" "Sign in"}}</button>
 </form>
 {{- if .Rescue}}
-<p class="hint">進不去的時候：帳號打 <span class="mono">admin</span>，用 LDAP 的管理密碼登入</p>
+<p class="hint">{{t "無法登入時，可使用帳號 " "Can't sign in? Use the username "}}<span class="mono">admin</span>{{t " 和 LDAP 管理密碼" " with the LDAP admin password"}}</p>
 {{- end}}
 </main>{{end}}

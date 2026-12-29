@@ -1,31 +1,32 @@
-{{/* 自助頁的外框和共用的小塊。每一頁自己寫 title 和 main，都要有 internal/portal 的 page */}}
+{{/* 自助網站的外框和共用的小塊。每一頁自己寫 title 和 main，都要有 internal/portal 的 page */}}
 
 {{define "layout"}}<!doctype html>
-<html lang="zh-Hant-TW">
+<html lang="{{lang}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{with .Status}}{{.}} - {{end}}{{template "title" .}}</title>
 {{template "head" .Theme}}
 <link rel="stylesheet" href="/static/portal.css">
+<script src="/static/tabs.js" defer></script>
 <script src="/static/portal.js" defer></script>
 </head>
 <body class="portal{{if .Start}} start{{end}}"{{with .Here}} data-here="{{.}}"{{end}}{{if .Left}} data-left="{{.Left}}" data-over="{{.Over}}"{{end}}>
-<a class="skip" href="#main">跳到內容</a>
+<a class="skip" href="#main">{{t "跳到內容" "Skip to content"}}</a>
 {{- if .UID}}
 <header class="topbar">
-<a class="brand" href="/">我的帳號</a>
+<a class="brand" href="/">{{t "我的帳號" "My account"}}</a>
 <div class="who">
 {{template "theme" .Theme}}
 <span class="me">{{if ne .Name .UID}}{{.Name}} {{end}}<span class="mono muted">{{.UID}}</span></span>
-<form method="post" action="/logout"><button class="button link">登出</button></form>
+<form method="post" action="/logout"><button class="button link">{{t "登出" "Sign out"}}</button></form>
 </div>
 </header>
 {{- end}}
 {{- if .Tab}}
-<nav class="tabs" aria-label="主選單">
-<a href="/"{{if eq .Tab "/"}} aria-current="page"{{end}}>變更密碼</a>
-<a href="/keys"{{if eq .Tab "/keys"}} aria-current="page"{{end}}>SSH key</a>
+<nav class="tabs" aria-label="{{t "主選單" "Main menu"}}">
+<a href="/"{{if eq .Tab "/"}} aria-current="page"{{end}}>{{t "變更密碼" "Change password"}}</a>
+<a href="/keys"{{if eq .Tab "/keys"}} aria-current="page"{{end}}>{{t "SSH 金鑰" "SSH keys"}}</a>
 </nav>
 {{- end}}
 <main id="main" class="page{{if not (or .UID .Start)}} narrow{{end}}">
@@ -55,7 +56,7 @@
 </div>{{end}}
 
 {{/* 看得到自己打的密碼。要 JavaScript 才會動，所以 portal.js 才把它打開 */}}
-{{define "show"}}<label class="show" hidden><input type="checkbox" autocomplete="off">顯示密碼</label>{{end}}
+{{define "show"}}<label class="show" hidden><input type="checkbox" autocomplete="off">{{t "顯示密碼" "Show password"}}</label>{{end}}
 
 {{/* 剛剛做了什麼。傳進來的是 note */}}
 {{define "note"}}{{if .Text}}<div class="{{if .Bad}}warning{{else}}info{{end}}" role="{{if .Bad}}alert{{else}}status{{end}}">
@@ -67,7 +68,7 @@
 {{define "words"}}{{range pieces .}}{{if .Code}}<code>{{.Text}}</code>{{else}}{{.Text}}{{end}}{{end}}{{end}}
 
 {{/* 可能存著舊密碼的地方。傳進來的是一串 place */}}
-{{define "stale"}}<p>它們記著舊密碼的話，會一直拿去試，幾分鐘內你的帳號就會被鎖住。開著的網頁先登出，再用新密碼登入；記著密碼的程式，把密碼換掉。</p>
+{{define "stale"}}<p>{{t "儲存的舊密碼會持續嘗試登入，造成帳號鎖定。網頁請登出後以新密碼登入，應用程式請更新密碼" "A saved old password keeps retrying and locks your account. Sign out of web pages and sign in with the new password, and update the password in apps"}}</p>
 <ul>
 {{- range .}}
 <li><strong>{{.Name}}</strong>
@@ -90,11 +91,11 @@
 {{/* 是哪個帳號，第一次設密碼的那幾頁用 */}}
 {{define "whose"}}<dl class="info whose">
 <div>
-<dt>你的帳號</dt>
+<dt>{{t "帳號" "Username"}}</dt>
 <dd class="mono">{{.Account}}</dd>
 </div>
 {{with .Org}}<div>
-<dt>組織</dt>
+<dt>{{t "組織" "Organization"}}</dt>
 <dd>{{.}}</dd>
 </div>{{end}}
 </dl>{{end}}
@@ -103,16 +104,16 @@
 {{define "contact"}}{{range .}}<p class="contact">{{.}}</p>
 {{end}}{{end}}
 
-{{/* 一把 SSH key。傳進來的是 key */}}
+{{/* 一把 SSH 金鑰。傳進來的是 key */}}
 {{define "key"}}<div class="key">
 <strong{{if .Bare}} class="mono"{{end}}>{{.Name}}</strong>
 {{- with .Detail}}
 <span class="mono">{{.}}</span>
 {{- end}}
 {{- if .Leaked}}
-<span class="error">剛剛貼的私鑰就是這一把，請刪掉</span>
+<span class="error">{{t "剛才貼上的私鑰屬於此金鑰，請刪除" "The private key you just pasted belongs to this key. Delete it"}}</span>
 {{- end}}
 {{- with .Problem}}
-<span class="error">建議刪除：{{.}}</span>
+<span class="error">{{t "建議刪除：" "Delete recommended: "}}{{.}}</span>
 {{- end}}
 </div>{{end}}

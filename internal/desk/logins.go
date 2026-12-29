@@ -2,7 +2,6 @@ package desk
 
 import (
 	"cmp"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -10,6 +9,7 @@ import (
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/loginlog"
 	"ldapdesk/internal/store"
 	"ldapdesk/internal/words"
@@ -17,6 +17,7 @@ import (
 
 // Login 是登入紀錄的一筆，已經換成給人看的字。
 type Login struct {
+	ID    int64 // 資料庫裡的編號
 	At    time.Time
 	UID   string // 帳號，或登入時打的 email
 	Whose string // 是誰的，他的帳號。不是我們的人是空的
@@ -24,16 +25,18 @@ type Login struct {
 	App   string // 服務代號，不知道是空的
 	Where string // 顯示的服務名稱。不知道是哪個服務的話，是設定檔 known_ips 裡的名字，再沒有就是空的
 	What  loginlog.What
-	Text  string // 「密碼錯」「鎖住中」「mgr.mei 解鎖」
+	Text  string // 「密碼錯誤」「已鎖定」「由 mgr.mei 解鎖」
 	Bad   bool   // 失敗的，畫面上用警示色
 	Locks bool   // 從這次開始鎖
 	IP    string // 是服務所在的機器，不是使用者的電腦。不是系統管理員的話是空的
 	Conn  string // log 裡的連線編號，查原文用
 }
 
-// Together 把連著的、一樣的成功合成一列，時間是最近的那一次。有的服務每幾分鐘就登入一次，不合的話別的都被擠掉了。
+// Together 是 Logins 把連著的、一樣的成功合成一列，時間是最近的那一次。有的服務每幾分鐘就登入一次，不合的話別的都被擠掉了。
 // 失敗的不合，因為每一次是什麼時候都很重要。
-func Together(list []Login) []Login {
+func (v *View) Together() []Login { return together(v.lang, v.Logins) }
+
+func together(l lang.Lang, list []Login) []Login {
 	var out []Login
 	for len(list) > 0 {
 		first, n := list[0], 1
@@ -42,7 +45,7 @@ func Together(list []Login) []Login {
 		}
 		list = list[n:]
 		if n > 1 {
-			first.Text += fmt.Sprintf(" (%d 次)", n)
+			first.Text = l.T("%s(%d 次)", "%s (%d times)", first.Text, n)
 		}
 		out = append(out, first)
 	}
@@ -51,12 +54,12 @@ func Together(list []Login) []Login {
 
 // like 說除了時間以外是不是都一樣。
 func (l Login) like(o Login) bool {
-	o.At, o.Conn = l.At, l.Conn
+	o.ID, o.At, o.Conn = l.ID, l.At, l.Conn
 	return l == o
 }
 
-// noLogins 是沒有登入紀錄的時候要說的。登入紀錄只有跑 collect 的那台有。
-const noLogins = "這台看不到登入紀錄，要到有跑 ldapdesk collect 的那台看"
+// errNoLogins 是沒有登入紀錄的時候要說的。登入紀錄只有跑 collect 的那台有。
+var errNoLogins = refuse(NotNow, "這台沒有登入紀錄，請到執行 ldapdesk collect 的那台查看", "No sign-ins recorded on this machine. Use the one that runs ldapdesk collect")
 
 // failure 是組織管理員和 helpdesk 看得到的那些。
 func failure(e loginlog.Event) bool { return e.What.Failed() || e.What == loginlog.NotFound }
@@ -68,7 +71,7 @@ func bad(what loginlog.What) bool {
 
 func (b *Board) login(e loginlog.Event, showIP bool) Login {
 	d := b.d
-	l := Login{At: e.At, UID: e.UID, App: e.App, What: e.What, Bad: bad(e.What)}
+	l := Login{ID: e.ID, At: e.At, UID: e.UID, App: e.App, What: e.What, Bad: bad(e.What)}
 	switch {
 	case e.App != "":
 		l.Where = words.App(d.cfg, e.App)
@@ -122,14 +125,14 @@ func (b *Board) shut(e loginlog.Event, p *directory.Person) string {
 	}
 	if e.DN != "" && b.people[e.DN] == nil && !dn.Equal(e.DN, b.d.cfg.LDAP.AdminDN) {
 		if p != nil { // 登入時選錯組織，或是他後來搬走了
-			return "他現在不在那個組織"
+			return b.d.t("使用者不在該組織", "User isn't in that organization")
 		}
-		return "沒有這個帳號"
+		return b.d.t("帳號不存在", "No such account")
 	}
 	if p != nil && dn.Equal(p.DN, e.DN) && p.PasswordOff(e.At) {
 		// 停用的時候 pwdEndTime 寫的是一分鐘前。那一分鐘裡他還沒被停用，要看標記的時間
 		if m := p.Mark; m == nil || m.Kind != directory.Disabled || !e.At.Before(m.At) {
-			return "帳號停用中"
+			return b.d.t("帳號已停用", "Account disabled")
 		}
 	}
 	return ""
@@ -140,35 +143,44 @@ func (b *Board) text(e loginlog.Event, p *directory.Person) string {
 	if why := b.shut(e, p); why != "" {
 		return why
 	}
-	by := e.By
-	if by == loginlog.Self {
-		by = "他自己"
+	d, by, what := b.d, e.By, e.What
+	switch by {
+	case loginlog.Self:
+		by = d.t("使用者", "user")
+	case "":
+		by = d.t("不明帳號", "unknown")
 	}
-	if by == "" {
-		by = "不知道是誰"
-	}
-	what := e.What
 	// 主機的 sssd 問完密碼就不會再查別的，所以 log 裡看不出來。別的服務會直接讓他進去
-	if what == loginlog.OK && p != nil && p.PwdReset && b.d.cfg.IsNotPerson(e.App) && dn.Equal(p.DN, e.DN) && !e.At.Before(p.PwdChanged) {
+	if what == loginlog.OK && p != nil && p.PwdReset && d.cfg.IsNotPerson(e.App) && dn.Equal(p.DN, e.DN) && !e.At.Before(p.PwdChanged) {
 		what = loginlog.MustChange
 	}
 	switch {
 	case what == loginlog.PasswordChanged && e.Ours() && e.By != loginlog.Self && !strings.HasPrefix(e.UID, "cn="):
 		if b.byHand([]string{e.UID}, e.At) {
-			return say(by, "幫他設了密碼")
+			return d.t("由%s設定密碼", "Password set by %s", by)
 		}
-		return say(by, "給了設密碼連結") // 這個工具幫別人設的，其他都是一次性密碼，寫「改了密碼」會以為是選了一個密碼給他
-	case what == loginlog.PasswordChanged, what == loginlog.Unlocked:
-		return say(by, results[what])
+		return d.t("由%s產生密碼連結", "Password link created by %s", by) // 這個工具幫別人設的，其他都是一次性密碼，寫「變更密碼」會以為是選了一個密碼給他
+	case what == loginlog.PasswordChanged:
+		return d.t("由%s變更密碼", "Password changed by %s", by)
+	case what == loginlog.Unlocked:
+		return d.t("由%s解鎖", "Unlocked by %s", by)
 	}
-	return cmp.Or(results[what], string(what))
+	return cmp.Or(results[what].In(d.cfg.Lang), string(what))
 }
 
 // results 是每一種結果怎麼寫。
-var results = map[loginlog.What]string{
-	loginlog.OK: "成功", loginlog.Denied: "密碼錯", loginlog.Locked: "鎖住中", loginlog.MustChange: "密碼對，但要先改密碼",
-	loginlog.NotFound: "服務找不到他", loginlog.NoAnswer: "沒等結果就斷線", loginlog.Refused: "沒有打密碼，或 LDAP 不收",
-	loginlog.PasswordChanged: "改了密碼", loginlog.Unlocked: "解鎖", loginlog.ServiceDenied: "服務帳號登不進去", loginlog.Restart: "LDAP 重新啟動",
+var results = map[loginlog.What]lang.Text{
+	loginlog.OK:              {ZH: "成功", EN: "Success"},
+	loginlog.Denied:          {ZH: "密碼錯誤", EN: "Wrong password"},
+	loginlog.Locked:          {ZH: "已鎖定", EN: "Locked"},
+	loginlog.MustChange:      {ZH: "密碼正確，須先變更密碼", EN: "Password change required"},
+	loginlog.NotFound:        {ZH: "服務找不到使用者", EN: "User not found by service"},
+	loginlog.NoAnswer:        {ZH: "未等結果即斷線", EN: "Disconnected before the result"},
+	loginlog.Refused:         {ZH: "未輸入密碼或 LDAP 拒絕", EN: "No password, or rejected by LDAP"},
+	loginlog.PasswordChanged: {ZH: "變更密碼", EN: "Password changed"},
+	loginlog.Unlocked:        {ZH: "解鎖", EN: "Unlocked"},
+	loginlog.ServiceDenied:   {ZH: "服務帳號登入失敗", EN: "Service account sign-in failed"},
+	loginlog.Restart:         {ZH: "LDAP 重新啟動", EN: "LDAP restarted"},
 }
 
 // Result 是過濾登入紀錄的時候可以選的一種結果。
@@ -179,16 +191,17 @@ type Result struct {
 }
 
 // Results 是可以選的，照畫面上的順序。
-func Results() []Result {
-	out := []Result{{Text: "全部"}, {OnlyFailures: true, Text: "只看失敗的"}}
+func Results(l lang.Lang) []Result {
+	out := []Result{{Text: l.T("全部", "All")}, {OnlyFailures: true, Text: l.T("失敗", "Failed")}}
 	for _, what := range []loginlog.What{
 		loginlog.OK, loginlog.Denied, loginlog.Locked, loginlog.MustChange, loginlog.NotFound, loginlog.NoAnswer, loginlog.Refused,
 		loginlog.PasswordChanged, loginlog.Unlocked, loginlog.ServiceDenied, loginlog.Restart,
 	} {
-		out = append(out, Result{What: what, Text: results[what]})
+		text := results[what]
 		if what == loginlog.PasswordChanged {
-			out[len(out)-1].Text = "改密碼、給連結"
+			text = lang.Text{ZH: "變更密碼、產生連結", EN: "Password changes and links"}
 		}
+		out = append(out, Result{What: what, Text: text.In(l)})
 	}
 	return out
 }
@@ -227,11 +240,13 @@ func Unseen(c *config.Config) string {
 			names = append(names, cmp.Or(s.Name, s.Code))
 		}
 	}
-	return say(words.List(append(names, "SSH key", "各服務自己的 token")), "都不經過 LDAP 登入，所以這裡不會有")
+	return c.T("%s登入不經過 LDAP，不會列在這裡", "%s sign-ins don't go through LDAP and aren't listed here",
+		words.List(c.Lang, append(names, c.T("SSH 金鑰", "SSH key"), c.T("各服務的 token", "access token"))))
 }
 
 // LoginFilter 是要看哪些登入紀錄，空的代表不限制。
 type LoginFilter struct {
+	ID           int64  // 只要這一筆
 	Who          string // 打的字，用 Who 找
 	App          string
 	IP           string // 可以只打前面幾段
@@ -272,12 +287,15 @@ func (b *Board) AllLogins(f LoginFilter) ([]Login, error) {
 	return b.query(q, true, target, nil)
 }
 
+// everyone 是操作紀錄裡，沒有指定看誰的登入紀錄。存進資料庫的，不跟著語言變。lang:same
+const everyone = "全部"
+
 // allQuery 是全部的登入紀錄要找哪些，和操作紀錄裡要寫看了誰的。
 func (b *Board) allQuery(f LoginFilter) (q store.LoginQuery, target string, err error) {
 	if !b.d.rights.Admin {
-		return q, "", b.d.onlyAdmin("能看全部的登入紀錄")
+		return q, "", b.d.onlyAdmin()
 	}
-	q, target = query(f), "全部"
+	q, target = query(f), everyone
 	if typed := strings.TrimSpace(f.Who); typed != "" {
 		found, people := b.who(typed)
 		if q.UIDs, target = found.UIDs, strings.ToLower(typed); len(people) == 1 {
@@ -304,7 +322,7 @@ func (b *Board) Visitors(f LoginFilter) (list []Visitor, total int, err error) {
 	}
 	d := b.d
 	if d.o.Store == nil {
-		return nil, 0, notNow(noLogins)
+		return nil, 0, errNoLogins
 	}
 	tallies, err := d.o.Store.LoginTallies(q)
 	if err != nil {
@@ -339,7 +357,7 @@ func (b *Board) Visitors(f LoginFilter) (list []Visitor, total int, err error) {
 }
 
 // LoginsOnly 是連不到 LDAP 的時候，直接從資料庫看全部的登入紀錄，所以不用登入。
-// 不知道姓名；停用中和不存在的帳號，也只能寫密碼錯。
+// 不知道姓名；停用中和不存在的帳號，也只能寫密碼錯誤。
 func LoginsOnly(c *config.Config, s *store.Store, f LoginFilter) ([]Login, error) {
 	b := &Board{Snap: directory.NewSnapshot(c, time.Time{}), d: &Desk{cfg: c}}
 	q := query(f)
@@ -361,14 +379,14 @@ func query(f LoginFilter) store.LoginQuery {
 	if f.Limit <= 0 {
 		f.Limit = 500
 	}
-	return store.LoginQuery{App: f.App, IP: f.IP, What: f.What, OnlyFailures: f.OnlyFailures, Since: f.Since, Until: f.Until, Limit: f.Limit}
+	return store.LoginQuery{ID: f.ID, App: f.App, IP: f.IP, What: f.What, OnlyFailures: f.OnlyFailures, Since: f.Since, Until: f.Until, Limit: f.Limit}
 }
 
 // query 找登入紀錄。only 不是空的話，拿掉和他同名的別人的。
 func (b *Board) query(q store.LoginQuery, admin bool, target string, only *directory.Person) ([]Login, error) {
 	d := b.d
 	if d.o.Store == nil {
-		return nil, notNow(noLogins)
+		return nil, errNoLogins
 	}
 	events, err := d.o.Store.Logins(q)
 	if err != nil {

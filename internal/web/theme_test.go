@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"ldapdesk/internal/lang"
 	assets "ldapdesk/web"
 )
 
@@ -30,11 +31,11 @@ func TestThemeOf(t *testing.T) {
 
 // 畫面上的 <link>、<meta> 和按鈕要一致。沒有 JavaScript 的時候只靠這些。
 func TestThemeTemplates(t *testing.T) {
-	tmpl := template.Must(template.ParseFS(assets.FS, "templates/theme.html"))
+	tmpl := template.Must(template.New("").Funcs(template.FuncMap{"t": lang.ZH.T}).ParseFS(assets.FS, "templates/theme.html"))
 	for theme, want := range map[Theme][3]string{
-		Auto:  {`media="screen and (prefers-color-scheme: dark)" id="dark"`, `content="light dark"`, "自動"},
-		Light: {`media="not all" id="dark"`, `content="light"`, "亮色"},
-		Dark:  {`media="screen" id="dark"`, `content="dark"`, "暗色"},
+		Auto:  {`media="screen and (prefers-color-scheme: dark)" id="dark"`, `content="light dark"`, "跟隨系統"},
+		Light: {`media="not all" id="dark"`, `content="light"`, "淺色"},
+		Dark:  {`media="screen" id="dark"`, `content="dark"`, "深色"},
 	} {
 		var head, form bytes.Buffer
 		if err := tmpl.ExecuteTemplate(&head, "head", theme); err != nil {

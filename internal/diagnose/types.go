@@ -17,6 +17,7 @@ type ID string
 
 const (
 	Disabled         ID = "disabled"
+	LockedElsewhere  ID = "locked_elsewhere"
 	CreateIncomplete ID = "create_incomplete"
 	RenameIncomplete ID = "rename_incomplete"
 	OutsideOrg       ID = "outside_org"
@@ -40,7 +41,7 @@ const (
 )
 
 // severity 從嚴重排到不嚴重，和上面宣告的順序一樣。
-var severity = []ID{Disabled, CreateIncomplete, RenameIncomplete, OutsideOrg, WrongName, HalfDisabled, Locked, Retrying, Burst, PasswordPlain, LinkExpired, MustChange, Expired,
+var severity = []ID{Disabled, LockedElsewhere, CreateIncomplete, RenameIncomplete, OutsideOrg, WrongName, HalfDisabled, Locked, Retrying, Burst, PasswordPlain, LinkExpired, MustChange, Expired,
 	GroupBroken, Unprotected, DeniedService, ServiceBlind, SambaOld, MissingName, MissingClass, NoService}
 
 // Compare 讓嚴重的排前面。
@@ -55,11 +56,11 @@ const (
 	FinishRename  Fix = "rename"         // 把帳號名稱改完 (系統管理員)
 	Move          Fix = "move"           // 搬到他的組織 (系統管理員)
 	FinishDisable Fix = "finish_disable" // 把停用做完
-	EnableSamba   Fix = "enable_samba"   // 把 NAS 打開
+	EnableSamba   Fix = "enable_samba"   // 啟用 Samba
 	Unlock        Fix = "unlock"         // 解鎖
 	Steps         Fix = "steps"          // 複製給他的處理步驟
 	SeeLogins     Fix = "logins"         // 看登入紀錄 (系統管理員)
-	NewLink       Fix = "link"           // 產生設密碼連結
+	NewLink       Fix = "link"           // 產生密碼連結
 	ExpireLink    Fix = "expire"         // 讓過期的連結完全失效
 	ChangeExpiry  Fix = "expiry"         // 改到期日 (系統管理員)
 	Rejoin        Fix = "rejoin"         // 沒生效的群組全部移出再加入
@@ -73,21 +74,25 @@ const (
 // Problem 是一個人的一個問題。
 type Problem struct {
 	ID     ID
-	Title  string // 標題，一句話，例如「被鎖住了，14:39 會自動解開」
-	Short  string // 名單上的短字，例如「被鎖住」
-	Detail string // 說明，沒有就空的
+	Title  string // 標題，寫狀態，例如「已鎖定，14:39 自動解鎖」
+	Short  string // 名單上的短字，例如「已鎖定」
+	Detail string // 接下來怎麼做，沒有就空的
+	Facts  []Fact // 原因、來源、頻率這種一項一項的，寫在說明前面
 	Fixes  []Fix  // 有兩個以上代表要讓人自己選，不能預選
 	App    string // 跟哪個服務有關，服務代號
 	Copy   string // 可以整段傳給他、讓他自己做的步驟。有的話 Fixes 裡會有 Steps
 
-	Calm    bool // 不急，不用放進「需要處理」
-	Waiting bool // 輪到他自己了：他手上的連結還能用。放進「等他自己處理」
-	Told    bool // 前面那個問題已經把它的經過和做法都寫了，他的頁面上不用再寫一次
+	Calm    bool // 不急，不用放進「待處理」
+	Waiting bool // 輪到他自己了：他手上的連結還能用。放進「等待使用者」
+	Told    bool // 前面那個問題已經寫了一樣的經過和做法，他的頁面上不用再寫一次
 }
 
-// NeedsAttention 說要不要放進「需要處理」。
+// Fact 是一項事實，例如「來源：GitLab」。
+type Fact struct{ Name, Text string }
+
+// NeedsAttention 說要不要放進「待處理」。
 func (p Problem) NeedsAttention() bool {
-	return p.ID != Disabled && p.ID != NoService && !p.Calm && !p.Waiting
+	return p.ID != Disabled && p.ID != LockedElsewhere && p.ID != NoService && !p.Calm && !p.Waiting
 }
 
 // Sort 照嚴重程度排，第一個當標題。不用別人處理的排在後面，不然真的要處理的會被它蓋過去。
@@ -126,12 +131,29 @@ type Input struct {
 	Unlock string // 幫他解鎖
 }
 
-// Row 是檢查表的一列，例如「密碼　12/20 13:52 改的」。
+// Row 是檢查表的一列，例如「密碼　12/20 13:52 變更」。
 type Row struct {
+	ID    RowID // 是哪一列。程式要看這個，Label 會跟著語言變
 	Label string
 	Text  string
 	OK    bool
 }
+
+// RowID 是檢查表的哪一列。
+type RowID string
+
+const (
+	RowOrg      RowID = "org"
+	RowMail     RowID = "mail"
+	RowServices RowID = "services" // 他可以用哪些服務，都生效的時候才是這個。旁邊已經列了服務的畫面可以跳過這一列
+	RowGroups   RowID = "groups"
+	RowOthers   RowID = "others"
+	RowPassword RowID = "password"
+	RowSamba    RowID = "samba"
+	RowExpiry   RowID = "expiry"
+	RowKeys     RowID = "keys"
+	RowLogins   RowID = "logins"
+)
 
 // ServerInput 是檢查整台 server 要用的東西。
 type ServerInput struct {
@@ -142,6 +164,7 @@ type ServerInput struct {
 	Hashes     int              // 現在登入的人讀得到幾個別人的 NT hash。用 cn=admin 登入時沒辦法判斷，填 -1
 	MoreHashes bool             // 不只 Hashes 個，多到 LDAP 一次給不完
 	Now        time.Time
+	Adding     string // 正要給這個組織加組織管理員或 helpdesk，當作已經有了，先看會出什麼問題
 }
 
 // Finding 是整台 server 的一個問題。
@@ -150,7 +173,7 @@ type Finding struct {
 	Who   string // 誰或哪個東西
 	DN    string // 是人的話，他的 DN。兩個組織可以有同名的帳號，只看 Who 會認錯人
 	Where string // 在哪裡，沒有就是 -
-	Title string // 一句話
+	Title string // 什麼不對，一句話
 	Fix   string // 怎麼修，一兩句話
 
 	Urgent bool   // 現在就要處理，不是有空再清

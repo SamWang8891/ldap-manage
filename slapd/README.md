@@ -393,6 +393,7 @@ less disable.ldif       # 確認名單裡都是真的要停用的人
 ```
 
 - 他們的服務還沒收回來。ldapdesk 上線之後，這些人會出現在「需要處理」，按「把停用做完」就會移出所有群組。
+- 先不做這一步也可以在 ldapdesk 看到誰被 LAM 鎖住：用管理帳號 `admin` 登入一次。密碼和 NAS 都鎖了的寫「已鎖住」，排在名單最後；只鎖了密碼的在「需要處理」。
 - 要停用、密碼又存成明文的人，不會在這個檔案裡。照同樣的格式自己加一段。ldapdesk 上線之後，用它停用也可以。
 
 退回某一個人，SSH key 從 `data-before-10.ldif` 找。LAM 的鎖還在，要再用 LAM 解開：
@@ -401,7 +402,7 @@ less disable.ldif       # 確認名單裡都是真的要停用的人
 printf 'dn: <他的 dn>\nchangetype: modify\ndelete: pwdEndTime\n-\nreplace: sambaAcctFlags\nsambaAcctFlags: [U          ]\n-\nadd: sshPublicKey\nsshPublicKey: <他的 key>\n' | ./apply.sh -
 ```
 
-**做完這一步之後就不要再用 LAM 鎖人，也不要用它解鎖。** ldapdesk 不一定看得出 LAM 的鎖，給他設密碼連結的話，那個人又能登入了；用 LAM 把停用的人解鎖，會把他的 NAS 打開。偶爾再跑一次 `./list-lam-locked.sh`，又印出 `LOCKED` 就再做一次這一步。
+**做完這一步之後就不要再用 LAM 鎖人，也不要用它解鎖。** ldapdesk 要等有人用管理帳號 `admin` 登入過才看得出 LAM 的鎖，在那之前給他設密碼連結的話，那個人又能登入了；用 LAM 把停用的人解鎖，會把他的 NAS 打開。偶爾再跑一次 `./list-lam-locked.sh`，又印出 `LOCKED` 就再做一次這一步。
 
 ## 11. 人多的時候，一次讀得到全部的人
 

@@ -7,52 +7,52 @@
 <p>{{template "text" .}}</p>
 {{- end}}
 {{- if not .Nothing}}
-<div class="actions"><a class="button primary" href="{{.Again}}">再試一次</a></div>
+<div class="actions"><a class="button primary" href="{{.Again}}">{{t "重試" "Try again"}}</a></div>
 {{- end}}
 </section>
 {{- end}}
 {{- with .Send}}
 <section class="card slim send-this" aria-labelledby="send">
 <h2 id="send">{{.Title}}</h2>
-<p>傳到你們平常聯絡他的地方，不要傳到電話裡才報給你的號碼。連結只能用一次，{{.Until}} 前有效。</p>
+<p>{{t "請傳送到平常使用的聯絡方式，不要傳到電話中臨時提供的號碼。連結限用一次，%s前有效" "Send it to the contact you normally use, not to a number someone gave you over the phone. The link works once and expires %s" .Until}}</p>
 <div class="actions" hidden data-script>
 <button class="button primary" type="button" data-copy="message">{{.Copy}}</button>
 {{- if ne .Text .Link}}
-<button class="button" type="button" data-copy="secret">只複製連結</button>
+<button class="button" type="button" data-copy="secret">{{t "僅複製連結" "Copy link only"}}</button>
 {{- end}}
 </div>
 <div class="field">
 <label for="message">{{.Label}}</label>
 <textarea id="message" rows="{{if ne .Text .Link}}11{{else}}5{{end}}" readonly autocomplete="off" spellcheck="false">{{.Text}}</textarea>
-<noscript><p class="hint">按 Tab 到這一格，全選之後複製。</p></noscript>
+<noscript><p class="hint">{{t "請全選後複製" "Select all the text, then copy it"}}</p></noscript>
 </div>
 <input type="hidden" id="secret" value="{{.Link}}" autocomplete="off">
 </section>
 {{- end}}
 {{- if .Fill}}
 <section class="card slim" aria-labelledby="fill">
-<h2 id="fill">填進那個服務的設定</h2>
+<h2 id="fill">{{t "服務端設定" "Settings for the service"}}</h2>
 {{- if .Once}}
-<p class="bad">密碼只顯示這一次，先抄起來再離開這一頁。</p>
+<p class="bad">{{t "密碼只顯示一次，離開此頁前請先記下" "The password is shown only once. Copy it before you leave this page"}}</p>
 {{- end}}
 <ul class="plain fill">
 {{- range .Fill}}
 <li><span class="small muted">{{.Name}}</span> <span{{if .Mono}} class="mono"{{end}} id="{{.ID}}">{{.Value}}</span>
-{{- if .Mono}}<div class="actions"><button class="button link" type="button" data-copy="{{.ID}}" hidden>複製<span class="visually-hidden"> {{.Name}}</span></button></div>{{end}}</li>
+{{- if .Mono}}<div class="actions"><button class="button link" type="button" data-copy="{{.ID}}" hidden>{{t "複製" "Copy"}}<span class="visually-hidden">{{t "：%s" ": %s" .Name}}</span></button></div>{{end}}</li>
 {{- end}}
 </ul>
 </section>
 {{- end}}
 {{- if and .Notes (not .Err)}}
 <section class="info slim next" aria-labelledby="notes">
-<h2 id="notes">接下來要注意</h2>
+<h2 id="notes">{{t "後續事項" "Next steps"}}</h2>
 <ul class="about">
 {{- range .Notes}}
 <li>{{template "text" .}}</li>
 {{- end}}
 </ul>
 {{- with .Undo}}
-<form class="actions" method="post" action="{{.}}"><button class="button">改回剛剛的設定</button></form>
+<form class="actions" method="post" action="{{.}}"><button class="button">{{t "復原變更" "Undo"}}</button></form>
 {{- end}}
 {{template "copy" .Copy}}
 </section>
@@ -76,17 +76,17 @@
 </details>
 {{- else if .Steps}}
 <section class="card slim" aria-labelledby="steps">
-<h2 id="steps">做了什麼</h2>
+<h2 id="steps">{{t "執行結果" "Results"}}</h2>
 {{template "steps" .Steps}}
 </section>
 {{- end}}
 <div class="actions">
 <a class="button" href="{{.Back.URL}}">{{.Back.Name}}</a>
 {{- with .Fields}}
-<a class="button" href="{{.}}">填其他欄位</a>
+<a class="button" href="{{.}}">{{t "編輯所有屬性" "Edit all attributes"}}</a>
 {{- end}}
 {{- if .Create}}
-<a class="button" href="/people/new">再新增一位</a>
+<a class="button" href="/people/new">{{t "再新增使用者" "Add another user"}}</a>
 {{- end}}
 </div>
 </main>{{end}}

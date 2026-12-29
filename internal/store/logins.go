@@ -3,11 +3,11 @@ package store
 import (
 	"database/sql"
 	"errors"
-	"fmt"
 	"net/netip"
 	"strings"
 	"time"
 
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/loginlog"
 )
 
@@ -15,7 +15,7 @@ import (
 func (s *Store) Save(b loginlog.Batch, p Position) error {
 	tx, err := s.db.Begin()
 	if err != nil {
-		return fmt.Errorf("登入紀錄存不進資料庫：%w", err)
+		return lang.Err("無法寫入登入紀錄：%s", "Can't save sign-ins: %s", err)
 	}
 	defer tx.Rollback()
 	exec := func(query string, args ...any) {
@@ -51,7 +51,7 @@ func (s *Store) Save(b loginlog.Batch, p Position) error {
 		err = tx.Commit()
 	}
 	if err != nil {
-		return fmt.Errorf("登入紀錄存不進資料庫：%w", err)
+		return lang.Err("無法寫入登入紀錄：%s", "Can't save sign-ins: %s", err)
 	}
 	return nil
 }
@@ -72,7 +72,7 @@ func (s *Store) Position() (Position, bool, error) {
 		return Position{}, false, nil
 	}
 	if err != nil {
-		return Position{}, false, fmt.Errorf("讀不到上次讀到哪裡：%w", err)
+		return Position{}, false, lang.Err("無法讀取上次的 log 位置：%s", "Can't read the last log position: %s", err)
 	}
 	p.Inode = uint64(inode)
 	if last.Valid {
@@ -97,7 +97,7 @@ func (s *Store) Logins(q LoginQuery) ([]loginlog.Event, error) {
 			return e, err
 		})
 	if err != nil {
-		return nil, fmt.Errorf("讀不到登入紀錄：%w", err)
+		return nil, lang.Err("無法讀取登入紀錄：%s", "Can't read sign-ins: %s", err)
 	}
 	return out, nil
 }
@@ -112,13 +112,14 @@ func (s *Store) LoginTallies(q LoginQuery) ([]Tally, error) {
 			return t, err
 		})
 	if err != nil {
-		return nil, fmt.Errorf("讀不到登入紀錄：%w", err)
+		return nil, lang.Err("無法讀取登入紀錄：%s", "Can't read sign-ins: %s", err)
 	}
 	return out, nil
 }
 
 func (q LoginQuery) filter() filter {
 	var f filter
+	f.one(q.ID)
 	var names []string
 	for _, u := range q.UIDs {
 		names = append(names, strings.ToLower(u))
@@ -148,14 +149,14 @@ func (s *Store) Prune(now time.Time, keepDays int) (int64, error) {
 		AND what IN ('denied', 'locked', 'no_answer', 'refused', 'not_found')
 		AND uid <> ? AND uid NOT IN (SELECT uid FROM known_name))`, daysAgo(keepDays), daysAgo(7), loginlog.AdminUID)
 	if err != nil {
-		return 0, fmt.Errorf("刪不掉舊的登入紀錄：%w", err)
+		return 0, lang.Err("無法刪除舊的登入紀錄：%s", "Can't delete old sign-ins: %s", err)
 	}
 	if err := s.pruneUses(daysAgo(keepDays)); err != nil {
 		return 0, err
 	}
 	// 刪掉的字還留在 -wal 裡，那個檔案平常不會變短。有人正在讀的話這次清不掉，也不算錯，明天會再清
 	if _, err := s.db.Exec("PRAGMA wal_checkpoint(TRUNCATE)"); err != nil {
-		return 0, fmt.Errorf("舊的登入紀錄刪了，但是清不乾淨：%w", err)
+		return 0, lang.Err("舊的登入紀錄已刪除，但磁碟上仍有殘留：%s", "Old sign-ins were deleted, but traces remain on disk: %s", err)
 	}
 	return r.RowsAffected()
 }

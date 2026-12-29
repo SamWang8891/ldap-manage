@@ -3,7 +3,6 @@ package tui
 import (
 	"encoding/base64"
 	"errors"
-	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -14,7 +13,7 @@ import (
 	"ldapdesk/internal/desk"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
-	"ldapdesk/internal/words"
+	"ldapdesk/internal/lang"
 )
 
 type state int
@@ -32,7 +31,8 @@ type value struct {
 	old, now string
 	state    state
 	system   bool   // server 自己管的欄位
-	locked   string // 不能改也不能刪的原因
+	hidden   bool   // 密碼這類的，值不顯示
+	binary   bool   // 不是文字
 	note     string // 複製過來的時候要說的，例如不能照抄、要自己填
 }
 
@@ -58,14 +58,7 @@ func readRaw(d *desk.Desk, at string) (*raw, error) {
 	r := &raw{at: e.DN, editable: e.Editable}
 	for _, a := range e.Attrs {
 		for _, v := range a.Values {
-			x := &value{attr: a.Name, old: v, now: v, system: a.System}
-			switch {
-			case a.Hidden:
-				x.locked = "密碼不會顯示，也不能在這裡改。要給新的密碼請用「產生設密碼連結」"
-			case a.Binary:
-				x.locked = "這個欄位不是文字，不能在這裡改"
-			}
-			r.values = append(r.values, x)
+			r.values = append(r.values, &value{attr: a.Name, old: v, now: v, system: a.System, hidden: a.Hidden, binary: a.Binary})
 		}
 	}
 	if e.Editable {
@@ -217,49 +210,52 @@ func (r *raw) keys(m *model) []key {
 	}
 	x, child := r.here()
 	if child != "" {
-		add("enter", "Enter", "打開這一筆", "", func() tea.Cmd { return m.openRaw(child) })
+		add("enter", "Enter", m.openText(), "", func() tea.Cmd { return m.openRaw(child) })
 	}
 	if r.editable {
 		if r.pending() > 0 || r.fresh {
-			add("w", "", "寫入", "寫入，會先列出要送出去的內容", func() tea.Cmd { return r.write(m) })
+			add("w", "", m.t("儲存", "Save"), m.t("預覽 LDIF 後儲存", "Review the LDIF, then save"), func() tea.Cmd { return r.write(m) })
 		}
 		if x != nil {
-			add("enter", "Enter", "改", "改這個值", func() tea.Cmd { return r.edit(m, x) })
-			text := map[state]string{same: "刪掉", added: "刪掉", gone: "不刪了", changed: "不改了"}[x.state]
-			add("x", "", text, "刪掉這個值。改過的先變回原本的，要刪掉的再按一次就不刪", func() tea.Cmd { return r.remove(m, x) })
+			add("enter", "Enter", m.editText(), m.t("編輯此值", "Edit this value"), func() tea.Cmd { return r.edit(m, x) })
+			text := map[state]string{same: m.deleteText(), added: m.deleteText(), gone: m.t("取消刪除", "Keep"), changed: m.t("還原", "Revert")}[x.state]
+			add("x", "", text, m.t("刪除此值。已變更則先還原，已標記刪除則取消", "Delete this value, or undo its change or deletion"), func() tea.Cmd { return r.remove(m, x) })
 		}
 		if child == "" {
-			add("+ =", "+", "加一個值", "", func() tea.Cmd { return r.add(m, x) })
+			add("+ =", "+", m.t("新增值", "Add value"), "", func() tea.Cmd { return r.add(m, x) })
 		}
 		if !r.fresh {
-			// 對反白的那一筆做，不是現在打開的這一筆
-			at, copy, del := r.at, "照這筆新增", "刪掉整筆"
+			// 對選取的那一筆做，不是現在打開的這一筆
+			at, copy, del := r.at, m.t("複製", "Duplicate"), m.t("刪除整筆", "Delete entry")
 			if child != "" {
-				at, copy, del = child, "照反白的這筆新增", "刪掉反白的這筆"
+				at, copy, del = child, m.t("複製選取項目", "Duplicate selected"), m.t("刪除選取項目", "Delete selected")
 			}
-			add("N", "", copy, "照這筆複製成新的一筆", func() tea.Cmd { return r.copy(m, at) })
+			add("N", "", copy, m.t("複製為新的一筆", "Duplicate as a new entry"), func() tea.Cmd { return r.copy(m, at) })
 			if m.board.Snap.ByDN(at) != nil { // 人不能刪，不用列出來。按了會說為什麼
 				del = ""
 			}
 			add("D", "", del, del, func() tea.Cmd { return m.erase(at) })
-			add("/", "", "搜尋", "用搜尋條件找", func() tea.Cmd { return m.askFind(r.base(m), "", nil) })
-			add(":", "", "去某個 DN", "打 DN，直接去那一筆", func() tea.Cmd { return m.askDN() })
+			add("/", "", m.searchText(), m.t("以 LDAP filter 搜尋", "Search with an LDAP filter"), func() tea.Cmd { return m.askFind(r.base(m), "", nil) })
+			add(":", "", m.goText(), "", func() tea.Cmd { return m.askDN() })
 		}
-		add("c", "", "指令", "看和改這一筆的指令，可以自己跑或貼給別人", func() tea.Cmd { return r.commands(m) })
+		add("c", "", m.commandsText(), m.t("對應的 LDAP 指令", "Equivalent LDAP commands"), func() tea.Cmd { return r.commands(m) })
 	}
 	if !r.fresh {
-		text := "看系統欄位"
+		long := m.t("顯示系統屬性", "Show system attributes")
 		if r.system {
-			text = "不看系統欄位"
+			long = m.t("隱藏系統屬性", "Hide system attributes")
 		}
-		add("v", "", text, "", func() tea.Cmd { r.system = !r.system; return nil })
+		add("v", "", m.t("系統屬性", "System attributes"), long, func() tea.Cmd { r.system = !r.system; return nil })
 	}
-	add("up down", "↑ ↓", "", "上下選", nil)
-	out = append(out, m.common("回去")...)
-	i := slices.IndexFunc(out, func(k key) bool { return k.on == "q" })
+	add("up down", "↑ ↓", "", m.selectText(), nil)
+	out = append(out, m.common(m.backText())...)
+	i := place(out, "q")
 	out[i].on, out[i].show, out[i].do = "q esc", "q", func() tea.Cmd { return r.leave(m) }
 	return out
 }
+
+func (m *model) openText() string { return m.t("開啟", "Open") }
+func (m *model) goText() string   { return m.t("前往 DN", "Go to DN") }
 
 // base 是搜尋要從哪裡往下找：現在這一筆。底下沒有東西的話找它自己沒有意思，從頭找。
 func (r *raw) base(m *model) string {
@@ -273,16 +269,13 @@ func (r *raw) base(m *model) string {
 }
 
 func (r *raw) commands(m *model) tea.Cmd {
-	var made []directory.Attr
-	if r.fresh {
-		made = r.all()
-	}
-	list, err := m.desk.RawCommands(r.at, r.mods(), made)
-	if err != nil {
-		return m.fail(err)
-	}
-	m.push(&commands{list: list})
-	return nil
+	return m.showCommands(func(m *model) ([]desk.Command, error) {
+		var made []directory.Attr
+		if r.fresh {
+			made = r.all()
+		}
+		return m.desk.RawCommands(r.at, r.mods(), made)
+	})
 }
 
 // leave 是 q。還有沒寫入的改動就先問，不要默默丟掉。
@@ -291,40 +284,59 @@ func (r *raw) leave(m *model) tea.Cmd {
 	if n == 0 {
 		return m.back()
 	}
-	m.push(&choose{title: fmt.Sprintf("有 %d 個改動還沒寫入", n), options: []option{
-		{text: "繼續改", do: func() tea.Cmd { return nil }},
-		{text: "不要了，丟掉這些改動", do: func() tea.Cmd { m.close(r); return nil }},
+	m.push(&choose{title: m.unsaved(n), options: []option{
+		{text: m.keepText(), do: func() tea.Cmd { return nil }},
+		{text: m.t("放棄變更", "Discard changes"), do: func() tea.Cmd { m.close(r); return nil }},
 	}})
 	return nil
 }
 
+func (m *model) unsaved(n int) string {
+	return m.t("%d 項變更未儲存", lang.N(n, "%d unsaved change", "%d unsaved changes"), n)
+}
+
 // fixedBecause 是這個值不能改也不能刪的原因，可以的話是空的。
-func (r *raw) fixedBecause(x *value) string {
+func (r *raw) fixedBecause(m *model, x *value) string {
 	attr, name := dn.First(r.at)
 	if strings.EqualFold(attr, x.attr) && strings.EqualFold(name, x.now) && (r.fresh || x.state != added) {
-		return "這是這一筆的名字，寫在 DN 裡，不能在這裡改" // LDAP 也不准，但是它的原因是英文的
+		return m.t("這是 DN 的一部分，無法在此編輯", "This is part of the DN and can't be edited here") // LDAP 也不准，但是它的原因是英文的
 	}
-	return x.locked
+	switch {
+	case x.hidden:
+		return m.t("密碼不顯示，也無法在此編輯。請改用「產生密碼連結」", `Passwords are hidden and can't be edited here. Use "Create password link" instead`)
+	case x.binary:
+		return m.t("非文字屬性，無法在此編輯", "Not text, so it can't be edited here")
+	}
+	return ""
+}
+
+// translate 把 desk 寫好的字換成 l 的。其他的是畫的時候才寫。
+func (r *raw) translate(l lang.Lang) {
+	for _, x := range r.values {
+		if x.hidden {
+			x.old, x.now = desk.HiddenValue.In(l), desk.HiddenValue.In(l)
+		}
+	}
 }
 
 func (r *raw) edit(m *model, x *value) tea.Cmd {
-	why := r.fixedBecause(x)
+	why := r.fixedBecause(m, x)
 	switch {
 	case why != "":
 		m.say(why)
 		return nil
 	case x.state == gone:
-		m.say("這個值要刪掉。先按 x 留著它，再改")
+		m.say(m.t("這個值已標記刪除，請先按 x 取消", "This value is marked for deletion. Press x to keep it first"))
 		return nil
 	case strings.ContainsAny(x.now, "\n\t"): // 輸入框只有一行，改了會默默把換行弄不見
-		m.say("這個值裡面有換行，不能在這裡改，只能刪掉")
+		m.say(m.t("含有換行，無法在此編輯，只能刪除", "It has line breaks, so it can only be deleted here"))
 		return nil
 	}
-	f := &form{title: "改 " + x.attr, button: "記下來，還不會寫入", fields: []*field{longField("value", x.attr, x.now)}}
+	f := &form{title: m.t("編輯%s", "Edit %s", x.attr), button: m.doneText(), fields: []*field{longField("value", x.attr, x.now)}}
 	f.send = func() tea.Cmd {
 		v := f.fields[0].input.Value()
 		if v == "" {
-			f.fail(&desk.Error{Field: "value", Text: "不能空白。要刪掉這個值的話，回去按 x"})
+			f.fail(&desk.Error{Field: "value", Text: m.t("不可空白。若要刪除此值，請返回後按 x", "Can't be empty. To delete this value, go back and press x")})
 			return nil
 		}
 		x.now, x.note = v, ""
@@ -342,8 +354,11 @@ func (r *raw) edit(m *model, x *value) tea.Cmd {
 	return nil
 }
 
+// doneText 是只記在畫面上、還沒送出去的那種表單的按鈕。
+func (m *model) doneText() string { return m.t("完成（尚未儲存）", "Done (not saved yet)") }
+
 func (r *raw) remove(m *model, x *value) tea.Cmd {
-	why := r.fixedBecause(x)
+	why := r.fixedBecause(m, x)
 	switch {
 	case why != "":
 		m.say(why)
@@ -365,19 +380,19 @@ func (r *raw) add(m *model, x *value) tea.Cmd {
 	if x != nil {
 		attr = x.attr
 	}
-	f := &form{title: "加一個值", button: "記下來，還不會寫入", fields: []*field{textField("attr", "欄位", attr), longField("value", "值", "")}}
+	f := &form{title: m.t("新增值", "Add value"), button: m.doneText(), fields: []*field{textField("attr", m.t("屬性", "Attribute"), attr), longField("value", m.t("值", "Value"), "")}}
 	f.fields[0].input.mark() // 加別的欄位就直接打，加同一個欄位的話按 Tab
 	f.send = func() tea.Cmd {
 		name, v := f.fields[0].value(), f.fields[1].input.Value()
 		switch {
 		case !reAttr.MatchString(name):
-			f.fail(&desk.Error{Field: "attr", Text: "欄位名稱只能有英文、數字和 -，例如 telephoneNumber"})
+			f.fail(&desk.Error{Field: "attr", Text: m.t("屬性名稱只能包含英文字母、數字和 -，例如 telephoneNumber", "Attribute names can only have letters, numbers, and hyphens, like telephoneNumber")})
 			return nil
 		case v == "" && f.at == 0:
 			f.at = 1 // 欄位打完順手按 Enter，接著打值
 			return nil
 		case v == "":
-			f.fail(&desk.Error{Field: "value", Text: "不能空白"})
+			f.fail(&desk.Error{Field: "value", Text: m.t("不可空白", "Can't be empty")})
 			return nil
 		}
 		made := &value{attr: name, now: v, state: added}
@@ -471,7 +486,7 @@ func (r *raw) attrs() []string {
 func (r *raw) write(m *model) tea.Cmd {
 	if i := slices.IndexFunc(r.shown(), func(x *value) bool { return x.now == "" }); i >= 0 {
 		r.pick.at = i
-		m.say(words.Say(r.shown()[i].attr, "還沒填。按 Enter 填，不要這個欄位的話按 x"))
+		m.say(m.t("%s未填寫。按 Enter 輸入，或按 x 刪除", "%s is empty. Press Enter to fill it in, or x to delete it", r.shown()[i].attr))
 		return nil
 	}
 	mods, all := r.mods(), r.all()
@@ -505,17 +520,17 @@ func (r *raw) again(m *model) tea.Cmd {
 	return r.reload(m)
 }
 
-// copy 問新的一筆叫什麼，再照 at 開一份還沒建立的。at 是現在這一筆，或它底下反白的那一筆。
+// copy 問新的一筆叫什麼，再照 at 開一份還沒建立的。at 是現在這一筆，或它底下選取的那一筆。
 func (r *raw) copy(m *model, at string) tea.Cmd {
-	x := longField("dn", "新的 DN", at)
+	x := longField("dn", m.t("新 DN", "New DN"), at)
 	if i := strings.Index(at, ","); i > 0 { // 要改的通常是最前面的名字
 		x.input.SetCursor(len([]rune(at[:i])))
 	}
-	f := &form{title: "照 " + at + " 複製成新的一筆", button: "下一步，還不會寫入", fields: []*field{x}}
+	f := &form{title: m.t("複製%s", "Duplicate %s", at), button: m.t("下一步（尚未儲存）", "Next (not saved yet)"), fields: []*field{x}}
 	f.send = func() tea.Cmd {
 		to := x.value()
 		if dn.Equal(to, at) {
-			f.fail(&desk.Error{Field: "dn", Text: "要和原本那筆不一樣"})
+			f.fail(&desk.Error{Field: "dn", Text: m.t("必須與原本的 DN 不同", "Must differ from the original DN")})
 			return nil
 		}
 		attrs, skipped := r.copyable() // 照畫面上看到的，還沒寫入的改動也算
@@ -551,7 +566,7 @@ func (r *raw) copyable() (attrs []directory.Attr, skipped []string) {
 		first := r.values[slices.IndexFunc(r.values, func(x *value) bool { return x.attr == a.Name })]
 		switch {
 		case first.system:
-		case first.locked != "":
+		case first.hidden || first.binary:
 			skipped = append(skipped, a.Name)
 		case len(a.Values) > 0:
 			attrs = append(attrs, a)
@@ -597,8 +612,10 @@ func (m *model) erase(at string) tea.Cmd {
 }
 
 func (m *model) typeName(at string) {
-	f := &form{title: "刪掉 " + at, button: next, fields: []*field{textField("name", "它的名字", "")}}
-	f.below = func() string { return "要刪的話，打一次它的名字：" + desk.RawName(at) }
+	f := &form{title: m.t("刪除%s", "Delete %s", at), button: m.reviewText(), fields: []*field{textField("name", m.t("名稱", "Name"), "")}}
+	f.below = func() string {
+		return m.t("輸入「%s」以確認刪除", `Type "%s" to confirm deletion`, desk.RawName(at))
+	}
 	f.send = func() tea.Cmd {
 		typed := f.fields[0].value()
 		return m.propose(func(d *desk.Desk) (*desk.Plan, error) { return d.RawDelete(at, typed) }, confirm{from: f, done: func(rep *desk.Report) tea.Cmd {
@@ -613,15 +630,15 @@ func (m *model) typeName(at string) {
 }
 
 func (m *model) askDN() tea.Cmd {
-	f := &form{title: "去某個 DN", button: "打開", fields: []*field{longField("dn", "DN", "")}}
+	f := &form{title: m.goText(), button: m.openText(), fields: []*field{longField("dn", "DN", "")}}
 	f.send = func() tea.Cmd {
 		at := f.fields[0].value()
 		if at == "" {
-			f.fail(&desk.Error{Field: "dn", Text: "打一個 DN，例如 " + m.cfg.LDAP.Base})
+			f.fail(&desk.Error{Field: "dn", Text: m.t("請輸入 DN，例如%s", "Enter a DN, like %s", m.cfg.LDAP.Base)})
 			return nil
 		}
 		if _, err := dn.Norm(at); err != nil {
-			f.fail(&desk.Error{Field: "dn", Text: "DN 的格式不對，要像 " + m.cfg.LDAP.Base})
+			f.fail(&desk.Error{Field: "dn", Text: m.badDN()})
 			return nil
 		}
 		return m.ask(func(d *desk.Desk) func() tea.Cmd {
@@ -640,27 +657,34 @@ func (m *model) askDN() tea.Cmd {
 	return nil
 }
 
+func (m *model) badDN() string {
+	return m.t("DN 格式錯誤，範例：%s", "Invalid DN. Example: %s", m.cfg.LDAP.Base)
+}
+
 // askFind 問搜尋條件。old 是現在的結果，找到新的就換掉它，不會越疊越多層。
 func (m *model) askFind(base, filter string, old *found) tea.Cmd {
-	x, from := longField("filter", "搜尋條件", filter), longField("base", "從哪裡往下找", base)
+	x, from := longField("filter", "Filter", filter), longField("base", "Base DN", base)
 	x.input.mark()
-	f := &form{title: "用搜尋條件找", button: "搜尋", fields: []*field{x, from}}
-	f.below = func() string { return "例如 (mail=*@example.org)、(&(objectClass=posixGroup)(memberUid=ming.wang))" }
+	f := &form{title: m.t("LDAP 搜尋", "LDAP search"), button: m.searchText(), fields: []*field{x, from}}
+	f.below = func() string {
+		return m.t("範例：%s", "Examples: %s", m.cfg.Lang.Join([]string{"(mail=*@example.org)", "(&(objectClass=posixGroup)(memberUid=ming.wang))"}))
+	}
 	f.send = func() tea.Cmd {
 		filter, base := x.value(), from.value()
 		if _, err := dn.Norm(base); err != nil || base == "" {
-			f.fail(&desk.Error{Field: "base", Text: "DN 的格式不對，要像 " + m.cfg.LDAP.Base})
+			f.fail(&desk.Error{Field: "base", Text: m.badDN()})
 			return nil
 		}
 		return m.ask(func(d *desk.Desk) func() tea.Cmd {
+			c := d.Config()
 			list, err := d.RawFindIn(base, filter)
 			switch {
 			case directory.Is(err, directory.NotFound):
-				err = &desk.Error{Field: "base", Text: "沒有這一筆"}
+				err = &desk.Error{Field: "base", Text: c.T("找不到這筆資料", "Entry not found")}
 			case directory.Is(err, directory.Other): // 括號或等號不對，它給的原因是英文的
-				err = &desk.Error{Field: "filter", Text: "LDAP 看不懂這個條件，要像 (mail=*@example.org)"}
+				err = &desk.Error{Field: "filter", Text: c.T("Filter 格式錯誤，範例：(mail=*@example.org)", "Invalid filter. Example: (mail=*@example.org)")}
 			case err == nil && len(list) == 0:
-				err = &desk.Error{Field: "filter", Text: "沒有符合的資料"}
+				err = &desk.Error{Field: "filter", Text: c.T("沒有符合的資料", "No matching entries")}
 			}
 			return func() tea.Cmd {
 				if err != nil {
@@ -682,7 +706,7 @@ func (m *model) askFind(base, filter string, old *found) tea.Cmd {
 func (r *raw) draw(m *model, w, h int) []string {
 	title := r.at
 	if r.fresh {
-		title = "新的一筆：" + title
+		title = m.t("新增：%s", "New: %s", title)
 	}
 	list := r.shown()
 	r.pick.within(len(list) + len(r.below)) // 下面那幾行也要看選到哪一個
@@ -690,7 +714,7 @@ func (r *raw) draw(m *model, w, h int) []string {
 	for _, x := range list {
 		label = max(label, Width(x.attr))
 	}
-	under := fmt.Sprintf("底下有 %d 筆", len(r.below))
+	under := m.t("下層%d 筆", lang.N(len(r.below), "%d child", "%d children"), len(r.below))
 	if len(r.below) > 0 {
 		label = max(label, Width(under))
 	}
@@ -712,7 +736,7 @@ func (r *raw) draw(m *model, w, h int) []string {
 			if i == 0 || i == r.pick.first || list[i-1].attr != x.attr { // 有好幾個值的，名稱只寫一次
 				name = x.attr
 			}
-			return r.row(x, name, label)
+			return r.row(m, x, name, label)
 		})
 		return append(append(m.fill(out, w, h), m.look.row(w)), m.look.lines(w, foot)...)
 	})
@@ -723,24 +747,24 @@ func (r *raw) foot(m *model, w, h int) []Line {
 	var out []Line
 	switch x, child := r.here(); {
 	case x != nil:
-		out = limit(text(Plain, "", x.attr+"："+x.now+localTime(m, x.now), w), h/4)
-		if x.locked != "" {
-			out = append(out, text(Dim, "", x.locked, w)...)
+		out = limit(text(Plain, "", m.t("%s：%s", "%s: %s", x.attr, x.now)+localTime(m, x.now), w), h/4)
+		if x.hidden || x.binary {
+			out = append(out, text(Dim, "", r.fixedBecause(m, x), w)...)
 		}
 	case child != "":
 		out = limit(text(Plain, "", child, w), h/4)
 	}
 	if r.belowErr != nil {
-		out = append(out, text(Bad, "✗ ", "底下的沒有列出來："+r.belowErr.Error(), w)...)
+		out = append(out, text(Bad, "✗ ", m.t("無法列出下層資料：%s", "Can't list child entries: %s", r.belowErr), w)...)
 	}
 	if len(r.skipped) > 0 {
-		out = append(out, text(Dim, "", "沒有複製過來的："+strings.Join(r.skipped, "、"), w)...)
+		out = append(out, text(Dim, "", m.t("未複製：%s", "Not copied: %s", m.cfg.Lang.Join(r.skipped)), w)...)
 	}
 	switch n := r.pending(); {
 	case r.fresh:
-		out = append(out, Line{Bad, "! 還沒有建立，按 w 寫入"})
+		out = append(out, Line{Bad, "! " + m.t("尚未建立，按 w 儲存", "Not created yet. Press w to save")})
 	case n > 0:
-		out = append(out, Line{Bad, fmt.Sprintf("! 有 %d 個改動還沒寫入，按 w 寫入", n)})
+		out = append(out, Line{Bad, "! " + m.t("%s，按 w 儲存", "%s. Press w to save", m.unsaved(n))})
 	}
 	return out
 }
@@ -753,15 +777,15 @@ func localTime(m *model, v string) string {
 			return ""
 		}
 	}
-	return "（" + at.In(m.cfg.Location()).Format("2006/01/02 15:04:05") + "）"
+	return m.t("（%s）", " (%s)", fullTime(m.cfg, at))
 }
 
-func (r *raw) row(x *value, name string, label int) []Line {
+func (r *raw) row(m *model, x *value, name string, label int) []Line {
 	mark := map[state]string{same: "  ", changed: "~ ", gone: "- ", added: "+ "}[x.state]
-	note := map[state]string{changed: "  ← 要改，原本是 " + x.old, gone: "  ← 要刪掉", added: "  ← 要加"}[x.state]
+	note := map[state]string{changed: m.t("  ← 原為%s", "  ← was %s", x.old), gone: m.t("  ← 將刪除", "  ← will be deleted"), added: m.t("  ← 將新增", "  ← will be added")}[x.state]
 	kind, now := Plain, x.now
 	switch {
-	case x.locked != "":
+	case x.hidden || x.binary:
 		kind = Dim
 	case r.fresh:
 		if note = ""; x.note != "" {
@@ -769,7 +793,7 @@ func (r *raw) row(x *value, name string, label int) []Line {
 		}
 	}
 	if hidden := strings.NewReplacer("\n", " ", "\t", " ").Replace(now); Clean(now) != hidden { // 看不見的字會害人找很久
-		note = "  （裡面有看不見的字）" + note
+		note = "  " + m.t("（含隱藏字元）", "(hidden characters)") + note
 	}
 	return []Line{{Key, mark}, {Dim, Fit(Clean(name), label) + "  "}, {kind, now}, {Bad, note}}
 }
@@ -809,15 +833,15 @@ func (f *found) keys(m *model) []key {
 	var out []key
 	if len(f.list) > 0 {
 		out = append(out,
-			key{on: "enter", show: "Enter", text: "打開這一筆", do: func() tea.Cmd { return m.openRaw(f.list[f.pick.at]) }},
-			key{on: "up down", show: "↑ ↓", text: "換一筆"})
+			key{on: "enter", show: "Enter", text: m.openText(), do: func() tea.Cmd { return m.openRaw(f.list[f.pick.at]) }},
+			key{on: "up down", show: "↑ ↓", text: m.selectText()})
 	}
-	out = append(out, key{on: "/", text: "再搜尋", do: func() tea.Cmd { return m.askFind(f.base, f.filter, f) }}, key{on: "esc", do: m.back})
-	return append(out, m.common("回去")...)
+	out = append(out, key{on: "/", text: m.searchText(), do: func() tea.Cmd { return m.askFind(f.base, f.filter, f) }}, key{on: "esc", do: m.back})
+	return append(out, m.common(m.backText())...)
 }
 
 func (f *found) draw(m *model, w, h int) []string {
-	title := fmt.Sprintf("符合 %s 的有 %d 筆", f.filter, len(f.list))
+	title := m.t("%s：%d 筆", lang.N(len(f.list), "%s: %d entry", "%s: %d entries"), f.filter, len(f.list))
 	return titled(m, title, w, h, func(h int) []string {
 		return m.fill(f.pick.rows(m, len(f.list), w, h, func(i int) []Line { return []Line{{Plain, f.list[i]}} }), w, h)
 	})

@@ -9,9 +9,11 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"ldapdesk/internal/lang"
 )
 
-// 所有人都連得到的這一個，裡面不能有管理網頁、寫入別人帳號的動作和資料庫。
+// 所有人都連得到的這一個，裡面不能有管理網站、寫入別人帳號的動作和資料庫。
 func TestOnlyPortal(t *testing.T) {
 	out, err := exec.Command("go", "list", "-deps", ".").Output()
 	if err != nil {
@@ -57,17 +59,17 @@ func TestRun(t *testing.T) {
 		path string
 		want string
 	}{
-		{"別的指令", []string{"admin"}, file, "沒有 admin 這個指令"},
-		{"多了東西", []string{"portal", "x"}, file, "沒有 portal 這個指令"},
-		{"沒有設定檔", nil, filepath.Join(dir, "none.yaml"), "讀不到設定檔"},
-		{"沒有金鑰", nil, file, "讀不到 secrets.link_key_file"},
+		{"別的指令", []string{"admin"}, file, "無法執行：admin"},
+		{"多了東西", []string{"portal", "x"}, file, "無法執行：portal x"},
+		{"沒有設定檔", nil, filepath.Join(dir, "none.yaml"), "無法讀取設定檔"},
+		{"沒有金鑰", nil, file, "secrets.link_key_file：無法讀取檔案"},
 	} {
 		if err := run(context.Background(), c.args, c.path, &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s：得到 %v，要有 %q", c.name, err, c.want)
 		}
 	}
 	var out bytes.Buffer
-	if err := run(context.Background(), []string{"version"}, "", &out); err != nil || out.String() != "ldapdesk-portal "+release+"\n" {
+	if err := run(context.Background(), []string{"version"}, "", &out); err != nil || out.String() != "ldapdesk-portal (版本不明)\n" {
 		t.Errorf("version 印出 %q (%v)", out.String(), err)
 	}
 
@@ -81,5 +83,39 @@ func TestRun(t *testing.T) {
 			t.Errorf("%q：%v，印出 %q", args, err, out.String())
 		}
 		stop()
+	}
+}
+
+func TestLang(t *testing.T) {
+	defer func() { lang.Default = lang.ZH }()
+	for _, x := range []struct {
+		args string
+		rest string
+		want lang.Lang
+	}{
+		{"", "", lang.ZH}, {"portal", "portal", lang.ZH}, {"--lang en", "", lang.EN}, {"--lang=en portal", "portal", lang.EN},
+		{"version -lang en", "version", lang.EN}, {"--language en", "--language en", lang.ZH},
+	} {
+		lang.Default = lang.ZH
+		rest, err := speak(strings.Fields(x.args))
+		if err != nil || strings.Join(rest, " ") != x.rest || lang.Default != x.want {
+			t.Errorf("%q：剩下 %q，語言 %v，%v", x.args, rest, lang.Default, err)
+		}
+	}
+	lang.Default = lang.EN
+	for _, bad := range []string{"--lang", "--lang=", "--lang fr"} {
+		if _, err := speak(strings.Fields(bad)); err == nil || err.Error() != "--lang must be zh or en" {
+			t.Errorf("%q：得到 %v", bad, err)
+		}
+	}
+	if err := run(context.Background(), []string{"admin"}, "", &bytes.Buffer{}); err == nil || err.Error() != "Can't run: admin. ldapdesk-portal only runs self-service, so no command is needed" {
+		t.Errorf("得到 %v", err)
+	}
+	var out bytes.Buffer
+	if err := run(context.Background(), []string{"version"}, "", &out); err != nil || out.String() != "ldapdesk-portal (unknown version)\n" {
+		t.Errorf("version 印出 %q (%v)", out.String(), err)
+	}
+	if err := run(context.Background(), nil, "none.yaml", &out); err == nil || !strings.HasPrefix(err.Error(), "Can't read the config file: ") {
+		t.Errorf("得到 %v", err)
 	}
 }

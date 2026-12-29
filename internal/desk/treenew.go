@@ -93,15 +93,15 @@ func (d *Desk) AddEntry(w Draft) (*Plan, error) {
 		}
 		name := strings.TrimSpace(w.Name)
 		if name == "" {
-			return nil, badInput("name", "要填名字")
+			return nil, wrongInput("name", "請輸入名稱", "Enter a name")
 		}
 		field := x.schema.Field(x.sort, x.attr)
 		if _, err := field.Parse(x.world, []string{name}, nil); err != nil {
-			return nil, badInput("name", err.Error())
+			return nil, wrongInput("name", "%s", "%s", err)
 		}
 		for _, c := range w.Cells {
 			if !hasFold(x.fill, c.Key) {
-				return nil, notNow("不能在這裡填 " + c.Key)
+				return nil, refuse(NotNow, "無法在此填寫%s", "%s can't be set here", c.Key)
 			}
 			if err := x.change(c); err != nil {
 				return nil, err
@@ -120,13 +120,13 @@ func (d *Desk) AddEntry(w Draft) (*Plan, error) {
 			return nil, err
 		}
 		kind := d.kindOf(x.entry).Name
-		p.Title, p.Button, p.done = say("新增", kind, name), "新增", say(name, "建好了")
-		p.Will = append([]string{say("在", RawName(w.Parent), "底下多一筆", kind) + "：" + entry}, x.will...)
+		p.Title, p.done = d.t("新增%s", "Create %s", name), d.t("已新增%s", "%s created", name)
+		p.Will = append([]string{d.t("在%[1]s新增%[2]s：%[3]s", "Create %[3]s in %[1]s (%[2]s)", RawName(w.Parent), kind, entry)}, x.will...)
 		if len(x.kept) > 0 {
-			p.Will = append(p.Will, say("其他欄位照", RawName(w.From), "的"))
+			p.Will = append(p.Will, d.t("其他屬性複製自%s", "Copy other attributes from %s", RawName(w.From)))
 		}
 		p.Warn = union(p.Warn, x.warn)
-		p.steps[0].text = strings.Join(p.Will, "；")
+		p.steps[0].text = strings.Join(p.Will, d.t("；", "; "))
 		return p, nil
 	})
 }
@@ -143,7 +143,7 @@ func (d *Desk) vacant(entry string, attrs []directory.Attr) error {
 	for _, a := range e.Attrs {
 		i := slices.IndexFunc(attrs, func(x directory.Attr) bool { return strings.EqualFold(x.Name, a.Name) })
 		if i < 0 && !unsaid(a.Name) || i >= 0 && len(without(a.Values, attrs[i].Values)) > 0 {
-			return badInput("name", "這裡已經有同名的一筆了")
+			return sameNameThere()
 		}
 	}
 	return nil
@@ -160,7 +160,7 @@ func (d *Desk) draft(w Draft) (*draft, error) {
 	if w.From == "" {
 		c := x.schema.Class(w.Class)
 		if c == nil || c.Auxiliary {
-			return nil, badInput("class", "這台 LDAP 沒有這一種，或是它不能自己當一筆資料")
+			return nil, wrongInput("class", "LDAP 沒有此 objectClass，或無法單獨使用", "LDAP doesn't have this objectClass, or it can't be used on its own")
 		}
 		classes = []string{c.Name}
 	} else {
@@ -175,9 +175,9 @@ func (d *Desk) draft(w Draft) (*draft, error) {
 	x.entry = &directory.Entry{DN: w.Parent, Attrs: []directory.Attr{{Name: "objectClass", Values: classes}}}
 	x.sort = fields.SortOf(classes, w.Name)
 	x.must, x.may = x.schema.Allowed(classes)
-	x.layout = x.schema.Layout(x.sort, fields.Everything(x.sort))
+	x.layout = x.schema.Layout(x.sort, fields.Everything(x.d.cfg.Lang, x.sort))
 	if i := slices.IndexFunc(x.must, unsaid); i >= 0 {
-		return nil, notNow(say("這一種一定要有密碼", "("+x.must[i]+")", "，不能在這裡建。服務帳號跟服務一起建"))
+		return nil, refuse(NotNow, "此類型必須有密碼（%s），無法在此新增。服務帳號請到「服務帳號」新增", "This type requires a password (%s), so it can't be created here. Create service accounts in Service accounts", x.must[i])
 	}
 	if err := out.naming(w); err != nil {
 		return nil, err
@@ -202,7 +202,7 @@ func (x *draft) naming(w Draft) error {
 	if x.kept != nil {
 		x.attr, _ = dn.First(w.From)
 		if x.attr == "" {
-			return notNow("它的名字是兩個欄位組成的，不能照抄")
+			return refuse(NotNow, "名稱由多個屬性組成，無法複製", "The name uses more than one attribute, so it can't be copied")
 		}
 		return nil
 	}
@@ -221,7 +221,7 @@ func (x *draft) naming(w Draft) error {
 		}
 	}
 	if len(x.named) == 0 {
-		return notNow("這一種沒有可以當名字的欄位，要用 LDIF 匯入")
+		return refuse(NotNow, "此類型沒有可作為名稱的屬性，請用 LDIF 匯入", "This type has no attribute to use as a name. Import it as LDIF instead")
 	}
 	x.attr = x.named[0]
 	if hasFold(x.named, w.Attr) {
@@ -273,7 +273,7 @@ func (x *draft) attrs(name string) ([]directory.Attr, error) {
 			continue
 		}
 		if f.Kind != fields.MemberDN {
-			return nil, badInput(f.Key, f.Label+"：一定要有，不能空著")
+			return nil, wrongInput(f.Key, "%s：必填", "%s: required", f.Label)
 		}
 		x.now[a] = []string{x.world.Holder} // 這種群組不能沒有成員，先用佔位的
 	}
@@ -311,7 +311,7 @@ func (d *Desk) Book() (*fields.Book, error) {
 	if err != nil {
 		return nil, err
 	}
-	b := fields.NewBook(attrs, classes)
+	b := fields.NewBook(d.cfg.Lang, attrs, classes)
 	for i := range b.Attrs {
 		b.Attrs[i].Secret = b.Attrs[i].Secret || unsaid(b.Attrs[i].Name)
 	}

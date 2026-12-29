@@ -8,13 +8,13 @@
 package acl
 
 import (
-	"errors"
 	"fmt"
 	"regexp"
 	"strings"
 
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/words"
 )
 
@@ -65,6 +65,7 @@ func anyOf(filters []string) string {
 
 // Rules 產生整份規則。設定檔要先用 config.ForRules 檢查過。
 func Rules(c *config.Config) ([]Rule, error) {
+	c = c.In(lang.ZH) // 註解只有中文。跟著語言變的話，同一份設定每次產生的會不一樣
 	if err := c.Check(config.ForRules); err != nil {
 		return nil, err
 	}
@@ -157,7 +158,7 @@ func (b *builder) tooLong() error {
 	for _, r := range b.rules {
 		for _, x := range strings.Split(r.Text, `set.expand="`)[1:] {
 			if set, _, _ := strings.Cut(x, `"`); expanded(set) > maxExpand {
-				return errors.New("設定檔裡組織或群組的 DN 太長，LDAP 的權限規則放不下。改短一點。太長的這一段是 " + set)
+				return lang.Err("組織或群組的 DN 過長，超過 LDAP 權限規則的上限，請在設定檔中縮短：%s", "An organization or group DN is too long for an LDAP access rule. Shorten it in the config file: %s", set)
 			}
 		}
 	}

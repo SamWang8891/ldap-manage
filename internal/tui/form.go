@@ -26,7 +26,7 @@ type field struct {
 	label string
 	head  string // 這一格上面的小標題
 	note  string // 寫在旁邊的話
-	err   string
+	err   error
 
 	input   input    // typing
 	long    bool     // typing：內容通常很長，輸入框用到整行
@@ -56,8 +56,8 @@ type form struct {
 	was    string // 打開的時候填了什麼
 	fields []*field
 	at     int
-	err    string // 不是哪一格的錯誤
-	first  int    // 往下捲了幾行
+	err    error // 不是哪一格的錯誤
+	first  int   // 往下捲了幾行
 
 	send   func() tea.Cmd
 	change func(*field)         // 改了一格之後，跟著改別的
@@ -88,12 +88,14 @@ func (f *form) drop(m *model) tea.Cmd {
 		m.close(f)
 		return nil
 	}
-	m.push(&choose{title: "還沒送出", options: []option{
-		{text: "繼續填", do: func() tea.Cmd { return nil }},
-		{text: "不要了，丟掉", do: func() tea.Cmd { m.close(f); return nil }},
+	m.push(&choose{title: m.t("尚未送出", "Not submitted yet"), options: []option{
+		{text: m.keepText(), do: func() tea.Cmd { return nil }},
+		{text: m.t("放棄", "Discard"), do: func() tea.Cmd { m.close(f); return nil }},
 	}})
 	return nil
 }
+
+func (m *model) keepText() string { return m.t("繼續編輯", "Keep editing") }
 
 // types 說裡面有沒有要打字的。有的話每個字都不能當成快速鍵，不管游標現在在哪一格。
 func (f *form) types() bool {
@@ -113,17 +115,17 @@ func (f *form) fail(err error) {
 	f.clear()
 	if e, ok := errors.AsType[*desk.Error](err); ok && e.Field != "" {
 		if i := slices.IndexFunc(f.fields, func(x *field) bool { return x.name == e.Field }); i >= 0 {
-			f.fields[i].err, f.at = e.Text, i
+			f.fields[i].err, f.at = err, i
 			return
 		}
 	}
-	f.err = err.Error()
+	f.err = err
 }
 
 func (f *form) clear() {
-	f.err = ""
+	f.err = nil
 	for _, x := range f.fields {
-		x.err = ""
+		x.err = nil
 	}
 }
 
@@ -177,7 +179,7 @@ func (f *form) edit(msg tea.Msg) tea.Cmd {
 	old := x.input.Value()
 	cmd := x.input.edit(msg)
 	if x.input.Value() != old {
-		x.err = ""
+		x.err = nil
 		f.changed(x)
 	}
 	return cmd
@@ -192,7 +194,7 @@ func (f *form) pick(x *field, n int) {
 }
 
 func (f *form) changed(x *field) {
-	f.err = "" // 說的是改之前的樣子
+	f.err = nil // 說的是改之前的樣子
 	if f.change != nil {
 		f.change(x)
 	}
@@ -216,27 +218,29 @@ func (f *form) move(n int) tea.Cmd {
 func (f *form) keys(m *model) []key {
 	out := []key{{on: "enter", show: "Enter", text: f.button}}
 	if len(f.fields) > 1 {
-		out = append(out, key{on: "tab", show: "Tab ↑ ↓", text: "換一格"})
+		out = append(out, key{on: "tab", show: "Tab ↑ ↓", text: m.t("下一欄", "Next field")})
 	}
 	switch f.fields[f.at].kind {
 	case tick:
-		out = append(out, key{on: "space", show: "空白鍵", text: "打勾"})
+		out = append(out, key{on: "space", show: m.spaceText(), text: m.t("勾選", "Toggle")})
 	case oneOf:
-		out = append(out, key{on: "right", show: "← →", text: "換一個"})
+		out = append(out, key{on: "right", show: "← →", text: m.selectText()})
 	}
 	if f.types() {
-		return append(out, key{on: "esc", show: "Esc", text: "取消"})
+		return append(out, key{on: "esc", show: "Esc", text: m.cancelText()})
 	}
-	common := m.common("取消")
-	common[1].do = func() tea.Cmd { return f.drop(m) } // q 和 Esc 一樣
+	common := m.common(m.cancelText())
+	common[place(common, "q")].do = func() tea.Cmd { return f.drop(m) } // q 和 Esc 一樣
 	return append(out, common...)
 }
+
+func (m *model) spaceText() string { return m.t("空白鍵", "Space") }
 
 func (f *form) draw(m *model, w, h int) []string {
 	return titled(m, f.title, w, h, func(h int) []string {
 		var top, foot []string
-		if f.err != "" {
-			top = append(m.look.lines(w, limit(text(Bad, "✗ ", f.err, w), h/3)), m.look.row(w))
+		if f.err != nil {
+			top = append(m.look.lines(w, limit(text(Bad, "✗ ", m.cfg.Err(f.err), w), h/3)), m.look.row(w))
 		}
 		if f.below != nil {
 			foot = append(foot, m.look.row(w))
@@ -273,8 +277,8 @@ func (f *form) lines(m *model, w int) (out []string, from, to int) {
 			mark, name = "> ", Key
 		}
 		out = append(out, m.look.row(w, append([]Line{{name, mark}}, f.show(m, x, i == f.at, name, label, len(out), w)...)...))
-		if x.err != "" {
-			out = append(out, m.look.lines(w, text(Bad, strings.Repeat(" ", label+4)+"✗ ", x.err, w))...)
+		if x.err != nil {
+			out = append(out, m.look.lines(w, text(Bad, strings.Repeat(" ", label+4)+"✗ ", m.cfg.Err(x.err), w))...)
 		}
 		if i == f.at {
 			from, to = start, len(out)-1
@@ -300,12 +304,12 @@ func (f *form) show(m *model, x *field, here bool, name Kind, label, y, w int) [
 		if here {
 			value = m.typed(x.input, label+5, y+2, room) // 上面有標題和一行空白
 			if x.input.marked {
-				note.Text = "  打字就換掉"
+				note.Text = "  " + m.replaceText()
 			}
 		}
 		return slices.Concat([]Line{first, {Key, "["}}, value, []Line{{Key, "]"}, note})
 	case oneOf:
-		now := Line{Bad, "還沒選"}
+		now := Line{Bad, m.t("未選擇", "Not selected")}
 		if x.picked >= 0 {
 			now = Line{Plain, x.options[x.picked]}
 		}
@@ -321,14 +325,17 @@ func (f *form) show(m *model, x *field, here bool, name Kind, label, y, w int) [
 	case x.locked != "":
 		note, kind = Line{Dim, "  " + x.locked}, Dim
 	case x.on && !x.was:
-		note = Line{Key, "  ← 要加入"}
+		note = Line{Key, "  " + m.t("← 加入", "← add")}
 	case !x.on && x.was:
-		note = Line{Bad, "  ← 要移出"}
+		note = Line{Bad, "  " + m.t("← 移除", "← remove")}
 	case here:
 		kind = name
 	}
 	return []Line{{kind, box + x.label}, note}
 }
+
+// replaceText 是原本的字整個選起來的時候說的。
+func (m *model) replaceText() string { return m.t("輸入即取代", "Type to replace") }
 
 // ticked 是打勾的那些裡面，打開之後加了哪些、拿掉了哪些。
 func (f *form) ticked() (add, remove []string) {

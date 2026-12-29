@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 
+	"ldapdesk/internal/lang"
 	assets "ldapdesk/web"
 )
 
@@ -33,11 +34,11 @@ const csp = "default-src 'self'; object-src 'none'; base-uri 'none'; form-action
 func Harden(next http.Handler, origin string, long ...string) http.Handler {
 	guard := http.NewCrossOriginProtection()
 	if err := guard.AddTrustedOrigin(originOf(origin)); err != nil {
-		panic(fmt.Sprintf("web.Harden：%q 不是網址：%v", origin, err)) // 設定檔檢查過了，會到這裡是程式寫錯
+		panic(lang.Default.T("web.Harden：%q 不是有效的網址：%v", "web.Harden: %q isn't a valid URL: %v", origin, err)) // 設定檔檢查過了，會到這裡是程式寫錯
 	}
-	guard.SetDenyHandler(say(http.StatusForbidden, "這個動作不是從我們的網頁送出來的，所以沒有做。請重新打開網頁再試一次。"))
-	tooLong := say(http.StatusRequestEntityTooLarge, "送出的內容太長了，沒有收。請回上一頁，看看是不是貼錯東西，檔案最多 2 MB。")
-	noFile := say(http.StatusNotFound, "沒有這個檔案。")
+	guard.SetDenyHandler(say(http.StatusForbidden, lang.Text{ZH: "請求來源不符，未執行。請重新開啟網頁後重試", EN: "Request came from another site and was blocked. Reopen the page and try again"}))
+	tooLong := say(http.StatusRequestEntityTooLarge, lang.Text{ZH: "內容過長，未執行。檔案上限 2 MB", EN: "Request too large, nothing was changed. Files can be up to 2 MB"})
+	noFile := say(http.StatusNotFound, lang.Text{ZH: "找不到檔案", EN: "File not found"})
 	guarded := guard.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		most := int64(maxBody)
 		if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
@@ -69,8 +70,8 @@ func Harden(next http.Handler, origin string, long ...string) http.Handler {
 	})
 }
 
-func say(code int, text string) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { http.Error(w, text, code) })
+func say(code int, text lang.Text) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Error(w, text.In(LangOf(r)), code) })
 }
 
 // originOf 把網址整理成瀏覽器 Origin 標頭的寫法：只有前面那一段，而且是小寫。

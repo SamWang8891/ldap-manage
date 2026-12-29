@@ -14,6 +14,6 @@
 </div>
 {{template "editor" .Editor}}
 {{- with .Kept}}
-<p class="muted">現在不能刪：{{.}}</p>
+<p class="muted">{{t "無法刪除：%s" "Can't delete: %s" .}}</p>
 {{- end}}
 </main>{{end}}

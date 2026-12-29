@@ -51,20 +51,19 @@ func TestChangePassword(t *testing.T) {
 	l := newLab(t)
 	p := l.person("hq", "vpn", "mantis", "gitlab")
 	b := p.browser()
-	b.get("/").want(200, "變更密碼", "至少 10 個字，要有大寫、小寫和數字",
-		"剛改完密碼，或帳號一直被鎖住？檢查這些地方", "GitLab Windows：打開「控制台", "VPN 打開 VPN 的連線設定",
-		"Mantis 看一下瀏覽器和手機 app 有沒有存著舊密碼，有的話換成現在的密碼。") // 沒有寫 steps 的也不能漏掉
-
-	if text := b.get("/").text; strings.Index(text, "GitLab 在放") > strings.Index(text, "VPN 打開") {
-		t.Error("要照設定檔的順序，不是加入群組的順序")
-	}
+	const stale = "儲存的舊密碼" // 改好之後才說，平常不用
+	b.get("/").want(200, "變更密碼", "10 字元以上，需有大寫、小寫、數字").without(stale)
 
 	old := labtest.People
 	for range 2 { // 改完還可以接著用，不用重新登入
 		new := l.pw()
 		a := b.follow(b.change(old.Reveal(), new.Reveal(), new.Reveal()).wantTo("/"))
-		a.want(200, "密碼改好了 這一頁不用重新登入。 這些地方也要換成新密碼 它們記著舊密碼的話", "GitLab", "變更密碼").without("剛改完密碼")
-		if a.title != "密碼改好了 - 變更密碼 - 我的帳號" || !strings.Contains(a.body, `role="status"`) {
+		a.want(200, "密碼已變更 此網站不需重新登入 請更新以下位置儲存的舊密碼 儲存的舊密碼會持續嘗試登入，造成帳號鎖定", "變更密碼",
+			"GitLab Windows：打開「控制台", "VPN 打開 VPN 的連線設定", "Mantis 檢查瀏覽器和手機 app 是否存有舊密碼，並更新為新密碼") // 沒有寫 steps 的也不能漏掉
+		if strings.Index(a.text, "GitLab Windows") > strings.Index(a.text, "VPN 打開") {
+			t.Error("要照設定檔的順序，不是加入群組的順序")
+		}
+		if a.title != "密碼已變更 - 變更密碼 - 我的帳號" || !strings.Contains(a.body, `role="status"`) {
 			t.Errorf("用聽的也要知道改好了，標題是 %q", a.title)
 		}
 		p.wantPassword(new)
@@ -73,10 +72,8 @@ func TestChangePassword(t *testing.T) {
 		}
 		old = new
 	}
-	if a := b.get("/").want(200, "剛改完密碼，").without("密碼改好了"); !strings.Contains(a.body, `<details class="warning">`) { // 只說一次
-		t.Error("平常要折起來，每次都打開的話，真的要看的時候也不會看")
-	}
-	if want := "msg=改密碼 uid=" + p.uid + " org=hq ip=" + b.ip; strings.Count(l.logged(), want) != 2 {
+	b.get("/").want(200).without("密碼已變更", stale) // 只說一次
+	if want := "msg=已變更密碼 uid=" + p.uid + " org=hq ip=" + b.ip; strings.Count(l.logged(), want) != 2 {
 		t.Errorf("每次修改要有一行 log\n%s", l.logged())
 	}
 
@@ -84,11 +81,11 @@ func TestChangePassword(t *testing.T) {
 	b = q.browser()
 	new := l.pw()
 	b.follow(b.change(labtest.People.Reveal(), new.Reveal(), new.Reveal()).wantTo("/")).
-		want(200, "密碼改好了 這一頁不用重新登入。 這些地方也要換成新密碼", "開著的網頁先登出，再用新密碼登入", "Mantis 看一下瀏覽器")
+		want(200, "密碼已變更 此網站不需重新登入 請更新以下位置儲存的舊密碼", "網頁請登出後以新密碼登入，應用程式請更新密碼", "Mantis 檢查瀏覽器")
 
 	none := l.person("hq") // 沒有服務的話，沒有哪裡開著
 	b, new = none.browser(), l.pw()
-	b.follow(b.change(labtest.People.Reveal(), new.Reveal(), new.Reveal()).wantTo("/")).want(200, "密碼改好了").without("這些地方")
+	b.follow(b.change(labtest.People.Reveal(), new.Reveal(), new.Reveal()).wantTo("/")).want(200, "密碼已變更").without(stale)
 }
 
 // 這些不用問 LDAP 就知道不行，所以不能送出去，也不算打錯一次。
@@ -103,30 +100,30 @@ func TestNewPasswordRefused(t *testing.T) {
 		old, new, again string
 		text            string
 	}{
-		{"目前的密碼空白，LDAP 會不檢查就讓他改", "", "Fine-Pass-777", "Fine-Pass-777", "請輸入目前的密碼"},
+		{"目前的密碼空白，LDAP 會不檢查就讓他改", "", "Fine-Pass-777", "Fine-Pass-777", "請輸入目前密碼"},
 		{"新密碼空白", old, "", "", "請輸入新密碼"},
-		{"兩次不一樣", old, "Fine-Pass-777", "Fine-Pass-778", "新密碼兩次打的不一樣"},
-		{"第二次沒打", old, "Fine-Pass-777", "", "新密碼兩次打的不一樣"},
-		{"太短", old, "Short-1", "Short-1", "新密碼太短，至少要 10 個字"},
-		{"沒有數字", old, "Fine-Pass-word", "Fine-Pass-word", "新密碼裡還要有數字"},
-		{"有自己的帳號", old, "Abc-1-" + strings.ToUpper(p.uid), "Abc-1-" + strings.ToUpper(p.uid), "新密碼裡不能有你的帳號"},
-		{"有不能用的詞", old, "My-Example-123", "My-Example-123", "新密碼裡不能有「example」"},
-		{"前面有空白", old, " Fine-Pass-777", " Fine-Pass-777", "新密碼的開頭和結尾不能有空白"},
-		{"全形空白", old, "Fine\u3000Pass-777", "Fine\u3000Pass-777", "不能用的字"},
-		{"表情符號", old, "Fine-Pass-777😀", "Fine-Pass-777😀", "不能用的字"},
-		{"貼上時多了看不見的字", old, "Fine-Pass\u200b-777", "Fine-Pass\u200b-777", "不能用的字"},
-		{"太長", old, "Aa1" + strings.Repeat("x", 254), "Aa1" + strings.Repeat("x", 254), "新密碼太長，最多 256 個字"},
+		{"兩次不一樣", old, "Fine-Pass-777", "Fine-Pass-778", "兩次輸入的密碼不一致"},
+		{"第二次沒打", old, "Fine-Pass-777", "", "兩次輸入的密碼不一致"},
+		{"太短", old, "Short-1", "Short-1", "新密碼不符規則：密碼至少需要 10 個字元"},
+		{"沒有數字", old, "Fine-Pass-word", "Fine-Pass-word", "新密碼不符規則：密碼缺少：數字"},
+		{"有自己的帳號", old, "Abc-1-" + strings.ToUpper(p.uid), "Abc-1-" + strings.ToUpper(p.uid), "新密碼不符規則：密碼不能包含帳號名稱"},
+		{"有不能用的詞", old, "My-Example-123", "My-Example-123", "新密碼不符規則：密碼不能包含「example」"},
+		{"前面有空白", old, " Fine-Pass-777", " Fine-Pass-777", "新密碼不符規則：密碼前後不能有空白"},
+		{"全形空白", old, "Fine\u3000Pass-777", "Fine\u3000Pass-777", "不支援的字元"},
+		{"表情符號", old, "Fine-Pass-777😀", "Fine-Pass-777😀", "不支援的字元"},
+		{"貼上時多了看不見的字", old, "Fine-Pass\u200b-777", "Fine-Pass\u200b-777", "不支援的字元"},
+		{"太長", old, "Aa1" + strings.Repeat("x", 254), "Aa1" + strings.Repeat("x", 254), "新密碼不符規則：密碼最多 256 個字元"},
 	} {
 		// 三格都清掉了，所以原因和游標都在第一格。停在第二格的話，他照著打完，又會被說沒打目前的密碼
-		a := b.change(x.old, x.new, x.again).want(422, "密碼還沒有改。", x.text, "。三格都要重打")
-		if !strings.Contains(a.body, `aria-describedby="old-error" aria-invalid="true" autofocus`) || strings.Count(a.body, "autofocus") != 1 || a.title != "沒有成功 - 變更密碼 - 我的帳號" {
+		a := b.change(x.old, x.new, x.again).want(422, "密碼未變更。", x.text, "。請重新輸入三個欄位")
+		if !strings.Contains(a.body, `aria-describedby="old-error" aria-invalid="true" autofocus`) || strings.Count(a.body, "autofocus") != 1 || a.title != "失敗 - 變更密碼 - 我的帳號" {
 			t.Errorf("%s：錯誤要接到第一格，標題是 %q", x.name, a.title)
 		}
 		if x.new != "" && strings.Contains(a.body, x.new) {
 			t.Errorf("%s：密碼跑到頁面上了", x.name)
 		}
 	}
-	b.change("", "short", "").want(422, "密碼還沒有改。請輸入目前的密碼。新密碼太短，至少要 10 個字。三格都要重打") // 一次全部說完
+	b.change("", "short", "").want(422, "密碼未變更。請輸入目前密碼。新密碼不符規則：密碼至少需要 10 個字元。請重新輸入三個欄位") // 一次全部說完
 	if got := p.get("pwdChangedTime") + p.get("sambaNTPassword"); got != before {
 		t.Error("密碼不能動")
 	}
@@ -142,7 +139,7 @@ func TestSameAsOld(t *testing.T) {
 	p.reset(pw, false)
 	b := l.browser()
 	b.login(p, pw).wantTo("/")
-	b.change(pw.Reveal(), pw.Reveal(), pw.Reveal()).want(422, "新密碼和目前的一樣，換一個")
+	b.change(pw.Reveal(), pw.Reveal(), pw.Reveal()).want(422, "新密碼不能與目前密碼相同")
 }
 
 // 「目前的密碼」打錯，LDAP 不會算也不會鎖。借用他電腦的人不能在這裡一直猜。
@@ -153,23 +150,23 @@ func TestWrongOldPassword(t *testing.T) {
 	new := l.pw()
 	wrong := func() string { return l.pw().Reveal() }
 	for range 4 {
-		b.change(wrong(), new.Reveal(), new.Reveal()).want(403, "密碼還沒有改。目前的密碼不對。三格都要重打").without("改過密碼")
+		b.change(wrong(), new.Reveal(), new.Reveal()).want(403, "密碼未變更。目前密碼錯誤。請重新輸入三個欄位").without("密碼已於")
 	}
-	a := b.change(wrong(), new.Reveal(), new.Reveal()).want(429, "目前的密碼打錯太多次了，密碼沒有改，也已經登出", "你在哪個組織")
+	a := b.change(wrong(), new.Reveal(), new.Reveal()).want(429, "目前密碼錯誤次數過多，已登出，密碼未變更", "組織 總部 分部")
 	if !strings.Contains(a.body, `value="hq" required checked`) || !strings.Contains(a.body, `value="`+p.uid+`"`) {
 		t.Error("組織和帳號要填好，只要再打密碼")
 	}
 	if b.cookies[sessionCookie] != "" {
 		t.Error("要登出")
 	}
-	if a.title != "沒有成功 - 登入 - 我的帳號" {
+	if a.title != "失敗 - 登入 - 我的帳號" {
 		t.Errorf("標題是 %q", a.title)
 	}
 	b.get("/").wantTo("/login")
 	if len(p.all("pwdFailureTime")) != 0 || p.can(new) {
 		t.Error("LDAP 那邊不該有動靜")
 	}
-	if n := strings.Count(l.logged(), "改密碼失敗"); n != 5 {
+	if n := strings.Count(l.logged(), "變更密碼失敗"); n != 5 {
 		t.Errorf("每次都要記，得到 %d 行\n%s", n, l.logged())
 	}
 	b.login(p, labtest.People).wantTo("/") // 本人回來了，馬上就能登入
@@ -199,7 +196,7 @@ func TestWrongOldAtOnce(t *testing.T) {
 	for _, code := range got {
 		count[code]++
 	}
-	if n := strings.Count(l.logged(), "改密碼失敗"); n != 5 || count[403] != 4 || count[429] != 1 || count[303] != 15 {
+	if n := strings.Count(l.logged(), "變更密碼失敗"); n != 5 || count[403] != 4 || count[429] != 1 || count[303] != 15 {
 		t.Errorf("猜了 %d 次，得到 %v", n, count)
 	}
 }
@@ -231,7 +228,7 @@ func TestServerRefusesNewPassword(t *testing.T) {
 	p := l.person("hq")
 	b := p.browser()
 	for range 5 {
-		a := b.change(labtest.People.Reveal(), "Sho-1", "Sho-1").want(422, "密碼還沒有改。新密碼太短", "三格都要重打")
+		a := b.change(labtest.People.Reveal(), "Sho-1", "Sho-1").want(422, "密碼未變更。新密碼太短", "請重新輸入三個欄位")
 		if !strings.Contains(a.body, `id="old-error"`) {
 			t.Fatal("錯誤要接到第一格")
 		}
@@ -248,7 +245,7 @@ func TestMustChange(t *testing.T) {
 	given := l.pw()
 	p.reset(given, true)
 	b := l.browser()
-	a := b.follow(b.login(p, given).wantTo("/")).want(200, "先換成你自己的密碼", "現在的密碼是別人幫你設的", "變更密碼").without("SSH key", "GitLab")
+	a := b.follow(b.login(p, given).wantTo("/")).want(200, "請變更密碼", "目前的密碼由他人設定，變更後才能使用其他功能", "變更密碼").without("SSH 金鑰", "GitLab")
 	if !strings.Contains(a.body, `<span class="me"><span class="mono muted">`+p.uid+`</span></span>`) {
 		t.Error("還讀不到名字，標題列寫一次帳號就好")
 	}
@@ -258,10 +255,10 @@ func TestMustChange(t *testing.T) {
 	b.post("/keys", "key", "ssh-ed25519 AAAA").wantTo("/")
 	b.post("/keys/delete", "id", "1").wantTo("/")
 
-	b.change(given.Reveal(), "Short-1", "Short-1").want(422, "新密碼太短", "先換成你自己的密碼").without("SSH key")
-	b.change(l.pw().Reveal(), "Fine-Pass-777", "Fine-Pass-777").want(403, "目前的密碼不對")
+	b.change(given.Reveal(), "Short-1", "Short-1").want(422, "密碼至少需要 10 個字元", "請變更密碼").without("SSH 金鑰")
+	b.change(l.pw().Reveal(), "Fine-Pass-777", "Fine-Pass-777").want(403, "目前密碼錯誤")
 	new := l.pw()
-	b.follow(b.change(given.Reveal(), new.Reveal(), new.Reveal()).wantTo("/")).want(200, "密碼改好了", "GitLab").without("先換成你自己的密碼")
+	b.follow(b.change(given.Reveal(), new.Reveal(), new.Reveal()).wantTo("/")).want(200, "密碼已變更", "GitLab").without("請變更密碼")
 	b.get("/keys").want(200)
 	p.wantPassword(new)
 	if p.get("pwdReset") != "" {
@@ -307,7 +304,7 @@ func TestChangedByOthers(t *testing.T) {
 		b, c := p.browser(), q.browser()
 		x.do(p)
 		new := l.pw()
-		b.follow(b.change(labtest.People.Reveal(), new.Reveal(), new.Reveal()).wantTo(over)).want(200, "你的權限或密碼有變動，請重新登入")
+		b.follow(b.change(labtest.People.Reveal(), new.Reveal(), new.Reveal()).wantTo(over)).want(200, "權限或密碼已變更，請重新登入")
 		b.get("/").wantTo("/login")
 		if x.name != "搬到別的組織" && p.can(new) {
 			t.Errorf("%s：密碼還是改掉了", x.name)
@@ -333,8 +330,8 @@ func TestChangeTwiceAtOnce(t *testing.T) {
 		answers[0], answers[1] = answers[1], answers[0]
 	}
 	answers[0].wantTo("/")
-	answers[1].want(403, "密碼改好了", "目前的密碼不對。你在 ").without("還沒有改")
-	if !regexp.MustCompile(`你在 \d\d:\d\d 改過密碼，現在的密碼是那時候的新密碼`).MatchString(answers[1].text) {
+	answers[1].want(403, "密碼已變更", "目前密碼錯誤。密碼已於 ").without("密碼未變更")
+	if !regexp.MustCompile(`密碼已於 \d\d:\d\d 變更，請輸入當時設定的新密碼`).MatchString(answers[1].text) {
 		t.Errorf("沒有說是剛剛改過了：%s", answers[1].text)
 	}
 	p.wantPassword(new)
@@ -351,10 +348,10 @@ func TestChangeCut(t *testing.T) {
 		changed  bool
 		text     string
 	}{
-		{"還沒改就斷了", 1, false, not, false, "剛剛按的沒有做"},
-		{"沒送到", 2, false, maybe, false, "不知道密碼改好了沒有。請先用新密碼登入，不行再用原本的"},
-		{"改了，但是沒等到回答", 2, true, maybe, true, "不知道密碼改好了沒有"},
-		{"改好才斷", 3, false, done, true, "密碼改好了，請用新密碼登入"},
+		{"還沒改就斷了", 1, false, not, false, "未執行，連線中斷"},
+		{"沒送到", 2, false, maybe, false, "連線逾時，無法確認密碼是否已變更。請先用新密碼登入，失敗時再用原本的密碼"},
+		{"改了，但是沒等到回答", 2, true, maybe, true, "無法確認密碼是否已變更"},
+		{"改好才斷", 3, false, done, true, "密碼已變更，請用新密碼登入"},
 	} {
 		t.Run(x.name, func(t *testing.T) {
 			var proxy *labtest.Proxy
@@ -385,7 +382,7 @@ func TestChangeSlow(t *testing.T) {
 	new := l.pw()
 	time.Sleep(1100 * time.Millisecond) // pwdChangedTime 只記到秒，同一秒裡改的看不出來
 	proxy.late(2)                       // 第二個請求是改密碼
-	b.follow(b.change(labtest.People.Reveal(), new.Reveal(), new.Reveal()).wantTo("/")).want(200, "密碼改好了")
+	b.follow(b.change(labtest.People.Reveal(), new.Reveal(), new.Reveal()).wantTo("/")).want(200, "密碼已變更")
 	p.wantPassword(new)
 }
 
@@ -397,7 +394,7 @@ func TestChangeSlowAndRefused(t *testing.T) {
 	b := p.browser()
 	new := l.pw().Reveal()
 	proxy.late(2)
-	b.follow(b.change(l.pw().Reveal(), new, new).wantTo("/login?why=new-maybe")).want(200, "不知道密碼改好了沒有").without("密碼改好了，")
+	b.follow(b.change(l.pw().Reveal(), new, new).wantTo("/login?why=new-maybe")).want(200, "無法確認密碼是否已變更").without("密碼已變更，")
 	if !p.can(labtest.People) {
 		t.Error("密碼不能動")
 	}
@@ -410,11 +407,11 @@ func TestPageSlow(t *testing.T) {
 	p := l.person("hq")
 	b := p.browser()
 	proxy.late(1)
-	b.get("/").want(503, "現在不能用", "現在連不到帳號系統。請稍後再試，一直這樣的話請告訴系統管理員。", "再試一次").without("沒有做")
+	b.get("/").want(503, "暫時無法使用", "無法連線到帳號系統，請稍後重試。持續發生時請聯絡系統管理員", "重試").without("未執行")
 	b.get("/").want(200, "變更密碼")
 	proxy.late(1)
 	new := l.pw()
-	b.change(labtest.People.Reveal(), new.Reveal(), new.Reveal()).want(503, "現在不能用", "剛剛按的沒有做")
+	b.change(labtest.People.Reveal(), new.Reveal(), new.Reveal()).want(503, "暫時無法使用", "未執行任何變更")
 	b.get("/").want(200, "變更密碼")
 	if p.can(new) {
 		t.Error("說沒有做，就不能真的改了")
@@ -447,14 +444,14 @@ func TestChangeNotAllowed(t *testing.T) {
 	b := p.browser()
 	new := l.pw()
 	for range 4 { // 目前的密碼是對的，不能算打錯
-		a := b.change(labtest.People.Reveal(), new.Reveal(), new.Reveal()).want(403, "你的權限不能做這件事", "變更密碼")
+		a := b.change(labtest.People.Reveal(), new.Reveal(), new.Reveal()).want(403, "權限不足", "變更密碼")
 		if !strings.Contains(a.body, `role="alert"`) {
 			t.Fatal("要說出來")
 		}
 	}
 	token := p.link()
-	l.browser().set(token, new).want(500, "出了點問題，請再試一次") // 不是停用，也不是連結的問題，要請人看 log
-	if !strings.Contains(l.logged(), "用連結設密碼失敗") || !strings.Contains(l.logged(), "User alteration of password is not allowed") {
+	l.browser().set(token, new).want(500, "發生錯誤，請重試") // 不是停用，也不是連結的問題，要請人看 log
+	if !strings.Contains(l.logged(), "用密碼連結設定密碼失敗") || !strings.Contains(l.logged(), "User alteration of password is not allowed") {
 		t.Errorf("log 裡要有真正的原因\n%s", l.logged())
 	}
 }

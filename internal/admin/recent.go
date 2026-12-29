@@ -45,11 +45,12 @@ func (s *Site) ended(r *http.Request) (why, uid string) {
 	c, now := s.o.Config.Web.Admin, s.o.Now()
 	switch {
 	case !ok:
-		return "登入過期了。請再登入一次", ""
+		return s.t("連線逾時，請重新登入", "Session expired. Sign in again"), ""
 	case now.Sub(x.last) >= time.Duration(c.IdleMinutes)*time.Minute, now.Sub(x.start) >= time.Duration(c.MaxMinutes)*time.Minute:
-		return "登入過期了。請再登入一次", x.uid
+		return s.t("連線逾時，請重新登入", "Session expired. Sign in again"), x.uid
 	}
-	return "你在別的地方又登入了，所以這裡登出了。同一個人一次只能在一個地方登入。請再登入一次", x.uid
+	return s.t("此帳號已在其他地方登入，因此這裡已登出。同一帳號同時只能登入一處，請重新登入",
+		"Signed out because this account signed in somewhere else. Only one session at a time is allowed. Sign in again"), x.uid
 }
 
 func tokenOf(r *http.Request) [sha256.Size]byte {

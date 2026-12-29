@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -29,7 +28,7 @@ func (m *model) frame() []string {
 	case m.w <= 0 || m.h <= 0:
 		return nil
 	case m.small():
-		text := fmt.Sprintf("視窗太小了，拉大一點。現在 %d×%d，至少要 %d×%d", m.w, m.h, leastW, leastH)
+		text := m.t("視窗太小：%d×%d，至少需要%d×%d", "Window too small: %d×%d. Needs at least %d×%d", m.w, m.h, leastW, leastH)
 		var out []string
 		for _, l := range Wrap(text, m.w) {
 			out = append(out, m.look.row(m.w, Line{Plain, l}))
@@ -69,7 +68,7 @@ func (m *model) cutOff() []string {
 	if m.desk == nil || m.desk.Alive() || m.top() == m.stack[0] {
 		return nil
 	}
-	say := "和 LDAP 斷線了"
+	say := m.lostText()
 	if slices.ContainsFunc(m.stack, func(s screen) bool {
 		switch s.(type) {
 		case *form, *raw:
@@ -77,10 +76,12 @@ func (m *model) cutOff() []string {
 		}
 		return false
 	}) {
-		say += "。打的東西都還在"
+		say = m.t("%s，輸入的內容已保留", "%s. Your input is kept", say)
 	}
 	return m.look.lines(m.w-2, text(Bad, "✗ ", say, m.w-2))
 }
+
+func (m *model) lostText() string { return m.t("LDAP 連線中斷", "LDAP connection lost") }
 
 // fill 補空白行或剪掉多的，剛好 h 行。
 func (m *model) fill(list []string, w, h int) []string {
@@ -95,11 +96,11 @@ func (m *model) header() string {
 	if m.desk != nil {
 		me := Line{Plain, "   " + m.desk.UID() + " (" + m.desk.Rights().Best().Name(m.cfg) + ")   "}
 		if m.desk.Rights().Root { // 緊急的時候用完要記得換回自己的帳號
-			me = Line{Bad, "   LDAP 管理帳號，查不到是誰改的   "}
+			me = Line{Bad, "   " + m.t("LDAP 管理帳號，無法追蹤操作者", "LDAP admin account, changes can't be traced") + "   "}
 		}
 		left = append(left, me, Line{Plain, m.scope()})
 	}
-	clock := m.o.Now().In(m.cfg.Location()).Format("01/02 15:04")
+	clock := m.o.Now().In(m.cfg.Location()).Format(m.t("01/02 15:04", "Jan 2, 3:04 PM"))
 	return m.look.row(m.w-Width(clock)-3, left...) + m.look.row(Width(clock)+3, Line{Dim, "  " + clock})
 }
 
@@ -107,30 +108,31 @@ func (m *model) header() string {
 func (m *model) scope() string {
 	all := m.desk.Managed()
 	if h, ok := m.top().(*home); ok && h.org != "" {
-		return words.Say("只看", m.cfg.Org(h.org).Name)
+		return m.t("僅%s", "%s only", m.cfg.Org(h.org).Name)
 	}
 	switch {
 	case len(all) == 1:
 		return all[0].Name
 	case m.desk.Rights().Admin:
-		return "全部組織"
+		return m.t("所有組織", "All organizations")
 	}
 	names := make([]string, len(all))
 	for i, o := range all {
 		names[i] = o.Name
 	}
-	return words.List(names)
+	return words.List(m.cfg.Lang, names)
 }
 
 // footer 平常是按鍵。有話要說的時候換成那句話，按下一個鍵就換回來。
 func (m *model) footer() []string {
+	stop := Line{Dim, "  " + m.t("按 Esc 取消", "Esc to cancel")}
 	switch {
 	case m.waiting && m.early:
-		return []string{m.look.row(m.w, Line{Plain, " 讀取中，先不要按"}, Line{Dim, "  按 Esc 就不等了"})}
+		return []string{m.look.row(m.w, Line{Plain, " " + m.notYet()}, stop)}
 	case m.waiting && m.o.Now().Sub(m.since) >= 500*time.Millisecond: // 通常馬上就好，不用閃一下
-		return []string{m.look.row(m.w, Line{Plain, " 在等 LDAP 回答…"}, Line{Dim, "  按 Esc 就不等了"})}
+		return []string{m.look.row(m.w, Line{Plain, " " + m.t("等待 LDAP 回應…", "Waiting for LDAP…")}, stop)}
 	case m.o.Now().Before(m.deaf):
-		return []string{m.look.row(m.w, Line{Plain, " 剛剛按的鍵沒有算，現在可以按了"})}
+		return []string{m.look.row(m.w, Line{Plain, " " + m.t("讀取期間的按鍵已略過", "Keys pressed while loading were ignored")})}
 	case m.note != "":
 		kind, mark := Plain, " "
 		if m.bad {

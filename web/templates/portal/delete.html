@@ -1,18 +1,18 @@
-{{define "title"}}刪除 SSH key - 我的帳號{{end}}
+{{define "title"}}{{t "刪除 SSH 金鑰 - 我的帳號" "Delete SSH key - My account"}}{{end}}
 
 {{define "main"}}
 <section class="stack">
-<h1>要刪除這把 SSH key 嗎？</h1>
+<h1>{{t "刪除 SSH 金鑰？" "Delete SSH key?"}}</h1>
 {{with .Problem}}<p class="error" role="alert">{{.}}</p>{{end}}
 <div class="info">{{template "key" .Key}}</div>
-{{if .Twin}}<p class="warning">清單裡還有一把也叫 {{.Key.Name}}，請比對 SHA256 那一串，不要刪錯。</p>{{end}}
-<p>還在用這把 key 的電腦，之後就連不進去了。</p>
-<p>電腦掉了的話，密碼也要改，並且馬上告訴{{.Admin}}。</p>
+{{if .Twin}}<p class="warning">{{t "還有另一把同名的「%s」，請先比對 SHA256 指紋" "Another key is also named \"%s\". Compare the SHA256 fingerprints first" .Key.Name}}</p>{{end}}
+<p>{{t "使用此金鑰的電腦將無法登入主機" "Computers that use this key won't be able to sign in to hosts"}}</p>
+<p>{{t "電腦遺失時，請一併變更密碼，並立即通知%s" "If you lost the computer, change your password too and tell your %s right away" .Admin}}</p>
 <form class="actions" method="post" action="/keys/delete">
 <input type="hidden" name="for" value="{{.UID}}">
 <input type="hidden" name="id" value="{{.Key.ID}}">
-<button class="button danger">刪除這把 key</button>
-<a class="button link" href="/keys">不刪，回清單</a>
+<button class="button danger">{{t "刪除" "Delete"}}</button>
+<a class="button link" href="/keys">{{t "取消" "Cancel"}}</a>
 </form>
 </section>
 {{end}}

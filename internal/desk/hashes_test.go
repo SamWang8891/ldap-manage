@@ -60,7 +60,7 @@ func TestPasswordKinds(t *testing.T) {
 		return w.Stored, has(v.Problems), at >= 0 && slices.Contains(strings.Split(all[at].Who, ","), plain), b.StoredCounts()
 	}
 
-	if stored, problem, finding, line := seen(l.as("admin.wang")); stored != "" || problem || finding || !strings.Contains(line, "還沒檢查過") {
+	if stored, problem, finding, line := seen(l.as("admin.wang")); stored != "" || problem || finding || !strings.Contains(line, "尚未檢查") {
 		t.Errorf("還沒有人檢查過：%q %v %v %q", stored, problem, finding, line)
 	}
 	for _, who := range []string{"admin", "admin.wang", "admin.two"} { // 第一個才真的看得到
@@ -78,7 +78,7 @@ func TestPasswordKinds(t *testing.T) {
 	l.ok(l.root.Modify(entry(good), directory.Replace("userPassword", "{CLEARTEXT}"+open)))
 	time.Sleep(time.Second) // pwdChangedTime 可能只到秒
 	l.ok(l.root.SetPassword(entry(good), secret.String{}, labtest.People))
-	if stored, _, _, _ := seen(l.as("admin.wang")); stored != "改過密碼之後還沒檢查" {
+	if stored, _, _, _ := seen(l.as("admin.wang")); stored != "變更後未檢查" {
 		t.Errorf("改過密碼：%q", stored)
 	}
 
@@ -169,5 +169,65 @@ func TestPasswordKindsWithoutStore(t *testing.T) {
 	l.ok(err)
 	if v.Stored == "" {
 		t.Error("應該看得到存法")
+	}
+}
+
+// 照 LAM 的方式鎖人：hash 前面加 !，NAS 停用。看得出來是鎖起來了，放在最後面；要給他新密碼的話，先說鎖會解開。
+// 組織管理員讀不到 hash，但是要知道他被鎖住了，不然會以為他只是忘記密碼。
+func TestLockedByOtherTool(t *testing.T) {
+	l := newLab(t)
+	both, half := l.person("hq", "mantis"), l.person("hq", "mantis")
+	entry := func(uid string) string { return l.cfg.PersonDN(l.cfg.Org("hq"), uid) }
+	lock := func(uid string, more ...directory.Mod) {
+		t.Helper()
+		hash := l.values(entry(uid), "userPassword")[0]
+		at := strings.Index(hash, "}") + 1
+		l.ok(l.root.Modify(entry(uid), append(more, directory.Replace("userPassword", hash[:at]+"!"+hash[at:]))...))
+	}
+	lock(both, directory.Replace("sambaAcctFlags", sambaOff))
+	lock(half)
+
+	seen := func(who, uid string) (Item, *View) {
+		t.Helper()
+		b, err := l.as(who).Load()
+		l.ok(err)
+		v, err := b.View(uid)
+		l.ok(err)
+		list := b.People("")
+		return list[slices.IndexFunc(list, func(i Item) bool { return i.UID == uid })], v
+	}
+	if i, _ := seen("mgr.mei", both); i.Short() == "外部鎖定" {
+		t.Error("還沒有人用 cn=admin 看過，怎麼會知道")
+	}
+	for _, who := range []string{"admin", "admin.wang", "mgr.mei", "desk.lee"} {
+		i, v := seen(who, both)
+		if i.Part != Rest || i.Short() != "外部鎖定" || len(v.Problems) != 1 || v.Problems[0].ID != diagnose.LockedElsewhere {
+			t.Errorf("%s 看到 %v %q %+v", who, i.Part, i.Short(), v.Problems)
+		}
+		if admin := strings.HasPrefix(who, "admin"); (v.Stored != "") != admin {
+			t.Errorf("%s 看到密碼的存法 %q", who, v.Stored)
+		}
+		if i, _ := seen(who, half); !i.Attention() || i.Problems[0].ID != diagnose.HalfDisabled {
+			t.Errorf("只鎖了密碼，%s 看到 %+v", who, i.Problems)
+		}
+	}
+
+	const warn = "由其他工具鎖定，變更密碼後會解鎖"
+	for _, who := range []string{"admin", "mgr.mei", "desk.lee"} {
+		if plan, err := l.as(who).NewLink(both); err != nil || !strings.Contains(strings.Join(plan.Warn, "\n"), warn) {
+			t.Errorf("%s 產生連結之前沒有提醒：%+v %v", who, plan, err)
+		}
+	}
+	if page, err := l.as("admin.wang").BeforePassword(both); err != nil || !strings.Contains(strings.Join(page.Will, "\n"), warn) {
+		t.Errorf("直接設密碼之前沒有提醒：%+v %v", page, err)
+	}
+
+	l.run(l.as("admin.wang").Disable(both)) // 換成這個工具的停用方式
+	if i, v := seen("admin", both); i.Short() != "已停用" || v.Problems[0].ID != diagnose.Disabled {
+		t.Errorf("把停用做完之後：%+v", v.Problems)
+	}
+	l.run(l.as("admin.wang").NewLink(half)) // 設了新密碼，鎖就解開了
+	if i, _ := seen("admin", half); i.Problems[0].ID != diagnose.MustChange {
+		t.Errorf("給了連結之後：%+v", i.Problems)
 	}
 }

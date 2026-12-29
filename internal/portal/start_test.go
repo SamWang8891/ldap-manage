@@ -48,11 +48,11 @@ func (b *browser) set(token string, new secret.String) *answer {
 }
 
 const (
-	broken  = "這個連結不完整，或是後面多了別的字。請回到訊息裡，直接點那個連結。 還是不行的話，請傳連結給你的人再給你一個。"
-	expired = "這個連結只能用到 "
-	used    = "這個連結已經不能用了 如果你收到兩個以上的連結，請回去打開最新的那一個。"
-	already = "這個連結用過了 已經在 " // 就是用它設好的
-	locked  = "帳號現在被鎖住，或是已經停用。15 分鐘後再打開同一個連結，還是不行就找組織管理員或 helpdesk。"
+	broken  = "連結不完整，或後方有多餘的文字。請返回訊息，直接點選連結 仍無法開啟時，請向提供連結的人索取新連結"
+	expired = " 的連結已於 "
+	used    = "連結已失效 收到多個連結時，請開啟最新的連結"
+	already = "連結已使用 已於 " // 就是用它設好的
+	locked  = "帳號已鎖定或已停用。請於 15 分鐘後重新開啟同一個連結，仍無法使用時請聯絡組織管理員或 Helpdesk"
 )
 
 // 從新增使用者開始，到他自己登入，中間每一步都是真的。
@@ -77,24 +77,24 @@ func TestFirstTime(t *testing.T) {
 	l.hide(token, c.Password.Reveal())
 
 	b := l.browser()
-	b.get("/start").want(200, "請打開你收到的連結", "要整段都貼，# 和後面那一長串也要", "忘記密碼：請組織管理員或 helpdesk 給你一個")
-	a := b.open(token).want(200, "許志豪，設定你的密碼", "這是總部給你的帳號，設好就能登入 GitLab 和 VPN。", "你的帳號 "+uid+" 組織 總部", "至少 10 個字，要有大寫、小寫和數字", "這個連結只能用一次，")
-	if a.title != "設定你的密碼" || !strings.Contains(a.body, `name="username" value="`+uid+`" autocomplete="username" hidden`) {
+	b.get("/start").want(200, "請開啟收到的密碼連結", "手動貼上時需包含完整網址，包括 # 之後的內容", "沒有連結或忘記密碼，請向組織管理員或 Helpdesk 索取密碼連結")
+	a := b.open(token).want(200, "許志豪，請設定密碼", "這是總部提供的帳號，設定密碼後即可登入 GitLab 和 VPN", "帳號 "+uid+" 組織 總部", "10 字元以上，需有大寫、小寫、數字", "連結只能使用一次，")
+	if a.title != "設定密碼" || !strings.Contains(a.body, `name="username" value="`+uid+`" autocomplete="username" hidden`) {
 		t.Errorf("標題是 %q。密碼管理員要知道是哪個帳號", a.title)
 	}
-	if !regexp.MustCompile(`只能用一次，(\d+/)?\d+/\d+ \d\d:\d\d 前有效。過期的話，請傳連結給你的人再給你一個。`).MatchString(a.text) {
+	if !regexp.MustCompile(`只能使用一次，有效至 (\d+/)?\d+/\d+ \d\d:\d\d。過期後請向提供連結的人索取新連結`).MatchString(a.text) {
 		t.Errorf("要說什麼時候到期：%s", a.text)
 	}
-	b.get("/start/set").want(200, "許志豪，設定你的密碼") // 重新整理，或去看一下訊息再回來
+	b.get("/start/set").want(200, "許志豪，請設定密碼") // 重新整理，或去看一下訊息再回來
 	new := l.pw()
-	a = b.follow(b.press(new).wantTo("/start/done")).want(200, "許志豪，密碼設好了",
-		"現在可以用這個帳號和新密碼登入： GitLab 第一次要先用網頁登入，之後 git 才能用密碼 VPN 沒有連結的，網址和用法請問傳連結給你的人。 你的帳號 "+uid+" 組織 總部",
-		"以後要改密碼或放 SSH key，到這裡：http://localhost:8081，組織選「總部」。可以先加到書籤。").
-		without("以前用過") // 剛建立的帳號，沒有哪裡存著舊密碼
+	a = b.follow(b.press(new).wantTo("/start/done")).want(200, "許志豪，密碼已設定",
+		"可以使用新密碼登入： GitLab 第一次要先用網頁登入，之後 git 才能用密碼 VPN 帳號 "+uid+" 組織 總部",
+		"變更密碼或管理 SSH 金鑰：http://localhost:8081（組織：總部）").
+		without("請更新以下位置") // 剛建立的帳號，沒有哪裡存著舊密碼
 	if !strings.Contains(a.body, `<a href="https://git.example.org">GitLab</a>`) {
 		t.Errorf("要能直接點到服務那邊\n%s", a.body)
 	}
-	b.get("/start/done").want(200, "密碼設好了") // 重新整理
+	b.get("/start/done").want(200, "密碼已設定") // 重新整理
 	p.wantPassword(new)
 	if p.get("pwdReset") != "" || p.can(c.Password) {
 		t.Error("一次性密碼要失效，也不用再換一次")
@@ -104,7 +104,7 @@ func TestFirstTime(t *testing.T) {
 	if err != nil || len(found) != 1 || found[0].DN != p.dn {
 		t.Errorf("VPN 找不到他：%v %v", found, err)
 	}
-	if want := "msg=用連結設好密碼 uid=" + uid + " org=hq ip=" + b.ip + "\n"; !strings.Contains(l.logged(), want) {
+	if want := "msg=已用密碼連結設定密碼 uid=" + uid + " org=hq ip=" + b.ip + "\n"; !strings.Contains(l.logged(), want) {
 		t.Errorf("log 裡沒有 %s\n%s", want, l.logged())
 	}
 
@@ -113,12 +113,12 @@ func TestFirstTime(t *testing.T) {
 		t.Error("組織和帳號都要先填好，第一次登入的人不一定知道要選哪個")
 	}
 	b.follow(b.login(p, new).wantTo("/")).want(200, "變更密碼", "GitLab", "VPN")
-	a = b.open(token).want(410, "忘記了，或不是你設的，請組織管理員或 helpdesk 再給你一個新的。", "登入我的帳號")
-	if a.title != "這個連結用過了" || !regexp.MustCompile(already+`\d\d:\d\d 用它設好密碼了，請用那時候設的密碼登入。`).MatchString(a.text) {
+	a = b.open(token).want(410, "忘記密碼，或不是本人設定的，請立即向組織管理員或 Helpdesk 索取新連結", "登入我的帳號")
+	if a.title != "連結已使用" || !regexp.MustCompile(already+`\d\d:\d\d 用此連結設定密碼，請用當時設定的密碼登入`).MatchString(a.text) {
 		t.Errorf("要說是什麼時候設的，標題是 %q：%s", a.title, a.text)
 	}
 	l.pass(24 * time.Hour) // 之後可能又忘記密碼，打開舊的這個，要看得出來不是新的
-	if a := b.open(token).want(410); !regexp.MustCompile(already + `\d+/\d+ \d\d:\d\d 用它`).MatchString(a.text) {
+	if a := b.open(token).want(410); !regexp.MustCompile(already + `\d+/\d+ \d\d:\d\d 用此連結`).MatchString(a.text) {
 		t.Errorf("不是今天的要寫日期：%s", a.text)
 	}
 	l.browser().set(token, l.pw()).want(410, already)
@@ -145,8 +145,8 @@ func TestLinkTable(t *testing.T) {
 			if x[:min(1, len(x))] == token[:min(1, len(x))] && name == "改了一個字" {
 				x = "B" + token[1:]
 			}
-			a := l.browser().open(x).want(400, "這個連結打不開", broken).without("<script>")
-			if a.title != "這個連結打不開" {
+			a := l.browser().open(x).want(400, "無法開啟連結", broken).without("<script>")
+			if a.title != "無法開啟連結" {
 				t.Errorf("%s：標題是 %q", name, a.title)
 			}
 		}
@@ -166,11 +166,11 @@ func TestLinkTable(t *testing.T) {
 		defer l.ahead.Store(l.ahead.Load())
 		l.ahead.Store(int64(time.Until(end) - 5*time.Second))
 		b := l.browser()
-		b.open(token).want(200, "設定你的密碼")
+		b.open(token).want(200, "請設定密碼")
 		l.ahead.Store(int64(time.Until(end))) // 到期的那一秒
-		b.press(l.pw()).want(410, "這個連結過期了", "測試"+p.uid+"，"+expired)
+		b.press(l.pw()).want(410, "連結已過期", "測試"+p.uid+expired)
 		b.get("/start/set").want(410, expired)
-		l.browser().open(token).want(410, "測試"+p.uid+"，"+expired+words.Clock(l.cfg, end, l.now())+"。", "請跟傳連結給你的人說一聲，他再給你一個就好。你的帳號是 "+p.uid+"。", "已經設好密碼了，登入我的帳號")
+		l.browser().open(token).want(410, "測試"+p.uid+expired+words.Clock(l.cfg, end, l.now())+" 過期", "請向提供連結的人索取新連結，並告知帳號："+p.uid, "已設定密碼，登入我的帳號")
 		if !p.can(once) || len(p.all("pwdFailureTime")) != 0 {
 			t.Error("過期的不能拿去登入")
 		}
@@ -181,14 +181,14 @@ func TestLinkTable(t *testing.T) {
 		newer := p.link()
 		b := l.browser()
 		// 打開的時候就要知道，不能等他想好密碼、打完兩次才說
-		b.open(old).want(410, used, "密碼已經設好的話，直接登入就可以。都不行的話，請傳連結給你的人再給你一個。")
+		b.open(old).want(410, used, "已設定密碼時可直接登入。仍無法登入時，請向提供連結的人索取新連結")
 		for range 6 { // 記過了，一直試也不會把人鎖住
 			l.browser().open(old).want(410, used)
 		}
 		if n := len(p.all("pwdFailureTime")); n != 1 {
 			t.Errorf("LDAP 只能算 1 次，得到 %d 次", n)
 		}
-		if want := "msg=連結不能用 uid=" + p.uid + " org=hq ip=" + b.ip + " reason="; strings.Count(l.logged(), want) != 1 {
+		if want := "msg=無法使用密碼連結 uid=" + p.uid + " org=hq ip=" + b.ip + " reason="; strings.Count(l.logged(), want) != 1 {
 			t.Errorf("要記一行 %s\n%s", want, l.logged())
 		}
 		b.open(newer).want(200)
@@ -205,7 +205,7 @@ func TestLinkTable(t *testing.T) {
 			p.set(directory.Replace(attr, directory.FormatTime(time.Now().Add(-time.Second))))
 			b := l.browser()
 			for range 5 { // 鎖住的時候 LDAP 不會再算，所以我們也不能算，不然解開之後換我們擋他
-				b.set(token, l.pw()).want(403, "現在還不能設密碼", locked)
+				b.set(token, l.pw()).want(403, "暫時無法設定密碼", locked)
 			}
 			p.set(directory.Replace(attr))
 			new := l.pw()
@@ -219,7 +219,7 @@ func TestLinkTable(t *testing.T) {
 		p.set(directory.Replace("pwdAccountLockedTime", "000001010000Z"))
 		defer func(n int) { l.cfg.Lockout.Duration = n }(l.cfg.Lockout.Duration)
 		l.cfg.Lockout.Duration = 0
-		l.browser().set(token, l.pw()).want(403, "帳號現在被鎖住，或是已經停用。請找組織管理員或 helpdesk，處理好之後再打開同一個連結。").without("分鐘", "秒")
+		l.browser().set(token, l.pw()).want(403, "帳號已鎖定或已停用。請先聯絡組織管理員或 Helpdesk 處理，再開啟同一個連結").without("分鐘", "秒")
 	})
 	t.Run("太短或太簡單", func(t *testing.T) {
 		p := l.person("hq")
@@ -228,14 +228,14 @@ func TestLinkTable(t *testing.T) {
 		b.open(token).want(200)
 		for _, x := range [][3]string{
 			{"", "", "請輸入新密碼"},
-			{"Short-1", "Short-1", "新密碼太短，至少要 10 個字。兩格都要重打"},
-			{"only-lower-1", "only-lower-1", "新密碼裡還要有大寫"},
-			{"Aa1-" + p.uid + "-xyz", "Aa1-" + p.uid + "-xyz", "新密碼裡不能有你的帳號"},
-			{"Fine-Pass-777", "Fine-Pass-778", "新密碼兩次打的不一樣。兩格都要重打"},
+			{"Short-1", "Short-1", "新密碼不符規則：密碼至少需要 10 個字元。請重新輸入兩個欄位"},
+			{"only-lower-1", "only-lower-1", "新密碼不符規則：密碼缺少：大寫"},
+			{"Aa1-" + p.uid + "-xyz", "Aa1-" + p.uid + "-xyz", "新密碼不符規則：密碼不能包含帳號名稱"},
+			{"Fine-Pass-777", "Fine-Pass-778", "兩次輸入的密碼不一致。請重新輸入兩個欄位"},
 		} {
-			a := b.post("/start/set", "new", x[0], "again", x[1]).want(422, "設定你的密碼", x[2], "你的帳號 "+p.uid)
+			a := b.post("/start/set", "new", x[0], "again", x[1]).want(422, "請設定密碼", x[2], "帳號 "+p.uid)
 			// 兩格都清掉了，所以游標和原因都要在第一格
-			if a.title != "沒有成功 - 設定你的密碼" || !strings.Contains(a.body, `aria-describedby="new-error new-hint" aria-invalid="true" autofocus`) || x[0] != "" && strings.Contains(a.body, x[0]) {
+			if a.title != "失敗 - 設定密碼" || !strings.Contains(a.body, `aria-describedby="new-error new-hint" aria-invalid="true" autofocus`) || x[0] != "" && strings.Contains(a.body, x[0]) {
 				t.Errorf("%s：標題是 %q，錯誤要接到第一格，密碼不能放回去", x[2], a.title)
 			}
 		}
@@ -255,7 +255,7 @@ func TestLinkRefusedByServer(t *testing.T) {
 	token := p.link()
 	b := l.browser()
 	for range 4 {
-		a := b.set(token, secret.New("Sho-1")).want(422, "設定你的密碼", "新密碼太短")
+		a := b.set(token, secret.New("Sho-1")).want(422, "請設定密碼", "新密碼太短")
 		if !strings.Contains(a.body, `id="new-error"`) {
 			t.Fatal("錯誤要接到新密碼那一格")
 		}
@@ -309,7 +309,7 @@ func TestSameLinkAtOnce(t *testing.T) {
 
 // 做到一半斷線。能重試的留著表單，不能確定的要說不知道，還有怎麼辦。
 func TestLinkCut(t *testing.T) {
-	const form, maybe, done = "密碼還沒有設好。現在連不到帳號系統。請稍後再試，一直這樣的話請告訴系統管理員。", "等太久沒有回答，不知道密碼設好了沒有。請先用新密碼登入看看，不行的話再打開同一個連結", ""
+	const form, maybe, done = "密碼尚未設定。無法連線到帳號系統，請稍後重試。持續發生時請聯絡系統管理員", "連線逾時，無法確認密碼是否已設定。請先用新密碼登入，失敗時再開啟同一個連結", ""
 	for _, x := range []struct {
 		name     string
 		at       int // 1 留記號、2 登入、3 改密碼、4 讀回來
@@ -339,13 +339,13 @@ func TestLinkCut(t *testing.T) {
 			proxy.CutAt(0, false)
 			switch x.text {
 			case done:
-				b.follow(a.wantTo("/start/done")).want(200, "密碼設好了", "git 才能用密碼 Mantis 沒有連結的", "以前用過這個帳號的話，這些地方也要換成新密碼", "GitLab Windows：打開「控制台", "Mantis 看一下瀏覽器和手機 app 有沒有存著舊密碼") // 讀不到就用連結裡寫的
+				b.follow(a.wantTo("/start/done")).want(200, "密碼已設定", "git 才能用密碼 Mantis", "請更新以下位置儲存的舊密碼", "GitLab Windows：打開「控制台", "Mantis 檢查瀏覽器和手機 app 是否存有舊密碼") // 讀不到就用連結裡寫的
 			case form:
-				if a.want(503, form, "設定你的密碼"); !strings.Contains(a.body, `name="new"`) {
+				if a.want(503, form, "請設定密碼"); !strings.Contains(a.body, `name="new"`) {
 					t.Error("表單要留著，讓他可以再按一次")
 				}
 			default:
-				a.want(503, "現在還不能設密碼", maybe)
+				a.want(503, "暫時無法設定密碼", maybe)
 			}
 			if p.can(new) != x.changed {
 				t.Fatalf("改了沒有 = %v", !x.changed)
@@ -369,7 +369,7 @@ func TestLinkSlow(t *testing.T) {
 	b := l.browser()
 	b.open(token).want(200)
 	proxy.late(3)
-	b.follow(b.press(new).wantTo("/start/done")).want(200, "密碼設好了", "Mantis")
+	b.follow(b.press(new).wantTo("/start/done")).want(200, "密碼已設定", "Mantis")
 	p.wantPassword(new)
 }
 
@@ -385,7 +385,7 @@ func TestLinkSlowAndRefused(t *testing.T) {
 	b := l.browser()
 	b.open(token).want(200)
 	proxy.late(3)
-	b.press(secret.New("Sho-1")).want(503, "現在還不能設密碼", "不知道密碼設好了沒有")
+	b.press(secret.New("Sho-1")).want(503, "暫時無法設定密碼", "無法確認密碼是否已設定")
 	new := l.pw()
 	b.set(token, new).wantTo("/start/done")
 	p.wantPassword(new)
@@ -403,7 +403,7 @@ func TestLinkHalfDisabled(t *testing.T) {
 		token := p.link()
 		p.set(x.off)
 		b := l.browser()
-		b.set(token, l.pw()).want(403, "現在還不能設密碼", "你的帳號現在是停用的。請找組織管理員")
+		b.set(token, l.pw()).want(403, "暫時無法設定密碼", "帳號已停用，請聯絡組織管理員")
 		p.set(x.on)
 		new := l.pw()
 		b.set(token, new).wantTo("/start/done")
@@ -454,8 +454,8 @@ func TestOldLinksNeverLock(t *testing.T) {
 		}
 
 		b := l.browser()
-		b.set(token, l.pw()).want(429, "現在還不能設密碼", fmt.Sprintf("登入失敗太多次了，請等 %d 分鐘再打開同一個連結。", x.wait))
-		if want := "msg=連結不能用 uid=" + p.uid + " org=hq ip=" + b.ip + " reason="; !strings.Contains(l.logged(), want) {
+		b.set(token, l.pw()).want(429, "暫時無法設定密碼", fmt.Sprintf("登入失敗次數過多，請於 %d 分鐘後重新開啟同一個連結", x.wait))
+		if want := "msg=無法使用密碼連結 uid=" + p.uid + " org=hq ip=" + b.ip + " reason="; !strings.Contains(l.logged(), want) {
 			t.Errorf("擋住的也要記 %s\n%s", want, l.logged())
 		}
 		l.pass(time.Duration(x.wait) * time.Minute)
@@ -494,7 +494,7 @@ func TestNewLinkStartsOver(t *testing.T) {
 			b.login(p, l.pw()).want(403)
 		}
 		b.set(old, l.pw()).want(410, used)
-		b.set(current, l.pw()).want(429, "登入失敗太多次了")
+		b.set(current, l.pw()).want(429, "登入失敗次數過多")
 		if n := len(p.all("pwdFailureTime")); n != 4 || p.get("pwdAccountLockedTime") != "" {
 			t.Fatalf("LDAP 算了 %d 次，鎖住 %q", n, p.get("pwdAccountLockedTime"))
 		}
@@ -515,13 +515,13 @@ func TestLinkUnreachable(t *testing.T) {
 	l.cfg.LDAP.URL = "ldap://127.0.0.1:1"
 	b := l.browser()
 	for range 5 {
-		b.open(token).want(503, "現在還不能設密碼", "現在連不到帳號系統。請稍後再試，一直這樣的話請告訴系統管理員。連結還可以用，等一下再打開同一個。")
+		b.open(token).want(503, "暫時無法設定密碼", "無法連線到帳號系統，請稍後重試。持續發生時請聯絡系統管理員。連結仍有效，請稍後重新開啟同一個連結")
 	}
 	l.cfg.LDAP.URL = good
 	b.open(token).want(200)
 	l.cfg.LDAP.URL = "ldap://127.0.0.1:1"
 	for range 5 {
-		b.press(new).want(503, "密碼還沒有設好。現在連不到帳號系統。", "設定你的密碼")
+		b.press(new).want(503, "密碼尚未設定。無法連線到帳號系統", "請設定密碼")
 	}
 	l.cfg.LDAP.URL = good
 	b.press(new).wantTo("/start/done")
@@ -532,7 +532,7 @@ func TestLinkStaysOnServer(t *testing.T) {
 	l := newLab(t)
 	p, q := l.person("hq"), l.person("branch")
 	b := l.browser()
-	b.get("/start/set").want(410, "請再點一次連結").without("cookie") // 書籤，或很久以前的分頁
+	b.get("/start/set").want(410, "請重新開啟連結").without("cookie") // 書籤，或很久以前的分頁
 	token := p.link()
 	b.open(token).want(200)
 	if value := b.cookies[linkCookie]; len(value) != 26 || strings.Contains(token, value) {
@@ -546,9 +546,9 @@ func TestLinkStaysOnServer(t *testing.T) {
 
 	// 同一個瀏覽器又打開了別人的，前面那個分頁按下去不能改到別人
 	next := q.link()
-	b.open(next).want(200, "你的帳號 "+q.uid+" 組織 分部")
+	b.open(next).want(200, "帳號 "+q.uid+" 組織 分部")
 	b.post("/start/set", "for", p.uid, "new", "Fine-Pass-777", "again", "Fine-Pass-777").
-		want(409, "剛剛按的沒有做", "那個分頁是 "+p.uid+" 的，後來又打開了 "+q.uid+" 的連結。要設 "+p.uid+" 的密碼，請回到訊息裡，再點一次他的連結。")
+		want(409, "未執行", "該分頁屬於 "+p.uid+"，之後又開啟了 "+q.uid+" 的連結。若要設定 "+p.uid+" 的密碼，請返回訊息，重新點選 "+p.uid+" 的連結")
 	if q.can(secret.New("Fine-Pass-777")) || p.can(secret.New("Fine-Pass-777")) {
 		t.Fatal("兩個人的密碼都不能改")
 	}
@@ -557,7 +557,7 @@ func TestLinkStaysOnServer(t *testing.T) {
 	l.pass(29 * time.Minute)
 	b.get("/start/set").want(200)
 	l.pass(2 * time.Minute)
-	b.press(l.pw()).want(410, "請再點一次連結", "剛剛按的沒有做，密碼還沒有設好。 這一頁開太久了，請回到訊息裡，再點一次連結。")
+	b.press(l.pw()).want(410, "請重新開啟連結", "未執行，密碼尚未設定 此頁面開啟過久，請返回訊息，重新點選連結")
 	new := l.pw()
 	b.set(next, new).wantTo("/start/done")
 	q.wantPassword(new)
@@ -570,7 +570,7 @@ func TestLinkWithoutCookie(t *testing.T) {
 	b.get("/start")
 	a := b.post("/start", "token", l.person("hq").link()).wantTo("/start/set")
 	delete(b.cookies, linkCookie)
-	b.follow(a).want(410, "這個瀏覽器打不開連結", "請讓這個網站用 cookie，或用別的瀏覽器打開同一個連結。")
+	b.follow(a).want(410, "此瀏覽器無法開啟連結", "請允許此網站使用 cookie，或用其他瀏覽器開啟同一個連結")
 }
 
 // 設定檔有寫怎麼聯絡的話，叫他去找人的地方都要有。
@@ -590,7 +590,7 @@ func TestContact(t *testing.T) {
 	b.set(p.link(), l.pw())
 	l.browser().open(old).want(410, hq).without(branch)
 	p.reset(labtest.People, false)
-	p.browser().get("/").want(200, "需要的話請找組織管理員。 "+hq).without(branch)
+	p.browser().get("/").want(200, "尚無可用的服務，請聯絡組織管理員 "+hq).without(branch)
 
 	one := func(c *config.Config) { c.Orgs = c.Orgs[:1]; c.Orgs[0].Contact = "分機 1234" }
 	t.Run("只有一個組織", func(t *testing.T) {
@@ -605,7 +605,7 @@ func TestLinkEndsOtherLogin(t *testing.T) {
 	b := first.browser()
 	token := p.link()
 	b.set(token, l.pw()).wantTo("/start/done")
-	a := b.click("/login").want(200, "你在哪個組織").without(first.uid)
+	a := b.click("/login").want(200, "組織 總部 分部").without(first.uid)
 	if !strings.Contains(a.body, `value="branch" required checked`) || !strings.Contains(a.body, `value="`+p.uid+`"`) {
 		t.Error("要填好新的那個人的組織和帳號")
 	}
@@ -620,8 +620,8 @@ func TestDonePage(t *testing.T) {
 	l.ok(err)
 	_, token, _ := strings.Cut(u.Reveal(), "#")
 	b := l.browser()
-	b.open(token).want(200, p.uid+"，設定你的密碼").without("設好就能登入") // 沒有名字、沒有服務
-	b.follow(b.set(token, l.pw())).want(200, p.uid+"，密碼設好了", "現在還沒有可以用的服務，需要的話請找組織管理員。").without("這些地方", "現在可以用")
+	b.open(token).want(200, p.uid+"，請設定密碼").without("即可登入") // 沒有名字、沒有服務
+	b.follow(b.set(token, l.pw())).want(200, p.uid+"，密碼已設定", "尚無可用的服務，請聯絡組織管理員").without("請更新以下位置", "可以使用新密碼登入")
 
 	l.browser().get("/start/done").wantTo("/login") // 別的瀏覽器看不到
 
@@ -630,14 +630,14 @@ func TestDonePage(t *testing.T) {
 	c.open(other).want(200)
 	a := c.set(other, l.pw())
 	delete(c.cookies, readyCookie)
-	c.follow(c.follow(a).wantTo("/login?why=new")).want(200, "密碼改好了，請用新密碼登入")
+	c.follow(c.follow(a).wantTo("/login?why=new")).want(200, "密碼已變更，請用新密碼登入")
 
 	d := l.browser() // 換人登入之後，看不到前一個人的
-	d.follow(d.set(l.person("hq").link(), l.pw())).want(200, "密碼設好了")
+	d.follow(d.set(l.person("hq").link(), l.pw())).want(200, "密碼已設定")
 	d.open(l.person("hq").link()).want(200)
 	d.login(l.person("hq"), labtest.People).wantTo("/")
 	d.get("/start/done").wantTo("/login")
-	d.get("/start/set").want(410, "請再點一次連結")
+	d.get("/start/set").want(410, "請重新開啟連結")
 
 	b.get("/").wantTo("/login") // 看得到這一頁不代表登入了
 	l.pass(9 * time.Minute)

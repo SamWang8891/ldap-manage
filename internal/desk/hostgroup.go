@@ -13,11 +13,12 @@ import (
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 )
 
 var reGroup = regexp.MustCompile(`^[a-z_][a-z0-9_.-]{0,31}$`)
 
-// NewGroup 是建立主機群組要填的。
+// NewGroup 是新增主機群組要填的。
 type NewGroup struct {
 	Name   string
 	Number string // gidNumber。空的是用下一個沒有人用的
@@ -33,7 +34,7 @@ func (d *Desk) CreateGroup(g NewGroup) (*Plan, error) {
 		if there, err := d.exists(d.cfg.Access.PosixGroupsBase)(); err != nil {
 			return nil, err
 		} else if !there {
-			return nil, notNow("設定檔的 access.posix_groups_base (" + d.cfg.Access.PosixGroupsBase + ") 還不在 LDAP 裡，先建起來才能放群組")
+			return nil, refuse(NotNow, "LDAP 中沒有 access.posix_groups_base 設定的%s，請先建立", "access.posix_groups_base in the config file is set to %s, which doesn't exist in LDAP. Create it first", d.cfg.Access.PosixGroupsBase)
 		}
 		name, about := strings.TrimSpace(g.Name), strings.TrimSpace(g.About)
 		if err := d.freeName(name, ""); err != nil {
@@ -45,19 +46,19 @@ func (d *Desk) CreateGroup(g NewGroup) (*Plan, error) {
 		}
 		entry := d.GroupDN(name)
 		plan := &Plan{
-			Title: say("建立主機群組", name), Button: "建立群組", action: "建立主機群組", target: name,
-			Will:  []string{say("主機上會多一個群組", name, "，編號 (gidNumber) 是", strconv.Itoa(number)), "裡面還沒有人，建好之後再加"},
+			Title: d.t("新增主機群組%s", "Create host group %s", name), Button: d.t("新增群組", "Create group"), action: actHostGroup, target: name,
+			Will:  []string{d.t("新增主機群組%s，gidNumber 為 %d", "Create host group %s with gidNumber %d", name, number), d.t("群組沒有成員，建立後再加入", "The group has no members. Add them after it's created")},
 			Warn:  d.powerful(name),
 			notes: []string{d.hostsRemember()},
-			done:  say("群組", name, "建好了"),
+			done:  d.t("已新增主機群組%s", "Host group %s created", name),
 		}
 		if small {
-			plan.Warn = append(plan.Warn, fmt.Sprintf("%d 比平常用的小，主機自己的群組常常用這種編號。剛好一樣的話，兩個會被當成同一個群組", number))
+			plan.Warn = append(plan.Warn, d.t("%d 小於一般範圍，可能與主機的本機群組編號相同，兩者會視為同一個群組", "%d is below the usual range and may match the number of a local group on a host. The two would be treated as the same group", number))
 		}
 		if err := d.gate(nil).ruled(plan, name, nil); err != nil {
 			return nil, err
 		}
-		plan.steps = []step{{text: say("建立群組", name), run: func() (State, string, error) {
+		plan.steps = []step{{text: d.t("新增主機群組%s", "Create host group %s", name), run: func() (State, string, error) {
 			numbering.Lock()
 			defer numbering.Unlock()
 			number, _, err := d.groupNumber(g.Number) // 別人剛好也建了一個的話，編號要往後
@@ -74,14 +75,14 @@ func (d *Desk) CreateGroup(g NewGroup) (*Plan, error) {
 // freeName 說這個名稱能不能拿來當主機群組。self 是它自己現在的 DN，改名稱的時候用。
 func (d *Desk) freeName(name, self string) error {
 	if !reGroup.MatchString(name) {
-		return badInput("cn", "名稱要用小寫英文開頭，只能有小寫英文、數字和 . _ -，最多 32 個字")
+		return wrongInput("cn", "名稱須以小寫英文開頭，只能包含小寫英文、數字和 . _ -，最多 32 個字元", "The name must start with a lowercase letter and use only lowercase letters, numbers, and . _ - (32 characters max)")
 	}
 	same, err := d.conn.Search(d.cfg.LDAP.Base, directory.Sub, "(|(cn="+ldap.EscapeFilter(name)+")(uid="+ldap.EscapeFilter(name)+"))", "1.1")
 	if err != nil {
 		return err
 	}
 	if i := slices.IndexFunc(same, func(e *directory.Entry) bool { return self == "" || !dn.Equal(e.DN, self) }); i >= 0 {
-		return badInput("cn", "這個名稱已經有人用了："+same[i].DN)
+		return wrongInput("cn", "名稱已由%s使用", "Name already used by %s", same[i].DN)
 	}
 	return nil
 }
@@ -92,20 +93,19 @@ func (d *Desk) groupNumber(typed string) (number int, small bool, err error) {
 		number, err = d.NextGroup()
 		return number, false, err
 	}
-	bad := func(text string) error { return badInput("gidNumber", text) }
 	number, err = strconv.Atoi(typed)
 	if err != nil {
-		return 0, false, bad("編號要填整數")
+		return 0, false, wrongInput("gidNumber", "編號須為整數", "Enter a whole number")
 	}
 	if number < 1 || number > math.MaxInt32 { // 0 是 root 的
-		return 0, false, bad(fmt.Sprintf("編號要是 1 到 %d", math.MaxInt32))
+		return 0, false, wrongInput("gidNumber", "編號須為 1 到 %d", "Enter a number from 1 to %d", math.MaxInt32)
 	}
 	same, err := d.conn.Search(d.cfg.LDAP.Base, directory.Sub, fmt.Sprintf("(&(objectClass=posixGroup)(gidNumber=%d))", number), "1.1")
 	if err != nil {
 		return 0, false, err
 	}
 	if len(same) > 0 {
-		return 0, false, bad(fmt.Sprintf("%d 已經是 %s 的了", number, RawName(same[0].DN)))
+		return 0, false, wrongInput("gidNumber", "%d 已由%s使用", "%d is already used by %s", number, RawName(same[0].DN))
 	}
 	return number, number < min(d.cfg.Account.GIDNumber, d.cfg.Account.UIDNumber.Min), nil
 }
@@ -115,7 +115,7 @@ func (d *Desk) powerful(name string) []string {
 	if !slices.Contains(d.cfg.Access.HostGroups, name) && !d.cfg.IsReserved(name) {
 		return nil
 	}
-	return []string{"主機本來可能就有叫 " + name + " 的群組。同名的話，裡面的人在每台主機都可能拿到它的權限。不是故意的就換個名稱"}
+	return []string{d.t("主機可能已有本機群組%s。名稱相同時，成員在每台主機都可能取得該群組的權限", "Hosts may already have a local group named %s. If the names match, members could get its permissions on every host", name)}
 }
 
 // hostsRemember 是改了群組或帳號的名字之後，主機什麼時候才會知道。每個地方不一樣，寫在設定檔。
@@ -123,7 +123,7 @@ func (d *Desk) hostsRemember() string {
 	if s := d.cfg.Access.AfterChange; s != "" {
 		return s
 	}
-	return "主機可能還記得舊的結果，過一陣子才會更新"
+	return d.t("主機可能仍有快取，需一段時間才會更新", "Hosts may still have the old data cached. It can take a while to update")
 }
 
 // GroupDN 是主機群組在 LDAP 的哪裡。
@@ -149,7 +149,7 @@ func (d *Desk) GroupMay(entry string) (GroupMay, error) {
 	may := GroupMay{Rename: x.renamable()}
 	err = x.deletable()
 	if may.Delete = err == nil; Is(err, NotNow) {
-		may.Why, err = err.Error(), nil
+		may.Why, err = d.cfg.Err(err), nil
 	}
 	return may, err
 }
@@ -177,33 +177,34 @@ func (g gate) groupUnused(e *directory.Entry) error {
 	case g.hostGroup(e):
 		return g.hostGroupUnused(e)
 	case x == nil:
-		return notNow("這裡只能刪群組")
+		return refuse(NotNow, "這裡只能刪除群組", "Only groups can be deleted here")
 	case x.Kind != directory.ServiceGroup && x.Kind != directory.OtherGroup:
-		return notNow("設定檔寫著這個群組，誰能做什麼是看它決定的，不能刪")
+		return refuse(NotNow, "設定檔以此群組決定管理權限", "The config file uses this group for admin rights")
 	}
 	c := g.d.cfg
 	if slices.ContainsFunc(c.Services.List, func(s config.Service) bool { return s.Code == x.Service && x.Kind == directory.ServiceGroup }) {
-		return notNow("設定檔的 services.list 還有這個服務。先從那裡拿掉，再回來刪")
+		return refuse(NotNow, "設定檔的 services.list 仍有此服務，請先移除", "This service is still in services.list in the config file. Remove it there first")
 	}
 	for _, r := range c.Roles {
 		if x.Kind == directory.ServiceGroup && slices.Contains(r.Services, x.Service) {
-			return notNow(say("設定檔的角色", r.Name, "還會給這個服務。先從那裡拿掉，再回來刪"))
+			return refuse(NotNow, "設定檔的角色%s仍包含此服務，請先移除", "Role %s in the config file still includes this service. Remove it there first", r.Name)
 		}
 	}
-	if len(x.Members) > 0 {
-		return notNow(stillIn(len(x.Members)))
-	}
-	return nil
+	return empty(len(x.Members))
 }
 
-func stillIn(n int) string {
-	return say("群組裡還有", strconv.Itoa(n), "個人，要先全部移出才能刪")
+// empty 說有 n 個成員的群組能不能刪。
+func empty(n int) error {
+	if n == 0 {
+		return nil
+	}
+	return refuse(NotNow, "群組仍有 %d 個成員，請先全部移除", lang.N(n, "The group still has %d member. Remove them first", "The group still has %d members. Remove them first"), n)
 }
 
 // hostGroupUnused 說這個主機群組是不是沒有任何地方在用了。
 func (g gate) hostGroupUnused(e *directory.Entry) error {
-	if n := len(e.All("memberUid")); n > 0 {
-		return notNow(stillIn(n))
+	if err := empty(len(e.All("memberUid"))); err != nil {
+		return err
 	}
 	number := e.Get("gidNumber")
 	list, err := g.find("(&(uid=*)(gidNumber="+ldap.EscapeFilter(number)+"))", func(p *directory.Entry) bool { return p.Get("uid") != "" && p.Get("gidNumber") == number }, "uid")
@@ -215,14 +216,14 @@ func (g gate) hostGroupUnused(e *directory.Entry) error {
 		for _, e := range list {
 			names = append(names, e.Get("uid"))
 		}
-		return notNow("還有人的主要群組是它，要先換掉：" + short(names))
+		return refuse(NotNow, "仍有使用者以此為主要群組，請先變更：%s", "Some users still have this as their primary group. Change that first: %s", short(g.d.cfg.Lang, names))
 	}
 	rules, err := g.rulesWith(RawName(e.DN))
 	if err != nil {
 		return err
 	}
 	if len(rules) > 0 {
-		return notNow(say("sudo 規則", ruleNames(rules), "還寫著它。不先拿掉的話，以後有人建同名的群組就會有那個權限"))
+		return refuse(NotNow, "sudo 規則%s仍使用此群組，請先移除，否則之後的同名群組會取得其權限", "Still used in sudo rules: %s. Remove it there first, or any future group with this name will get that access", ruleNames(g.d.cfg.Lang, rules))
 	}
 	return nil
 }
@@ -247,25 +248,27 @@ func (g gate) deleteGroup(e *directory.Entry) (*Plan, error) {
 	if err := g.groupUnused(e); err != nil {
 		return nil, err
 	}
-	name := RawName(e.DN)
+	d, name := g.d, RawName(e.DN)
+	title := d.t("刪除群組%s", "Delete group %s", name)
 	plan := &Plan{
-		Title: say("刪掉群組", name), Button: "刪掉群組", action: "刪除群組", target: name,
-		Will: []string{say("群組", name, "會不見")}, Warn: []string{noReturn},
-		done:  say("群組", name, "刪掉了"),
-		steps: []step{{text: say("刪掉群組", name), run: g.d.remove(e.DN)}},
+		Title: title, Button: d.t("刪除群組", "Delete group"), action: actGroupDelete, target: name,
+		Will: []string{title}, Warn: []string{noReturn(d.cfg.Lang)},
+		done:  d.t("已刪除群組%s", "Group %s deleted", name),
+		steps: []step{{text: title, run: d.remove(e.DN)}},
 	}
 	x := g.group(e)
 	if x == nil {
 		number := e.Get("gidNumber")
-		plan.action, plan.Will = "刪除主機群組", []string{say("群組", name, "(gidNumber", number+") 會不見")}
-		plan.Warn = []string{noReturn + "。主機上屬於這個群組的檔案會只剩下編號 " + number}
+		plan.action, plan.Will = actHostGroupDelete, []string{d.t("刪除主機群組%s(gidNumber%s)", "Delete host group %s (gidNumber %s)", name, number)}
+		plan.Warn = append(plan.Warn, d.t("主機上屬於此群組的檔案將只顯示編號%s", "Files on hosts that belong to this group will only show the number %s", number))
 		return plan, nil
 	}
 	if x.Kind == directory.ServiceGroup {
-		plan.Warn = append(plan.Warn, "那個服務還在的話，會變成沒有人登得進去，或是反過來，誰都登得進去，要看它怎麼設。先確認它已經不用了")
+		plan.Warn = append(plan.Warn, d.t("若服務仍在使用，刪除後可能所有人都無法登入，或任何人都能登入，視服務設定而定。請先確認服務已停用",
+			"If the service is still in use, deleting this could block everyone from signing in, or let anyone in, depending on its settings. Make sure the service is retired first"))
 		for _, a := range g.snap.Accounts {
-			if g.d.cfg.ServiceOfAccount(a.CN) == x.Service {
-				plan.Warn = append(plan.Warn, say("它的服務帳號", a.CN, "還在，不會一起刪"))
+			if d.cfg.ServiceOfAccount(a.CN) == x.Service {
+				plan.Warn = append(plan.Warn, d.t("服務帳號%s不會一併刪除", "Service account %s isn't deleted", a.CN))
 			}
 		}
 	}

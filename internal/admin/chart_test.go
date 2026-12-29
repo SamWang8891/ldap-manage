@@ -67,18 +67,18 @@ func TestChart(t *testing.T) {
 		{"沒有登入", nil, nil, "沒有圖", ""},
 		{"太久以前的不畫", []desk.Login{login(121*time.Minute, "gitlab", "GitLab", denied)}, nil, "沒有圖", ""},
 		{"剛好兩小時前和現在，是最左邊和最右邊", []desk.Login{login(0, "gitlab", "GitLab", denied), login(2*time.Hour, "gitlab", "GitLab", ok)}, nil,
-			"GitLab x100.00% o0.00%", "GitLab：失敗 1 次，最後一次 14:31；成功 1 次，最後一次 12:31。"},
+			"GitLab x100.00% o0.00%", "GitLab：失敗 1 次，最後一次 14:31；成功 1 次，最後一次 12:31"},
 		{"改密碼和解鎖不是登入", []desk.Login{login(time.Minute, "", "", loginlog.Unlocked), login(2*time.Minute, "", "", loginlog.PasswordChanged)}, nil, "沒有圖", ""},
-		{"要先改密碼的，密碼是對的", []desk.Login{login(time.Hour, "gitlab", "GitLab", loginlog.MustChange)}, nil, "GitLab o50.00%", "GitLab：成功 1 次，最後一次 13:31。"},
+		{"要先改密碼的，密碼是對的", []desk.Login{login(time.Hour, "gitlab", "GitLab", loginlog.MustChange)}, nil, "GitLab o50.00%", "GitLab：成功 1 次，最後一次 13:31"},
 		{"一個服務一列，照設定檔的順序，不知道的在最後", []desk.Login{
 			login(30*time.Minute, "", "這台電腦", denied), login(30*time.Minute, "harbor", "Harbor", locked), login(time.Hour, "", "", ok), login(time.Hour, "gitlab", "GitLab", loginlog.NotFound),
-		}, nil, "GitLab x50.00% | Harbor x75.00% | 不知道是哪個服務 o50.00% | 不知道是哪個服務 (這台電腦) x75.00%",
-			"GitLab：失敗 1 次，最後一次 13:31。Harbor：失敗 1 次，最後一次 14:01。不知道是哪個服務：成功 1 次，最後一次 13:31。不知道是哪個服務 (這台電腦)：失敗 1 次，最後一次 14:01。"},
-		{"規律重試要說多久一次", retry(), nil, "GitLab[每 6 分鐘一次] x75.00% x80.00% x85.00% x90.00% x95.00% x100.00%", "GitLab：失敗 6 次，每 6 分鐘一次，最後一次 14:31。"},
+		}, nil, "GitLab x50.00% | Harbor x75.00% | 未知服務 o50.00% | 未知服務 (這台電腦) x75.00%",
+			"GitLab：失敗 1 次，最後一次 13:31。Harbor：失敗 1 次，最後一次 14:01。未知服務：成功 1 次，最後一次 13:31。未知服務 (這台電腦)：失敗 1 次，最後一次 14:01"},
+		{"規律重試要說多久一次", retry(), nil, "GitLab[每 6 分鐘] x75.00% x80.00% x85.00% x90.00% x95.00% x100.00%", "GitLab：失敗 6 次，每 6 分鐘，最後一次 14:31"},
 		{"鎖住的時間，超出圖的切掉", []desk.Login{login(time.Minute, "gitlab", "GitLab", locked)}, []desk.Span{
 			{From: ago(3 * time.Hour), To: ago(150 * time.Minute)}, {From: ago(130 * time.Minute), To: ago(108 * time.Minute)}, {From: ago(12 * time.Minute), To: ago(-3 * time.Minute)},
 		}, "GitLab x99.17% | 鎖 0.00%+10.00% | 鎖 90.00%+10.00%",
-			"GitLab：失敗 1 次，最後一次 14:30。帳號鎖住的時間：12:21 到 12:43、14:19 到 14:34。"},
+			"GitLab：失敗 1 次，最後一次 14:30。帳號鎖定時間：12:21 到 12:43、14:19 到 14:34"},
 	} {
 		c := newChart(cfg, &desk.View{Person: &directory.Person{}, Logins: x.logins, Locked: x.locked}, now)
 		if got := draw(c); got != x.want {
@@ -136,9 +136,9 @@ func TestChartOnPage(t *testing.T) {
 	for i := range 6 {
 		l.logins(loginlog.Event{At: l.now().Add(-time.Duration(i) * 7 * time.Minute), UID: uid, DN: l.dn("hq", uid), App: "gitlab", IP: "10.0.0.1", What: loginlog.Denied, Locks: i == 1})
 	}
-	b := l.as("admin.wang").open("/people/"+uid).want(200, "每 7 分鐘一次", "鎖住 ", "失敗", "成功", "帳號鎖住的時間")
+	b := l.as("admin.wang").open("/people/"+uid).want(200, "登入，近 2 小時", "每 7 分鐘", "已鎖定 ", "失敗成功鎖定")
 	c := b.one("圖", func(n *node) bool { return n.class("chart") })
-	if c.attrs["role"] != "img" || !strings.Contains(c.attrs["aria-label"], "GitLab：失敗 6 次，每 7 分鐘一次") || !strings.Contains(c.attrs["aria-label"], "帳號鎖住的時間：") {
+	if c.attrs["role"] != "img" || !strings.Contains(c.attrs["aria-label"], "GitLab：失敗 6 次，每 7 分鐘") || !strings.Contains(c.attrs["aria-label"], "帳號鎖定時間：") {
 		t.Errorf("圖的文字是 %q", c.attrs["aria-label"])
 	}
 	if n := len(c.all(func(n *node) bool { return n.class("fail") })); n != 6 {

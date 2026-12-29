@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"ldapdesk/internal/directory"
+	"ldapdesk/internal/dn"
 	"ldapdesk/internal/loginlog"
 )
 
@@ -461,10 +462,10 @@ func TestInputNotChanged(t *testing.T) {
 	}
 }
 
-// 停用的和還沒有服務的是正常狀態，不用放進「需要處理」。
+// 停用的、有人鎖起來的、還沒有服務的是正常狀態，不用放進「需要處理」。
 func TestNeedsAttention(t *testing.T) {
 	for _, id := range severity {
-		if want := id != Disabled && id != NoService; (Problem{ID: id}).NeedsAttention() != want {
+		if want := id != Disabled && id != LockedElsewhere && id != NoService; (Problem{ID: id}).NeedsAttention() != want {
 			t.Errorf("%s 得到 %v", id, !want)
 		}
 		if (Problem{ID: id, Waiting: true}).NeedsAttention() {
@@ -477,7 +478,7 @@ func TestNeedsAttention(t *testing.T) {
 }
 
 // 兩種人不用急著處理，全部放進去的話，真的要處理的就看不到了：
-// 手上的連結還能用的，輪到他自己；密碼不是連結的那一種，他可能每天都在用，剛上線的時候這種人會很多。
+// 手上的連結還能用的，輪到他自己；密碼不是連結的那一種、查不到是不是連結的，他可能每天都在用，剛上線的時候這種人會很多。
 func TestCalm(t *testing.T) {
 	for _, x := range []struct {
 		name    string
@@ -493,7 +494,7 @@ func TestCalm(t *testing.T) {
 		{"剛剛用別的工具設的", func(w *world) { w.setByOther(time.Hour, "", "cn=admin") }, false, false},
 		{"很久以前用別的工具設的", func(w *world) { w.setByOther(90*day, "", "cn=admin") }, false, false},
 		{"不知道是誰設的，連結早該過期了", func(w *world) { w.oneTime(9 * day); w.Changes = nil }, false, false},
-		{"不知道是誰設的，連結可能還能用", func(w *world) { w.oneTime(day); w.Changes = nil }, false, true},
+		{"不知道是誰設的，連結可能還能用", func(w *world) { w.oneTime(day); w.Changes = nil }, false, false},
 	} {
 		w := newWorld(t)
 		x.set(w)
@@ -515,32 +516,81 @@ func TestSort(t *testing.T) {
 }
 
 // 有管理員權限的人沒有受保護，只有系統管理員看他的頁面時才說，不算他的帳號有問題。
+// 只有系統管理員能重設他的密碼的話，本來就該這樣，什麼都不用說。
 func TestExposed(t *testing.T) {
 	for _, x := range []struct {
-		name  string
-		set   func(w *world)
-		title string // 空的是沒有這個問題
+		name   string
+		set    func(w *world)
+		powers string // 空的是沒有這個問題
 	}{
 		{"一般人", func(w *world) {}, ""},
-		{"Harbor 管理員", func(w *world) { w.join(w.p, "app-harbor-admins") }, "他有 Harbor 管理員的權限，但是沒有受保護"},
+		{"Harbor 管理員", func(w *world) { w.join(w.p, "app-harbor-admins") }, "Harbor 管理員"},
 		{"在主機群組，也直接寫在 sudo 規則", func(w *world) {
 			w.Snap.Posix[1].Members, w.Snap.Sudo[0].Users = []string{"ming.wang"}, []string{"ming.wang"}
-		}, "他有 sudo-admins 和 sudo 規則 admins-all 的權限，但是沒有受保護"},
+		}, "sudo-admins、sudo 規則 admins-all"},
 		{"已經受保護", func(w *world) { w.join(w.p, "app-harbor-admins", "ldap-protected") }, ""},
 		{"是系統管理員", func(w *world) { w.join(w.p, "app-harbor-admins", "ldap-admins") }, ""},
 		{"停用了，要收的是權限", func(w *world) { w.disable(); w.join(w.p, "app-harbor-admins") }, ""},
 	} {
 		w := newWorld(t)
+		w.manager()
 		x.set(w)
 		got := Exposed(w.Input, w.p)
-		if (x.title == "") != (len(got) == 0) {
+		if (x.powers == "") != (len(got) == 0) {
 			t.Errorf("%s：得到 %+v", x.name, got)
-		} else if x.title != "" && (got[0].Title != x.title || got[0].ID != Unprotected || !slices.Equal(got[0].Fixes, []Fix{Protect}) ||
-			got[0].Detail != "組織管理員或 helpdesk 能重設他的密碼，等於也能用他的身分登入。") {
+		} else if x.powers != "" && (got[0].Title != "管理權限未受保護" || got[0].ID != Unprotected || !slices.Equal(got[0].Fixes, []Fix{Protect}) ||
+			got[0].Detail != "加入「受保護」" || facts(got[0]) != "管理權限："+x.powers+" | 影響：組織管理員或 Helpdesk 可重設此帳號的密碼，並以此帳號登入") {
 			t.Errorf("%s：得到 %+v", x.name, got)
 		}
 		if slices.ContainsFunc(w.check(), func(p Problem) bool { return p.ID == Unprotected }) {
 			t.Errorf("%s：不能算在他的問題裡", x.name)
+		}
+	}
+}
+
+// 誰能重設他的密碼：自己組織的組織管理員和 helpdesk。沒有這種人的話，沒有受保護也沒關係。
+func TestResettable(t *testing.T) {
+	const branch = "ou=branch," + base
+	for _, x := range []struct {
+		name string
+		set  func(w *world)
+		want bool
+	}{
+		{"沒有組織管理員，也沒有 helpdesk", func(w *world) {}, false},
+		{"有組織管理員", (*world).manager, true},
+		{"有 helpdesk", func(w *world) { w.join(w.person("desk.lee", hq), "ldap-helpdesk-hq") }, true},
+		{"管的人在別的組織", func(w *world) { w.join(w.person("mgr.far", branch), "ldap-managers-hq") }, true},
+		{"只有別的組織有", func(w *world) { w.join(w.person("mgr.lin", branch), "ldap-managers-branch") }, false},
+		{"組織管理員停用了", func(w *world) {
+			m := w.person("mgr.mei", hq)
+			w.join(m, "ldap-managers-hq")
+			m.PwdEnd = ago(time.Hour)
+		}, false},
+		{"組織管理員只有他自己", func(w *world) { w.join(w.p, "ldap-managers-hq") }, false},
+		{"他是組織管理員，helpdesk 不能動他", func(w *world) {
+			w.join(w.p, "ldap-managers-hq")
+			w.join(w.person("desk.lee", hq), "ldap-helpdesk-hq")
+		}, false},
+		{"名單裡的人已經不在了", func(w *world) { w.cn("ldap-managers-hq").Members = []string{dn.Key("uid=gone," + hq)} }, false},
+		{"他不在任何組織底下，沒有組織管理員管得到", func(w *world) {
+			w.manager()
+			w.move(w.p, "ou=lost,"+base)
+		}, false},
+	} {
+		w := newWorld(t)
+		x.set(w)
+		w.join(w.p, "app-harbor-admins")
+		if got := Resettable(w.Snap, w.p, now); got != x.want {
+			t.Errorf("%s：得到 %v", x.name, got)
+		}
+		listed := slices.ContainsFunc(Server(ServerInput{Cfg: w.Cfg, Snap: w.Snap, Hashes: -1, LogAt: now, Now: now}), func(f Finding) bool { return f.ID == "admin_unprotected" })
+		if page := len(Exposed(w.Input, w.p)) > 0; page != x.want || listed != x.want {
+			t.Errorf("%s：頁面 %v，整台檢查 %v", x.name, page, listed)
+		}
+		// 正要加第一個組織管理員的時候，要先當作已經有了
+		soon := Server(ServerInput{Cfg: w.Cfg, Snap: w.Snap, Hashes: -1, LogAt: now, Now: now, Adding: "hq"})
+		if got := slices.ContainsFunc(soon, func(f Finding) bool { return f.ID == "admin_unprotected" }); got != (w.p.Org == "hq") {
+			t.Errorf("%s：正要加組織管理員，得到 %v", x.name, got)
 		}
 	}
 }

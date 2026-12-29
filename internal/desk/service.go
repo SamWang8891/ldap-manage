@@ -11,6 +11,7 @@ import (
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/password"
 	"ldapdesk/internal/scope"
 	"ldapdesk/internal/secret"
@@ -39,7 +40,7 @@ func (d *Desk) CheckService(code string, create bool) error {
 }
 
 func noService(code string) error {
-	return &Error{Kind: NotFound, Text: "沒有 " + code + " 這個服務帳號。要建新的用 service add " + code}
+	return refuse(NotFound, "找不到服務帳號：%s。新增請執行%s", "Service account not found: %s. To create it, run %s", code, "ldapdesk service add "+code)
 }
 
 // ServiceExists 說 ou=services 底下有沒有這個服務帳號。
@@ -71,11 +72,11 @@ func (d *Desk) newService(s *directory.Snapshot, code string) (exists bool, mark
 		mark = halfMade(e)
 	}
 	if exists && mark == "" && s.ServiceGroup(code) != nil {
-		text := code + " 已經有了"
+		change := "ldapdesk service passwd " + code
 		if _, name := dn.First(account); name != code {
-			text += "，它的服務帳號是 " + name
+			return true, "", refuse(NotNow, "%s已存在，服務帳號為%s。變更密碼請執行%s", "%s already exists with service account %s. To change its password, run %s", code, name, change)
 		}
-		return true, "", notNow(text + "。要換密碼的話用 service passwd " + code)
+		return true, "", refuse(NotNow, "%s已存在。變更密碼請執行%s", "%s already exists. To change its password, run %s", code, change)
 	}
 	return exists, mark, d.nameFree("code", group, account)
 }
@@ -96,14 +97,13 @@ func (d *Desk) newCode(code string) error {
 		return err
 	}
 	if short, ok := strings.CutPrefix(code, d.cfg.Services.Prefix); ok && d.cfg.Services.Prefix != "" {
-		text := "代號不用加 " + d.cfg.Services.Prefix + "，群組會自己加"
-		if short != "" {
-			text += "。要建的是 " + short + " 的話，用 service add " + short
+		if short == "" {
+			return wrongInput("code", "代號不需加前綴「%s」", `Leave out the "%s" prefix`, d.cfg.Services.Prefix)
 		}
-		return badInput("code", text)
+		return wrongInput("code", "代號不需加前綴「%s」，請改用%s", `Leave out the "%s" prefix. Use %s`, d.cfg.Services.Prefix, short)
 	}
 	if strings.HasPrefix(code, probeName) {
-		return badInput("code", "代號不能用 "+probeName+" 開頭，那是檢查範圍用的臨時帳號，過一陣子會被刪掉")
+		return wrongInput("code", "代號不可用「%s」開頭，此前綴保留給檢查可見範圍的臨時帳號，會自動刪除", `The service ID can't start with "%s". That prefix is for temporary scope-check accounts, which are deleted automatically`, probeName)
 	}
 	return nil
 }
@@ -119,7 +119,7 @@ func (d *Desk) nameFree(field string, entries ...string) error {
 		}
 		for _, e := range found {
 			if !dn.Equal(e.DN, entry) {
-				return badInput(field, name+" 這個名字已經有別的資料在用："+e.DN+"。換一個，或是那一筆不要了的話先刪掉它，再做一次")
+				return wrongInput(field, "名稱%s已由其他資料使用：%s。請換名稱，或刪除該筆後重試", "The name %s is already used by %s. Choose another, or delete that entry and try again", name, e.DN)
 			}
 		}
 	}
@@ -148,7 +148,7 @@ func (d *Desk) CreateService(n NewService) (*Plan, error) {
 			return nil, err
 		}
 		if strings.HasPrefix(strings.ToLower(n.Note), scope.Prefix) || strings.ContainsAny(n.Note, "\r\n") {
-			return nil, badInput("note", "說明只能有一行，不能用 "+scope.Prefix+" 開頭")
+			return nil, badNote()
 		}
 		s, err := d.load()
 		if err != nil {
@@ -159,7 +159,7 @@ func (d *Desk) CreateService(n NewService) (*Plan, error) {
 			return nil, err
 		}
 		if n.NoGroup && exists && mark == "" {
-			return nil, notNow(code + " 已經有了")
+			return nil, refuse(NotNow, "%s已存在", "%s already exists", code)
 		}
 		half := mark != ""
 		if !half {
@@ -169,11 +169,12 @@ func (d *Desk) CreateService(n NewService) (*Plan, error) {
 		sc := d.smallest(code, !n.NoGroup)
 
 		plan := &Plan{
-			Title: "建服務 " + code, Button: "建服務", action: "建服務", target: code,
-			Will: []string{"建群組 " + group, "建服務帳號 " + account, "它只看得到：" + d.scopeWords(sc)},
-			done: "服務 " + code + " 建好了", notDone: "服務 " + code + " 沒有建完。再跑一次會接著做",
+			Title: d.t("新增服務%s", "Create service %s", code), Button: d.act(actService), action: actService, target: code,
+			Will: []string{d.t("建立群組%s", "Create group %s", group), d.t("建立服務帳號%s", "Create service account %s", account), d.setScopeTo(sc)},
+			done: d.t("已新增服務%s", "Service %s created", code), notDone: d.t("服務%s建立未完成", "Service %s setup incomplete", code),
+			goOn: d.t("請再執行一次，已完成的步驟會略過", "Run it again. Finished steps are skipped"),
 		}
-		plan.tell(d.serviceSettings(code, "", !n.NoGroup), d.nextSteps(s, code, !n.NoGroup)...)
+		d.tell(plan, d.serviceSettings(code, "", !n.NoGroup), d.nextSteps(s, code, !n.NoGroup)...)
 		if n.NoGroup {
 			plan.Will = plan.Will[1:]
 		} else {
@@ -181,9 +182,9 @@ func (d *Desk) CreateService(n NewService) (*Plan, error) {
 		}
 		if exists && !half {
 			plan.Will = plan.Will[:1]
-			plan.tell(d.serviceSettings(code, "它原本的那個，剛剛打的沒有用到。不知道的話用 service passwd "+code+" 換", true), d.nextSteps(s, code, true)...)
-			plan.steps = append(plan.steps, step{text: "建服務帳號", run: func() (State, string, error) {
-				return Skipped, "本來就有，密碼沒有動", nil
+			d.tell(plan, d.serviceSettings(code, d.t("沿用原密碼，剛輸入的密碼未使用。遺失請執行%s", "The existing password. The one just entered wasn't used. If it's lost, run %s", "ldapdesk service passwd "+code), true), d.nextSteps(s, code, true)...)
+			plan.steps = append(plan.steps, step{text: d.makeAccount(), run: func() (State, string, error) {
+				return Skipped, d.t("已存在，密碼未變更", "Already exists, password unchanged"), nil
 			}})
 			return plan, nil
 		}
@@ -196,9 +197,16 @@ func (d *Desk) CreateService(n NewService) (*Plan, error) {
 	})
 }
 
+// badNote 是說明不能用：範圍也寫在同一個欄位，開頭一樣的話會當成範圍。
+func badNote() error {
+	return wrongInput("note", "說明限一行，且不可用「%s」開頭", `Use a single line that doesn't start with "%s"`, scope.Prefix)
+}
+
+func (d *Desk) makeAccount() string { return d.t("建立服務帳號", "Create service account") }
+
 // tell 是做好之後要填進那個服務的設定，和接下來要做的。
-func (p *Plan) tell(fill []Setting, notes ...string) {
-	p.fill, p.notes = fill, append(settingLines(fill), notes...)
+func (d *Desk) tell(p *Plan, fill []Setting, notes ...string) {
+	p.fill, p.notes = fill, append(settingLines(d.cfg.Lang, fill), notes...)
 }
 
 // newAccount 是要建的服務帳號。
@@ -218,14 +226,14 @@ func (d *Desk) newAccountSteps(n newAccount) []step {
 	}
 	_, name := dn.First(n.dn)
 	values := n.scope.Values(nil, nil)
-	return []step{{text: "建服務帳號", run: func() (State, string, error) {
+	return []step{{text: d.makeAccount(), run: func() (State, string, error) {
 		if n.half {
-			return Skipped, "上次建到一半", nil
+			return Skipped, d.t("先前已建立", "Created earlier"), nil
 		}
 		return Done, "", write(func() error {
 			return d.conn.Create(n.dn, d.accountAttrs(name, password.OneTime(), values, []string{n.mark})...)
 		}, d.exists(n.dn))
-	}}, d.servicePasswordStep(n.dn, n.pw), {text: "確認都做好了", run: func() (State, string, error) {
+	}}, d.servicePasswordStep(n.dn, n.pw), {text: d.t("完成設定", "Finish setup"), run: func() (State, string, error) {
 		mods, last := []directory.Mod{directory.Replace("description", n.text...)}, n.text
 		if strings.EqualFold(d.scopeAttr(), "description") {
 			last = slices.Concat(values, n.text)
@@ -244,15 +252,15 @@ func (d *Desk) trySoon(s *directory.Snapshot, n newAccount) func(*Report) {
 			return
 		}
 		if err := d.tryAccount(s, n.dn, n.pw, n.scope, n.nt); err != nil {
-			r.Notes = slices.Insert(r.Notes, len(r.Fill), "範圍還沒有用。"+err.Error())
+			r.Notes = slices.Insert(r.Notes, len(r.Fill), d.t("可見範圍未生效：%s", "Scope not in effect: %s", err))
 		}
 	}
 }
 
 func (d *Desk) serviceGroupStep(s *directory.Snapshot, code string) step {
-	return step{text: "建群組", run: func() (State, string, error) {
+	return step{text: d.t("建立群組", "Create group"), run: func() (State, string, error) {
 		if s.ServiceGroup(code) != nil {
-			return Skipped, "本來就有", nil
+			return Skipped, d.t("已存在", "Already exists"), nil
 		}
 		group := d.cfg.ServiceGroupDN(code)
 		_, name := dn.First(group)
@@ -276,20 +284,28 @@ func (d *Desk) AddServiceGroup(code string) (*Plan, error) {
 			return nil, err
 		}
 		if s.ServiceGroup(code) != nil {
-			return nil, notNow("已經有 " + code + " 的群組了")
+			return nil, refuse(NotNow, "%s的群組已存在", "The group for %s already exists", code)
 		}
 		group := d.cfg.ServiceGroupDN(code)
 		if err := d.nameFree("code", group); err != nil {
 			return nil, err
 		}
 		return &Plan{
-			Title: "建服務 " + code, Button: "建服務", action: "建服務", target: code,
-			Will:  []string{"建群組 " + group},
+			Title: d.t("新增服務%s", "Create service %s", code), Button: d.act(actService), action: actService, target: code,
+			Will:  []string{d.t("建立群組%s", "Create group %s", group)},
 			steps: []step{d.serviceGroupStep(s, code)},
-			done:  "服務 " + code + " 建好了",
-			notes: append([]string{"那個服務的設定要自己限制只有這個群組的人能用", "filter：(memberOf=" + group + ")"}, d.nextSteps(s, code, true)...),
+			done:  d.t("已新增服務%s", "Service %s created", code),
+			notes: append(d.groupOnly(code), d.nextSteps(s, code, true)...),
 		}, nil
 	})
+}
+
+// groupOnly 是沒有自己帳號的服務要怎麼設。
+func (d *Desk) groupOnly(code string) []string {
+	return []string{
+		d.t("請在該服務的設定中限制只有此群組可登入", "Limit sign-in to this group in the service's own settings"),
+		d.t("%s：%s", "%s: %s", "filter", "(memberOf="+d.cfg.ServiceGroupDN(code)+")"),
+	}
 }
 
 // ServicePassword 換服務帳號的密碼。
@@ -313,7 +329,7 @@ func (d *Desk) ServicePassword(code string, pw secret.String) (*Plan, error) {
 // AccountPassword 和 ServicePassword 一樣，但是用帳號的名字或 DN 找，設定檔不認得的也可以。
 func (d *Desk) AccountPassword(name string, pw secret.String) (*Plan, error) {
 	return d.plan(func() (*Plan, error) {
-		_, x, err := d.account(name, "能換服務的密碼")
+		_, x, err := d.account(name)
 		if err != nil {
 			return nil, err
 		}
@@ -321,19 +337,19 @@ func (d *Desk) AccountPassword(name string, pw secret.String) (*Plan, error) {
 			return nil, err
 		}
 		p := d.passwordPlan(x.target(), x.DN, pw)
-		p.Title = say("換", x.Label(), "的密碼")
-		p.tell(d.settingsOf(x.DN, x.Group, ""))
+		p.Title = d.t("變更%s的密碼", "Change password for %s", x.Label())
+		d.tell(p, d.settingsOf(x.DN, x.Group, ""))
 		return p, nil
 	})
 }
 
 func (d *Desk) passwordPlan(target, account string, pw secret.String) *Plan {
 	return &Plan{
-		Title: "換服務帳號 " + target + " 的密碼", Button: "換密碼", action: "換服務密碼", target: target,
-		Will:  []string{"舊的密碼馬上失效"},
-		Warn:  []string{"那個服務的設定要一起改，不然大家會登不進去"},
+		Title: d.t("變更%s的密碼", "Change password for %s", target), Button: d.t("變更密碼", "Change password"), action: actServicePassword, target: target,
+		Will:  []string{d.t("舊密碼立即失效", "The old password stops working immediately")},
+		Warn:  []string{d.t("該服務的設定需同步更新密碼，否則使用者無法登入", "Update the password in the service's settings too, or users can't sign in")},
 		steps: []step{d.servicePasswordStep(account, pw)},
-		done:  target + " 的密碼換好了",
+		done:  d.t("已變更%s的密碼", "Password changed for %s", target),
 	}
 }
 
@@ -346,7 +362,7 @@ func (d *Desk) serviceAdmin(code string, pw secret.String) error {
 
 func longEnough(pw secret.String) error {
 	if len(pw.Reveal()) < 16 {
-		return badInput("password", "服務的密碼至少 16 個字。可以用 openssl rand -base64 24 產生")
+		return wrongInput("password", "服務密碼至少需要 16 個字元，可用 openssl rand -base64 24 產生", "Service passwords need at least 16 characters. Generate one with openssl rand -base64 24")
 	}
 	return nil
 }
@@ -355,7 +371,7 @@ var reAccount = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
 
 func newAccountName(name string) error {
 	if !reAccount.MatchString(name) || strings.HasPrefix(name, probeName) {
-		return badInput("name", "名字只能用小寫英文、數字和 . _ -")
+		return wrongInput("name", "名稱只能使用小寫英文、數字和 . _ -", "Use only lowercase letters, numbers, and . _ -")
 	}
 	return nil
 }
@@ -363,18 +379,18 @@ func newAccountName(name string) error {
 func (d *Desk) serviceCode(code string) error {
 	switch {
 	case !d.rights.Admin:
-		return d.onlyAdmin("能建服務、換服務的密碼")
+		return d.onlyAdmin()
 	case !reService.MatchString(code):
-		return badInput("code", "代號只能用小寫英文、數字和 -，最多 32 個字")
+		return wrongInput("code", "代號只能使用小寫英文、數字和 -，最多 32 個字元", "Use only lowercase letters, numbers, and -, up to 32 characters")
 	case d.cfg.AdminOnly(code):
-		return badInput("code", "代號不能用 "+d.cfg.Services.AdminOnlySuffix+" 結尾，那是給管理員群組用的")
+		return wrongInput("code", "代號不可用「%s」結尾，此後綴保留給管理員群組", `The service ID can't end with "%s". It's reserved for admin groups`, d.cfg.Services.AdminOnlySuffix)
 	}
 	return nil
 }
 
 // servicePasswordStep 換密碼，並確認不會被要求先改密碼：服務不會自己改密碼，那樣就登不進去了。
 func (d *Desk) servicePasswordStep(account string, pw secret.String) step {
-	return step{text: "設密碼", run: func() (State, string, error) {
+	return step{text: d.t("設定密碼", "Set password"), run: func() (State, string, error) {
 		if err := d.conn.SetPassword(account, secret.String{}, pw); err != nil {
 			return 0, "", err
 		}
@@ -401,6 +417,12 @@ type Setting struct {
 	Given       bool // 是他剛剛給的密碼。這裡不寫密碼，網頁自己換上去給他看一次
 }
 
+// settingNames 是每一格叫什麼。
+var settingNames = struct{ url, bind, password, base, uid, filter lang.Text }{
+	url: lang.Text{ZH: "網址", EN: "URL"}, bind: lang.Text{ZH: "bind DN", EN: "bind DN"}, password: lang.Text{ZH: "密碼", EN: "Password"},
+	base: lang.Text{ZH: "base", EN: "base"}, uid: lang.Text{ZH: "帳號屬性", EN: "Username attribute"}, filter: lang.Text{ZH: "filter", EN: "filter"},
+}
+
 // serviceSettings 是那個服務的 LDAP 設定要填什麼。password 是密碼那一格要寫的話，空的是剛剛打的那個。
 func (d *Desk) serviceSettings(code, password string, group bool) []Setting {
 	g := ""
@@ -415,30 +437,39 @@ func (d *Desk) settingsOf(account, group, password string) []Setting {
 	if group != "" {
 		filter = "(&(objectClass=inetOrgPerson)(memberOf=" + group + "))"
 	}
+	n, l := settingNames, d.cfg.Lang
 	return []Setting{
-		{Name: "網址", Value: d.cfg.LDAP.URL}, {Name: "bind DN", Value: account},
-		{Name: "密碼", Value: cmp.Or(password, "剛剛打的那個"), Given: password == ""},
-		{Name: "base", Value: d.cfg.LDAP.Base}, {Name: "登入帳號的欄位", Value: "uid"}, {Name: "filter", Value: filter},
+		{Name: n.url.In(l), Value: d.cfg.LDAP.URL}, {Name: n.bind.In(l), Value: account},
+		{Name: n.password.In(l), Value: cmp.Or(password, d.t("剛輸入的密碼", "The password just entered")), Given: password == ""},
+		{Name: n.base.In(l), Value: d.cfg.LDAP.Base}, {Name: n.uid.In(l), Value: "uid"}, {Name: n.filter.In(l), Value: filter},
 	}
 }
 
 // settingLines 一行一項，後面接著填的時候要知道的。
-func settingLines(list []Setting) (out []string) {
+func settingLines(l lang.Lang, list []Setting) (out []string) {
 	for _, x := range list {
-		out = append(out, x.Name+"："+x.Value)
+		out = append(out, l.T("%s：%s", "%s: %s", x.Name, x.Value))
 	}
 	return append(out,
-		"有的服務要把登入的帳號也寫進 filter，那就在最後一個括號前面加上 (uid=%s)，%s 換成那個服務的寫法",
-		"可以設 LDAP 快取時間的話，設一分鐘以內。太久的話，移出、停用之後還會讓他登入一陣子")
+		l.T("若 filter 需包含登入帳號，請在最後一個括號前加上 (uid=%s)，並改用該服務的變數寫法", "If the filter needs the username, add (uid=%s) before the last parenthesis, using the service's own placeholder"),
+		l.T("LDAP 快取時間請設為 1 分鐘以內，否則移除或停用後仍可登入一段時間", "Keep any LDAP cache under 1 minute. Otherwise removed or disabled users can still sign in for a while"))
+}
+
+// SettingLine 說這一行是不是那個服務的設定要填的，不含密碼。指令把這些寫到 stdout，其他的提醒寫到 stderr。
+func SettingLine(line string) bool {
+	n := settingNames
+	return slices.ContainsFunc([]lang.Text{n.url, n.bind, n.base, n.uid, n.filter}, func(name lang.Text) bool {
+		return strings.HasPrefix(line, lang.ZH.T("%s：", "%s:", name)) || strings.HasPrefix(line, lang.EN.T("%s：", "%s:", name))
+	})
 }
 
 // nextSteps 是建好之後還要做的。不說的話，不會想到還沒有人能用。
 func (d *Desk) nextSteps(s *directory.Snapshot, code string, group bool) (out []string) {
 	if g := s.ServiceGroup(code); group && (g == nil || len(g.Members) == 0) {
-		out = append(out, "現在還沒有人能用。到管理網頁的「群組」按「加人」，或在 ldapdesk tui 找人勾選 "+code)
+		out = append(out, d.t("目前沒有使用者可登入。請在管理網站的「群組」或 ldapdesk tui 加入成員", "No one can sign in yet. Add members in Groups in the admin console, or with ldapdesk tui"))
 	}
 	if !slices.ContainsFunc(d.cfg.Services.List, func(x config.Service) bool { return x.Code == code }) {
-		out = append(out, "要顯示別的名稱，在設定檔 services.list 加上 code: "+code+" 和 name")
+		out = append(out, d.t("若要顯示其他名稱，請在設定檔的 services.list 加入%s與 name", "To show another name, add %s and a name to services.list in the config file", "code: "+code))
 	}
 	return out
 }

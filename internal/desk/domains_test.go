@@ -21,7 +21,7 @@ func TestCreateDomain(t *testing.T) {
 	l.domain("T-DOM-HERE", "S-1-5-21-11-12-13")
 	for _, x := range []struct{ name, sid, field, want string }{
 		{"", "S-1-5-21-11-12-14", "name", "15 個字"}, {"has space", "S-1-5-21-11-12-14", "name", "15 個字"}, {"FAR-TOO-LONG-NAME", "S-1-5-21-11-12-14", "name", "15 個字"},
-		{"t-dom-here", "S-1-5-21-11-12-14", "name", "已經有"}, {"T-DOM-NEW", "S-1-5-21-11-12", "sid", "S-1-5-21-"}, {"T-DOM-NEW", "S-1-5-21-11-12-4294967296", "sid", "S-1-5-21-"},
+		{"t-dom-here", "S-1-5-21-11-12-14", "name", "已存在"}, {"T-DOM-NEW", "S-1-5-21-11-12", "sid", "S-1-5-21-"}, {"T-DOM-NEW", "S-1-5-21-11-12-4294967296", "sid", "S-1-5-21-"},
 		{"T-DOM-NEW", "S-1-5-21-11-12-13", "sid", "T-DOM-HERE"},
 	} {
 		if _, err := d.CreateDomain(x.name, x.sid); !Is(err, BadInput) || fieldOf(err) != x.field || !strings.Contains(err.Error(), x.want) {

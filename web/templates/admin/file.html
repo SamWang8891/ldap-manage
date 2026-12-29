@@ -3,20 +3,20 @@
 {{- range .Files}}
 <section class="card slim">
 {{- if .Image}}
-<img class="photo" src="{{.URL}}" alt="現在的{{$.Cell.Label}}">
+<img class="photo" src="{{.URL}}" alt="{{t "目前的%s" "Current %s" $.Cell.Label}}">
 {{- end}}
 <p>{{.About}}</p>
 <form class="actions" method="post" action="{{$.Action}}">
-<a class="button" href="{{.URL}}" download>下載</a>
-<button class="button" name="remove" value="{{.ID}}">拿掉</button>
+<a class="button" href="{{.URL}}" download>{{t "下載" "Download"}}</a>
+<button class="button" name="remove" value="{{.ID}}">{{t "移除" "Remove"}}</button>
 </form>
 </section>
 {{- else}}
-<p class="muted">現在沒有。</p>
+<p class="muted">{{t "沒有檔案" "No file"}}</p>
 {{- end}}
 <form class="card slim" method="post" action="{{.Action}}" enctype="multipart/form-data">
 <div class="field">
-<label for="file">放一個新的</label>
+<label for="file">{{t "新檔案" "New file"}}</label>
 <input type="file" id="file" name="file"{{if .Error}} aria-invalid="true" aria-describedby="file-note"{{end}}>
 {{- with .Error}}
 <span class="error" id="file-note">{{.}}</span>
@@ -26,7 +26,7 @@
 {{- end}}
 </div>
 <div class="actions">
-<button class="button primary">看看會改什麼</button>
+<button class="button primary">{{t "預覽" "Review"}}</button>
 <a class="button" href="{{.Back.URL}}">{{.Back.Name}}</a>
 </div>
 </form>

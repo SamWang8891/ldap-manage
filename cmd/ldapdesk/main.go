@@ -2,11 +2,13 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/signal"
 	"runtime/debug"
@@ -18,6 +20,7 @@ import (
 
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/directory"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/secret"
 	"ldapdesk/internal/tui"
 )
@@ -31,6 +34,7 @@ const (
 
 // app 是一次執行。輸入輸出都從這裡拿，測試才能換掉。
 type app struct {
+	self     string // 他打的是哪一個執行檔，例如 ./ldapdesk
 	in       io.Reader
 	out, err io.Writer
 	env      func(string) string
@@ -47,7 +51,7 @@ type app struct {
 }
 
 func main() {
-	a := &app{in: os.Stdin, out: os.Stdout, err: os.Stderr, env: os.Getenv, now: time.Now}
+	a := &app{self: os.Args[0], in: os.Stdin, out: os.Stdout, err: os.Stderr, env: os.Getenv, now: time.Now}
 	a.ask, a.askPass = a.askTerminal, a.askTerminalPassword
 	os.Exit(a.run(context.Background(), os.Args[1:]))
 }
@@ -58,19 +62,48 @@ func untilStopped(ctx context.Context) (context.Context, context.CancelFunc) {
 	return signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 }
 
-// errUsage 是參數不對，會提醒怎麼看說明。
-type errUsage string
+// t 用這一次的語言說，寫法看 lang.T。
+func (a *app) t(zh, en string, args ...any) string { return lang.Default.T(zh, en, args...) }
 
-func (e errUsage) Error() string { return string(e) }
+// errUsage 是參數不對，會提醒怎麼看說明。
+type errUsage struct{ error }
+
+// speak 決定這一次用哪一種語言，回傳去掉 --lang 之後的參數，所以 --lang 放在指令前面也可以。
+// 要在讀別的參數之前，參數寫錯的時候才知道要用哪一種說。
+func (a *app) speak(args []string) (rest []string, err error) {
+	lang.Default = lang.FromEnv(a.env)
+	for i := 0; i < len(args); i++ {
+		name, value, given := strings.Cut(args[i], "=")
+		if name != "--lang" && name != "-lang" {
+			rest = append(rest, args[i])
+			continue
+		}
+		if i++; !given && i < len(args) {
+			value = args[i]
+		} else {
+			i--
+		}
+		l, ok := lang.Parse(value)
+		if !ok {
+			return nil, errUsage{lang.Err("--lang 只能是 zh 或 en", "--lang must be zh or en")}
+		}
+		lang.Default = l
+	}
+	return rest, nil
+}
 
 func (a *app) run(ctx context.Context, args []string) int {
-	code, err := a.dispatch(ctx, args)
+	code := exitError
+	args, err := a.speak(args)
+	if err == nil {
+		code, err = a.dispatch(ctx, args)
+	}
 	if errors.Is(err, flag.ErrHelp) {
-		fmt.Fprint(a.out, help(a.fs))
+		fmt.Fprint(a.out, help(lang.Default, a.fs))
 		return exitOK
 	}
 	if err != nil {
-		a.tell("ldapdesk：" + a.reason(err))
+		a.tell(a.t("ldapdesk：%s", "ldapdesk: %s", a.reason(err)))
 		if code == exitOK {
 			code = exitError
 		}
@@ -81,24 +114,25 @@ func (a *app) run(ctx context.Context, args []string) int {
 // reason 是要寫出來的原因。網站上的話是給一般人看的，在這裡打指令的人修得了，所以多說一點。
 func (a *app) reason(err error) string {
 	if e, ok := errors.AsType[errUsage](err); ok {
-		if a.fs == nil {
-			return e.Error() + "\n用 ldapdesk help 看說明"
+		how := "ldapdesk help"
+		if a.fs != nil {
+			how = "ldapdesk " + a.fs.Name() + " -h"
 		}
-		return e.Error() + "\n用 ldapdesk " + a.fs.Name() + " -h 看說明"
+		return a.t("%s\n說明：%s", "%s\nFor help, run %s", e, how)
 	}
 	if e, ok := errors.AsType[*directory.Error](err); ok && e.Kind == directory.Unreachable && e.NotSent && !e.BadCert && a.cfg != nil {
-		s := "連不到 " + a.cfg.LDAP.URL + " (設定檔的 ldap.url)。看主機名稱、port 對不對，slapd 有沒有在跑"
+		s := a.t("無法連線到 LDAP：%s。請檢查設定檔的 ldap.url，並確認 slapd 執行中", "Can't reach LDAP at %s. Check ldap.url in the config file and that slapd is running", a.cfg.LDAP.URL)
 		if why := e.Unwrap(); why != nil {
 			s += "\n" + why.Error()
 		}
 		return s
 	}
-	return err.Error()
+	return lang.Default.Err(err)
 }
 
 func (a *app) dispatch(ctx context.Context, args []string) (int, error) {
 	if len(args) == 0 {
-		fmt.Fprint(a.err, help(nil))
+		fmt.Fprint(a.err, help(lang.Default, nil))
 		return exitError, nil
 	}
 	if args[0] == "help" && len(args) > 1 { // help service add 和 service add -h 一樣
@@ -107,17 +141,18 @@ func (a *app) dispatch(ctx context.Context, args []string) (int, error) {
 	name, args := args[0], args[1:]
 	switch name {
 	case "help", "-h", "--help":
-		fmt.Fprint(a.out, help(nil))
+		fmt.Fprint(a.out, help(lang.Default, nil))
 		return exitOK, nil
 	case "--version":
 		name = "version"
 	}
 	if !slices.ContainsFunc(slices.Concat(commands...), func(c command) bool { return strings.Fields(c.name)[0] == name }) {
-		return exitError, errUsage("沒有 " + name + " 這個指令")
+		return exitError, errUsage{lang.Err("找不到指令：%s", "Unknown command: %s", name)}
 	}
 	a.fs = flag.NewFlagSet(name, flag.ContinueOnError)
 	a.fs.SetOutput(io.Discard)
 	a.fs.StringVar(&a.configPath, "config", a.env("LDAPDESK_CONFIG"), "")
+	a.fs.String("lang", "", "") // speak 已經拿走了，這裡只是讓說明列出來
 	switch name {
 	case "version":
 		_, err := a.parse(args, 0)
@@ -148,7 +183,7 @@ func (a *app) dispatch(ctx context.Context, args []string) (int, error) {
 	case "acl":
 		return a.acl(args)
 	case "config":
-		return a.checkConfig(args)
+		return a.config(args)
 	}
 	return a.setup(args)
 }
@@ -162,7 +197,7 @@ func (a *app) parse(args []string, want int) ([]string, error) {
 	case len(rest) < want:
 		return nil, missing(a.fs.Name(), rest)
 	case len(rest) > want:
-		return nil, errUsage("多了 " + rest[want])
+		return nil, errUsage{lang.Err("多餘的參數：%s", "Unexpected argument: %s", rest[want])}
 	}
 	return rest, nil
 }
@@ -192,21 +227,23 @@ func (a *app) tell(text string) {
 func (a *app) print(text string) { fmt.Fprintln(a.out, tui.Clean(text)) }
 
 // warn 說這台有什麼不能用，但是指令還是會繼續做。
-func (a *app) warn(what string, err error) { a.tell("注意：" + what + "：" + err.Error()) }
+func (a *app) warn(what string, err error) {
+	a.tell(a.t("注意：%s：%s", "Warning: %s: %s", what, err))
+}
 
-// flagError 把 flag 套件的英文換成中文。
+// flagError 把 flag 套件說的換成我們的說法。
 func flagError(err error) error {
 	text := err.Error()
 	if name, ok := strings.CutPrefix(text, "flag provided but not defined: -"); ok {
-		return errUsage("這個指令沒有 --" + name + " 這個參數")
+		return errUsage{lang.Err("沒有這個選項：--%s", "Unknown option: --%s", name)}
 	}
 	if name, ok := strings.CutPrefix(text, "flag needs an argument: -"); ok {
-		return errUsage("--" + name + " 後面要有東西")
+		return errUsage{lang.Err("--%s：缺少值", "--%s needs a value", name)}
 	}
 	if errors.Is(err, flag.ErrHelp) {
 		return err
 	}
-	return errUsage("參數不對：" + text)
+	return errUsage{lang.Err("選項錯誤：%s", "Invalid option: %s", text)}
 }
 
 // loginFlags 是要登入的指令才有的參數。
@@ -222,8 +259,40 @@ func (a *app) load(parts ...config.Part) (*config.Config, error) {
 		path = "/config.yaml"
 	}
 	c, err := config.Load(path, parts...)
-	a.cfg = c
-	return c, err
+	if errors.Is(err, fs.ErrNotExist) {
+		err = a.noConfig(path)
+	}
+	if err != nil {
+		return nil, err
+	}
+	a.cfg = c.In(lang.Default)
+	return a.cfg, nil
+}
+
+type noConfig struct{ error }
+
+// noConfig 說沒有設定檔的時候怎麼辦。只下載執行檔的人第一次跑都會看到，所以指令要能直接貼上去。
+func (a *app) noConfig(path string) error {
+	commands := fmt.Sprintf("  %[1]s config example > %[2]s\n  %[1]s config check --config %[2]s", shellWord(cmp.Or(a.self, "ldapdesk")), shellWord(cmp.Or(a.configPath, "config.yaml")))
+	return noConfig{lang.Err(`找不到設定檔：%s
+
+已有設定檔：加上 --config <檔案>，或設定環境變數 LDAPDESK_CONFIG
+
+尚無設定檔：產生範例，依註解修改後再檢查
+%s`, `Config file not found: %s
+
+If you have one, add --config <file> or set LDAPDESK_CONFIG
+
+If not, generate an example, edit it as its comments describe, then check it
+%s`, path, commands)}
+}
+
+// shellWord 讓一個檔名可以貼到 shell 裡，需要的時候才加引號。
+func shellWord(s string) string {
+	if strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/._-") == "" {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 // release 是第幾版，建 image 的時候用 -ldflags "-X main.release=…" 填。image 裡沒有 git 的資料。
@@ -246,12 +315,12 @@ func version() string {
 			at = s.Value
 		case "vcs.modified":
 			if s.Value == "true" {
-				dirty = " (有還沒 commit 的改動)"
+				dirty = " " + lang.Default.T("(含未 commit 的變更)", "(uncommitted changes)")
 			}
 		}
 	}
 	if rev == "" {
-		return "ldapdesk (不知道是哪一版)"
+		return "ldapdesk " + lang.Default.T("(版本不明)", "(unknown version)")
 	}
 	return "ldapdesk " + rev + " " + at + dirty
 }

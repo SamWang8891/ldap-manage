@@ -12,8 +12,8 @@ import (
 
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/directory"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/web"
-	"ldapdesk/internal/words"
 )
 
 // person 是登入的人。他的 LDAP 連線就是這次登入，密碼不留著，所以連線斷了就要重新登入。
@@ -44,8 +44,8 @@ func (p *person) close() {
 }
 
 var (
-	errOff     = errors.New("帳號停用中")
-	errChanged = errors.New(why["changed"])
+	errOff     = lang.Err("帳號已停用", "Account disabled")
+	errChanged = lang.Err("權限或密碼已變更", "Access or password changed")
 )
 
 // attrs 是會用到的欄位，都是他自己的。
@@ -147,9 +147,11 @@ func (s *Site) member(do action) http.HandlerFunc {
 func (s *Site) otherTab(page, now string) note {
 	uid, ok := web.CleanUID(page)
 	if !ok { // 不是我們的頁面寫的，不要照著印出來
-		return note{Text: "剛剛按的沒有做，請再試一次", Bad: true}
+		return note{Text: s.t("未執行，請重試", "Nothing was changed. Try again"), Bad: true}
 	}
-	return note{Text: "剛剛按的沒有做", Bad: true, More: words.Say("那個分頁是", uid, "的，現在登入的是", now, "。要改", uid, "的，請先登出，再用", uid, "登入。")}
+	return note{Text: s.t("未執行", "Nothing was changed"), Bad: true, More: s.t(
+		"該分頁屬於%s，目前登入的是%s。若要變更%[1]s的資料，請先登出，再以%[1]s登入",
+		"That tab belongs to %s, but you're signed in as %s. To make changes for %[1]s, sign out, then sign in as %[1]s", uid, now)}
 }
 
 // askWhy 帶沒登入的人去登入頁。
@@ -214,7 +216,7 @@ func (s *Site) services(e *directory.Entry) []string {
 
 // noService 是一個可以用的服務都沒有的時候說的。
 func (s *Site) noService() string {
-	return words.Say("現在還沒有可以用的服務，需要的話請找", s.cfg.Labels.Manager) + "。"
+	return s.t("尚無可用的服務，請聯絡%s", "You don't have any services yet. Contact your %s", s.cfg.Labels.Manager)
 }
 
 // place 是可能存著舊密碼的地方。
@@ -235,7 +237,9 @@ func (s *Site) places(codes []string) []place {
 		}
 	}
 	if len(rest) > 0 {
-		out = append(out, place{strings.Join(rest, "、"), []string{"看一下瀏覽器和手機 app 有沒有存著舊密碼，有的話換成現在的密碼。"}})
+		out = append(out, place{s.cfg.Lang.Join(rest), []string{
+			s.t("檢查瀏覽器和手機 app 是否存有舊密碼，並更新為新密碼", "Check your browser and phone apps for a saved old password, and update it"),
+		}})
 	}
 	return out
 }

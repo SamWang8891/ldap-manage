@@ -4,10 +4,11 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
-	"errors"
 	"strconv"
 	"strings"
 	"unicode/utf16"
+
+	"ldapdesk/internal/lang"
 )
 
 // sambaMungedDial 是 Windows 終端機伺服器的設定，格式是 MS-TSTS 的 userParameters，再用 base64 包起來：
@@ -21,8 +22,8 @@ const (
 )
 
 var (
-	errMunged = errors.New("看不懂 LDAP 裡現在的值，不敢改")
-	errPick   = errors.New("要從裡面選一個")
+	errMunged = lang.Err("無法辨識 LDAP 現有的值，未變更", "Can't read the current value in LDAP. Nothing was changed")
+	errPick   = lang.Err("請從清單中選擇", "Choose a value from the list")
 )
 
 type param struct{ name, value string }
@@ -37,9 +38,9 @@ type dial struct {
 func newDial() *dial {
 	d := &dial{head: strings.Repeat(" \x00", reserved/2)}
 	for _, p := range []param{
-		{"CtxCfgPresent", "551e0bb0"}, {flagsKey, "00e00010"}, {"CtxCallback", ""}, {shadow, "01000000"},
+		{"CtxCfgPresent", "551e0bb0"}, {flagsKey, "00e00010"}, {name: "CtxCallback"}, {shadow, "01000000"},
 		{"CtxMaxConnectionTime", minutes(0)}, {"CtxMaxDisconnectionTime", minutes(0)}, {"CtxMaxIdleTime", minutes(0)},
-		{"CtxKeyboardLayout", ""}, {"CtxMinEncryptionLevel", "00"},
+		{name: "CtxKeyboardLayout"}, {"CtxMinEncryptionLevel", "00"},
 		{"CtxWorkDirectory", "00"}, {"CtxNWLogonServer", "00"}, {"CtxWFHomeDir", "00"}, {"CtxWFHomeDirDrive", "00"},
 		{"CtxWFProfilePath", "00"}, {"CtxInitialProgram", "00"}, {"CtxCallbackNumber", "00"},
 	} {
@@ -172,7 +173,7 @@ func (d *dial) set(part, value string) error {
 	if name, ok := dialTimes[part]; ok {
 		n, err := strconv.Atoi(value)
 		if value != "" && (err != nil || n < 0 || n > 71_582) { // 毫秒要放得進 32 個 bit
-			return errors.New("要填 0 到 71582 分鐘，0 是不限")
+			return lang.Err("請輸入 0 到 71582，0 為不限", "Enter 0 to 71582. 0 means no limit")
 		}
 		d.put(name, minutes(n))
 		return nil
@@ -190,7 +191,7 @@ func (d *dial) set(part, value string) error {
 		return nil
 	}
 	if len(value) > 500 {
-		return errors.New("太長了")
+		return lang.Err("太長，最多 500 bytes", "Too long, 500 bytes at most")
 	}
 	d.put(dialTexts[part], hex.EncodeToString([]byte(value))+"00")
 	return nil

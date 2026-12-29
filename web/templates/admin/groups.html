@@ -1,54 +1,98 @@
-{{define "main"}}<main class="page" id="main">
-<div class="head">
-<h1>群組</h1>
-<div class="actions"><a class="button" href="/samba">Samba 網域和電腦</a><a class="button" href="/groups/new">建立主機群組</a></div>
-</div>
-<nav class="jump" aria-label="這一頁有">
-{{- range .Sections}}
-<a href="#{{.ID}}">{{.Name}}</a>
-{{- end}}
-</nav>
-{{- range .Sections}}
-<section class="card" id="{{.ID}}" aria-labelledby="{{.ID}}-name">
-<h2 id="{{.ID}}-name">{{.Name}}</h2>
-{{- range .Groups}}
-<div class="group">
-{{- if or .Members .Admins}}
-<details id="{{.ID}}">
-<summary>{{template "group" .}}</summary>
-{{- with .Note}}
-<p class="hint">{{.}}</p>
-{{- end}}
-{{template "members" .Members}}
-{{- with .Admins}}
-<p class="title">其中是管理員的 <span class="mono small muted">{{.CN}}</span></p>
-{{template "members" .Members}}
-<p><a class="button" href="{{.AddURL}}">加人<span class="visually-hidden">進 {{.Name}}</span></a></p>
-{{- end}}
-{{- if .NoAdmins}}
-<p class="hint">它的管理員在它自己裡面設，這裡看不到。</p>
-{{- end}}
-{{template "change" .}}
-</details>
+{{define "main"}}<div class="people{{if .Group}} one{{end}}">
+{{- if .Group}}
+<section class="list" id="list" aria-label="{{t "名單" "List"}}">
+{{template "group-list" .List}}
+</section>
+<main class="person" id="main">
+{{template "group" .Group}}
+</main>
 {{- else}}
-<div id="{{.ID}}">
-<p class="title">{{template "group" .}}</p>
+<main class="list" id="main">
+{{template "group-list" .List}}
+</main>
+{{- end}}
+</div>{{end}}
+
+{{define "group-list"}}<div class="find">
+{{- if .Full}}
+<h1>{{t "群組" "Groups"}}</h1>
+{{- end}}
+<form method="get" action="/groups" role="search">
+<label class="visually-hidden" for="find">{{t "搜尋群組名稱" "Search by group name"}}</label>
+<input type="search" id="find" name="q" value="{{.Q}}" placeholder="{{t "搜尋" "Search"}}" autocomplete="off" autocapitalize="none" spellcheck="false">
+{{- range .Keep}}
+<input type="hidden" name="{{.Name}}" value="{{.Value}}">
+{{- end}}
+<button class="button" id="go">{{t "搜尋" "Search"}}</button>
+</form>
+{{- if .Full}}
+<a class="button wide-only" href="/samba">{{t "Samba 網域" "Samba domains"}}</a>
+{{- end}}
+<a class="button primary" href="/groups/new" title="{{t "新增主機群組" "New host group"}}">{{template "glyph" "add"}}{{if .Full}}{{t "新增主機群組" "New host group"}}{{else}}{{t "新增" "New"}}{{end}}</a>
+</div>
+<p class="found" role="status" id="found" data-before="{{.Before}}" data-after="{{.After}}">{{.Found}}</p>
+{{- range .Parts}}
+<section class="part" data-part{{if .Hide}} hidden{{end}} aria-labelledby="{{.ID}}">
+<h2 id="{{.ID}}">{{.Title}} <span data-count>{{.Count}}</span></h2>
+<table class="rows">
+<thead><tr><th scope="col" class="main">{{t "名稱" "Name"}}</th><th scope="col" class="own">cn</th><th scope="col" class="state number">{{t "成員" "Members"}}</th><th scope="col" class="x x1">{{t "說明" "Description"}}</th></tr></thead>
+<tbody>
+{{- range .Items}}
+<tr class="item" data-find="{{.Find}}"{{if .Hidden}} hidden{{end}}{{if .On}} data-now{{end}}><th scope="row" class="main"><a href="{{.URL}}"{{if .On}} aria-current="true"{{end}}><span class="full">{{.Name}}</span> <span class="under mono">{{.CN}}</span></a></th><td class="own mono">{{.CN}}</td><td class="state number">{{.Count}}</td><td class="x x1"{{with .Note}} title="{{.}}"{{end}}>{{.Note}}</td></tr>
+{{- end}}
+</tbody>
+</table>
+</section>
+{{- else}}
+<p class="note hint">{{t "沒有群組" "No groups"}}</p>
+{{- end}}{{end}}
+
+{{define "group"}}<header class="top">
+<p class="to-list"><a href="{{.BackURL}}">{{t "返回名單" "Back to list"}}</a></p>
+<div class="head">
+<div class="name">
+<h1>{{.Name}}</h1>
+{{- if ne .Name .CN}}
+<span class="mono">{{.CN}}</span>
+{{- end}}
+<span class="muted">{{.Section}}</span>
+</div>
+<a class="button icon-only close" href="{{.BackURL}}" title="{{t "關閉" "Close"}}" aria-label="{{t "關閉" "Close"}}">{{template "glyph" "close"}}</a>
+</div>
+<div class="actions">
+{{- with .AddURL}}
+<a class="button" href="{{.}}">{{template "glyph" "add"}}{{t "新增成員" "Add members"}}</a>
+{{- end}}
+{{- with .URL}}
+<a class="button" href="{{.}}">{{template "glyph" "edit"}}{{t "屬性" "Attributes"}}</a>
+{{- end}}
+</div>
+</header>
+<div class="inside">
 {{- with .Note}}
-<p class="hint">{{.}}</p>
+<p class="info">{{.}}</p>
 {{- end}}
-{{template "change" .}}
-</div>
-{{- end}}
-{{- if .AddURL}}
-<a class="button" href="{{.AddURL}}">加人<span class="visually-hidden">進 {{.Name}}</span></a>
-{{- end}}
-</div>
+<section class="panel" aria-labelledby="members">
+<div><h2 id="members">{{t "成員" "Members"}}</h2><span class="muted">{{.Count}}</span></div>
+{{- if .Members}}
+{{template "members" .Members}}
+{{- else}}
+<p class="muted">{{t "沒有成員" "No members"}}</p>
 {{- end}}
 </section>
+{{- with .Admins}}
+<section class="panel" aria-labelledby="admins">
+<div><h2 id="admins">{{t "管理員" "Admins"}}</h2><span class="muted">{{.Count}}</span> <span class="mono small muted">{{.CN}}</span></div>
+{{- if .Members}}
+{{template "members" .Members}}
+{{- else}}
+<p class="muted">{{t "沒有成員" "No members"}}</p>
 {{- end}}
-<p class="hint">要拿掉一個人，點他的名字，到他的頁面改。</p>
-</main>{{end}}
-
-{{define "group"}}<strong>{{.Name}}</strong>{{if ne .Name .CN}} <span class="mono small muted">{{.CN}}</span>{{end}} <span class="small muted">{{.Count}}</span>{{end}}
-
-{{define "change"}}{{with .URL}}<p class="change"><a href="{{.}}">全部欄位<span class="visually-hidden">：{{$.Name}}</span></a></p>{{end}}{{end}}
+<div class="inner"><div class="actions"><a class="button" href="{{.AddURL}}">{{template "glyph" "add"}}{{t "新增管理員" "Add admins"}}</a> <a class="button" href="{{.URL}}">{{t "屬性" "Attributes"}}</a></div></div>
+</section>
+{{- end}}
+{{- if .NoAdmins}}
+<p class="hint">{{t "此服務的管理員在服務內設定，不在 LDAP" "Admins of this service are set in the service itself, not in LDAP"}}</p>
+{{- end}}
+<p class="hint">{{t "移除成員請到該使用者的「服務」頁" "To remove a member, open the user's Services tab"}}</p>
+</div>{{end}}

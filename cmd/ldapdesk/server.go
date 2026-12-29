@@ -7,9 +7,11 @@ import (
 	"slices"
 	"strings"
 
+	"ldapdesk"
 	"ldapdesk/internal/acl"
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/desk"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/link"
 	"ldapdesk/internal/secret"
 	"ldapdesk/internal/tui"
@@ -61,7 +63,8 @@ func (a *app) check(args []string) (int, error) {
 	if len(list) > 0 || wrong {
 		return exitFound, nil
 	}
-	a.tell("沒有找到問題\n" + desk.NotChecked)
+	a.tell(a.t("未發現問題", "No problems found"))
+	a.tell(desk.NotChecked.In(lang.Default))
 	return exitOK, nil
 }
 
@@ -85,10 +88,10 @@ func (a *app) service(args []string) (int, error) {
 		return exitError, which("service")
 	}
 	if do != "scope" && (a.given("who") || a.given("see") || a.given("change") || limit.unlimited) {
-		return exitError, errUsage("--who、--see、--change、--unlimited 是 service scope 用的")
+		return exitError, errUsage{lang.Err("--who、--see、--change、--unlimited 僅適用於 service scope", "--who, --see, --change, and --unlimited only work with service scope")}
 	}
 	if *groupOnly && (do != "add" || *file != "") {
-		return exitError, errUsage("--no-account 是只建群組，不會有密碼")
+		return exitError, errUsage{lang.Err("--no-account 僅適用於 service add，且不可搭配 --service-password-file", "--no-account only works with service add, and not with --service-password-file")}
 	}
 	s, err := a.signIn("ldapdesk-cli", "cli")
 	if err != nil {
@@ -132,9 +135,9 @@ func (a *app) service(args []string) (int, error) {
 	}
 	exit, err := a.perform(s.cfg, plan, build)
 	if exit == exitOK && do == "add" {
-		a.tell("之後要再看：ldapdesk service show " + code)
+		a.tell(a.t("再次檢視設定：%s", "To see these settings again: %s", "ldapdesk service show "+code))
 		if !*groupOnly {
-			a.tell("要改它看得到什麼：ldapdesk service scope " + code)
+			a.tell(a.t("變更可見範圍：%s", "To change the scope: %s", "ldapdesk service scope "+code))
 		}
 	}
 	return exit, err
@@ -142,64 +145,74 @@ func (a *app) service(args []string) (int, error) {
 
 // newPassword 問服務帳號的新密碼，放進 pw，再用 build 看能不能用。不能用、或兩次不一樣，就當場說，再問一次。
 func (a *app) newPassword(code string, pw *secret.String, build func() (*desk.Plan, error)) (*desk.Plan, error) {
-	a.tell("服務帳號 " + code + " 要用的密碼，至少 16 個字。可以另外開一個視窗用 openssl rand -base64 24 產生，記得存到那個服務的設定裡")
+	a.tell(a.t("設定服務帳號%s的密碼，至少 16 個字元。可在另一個視窗執行 openssl rand -base64 24 產生，並存入該服務的設定",
+		"Set a password for service account %s, at least 16 characters. To generate one, run openssl rand -base64 24 in another window. Save it in the service's settings too", code))
 	for {
-		one, err := a.askPass("新密碼：")
+		one, err := a.askPass(a.t("新密碼：", "New password: "))
 		if err != nil {
 			return nil, err
 		}
 		*pw = one
 		plan, err := build()
 		if e, ok := errors.AsType[*desk.Error](err); ok && e.Kind == desk.BadInput && e.Field == "password" {
-			a.tell(e.Error())
+			a.tell(lang.Default.Err(e))
 			continue
 		} else if err != nil {
 			return nil, err
 		}
-		two, err := a.askPass("再打一次：")
+		two, err := a.askPass(a.t("再次輸入新密碼：", "Confirm new password: "))
 		if err != nil {
 			return nil, err
 		}
 		if one.Reveal() == two.Reveal() {
 			return plan, nil
 		}
-		a.tell("兩次打的不一樣，重新打")
+		a.tell(a.t("兩次輸入的密碼不一致，請重新輸入", "The passwords don't match. Enter them again"))
 	}
 }
 
 // note 寫一句提醒。那個服務的設定要填的是結果，寫到 stdout，前面不留空白，才能存起來或傳給管那個服務的人。
 func (a *app) note(text, indent string) {
-	name, _, _ := strings.Cut(text, "：")
-	if slices.Contains([]string{"網址", "bind DN", "base", "登入帳號的欄位", "filter"}, name) {
+	if desk.SettingLine(text) {
 		a.print(text)
 	} else {
 		a.tell(indent + text)
 	}
 }
 
-// checkConfig 一次檢查整份設定檔，和這台的金鑰。不用連線。
-func (a *app) checkConfig(args []string) (int, error) {
+// config 印出設定檔的範例，或一次檢查整份設定檔和這台的金鑰。不用連線。
+func (a *app) config(args []string) (int, error) {
 	what, err := a.parse(args, 1)
 	if err != nil {
 		return exitError, err
 	}
-	if what[0] != "check" {
+	switch what[0] {
+	case "example":
+		_, err := a.out.Write(ldapdesk.ConfigExample)
+		return exitOK, err
+	case "check":
+	default:
 		return exitError, which("config")
 	}
 	cfg, err := a.load(config.ForRules, config.ForDesk, config.ForLink, config.ForLogins, config.ForAdmin, config.ForPortal)
-	if _, cannot := errors.AsType[*fs.PathError](err); cannot {
+	_, none := errors.AsType[noConfig](err)
+	if _, cannot := errors.AsType[*fs.PathError](err); cannot || none {
 		return exitError, err
 	}
 	if err == nil {
 		_, err = link.LoadKey(cfg.Secrets.LinkKeyFile)
+		if errors.Is(err, fs.ErrNotExist) {
+			err = lang.Err("%s\n其他設定正確。若此主機僅執行 tui，可不設定金鑰，但無法產生密碼連結",
+				"%s\nEverything else is correct. If this host only runs tui, you can skip the key, but you can't create password links", err)
+		}
 	}
 	if err != nil {
-		for l := range strings.SplitSeq(err.Error(), "\n") {
+		for l := range strings.SplitSeq(lang.Default.Err(err), "\n") {
 			a.print(l)
 		}
 		return exitFound, nil
 	}
-	a.tell("設定檔沒有寫錯")
+	a.tell(a.t("設定檔正確", "The config file is valid"))
 	return exitOK, nil
 }
 
@@ -232,7 +245,7 @@ func (a *app) acl(args []string) (int, error) {
 		if len(list) > 0 {
 			return exitFound, nil
 		}
-		fmt.Fprintln(a.err, "和設定檔產生的一樣")
+		a.tell(a.t("與設定檔產生的規則一致", "Matches the rules from the config file"))
 		return exitOK, nil
 	}
 	return exitError, which("acl")

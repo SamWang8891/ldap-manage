@@ -1,11 +1,37 @@
-// 管理網頁的小幫手：複製、邊打字邊找人、邊填邊看會做什麼、找欄位。沒有 JavaScript 的時候，這些都有別的走法。
+// 管理網站的小幫手：複製、邊打字邊找、邊填邊看會做什麼、找欄位。沒有 JavaScript 的時候，這些都有別的走法。
 "use strict";
+
+// wake 讓這一塊動起來。打開的時候是整頁，換 tab 之後是換上來的那一塊
+function wake(root) {
+  for (const box of root.querySelectorAll("[data-script]")) box.hidden = false;
+  for (const button of root.querySelectorAll("[data-copy]")) copies(button);
+  for (const label of root.querySelectorAll(".show")) shows(label);
+  for (const button of root.querySelectorAll("[data-print]")) {
+    button.hidden = false;
+    button.addEventListener("click", () => print());
+  }
+  const services = root.querySelector("form#services");
+  if (services) unsaved(services);
+  const entry = root.querySelector("#fields");
+  if (entry) editor(entry);
+  reach();
+}
+
+wake(document);
+if (document.querySelector(".tabs")) {
+  liveTabs({
+    parts: ["#main"],
+    keep: true,
+    wake: (main) => {
+      wake(main);
+      layPanels(); // 收合起來的那幾塊
+    },
+  });
+}
 
 // 複製
 
-for (const box of document.querySelectorAll("[data-script]")) box.hidden = false;
-
-for (const button of document.querySelectorAll("[data-copy]")) {
+function copies(button) {
   button.hidden = false;
   button.addEventListener("click", async () => {
     const from = document.getElementById(button.dataset.copy);
@@ -13,10 +39,10 @@ for (const button of document.querySelectorAll("[data-copy]")) {
     const said = status(button.closest(".actions"));
     try {
       await navigator.clipboard.writeText(text);
-      said.textContent = `「${button.textContent}」好了`;
+      said.textContent = t("已複製", "Copied");
     } catch {
       pick(from, text);
-      said.textContent = "瀏覽器不讓網頁複製，已經幫你選起來了，請自己按複製";
+      said.textContent = t("瀏覽器不允許複製，文字已選取，請手動複製", "The browser blocked copying. The text is selected, copy it yourself");
     }
   });
 }
@@ -59,8 +85,8 @@ document.addEventListener("submit", (event) => {
   const text = button.textContent;
   const said = status(button.closest(".actions") ?? form);
   const before = said.textContent;
-  button.textContent = "處理中…";
-  said.textContent = "已經送出了，請等一下";
+  button.textContent = t("處理中…", "Working…");
+  said.textContent = t("已送出，請稍候", "Sent, please wait");
   const back = () => {
     clearTimeout(timer);
     removeEventListener("pageshow", back);
@@ -74,7 +100,7 @@ document.addEventListener("submit", (event) => {
 
 // 選單在手機上是可以左右滑的一行，現在這一頁要看得到。不用 scrollIntoView：Chrome 會改成從那裡開始按 Tab，跳到內容就按不到了
 
-const here = document.querySelector(".topbar nav [aria-current]");
+const here = document.querySelector(".menu [aria-current]");
 if (here) {
   const menu = here.closest("nav");
   const [at, box] = [here.getBoundingClientRect(), menu.getBoundingClientRect()];
@@ -83,33 +109,28 @@ if (here) {
 
 // 表格比畫面寬的時候才讓鍵盤停在上面捲。放得下還停的話，只是多按一次 Tab
 
-const tables = document.querySelectorAll(".table-scroll");
 function reach() {
-  for (const table of tables) {
+  for (const table of document.querySelectorAll(".table-scroll")) {
     const wide = table.scrollWidth > table.clientWidth + 1;
-    for (const [name, value] of [["tabindex", "0"], ["role", "region"], ["aria-label", "表格，可以左右捲"]]) {
+    for (const [name, value] of [["tabindex", "0"], ["role", "region"], ["aria-label", t("表格，可左右捲動", "Table, scrolls sideways")]]) {
       if (wide) table.setAttribute(name, value);
       else table.removeAttribute(name);
     }
   }
 }
-if (tables.length) {
-  reach();
-  addEventListener("resize", reach);
+addEventListener("resize", reach);
+
+// 名單的每一列，按哪裡都是打開那一筆。字可以選起來複製，所以選了字就不算按
+
+for (const row of document.querySelectorAll(".rows tbody tr")) {
+  row.addEventListener("click", (event) => {
+    if (event.target.closest("a, button, input, label") || String(getSelection())) return;
+    const link = row.querySelector(".main a");
+    link?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: event.ctrlKey, metaKey: event.metaKey, shiftKey: event.shiftKey }));
+  });
 }
 
-// 群組頁：連到收起來的那一個，就打開它
-
-function unfold() {
-  const at = [...document.querySelectorAll(".group > details")].find((x) => ["#" + x.id, encodeURI("#" + x.id)].includes(location.hash));
-  if (at) at.open = true;
-}
-if (document.querySelector(".group")) {
-  unfold();
-  addEventListener("hashchange", unfold);
-}
-
-// 名單
+// 在名單裡找
 
 const find = document.getElementById("find");
 if (find) search(find.closest(".list"));
@@ -125,7 +146,7 @@ function matches(all, typed) {
 function search(list) {
   const found = document.getElementById("found");
   const people = document.querySelector(".people");
-  const left = () => [...list.querySelectorAll(".item:not(.finding, [hidden])")];
+  const left = () => [...list.querySelectorAll(".item:not([hidden]) .main a")];
   let timer;
 
   const keep = (href) => {
@@ -135,13 +156,23 @@ function search(list) {
     return url.href;
   };
 
+  // stay 讓連結留在右邊現在的這個 tab。名單是打開頁面的時候寫好的，之後可能換過
+  const stay = (href) => {
+    const url = new URL(href), tab = new URL(location.href).searchParams.get("tab");
+    if (location.pathname !== url.pathname && !location.pathname.startsWith(url.pathname + "/")) return href;
+    url.pathname = location.pathname;
+    if (tab) url.searchParams.set("tab", tab);
+    else url.searchParams.delete("tab");
+    return url.href;
+  };
+
   // 打完才說，不然螢幕報讀每一個字都要念一次
   const say = (wait) => {
     clearTimeout(timer);
     timer = setTimeout(() => {
       const typed = find.value.trim();
       const n = left().length;
-      found.textContent = !typed ? "" : n ? `找到 ${n} 個人` : `${found.dataset.before}「${typed}」${found.dataset.after}`;
+      found.textContent = !typed ? "" : n ? t(`${n} 筆符合`, `${n} found`) : found.dataset.before + typed + found.dataset.after;
     }, wait);
   };
 
@@ -154,16 +185,21 @@ function search(list) {
     for (const part of list.querySelectorAll("[data-part]")) {
       const items = [...part.querySelectorAll(".item")];
       for (const item of items) item.hidden = !matches(item.dataset.find, typed);
-      part.hidden = items.every((item) => item.hidden);
+      const n = items.filter((item) => !item.hidden).length;
+      part.hidden = !n;
+      part.querySelector("[data-count]").textContent = n;
     }
     say(500);
     history.replaceState(null, "", keep(location.href)); // 重新整理的時候還在
   });
 
-  // 只剩一個人，按 Enter 就打開他。還有好幾個的話先不要打開，不然會開到同名的另一個人
+  // 只剩一筆，按 Enter 就打開。還有好幾個的話先不要打開，不然會開到同名的另一個
   find.form.addEventListener("submit", (event) => {
-    if (!find.value.trim()) return;
     event.preventDefault();
+    if (!find.value.trim()) {
+      location.href = keep(location.href);
+      return;
+    }
     const [first, ...more] = left();
     if (first && !more.length) location.href = keep(first.href);
     else if (first) first.focus();
@@ -173,20 +209,23 @@ function search(list) {
   // 換一個人看、做一件事，找的字都還在
   people.addEventListener("click", (event) => {
     const link = event.target.closest("a");
-    if (link?.pathname.startsWith("/people") && link.pathname !== "/people/new") link.href = keep(link.href);
+    if (!link || link.pathname.split("/")[1] !== location.pathname.split("/")[1] || link.pathname.endsWith("/new") || link.hasAttribute("download")) return;
+    link.href = keep(link.href);
+    if (list.contains(link) && !link.closest("tbody")) link.href = stay(link.href); // 排序、篩選，右邊不要跳走
   });
   people.addEventListener("submit", (event) => {
     if (event.target.method === "post") event.target.action = keep(event.target.action);
   });
+}
 
-  const now = list.querySelector(".item[aria-current]");
-  if (now && now.offsetTop + now.offsetHeight > list.clientHeight) list.scrollTop = now.offsetTop - list.clientHeight / 2;
+// 名單很長的時候，現在看的那一列要在畫面上
+const chosen = document.querySelector("#list [data-now]");
+if (chosen) {
+  const list = chosen.closest("#list"), at = chosen.getBoundingClientRect(), box = list.getBoundingClientRect();
+  if (at.bottom > box.bottom) list.scrollTop += at.top - box.top - box.height / 2;
 }
 
 // 一個人的服務：選了角色就幫他勾好，還沒按「更新服務」就要看得出來
-
-const services = document.querySelector("form#services");
-if (services) unsaved(services);
 
 // ticks 是換了角色之後要勾哪些：舊角色有、新角色沒有的拿掉，另外加的不動。和 internal/admin/role.go 的 takeRole 一樣。
 function ticks(now, old, role) {
@@ -200,16 +239,16 @@ function unsaved(form) {
   const button = form.querySelector(".actions button");
   const said = form.querySelector("#unsaved");
   const codes = (name) => roles.find((x) => x.value === name)?.dataset.services?.split(" ") ?? [];
-  const names = (list) => list.map((box) => box.closest("label").querySelector("span").firstChild.textContent.trim()).join("、");
+  const names = (list) => list.map((box) => box.closest("label").querySelector("span").firstChild.textContent.trim()).join(t("、", ", "));
   let sent = false;
 
   const look = () => {
     const add = boxes.filter((box) => box.checked && !box.defaultChecked);
     const remove = boxes.filter((box) => !box.checked && box.defaultChecked);
     const parts = [];
-    if (add.length) parts.push("加 " + names(add));
-    if (remove.length) parts.push("拿掉 " + names(remove));
-    said.textContent = parts.length ? "還沒更新：" + parts.join("；") : "";
+    if (add.length) parts.push(t("新增 ", "Add ") + names(add));
+    if (remove.length) parts.push(t("移除 ", "Remove ") + names(remove));
+    said.textContent = parts.length ? t("未儲存：", "Unsaved: ") + parts.join(t("；", "; ")) : "";
     button.classList.toggle("primary", parts.length > 0);
     button.classList.toggle("outline", !parts.length);
     return parts.length > 0;
@@ -242,9 +281,9 @@ if (form) preview(form);
 
 // lacking 是還差哪幾格。很多人會把整個姓名貼在「姓」。
 function lacking(sn, given, uid) {
-  if (/^\p{Script=Han}{3,}$/u.test(sn) && !given) return "姓和名要分開填";
-  const empty = [["姓", sn], ["名", given], ["帳號", uid]].filter(([, value]) => !value).map(([name]) => name);
-  return empty.length ? "還差：" + empty.join("、") : "";
+  if (/^\p{Script=Han}{3,}$/u.test(sn) && !given) return t("姓和名請分開填寫", "Enter first and last name separately");
+  const empty = [[t("姓", "Last name"), sn], [t("名", "First name"), given], [t("帳號", "Username"), uid]].filter(([, value]) => !value).map(([name]) => name);
+  return empty.length ? t("未填：", "Missing: ") + empty.join(t("、", ", ")) : "";
 }
 
 function preview(form) {
@@ -254,7 +293,7 @@ function preview(form) {
   const begin = [...plan.childNodes];
   const wait = document.getElementById("wait");
   const uidField = document.getElementById("uid-field");
-  const lost = "連不到這個網站。等一下再按表單下面的按鈕，填好的都還在。";
+  const lost = t("無法連線到 ldapdesk，請稍後再按表單下方的按鈕，內容會保留", "Can't reach ldapdesk. Try the button below the form again later, your input is kept");
   const typed = (name) => form.elements[name].value.trim();
   const lack = () => lacking(typed("sn"), typed("given_name"), typed("uid"));
   let timer, speaking;
@@ -266,7 +305,7 @@ function preview(form) {
     plan.classList.add("old");
     for (const button of plan.querySelectorAll("button")) button.disabled = true;
     extras();
-    if (lack() || plan.contains(wait)) waiting(lack() || "正在看這樣可不可以建立…");
+    if (lack() || plan.contains(wait)) waiting(lack() || t("檢查中…", "Checking…"));
     clearTimeout(speaking);
     clearTimeout(timer);
     timer = setTimeout(ask, 300);
@@ -313,10 +352,10 @@ function preview(form) {
     plan.classList.remove("old");
     const next = page.getElementById("plan");
     if (answer.status === 401) {
-      stuck("登入過期了。先在新的分頁登入，再回來按表單下面的按鈕，填好的都還在。", "/login");
+      stuck(t("登入已過期，請在新分頁登入後再按表單下方的按鈕，內容會保留", "Session expired. Sign in from a new tab, then use the button below the form. Your input is kept"), "/login");
     } else if (page.getElementById("new")) {
       const wrong = page.querySelector("#main [role=alert]");
-      waiting(lack() || wrong?.textContent || "看一下左邊標出來的那一格");
+      waiting(lack() || wrong?.textContent || t("請修正標示的欄位", "Fix the highlighted field"));
       look.hidden = true;
       notes(page);
       speak(document.querySelector("#new .error")?.textContent || wait.textContent);
@@ -325,9 +364,9 @@ function preview(form) {
       plan.replaceChildren(...next.children);
       look.hidden = true;
       notes(null);
-      speak(`${typed("uid")} 可以用，可以按「${plan.querySelector("button").textContent}」了`);
+      speak(t(`${typed("uid")} 可以使用`, `${typed("uid")} is available`));
     } else { // 出錯的頁面是一個標題和一句話。都沒有的話不是我們的網頁，是前面的 reverse proxy 說連不到
-      stuck([...page.querySelectorAll("#main h1, #main p")].map((x) => x.textContent).join("。") || lost);
+      stuck([...page.querySelectorAll("#main h1, #main p")].map((x) => x.textContent).join(t("。", ". ")) || lost);
     }
   }
 
@@ -338,7 +377,7 @@ function preview(form) {
     p.textContent = text;
     if (link) {
       const a = document.createElement("a");
-      Object.assign(a, { href: link, target: "_blank", textContent: "打開登入頁" });
+      Object.assign(a, { href: link, target: "_blank", textContent: t("登入", "Sign in") });
       p.append(" ", a);
     }
     plan.replaceChildren(begin.find((x) => x.nodeName === "H2"), p);
@@ -371,10 +410,7 @@ function preview(form) {
   }
 }
 
-// 全部欄位：找欄位、數改了幾個、多加一格、整天或整個小時一起勾。只送有改的，沒改的不用送
-
-const entry = document.getElementById("fields");
-if (entry) editor(entry);
+// 屬性：找欄位、數改了幾個、多加一格、整天或整個小時一起勾。只送有改的，沒改的不用送
 
 function editor(form) {
   const look = document.getElementById("find-field");
@@ -394,7 +430,7 @@ function editor(form) {
 
   function count() {
     const n = cells.filter(changed).length;
-    button.textContent = n ? `看看會改什麼 (${n})` : "看看會改什麼";
+    button.textContent = t("預覽", "Review") + (n ? ` (${n})` : "");
   }
   form.addEventListener("input", count);
   addEventListener("pageshow", count); // 按上一頁回來的時候，瀏覽器會把打過的字放回去
@@ -424,7 +460,7 @@ function editor(form) {
       fold.open = parts.length ? some : start.get(fold) || [...fold.querySelectorAll(".cell")].some(changed);
       any ||= some;
     }
-    document.getElementById("no-field").textContent = any ? "" : "沒有這個欄位。可能在下面「還沒有的欄位」裡，要先加上";
+    document.getElementById("no-field").textContent = any ? "" : t("沒有符合的屬性，可能在下方「可新增的 object class」", "No match. It may be under Available object classes below");
   });
 
   // 可以有好幾個值的，每一欄後面都有一格空的。有 JavaScript 就收起來，要加的時候再按
@@ -433,13 +469,13 @@ function editor(form) {
     const spare = rows[rows.length - 1];
     if (!spare || (rows.length === 1 && !cell.querySelector("[type=checkbox]"))) continue;
     const more = document.createElement("button");
-    Object.assign(more, { type: "button", className: "button link", textContent: "再加一個" });
+    Object.assign(more, { type: "button", className: "button link", textContent: t("新增一個值", "Add value") });
     spare.after(more);
     spare.remove();
     more.addEventListener("click", () => {
       const next = spare.cloneNode();
       if (form.contains(document.getElementById(next.id))) next.removeAttribute("id");
-      next.setAttribute("aria-label", `${cell.dataset.many}，再加一個`);
+      next.setAttribute("aria-label", t(`${cell.dataset.many}，新增的值`, `${cell.dataset.many}, new value`));
       more.before(next);
       next.focus();
     });
@@ -456,18 +492,18 @@ function editor(form) {
       const b = document.createElement("button");
       b.type = "button";
       b.textContent = th.textContent;
-      b.setAttribute("aria-label", `${what}全部勾或全部拿掉`);
+      b.setAttribute("aria-label", t(`${what}全選或全部取消`, `Toggle all, ${what}`));
       b.addEventListener("click", () => all(list));
       th.replaceChildren(b);
     };
     [...table.tBodies[0].rows].forEach((row, i) => press(row.cells[0], rows[i], row.cells[0].textContent));
-    [...table.tHead.querySelectorAll("th")].forEach((th, i) => press(th, rows.map((row) => row[i]), `星期${th.textContent}`));
+    [...table.tHead.querySelectorAll("th")].forEach((th, i) => press(th, rows.map((row) => row[i]), th.textContent));
   }
 }
 
 // 顯示密碼。送出之前要變回去，不然瀏覽器會把它當成一般的字記下來
 
-for (const label of document.querySelectorAll(".show")) {
+function shows(label) {
   const form = label.closest("form");
   const box = label.querySelector("input");
   const inputs = form.querySelectorAll('input[type="password"]');
@@ -503,11 +539,4 @@ if (picked) {
   });
   addEventListener("pageshow", tell);
   tell();
-}
-
-// 列印
-
-for (const button of document.querySelectorAll("[data-print]")) {
-  button.hidden = false;
-  button.addEventListener("click", () => print());
 }

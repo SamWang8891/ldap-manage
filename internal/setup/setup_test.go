@@ -124,7 +124,7 @@ cn: ldap-managers-branch
 description: ldapdesk: managers of ou=branch
 uniqueMember: cn=admin,dc=example,dc=org
 
-# 分部的 helpdesk
+# 分部的 Helpdesk
 dn: cn=ldap-helpdesk-branch,ou=Groups,dc=example,dc=org
 changetype: add
 objectClass: groupOfUniqueNames

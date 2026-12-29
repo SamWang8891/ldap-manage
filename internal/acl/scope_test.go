@@ -86,7 +86,7 @@ func TestManyOrgs(t *testing.T) {
 	}
 	// 名字長到放不下就要說，不能產生一份有洞的
 	c.Access.Protected = "cn=" + strings.Repeat("x", 1000) + ",ou=Groups,dc=example,dc=org"
-	if _, err := Rules(c); err == nil || !strings.Contains(err.Error(), "太長") {
+	if _, err := Rules(c); err == nil || !strings.Contains(err.Error(), "過長") {
 		t.Errorf("得到 %v", err)
 	}
 }

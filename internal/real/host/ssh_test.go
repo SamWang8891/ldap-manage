@@ -69,7 +69,7 @@ func hostService(h *host) {
 	want(h, "沒有這個服務", h.withKey(uid), false)
 	v, err := h.board().View(uid)
 	h.ok(err)
-	if len(v.Problems) == 0 || v.Problems[0].Title != "他想登入 ssh，但是沒有權限" {
+	if len(v.Problems) == 0 || v.Problems[0].Title != "登入 ssh 失敗，沒有權限" {
 		h.Errorf("主機不讓他進，ldapdesk 說 %+v", v.Problems)
 	}
 
@@ -147,15 +147,15 @@ func records(h *host) {
 	}
 	try(first, "成功")
 	for range h.cfg.Lockout.MaxFailure {
-		try("no", "密碼錯")
+		try("no", "密碼錯誤")
 	}
 	truth[len(truth)-1] += "，開始鎖"
-	try(first, "鎖住中")
+	try(first, "已鎖定")
 	h.do(h.as("mgr.mei").Unlock(uid))
 	try(first, "成功")
 	time.Sleep(time.Second)            // 標記只記到秒
-	h.do(h.as("mgr.mei").Disable(uid)) // 之前的紀錄不能跟著變成「帳號停用中」
-	try(first, "帳號停用中")
+	h.do(h.as("mgr.mei").Disable(uid)) // 之前的紀錄不能跟著變成「帳號已停用」
+	try(first, "帳號已停用")
 
 	list, err := h.board().LoginsOf(uid, desk.LoginFilter{Since: start})
 	h.ok(err)
@@ -184,7 +184,7 @@ func records(h *host) {
 	h.withPassword("nopass", c.Password.Reveal())
 	list, err = h.board().LoginsOf("nopass", desk.LoginFilter{Limit: 1})
 	h.ok(err)
-	want(h, "還沒設密碼的人登入主機", list[0].Text, "密碼對，但要先改密碼")
+	want(h, "還沒設密碼的人登入主機", list[0].Text, "密碼正確，須先變更密碼")
 }
 
 // sudo 用主機群組給。停用之後，開著的連線裡要打密碼的 sudo 也不能用。

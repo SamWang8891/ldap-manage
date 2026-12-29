@@ -137,6 +137,9 @@ func (w *world) disable() {
 	w.p.PwdEnd, w.p.SambaFlags, w.p.Mark = ago(time.Hour), "[DU         ]", stopped
 }
 
+// manager 是總部的組織管理員，能重設一般人的密碼。
+func (w *world) manager() { w.join(w.person("mgr.mei", hq), "ldap-managers-hq") }
+
 // saw 照時間插進一筆登入紀錄，加的順序不重要。回傳的指標只能在加下一筆之前用。
 func (w *world) saw(what loginlog.What, app string, at time.Time) *loginlog.Event {
 	i := slices.IndexFunc(w.Logins, func(e loginlog.Event) bool { return e.At.After(at) })

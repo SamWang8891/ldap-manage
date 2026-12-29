@@ -2,7 +2,6 @@ package admin
 
 import (
 	"cmp"
-	"fmt"
 	"maps"
 	"net/url"
 	"slices"
@@ -12,23 +11,32 @@ import (
 
 	"ldapdesk/internal/desk"
 	"ldapdesk/internal/fields"
+	"ldapdesk/internal/lang"
 )
 
-// 表格：很多人、群組或主機放在一起看。找什麼、照哪一欄排、第幾頁都在網址裡，存起來或傳給別人打開是同一張。
+// 批次編輯：很多人、群組或主機放在一起看。找什麼、照哪一欄排、第幾頁都在網址裡，存起來或傳給別人打開是同一張。
 
-// tableKinds 是有表格的幾種資料。unit 是一筆怎麼數。
+// tableKinds 是有表格的幾種資料。
 var tableKinds = []struct {
-	of         fields.Sort
-	name, unit string
-}{{fields.APerson, "使用者", "位"}, {fields.AGroup, "群組", "個"}, {fields.AHost, "主機", "台"}}
+	of   fields.Sort
+	name lang.Text
+}{
+	{fields.APerson, lang.Text{ZH: "使用者", EN: "Users"}},
+	{fields.AGroup, lang.Text{ZH: "群組", EN: "Groups"}},
+	{fields.AHost, lang.Text{ZH: "主機", EN: "Hosts"}},
+}
 
-func unitOf(of fields.Sort) string {
-	for _, k := range tableKinds {
-		if k.of == of {
-			return k.unit
-		}
+// many 是這種資料有幾筆：「3 個使用者」。
+func (c *call) many(of fields.Sort, n int) string {
+	switch of {
+	case fields.APerson:
+		return c.t("%d 個使用者", lang.N(n, "%d user", "%d users"), n)
+	case fields.AGroup:
+		return c.t("%d 個群組", lang.N(n, "%d group", "%d groups"), n)
+	case fields.AHost:
+		return c.t("%d 台主機", lang.N(n, "%d host", "%d hosts"), n)
 	}
-	return "筆"
+	return c.t("%d 筆資料", lang.N(n, "%d entry", "%d entries"), n)
 }
 
 type tableView struct {
@@ -37,8 +45,8 @@ type tableView struct {
 	Hidden      []option // 找的時候也要一起送的：哪一種、哪個組織、怎麼排
 	Heads       []headView
 	Rows        []rowView
-	Found       string // 「找到 48 位」
-	All         string // 「全部找到的 48 位」。一次改不了那麼多的時候是空的
+	Found       string // 「48 個使用者」
+	All         string // 「全部 48 個使用者」。一次改不了那麼多的時候是空的
 	TooMany     string // 太多所以不能一次全部改
 	Clear       string // 清掉找的字
 	CSV         string
@@ -139,34 +147,34 @@ func (c *call) tablePage(picked []string, wrong string) error {
 	if err != nil {
 		return err
 	}
-	admin, unit := c.d.Rights().Admin, unitOf(query.Of)
+	admin := c.d.Rights().Admin
 	v := &tableView{
-		frame: c.frame("表格", "/table"), CSV: tableURL("/table/csv", query, 0), Change: tableURL("/table/change", query, c.pageNumber()),
-		Do: doGroups(do), Print: admin, Error: wrong, Import: query.Of == fields.APerson && len(c.d.TableOrgs()) > 0,
+		frame: c.frame(c.t("批次編輯", "Bulk edit"), "/table"), CSV: tableURL("/table/csv", query, 0), Change: tableURL("/table/change", query, c.pageNumber()),
+		Do: c.doGroups(do), Print: admin, Error: wrong, Import: query.Of == fields.APerson && len(c.d.TableOrgs()) > 0,
 	}
 	c.tableTabs(v, query)
 	c.tableHeads(v, t, query)
 
 	n := len(t.Rows)
-	v.Found = fmt.Sprintf("共 %d %s", n, unit)
+	v.Found = c.t("共%s", "%s", c.many(query.Of, n))
 	if len(query.Find) > 0 {
 		v.Clear = tableURL("/table", desk.TableQuery{Of: query.Of, Org: query.Org, By: query.By, Desc: query.Desc}, 0)
-		if v.Found = fmt.Sprintf("找到 %d %s，全部有 %d %s", n, unit, t.All, unit); n == 0 {
-			v.Found = "沒有符合的"
+		if v.Found = c.t("符合 %d 筆，共%s", "%d of %s", n, c.many(query.Of, t.All)); n == 0 {
+			v.Found = c.t("無符合的資料", "No matches")
 		}
 	}
 	switch {
 	case n > desk.MostAtOnce:
-		v.TooMany = fmt.Sprintf("一次最多 %d %s，要全部一起改的話先找少一點。", desk.MostAtOnce, unit)
+		v.TooMany = c.t("一次最多變更%s，請縮小篩選範圍", "You can change up to %s at a time. Narrow the filter", c.many(query.Of, desk.MostAtOnce))
 	case n > 0:
-		v.All = fmt.Sprintf("全部找到的 %d %s", n, unit)
+		v.All = c.t("全部%s", "All %s", c.many(query.Of, n))
 	}
 	if len(t.Left) > 0 && admin {
-		v.Left = strings.Join(t.Left, "、")
+		v.Left = c.join(t.Left)
 	}
 	from, to := c.tablePages(v, query, n)
 	for _, r := range t.Rows[from:to] {
-		v.Rows = append(v.Rows, tableRow(t, r, slices.Contains(picked, r.DN)))
+		v.Rows = append(v.Rows, c.tableRow(t, r, slices.Contains(picked, r.DN)))
 	}
 	code := 200
 	if wrong != "" {
@@ -180,13 +188,13 @@ func (c *call) tablePage(picked []string, wrong string) error {
 func (c *call) tableTabs(v *tableView, query desk.TableQuery) {
 	if c.d.Rights().Admin {
 		for _, k := range tableKinds {
-			v.Kinds = append(v.Kinds, menuItem{Name: k.name, URL: tableURL("/table", desk.TableQuery{Of: k.of}, 0), On: k.of == query.Of})
+			v.Kinds = append(v.Kinds, menuItem{Name: k.name.In(c.s.o.Config.Lang), URL: tableURL("/table", desk.TableQuery{Of: k.of}, 0), On: k.of == query.Of})
 		}
 	}
 	if orgs := c.d.TableOrgs(); query.Of == fields.APerson && len(orgs) > 1 {
 		at := query
 		at.Org = ""
-		v.Orgs = append(v.Orgs, menuItem{Name: "全部組織", URL: tableURL("/table", at, 0), On: query.Org == ""})
+		v.Orgs = append(v.Orgs, menuItem{Name: c.t("全部組織", "All organizations"), URL: tableURL("/table", at, 0), On: query.Org == ""})
 		for _, o := range orgs {
 			at.Org = o.ID
 			v.Orgs = append(v.Orgs, menuItem{Name: o.Name, URL: tableURL("/table", at, 0), On: query.Org == o.ID})
@@ -227,7 +235,7 @@ func (c *call) tablePages(v *tableView, query desk.TableQuery, rows int) (from, 
 	last := max(1, (rows+pageSize-1)/pageSize)
 	page := min(c.pageNumber(), last)
 	if last > 1 {
-		v.Page = fmt.Sprintf("第 %d 頁，共 %d 頁", page, last)
+		v.Page = c.t("第 %d 頁，共 %d 頁", "Page %d of %d", page, last)
 	}
 	if page > 1 {
 		v.Prev = tableURL("/table", query, page-1)
@@ -244,7 +252,7 @@ const mostSaid = 4
 // longText 是超過幾個字就要能斷行，日期、email 這些不能斷。
 const longText = 32
 
-func tableRow(t *desk.Table, r desk.TableRow, picked bool) rowView {
+func (c *call) tableRow(t *desk.Table, r desk.TableRow, picked bool) rowView {
 	v := rowView{DN: r.DN, Name: r.Name, URL: entryURL(r.DN), Off: r.Off, Picked: picked}
 	if r.UID != "" {
 		v.URL = personURL(r.UID)
@@ -263,7 +271,7 @@ func tableRow(t *desk.Table, r desk.TableRow, picked bool) rowView {
 		if n := len(say) - mostSaid; n > 0 {
 			say, x.More = say[:mostSaid], n
 		}
-		x.Text = strings.Join(say, "、")
+		x.Text = c.join(say)
 		v.Cells = append(v.Cells, x)
 	}
 	if len(v.Cells) > 0 {
@@ -273,8 +281,8 @@ func tableRow(t *desk.Table, r desk.TableRow, picked bool) rowView {
 	return v
 }
 
-// doGroups 是勾好之後的選單。值的開頭說是哪一種事：field: 改欄位，join: 加進，leave: 移出。
-func doGroups(x *desk.BulkChoices) []doGroup {
+// doGroups 是勾好之後的選單。值的開頭說是哪一種事：field: 變更屬性，join: 加入，leave: 移除。
+func (c *call) doGroups(x *desk.BulkChoices) []doGroup {
 	var out []doGroup
 	add := func(name, value, text string) {
 		if n := len(out); n == 0 || out[n-1].Name != name {
@@ -283,14 +291,15 @@ func doGroups(x *desk.BulkChoices) []doGroup {
 		g := &out[len(out)-1]
 		g.Options = append(g.Options, option{Value: value, Name: text})
 	}
-	for _, do := range []struct{ verb, value string }{{"加進", "join:"}, {"移出", "leave:"}} {
-		for _, g := range x.Groups {
-			add(do.verb+g.Kind, do.value+g.DN, do.verb+" "+g.Name)
-		}
+	for _, g := range x.Groups {
+		add(c.t("加入：%s", "Add to: %s", g.Kind), "join:"+g.DN, c.t("加入%s", "Add to %s", g.Name))
+	}
+	for _, g := range x.Groups {
+		add(c.t("移除：%s", "Remove from: %s", g.Kind), "leave:"+g.DN, c.t("從%s移除", "Remove from %s", g.Name))
 	}
 	for _, p := range x.Parts {
 		for _, f := range p.Fields {
-			add("改欄位："+p.Title, "field:"+f.Key, "改「"+f.Label+"」")
+			add(c.t("變更屬性：%s", "Change attribute: %s", p.Title), "field:"+f.Key, c.t("變更%s", "Change %s", f.Label))
 		}
 	}
 	return out
@@ -310,10 +319,10 @@ func (c *call) tableCSV() error {
 	rows := make([][]string, len(t.Rows))
 	for i, r := range t.Rows {
 		for _, say := range r.Say {
-			rows[i] = append(rows[i], strings.Join(say, "、"))
+			rows[i] = append(rows[i], c.join(say))
 		}
 	}
 	name := map[fields.Sort]string{fields.APerson: "people", fields.AGroup: "groups", fields.AHost: "hosts"}[query.Of]
-	c.s.o.Log.Info("下載表格", "who", c.d.UID(), "of", string(query.Of), "rows", len(rows), "find", slices.Sorted(maps.Keys(query.Find)))
+	c.s.o.Log.Info(lang.Default.T("下載 CSV", "CSV download"), "who", c.d.UID(), "of", string(query.Of), "rows", len(rows), "find", slices.Sorted(maps.Keys(query.Find)))
 	return sendCSV(c.w, name+"-"+c.now().In(c.s.o.Config.Location()).Format("2006-01-02")+".csv", head, rows)
 }

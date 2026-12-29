@@ -11,17 +11,20 @@ import (
 
 	"ldapdesk/internal/desk"
 	"ldapdesk/internal/directory"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/secret"
 )
 
 // lost 是要用到 LDAP、可是連線斷了。問他要不要重新登入，底下的畫面和打的字都不動。
 func (m *model) lost() tea.Cmd {
-	m.push(&choose{title: "要重新登入才能繼續", options: []option{
-		{text: "重新登入，回到這裡", do: m.login},
-		{text: "先不要", do: func() tea.Cmd { return nil }},
+	m.push(&choose{title: m.t("需要重新登入才能繼續", "Sign in again to continue"), options: []option{
+		{text: m.signInText(), do: m.login},
+		{text: m.t("稍後再登入", "Not now"), do: func() tea.Cmd { return nil }},
 	}})
 	return nil
 }
+
+func (m *model) signInText() string { return m.t("重新登入", "Sign in again") }
 
 // expire 是登入的人權限或密碼變了。舊的資料不能再看，只能重新登入或離開。剛做完一件事的話，等他看完結果再問。
 func (m *model) expire(why error) tea.Cmd {
@@ -30,9 +33,9 @@ func (m *model) expire(why error) tea.Cmd {
 		return nil
 	}
 	if _, ok := m.top().(*result); !ok {
-		m.push(&choose{title: why.Error(), must: true, options: []option{
-			{text: "重新登入，回到這裡", do: m.login},
-			{text: "離開", do: func() tea.Cmd { return tea.Quit }},
+		m.push(&choose{title: m.cfg.Err(why), must: true, options: []option{
+			{text: m.signInText(), do: m.login},
+			{text: m.quitText(), do: func() tea.Cmd { return tea.Quit }},
 		}})
 	}
 	return nil
@@ -45,13 +48,13 @@ func (m *model) login() tea.Cmd {
 		err := d.Reach()
 		return func() tea.Cmd {
 			if err != nil {
-				m.note, m.bad = "還是連不到 LDAP，等一下再試。這一頁和打的字都還在", true
+				m.note, m.bad = m.t("仍無法連線到 LDAP，請稍後重試。輸入的內容已保留", "Still can't reach LDAP. Try again later. Your input is kept"), true
 				if e, ok := errors.AsType[*directory.Error](err); ok && e.BadCert { // 等再久也沒用
-					m.note = err.Error()
+					m.note = m.cfg.Err(err)
 				}
 				return nil
 			}
-			s := &signIn{old: d, quit: m.ctx.Done()}
+			s := &signIn{old: d, lang: m.cfg.Lang, quit: m.ctx.Done()}
 			return m.exec(s, func(err error) tea.Msg {
 				return answer{0, func() tea.Cmd { return m.signedIn(s, err) }}
 			})
@@ -65,15 +68,15 @@ func (m *model) signedIn(s *signIn, err error) tea.Cmd {
 		m.touched = m.o.Now()
 	}
 	if s.made == nil {
-		m.say("沒有登入，這一頁和打的字都還在")
+		m.say(m.t("未登入，輸入的內容已保留", "Not signed in. Your input is kept"))
 		if err != nil {
-			m.note, m.bad = err.Error(), true
+			m.note, m.bad = m.cfg.Err(err), true
 		}
 		return nil
 	}
 	old := m.desk
-	m.desk, m.over, m.ldapErr = s.made, nil, nil
-	m.say("登入好了，可以接著做")
+	m.desk, m.own, m.over, m.ldapErr = s.made, true, nil, nil
+	m.say(m.t("已登入", "Signed in"))
 	if c, ok := m.top().(*choose); ok && c.must {
 		m.close(c)
 	}
@@ -81,7 +84,7 @@ func (m *model) signedIn(s *signIn, err error) tea.Cmd {
 	if !old.SameRights(m.desk) {
 		m.stack = []screen{newHome()}
 		m.board, m.people, m.findings = nil, nil, nil
-		m.say("登入好了。你的權限變了，所以回到名單")
+		m.say(m.t("已登入。權限已變更，返回名單", "Signed in. Your access changed, so you're back at the list"))
 	} else if c, ok := m.top().(*confirm); ok { // 那是用舊的連線算的，要重新算一次才能做
 		m.close(c)
 		m.note = ""
@@ -93,6 +96,7 @@ func (m *model) signedIn(s *signIn, err error) tea.Cmd {
 // signIn 離開全螢幕問密碼，再登入一次。不在全螢幕裡打，因為 bubbletea 除錯用的 log 會記下每一個按鍵。
 type signIn struct {
 	old      *desk.Desk
+	lang     lang.Lang
 	quit     <-chan struct{}
 	made     *desk.Desk // 登入好的，沒有登入就是 nil
 	answered bool       // 有人在，不是太久沒有按才結束的
@@ -107,7 +111,8 @@ func (s *signIn) SetStderr(io.Writer)   {}
 
 // Run 最多問三次，免得把自己鎖住。
 func (s *signIn) Run() error {
-	prompt := "\n重新登入 ldapdesk\n" + Clean(s.old.UID()) + " 的密碼 (先不登入就直接按 Enter)："
+	prompt := "\n" + s.lang.T("重新登入 ldapdesk", "Sign in to ldapdesk again") + "\n" +
+		s.lang.T("%s的密碼（直接按 Enter 取消）：", "Password for %s (press Enter to cancel): ", Clean(s.old.UID()))
 	for try := 1; ; try++ {
 		if _, err := io.WriteString(s.out, prompt); err != nil {
 			return err
@@ -125,7 +130,7 @@ func (s *signIn) Run() error {
 		if !directory.Is(err, directory.BadLogin) || try == 3 {
 			return err
 		}
-		prompt = "密碼不對，再打一次："
+		prompt = s.lang.T("密碼錯誤，請再輸入一次：", "Incorrect password. Try again: ")
 	}
 }
 

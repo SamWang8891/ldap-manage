@@ -3,8 +3,6 @@ package loginlog
 import (
 	"cmp"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"maps"
 	"slices"
 	"strconv"
@@ -13,6 +11,7 @@ import (
 
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 )
 
 const (
@@ -195,7 +194,7 @@ func (p *Parser) MarshalJSON() ([]byte, error) { return json.Marshal(p.state) }
 func (p *Parser) UnmarshalJSON(b []byte) error {
 	var s state
 	if err := json.Unmarshal(b, &s); err != nil {
-		return fmt.Errorf("存下來的狀態看不懂：%w", err)
+		return lang.Err("儲存的 log 讀取狀態無法解析：%s", "Can't parse the saved log state: %s", err)
 	}
 	// 以前的版本存的，可能還沒有某一種。從空的開始就好，不能因為這樣就讀不下去
 	if s.Conns == nil {
@@ -218,7 +217,7 @@ func (p *Parser) UnmarshalJSON(b []byte) error {
 		bad = bad || l == nil || len(l.Fails) == 0 && l.Until == 0
 	}
 	if bad {
-		return errors.New("存下來的狀態不完整")
+		return lang.Err("儲存的 log 讀取狀態不完整", "The saved log state is incomplete")
 	}
 	p.state = s
 	return nil

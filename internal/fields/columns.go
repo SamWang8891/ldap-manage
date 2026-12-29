@@ -1,7 +1,6 @@
 package fields
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
@@ -61,9 +60,9 @@ func (s *Schema) wrongColumns(c *config.Config) []string {
 		for _, w := range chosenColumns(c, sort) {
 			switch f := s.Field(sort, w.Attr); {
 			case f == nil:
-				out = append(out, fmt.Sprintf("設定檔第 %d 行：table.%s 的 %s 不是 LDAP 認得的欄位", w.Line, sort, w.Attr))
+				out = append(out, s.lang.T("設定檔第 %d 行：table.%s的%s不是 LDAP 屬性", "Config file line %d: %[3]s in table.%[2]s isn't an LDAP attribute", w.Line, sort, w.Attr))
 			case f.Secret:
-				out = append(out, fmt.Sprintf("設定檔第 %d 行：table.%s 的 %s 是密碼，不會放進表格", w.Line, sort, w.Attr))
+				out = append(out, s.lang.T("設定檔第 %d 行：table.%s的%s是密碼，不會顯示", "Config file line %d: %[3]s in table.%[2]s is a password and won't be shown", w.Line, sort, w.Attr))
 			}
 		}
 	}

@@ -40,7 +40,7 @@ func TestCutAnywhere(t *testing.T) {
 			l.t.Error("舊密碼還能登入")
 		}
 	}
-	// 建到一半的人會有標記，按「把帳號建完」；連標記都拿掉了就只差連結，重新產生一個
+	// 建到一半的人會有標記，按「完成建立」；連標記都拿掉了就只差連結，重新產生一個
 	finishUp := func(l *lab, d *Desk, uid string) {
 		l.t.Helper()
 		_, p := l.look(uid)

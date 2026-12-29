@@ -10,6 +10,7 @@ import (
 	"ldapdesk/internal/acl"
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/words"
 	"ldapdesk/slapd"
 )
@@ -18,11 +19,13 @@ const made = "# 用 ldapdesk setup 從設定檔產生的，不要手改。要改
 
 // Files 是整個資料夾的內容，檔名 → 內容。admin 是第一個系統管理員的帳號，在 org 這個組織裡。
 func Files(c *config.Config, org *config.Org, admin string) (map[string]string, error) {
+	c = c.In(lang.ZH) // 產生的檔案只有中文
 	if err := c.Check(config.ForRules, config.ForDesk); err != nil {
 		return nil, err
 	}
 	if c.IsNotPerson(admin) {
-		return nil, fmt.Errorf("%s 寫在 not_people 裡，不能當%s", admin, c.Labels.Admin)
+		return nil, lang.Err("%s已列在 not_people，不能設為%s", "%s is listed in not_people and can't have the %s role",
+			admin, lang.Text{ZH: c.Labels.Admin, EN: c.LabelsIn(lang.EN).Admin})
 	}
 	rules, err := acl.LDIF(c)
 	if err != nil {
@@ -113,7 +116,7 @@ func groups(c *config.Config, admin string) string {
 	for i := range c.Orgs {
 		s += orgGroups(c, &c.Orgs[i])
 	}
-	s += group(c, words.Say("不是", l.Admin, "、但在某個服務裡是管理員的人放這裡，", words.List([]string{l.Manager, l.Helpdesk}), "就不能重設他的密碼"),
+	s += group(c, words.Say("不是", l.Admin, "、但在某個服務裡是管理員的人放這裡，", words.List(c.Lang, []string{l.Manager, l.Helpdesk}), "就不能重設他的密碼"),
 		c.Access.Protected, "only admins can change these accounts")
 	s += group(c, words.Say(l.Admin, "。通常已經有了，會跳過"), c.Access.Admins, "administrators")
 	return s + fmt.Sprintf(`# %s

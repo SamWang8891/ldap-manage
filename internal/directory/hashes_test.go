@@ -47,6 +47,53 @@ func TestKindOf(t *testing.T) {
 	}
 }
 
+// 鎖住是 hash 前面多一個 !，原本的密碼就登不進去了。密碼本身有 ! 的不能算，那是他的密碼。
+func TestPasswordLocked(t *testing.T) {
+	const hash = "iTlBPmcwMeVkeWTWvhPPDaDkgYsbqqIx"
+	for _, x := range []struct {
+		name   string
+		values []string
+		want   bool
+	}{
+		{"LAM 鎖的", []string{"{SSHA}!" + hash}, true},
+		{"CRYPT", []string{"{CRYPT}!$6$saltsalt$abcdef"}, true},
+		{"ARGON2，最後有一個 0", []string{"{ARGON2}!$argon2id$v=19$m=7168,t=5,p=1$c2FsdHNhbHQ$aGFzaGhhc2g\x00"}, true},
+		{"! 在最前面", []string{"!{SSHA}" + hash}, true},
+		{"好幾個都鎖了", []string{"{SSHA}!" + hash, "{MD5}!XUFAKrxLKna5cZ2REBfFkg=="}, true},
+		{"好幾個，有一個還能用", []string{"{SSHA}!" + hash, "{SSHA}" + hash}, false},
+		{"沒有鎖", []string{"{SSHA}" + hash}, false},
+		{"沒有加密，密碼是 ! 開頭", []string{"!ming-secret-1"}, false},
+		{"CLEARTEXT，密碼是 ! 開頭", []string{"{CLEARTEXT}!ming-secret-1"}, false},
+		{"沒聽過的存法，不知道 ! 是什麼意思", []string{"{MySecret}!abcdefghijklmnop"}, false},
+		{"沒有密碼", nil, false},
+	} {
+		k := passwordKind(&Entry{DN: "uid=a,dc=example,dc=org", Attrs: []Attr{{Name: "userPassword", Values: x.values}}})
+		if k.Locked != x.want {
+			t.Errorf("%s：得到 %v", x.name, k.Locked)
+		}
+	}
+}
+
+// 看過之後改過密碼就不能信了。沒有密碼的人不會被鎖。
+func TestSnapshotPasswordLocked(t *testing.T) {
+	at := time.Date(2026, 12, 20, 5, 52, 0, 0, time.UTC)
+	p := &Person{DN: "uid=a,dc=example,dc=org", PwdChanged: at}
+	s := &Snapshot{}
+	want := func(name string, locked, known bool) {
+		t.Helper()
+		if l, k := s.PasswordLocked(p); l != locked || k != known {
+			t.Errorf("%s：得到 %v %v", name, l, k)
+		}
+	}
+	want("還沒看過", false, false)
+	s.KeepKinds([]PasswordKind{{DN: "UID=a, dc=example,dc=org", Kinds: []string{"SSHA"}, Changed: at, Locked: true}})
+	want("鎖住了", true, true)
+	p.PwdChanged = at.Add(time.Second)
+	want("之後改過密碼", false, false)
+	p.DN, p.PwdChanged = "uid=b,dc=example,dc=org", time.Time{}
+	want("沒有密碼", false, true)
+}
+
 // 印出整個東西也看不到密碼或 hash：裡面只有種類。
 func TestPasswordKindHoldsNoValue(t *testing.T) {
 	e := &Entry{DN: "uid=a,dc=example,dc=org", Attrs: []Attr{

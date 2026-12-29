@@ -18,18 +18,19 @@ import (
 func TestMessage(t *testing.T) {
 	c := labtest.Config(t)
 	at := time.Date(2026, 12, 27, 11, 52, 0, 0, c.Location())
-	mei := &Desk{cfg: c, name: "許美"}
+	mei := &Desk{shared: &shared{}, cfg: c, name: "許美"}
+	const rest = "請於 12/27（日）11:52 前完成設定。連結只能使用一次，請勿轉傳。若無法開啟或已過期，請與我聯絡。"
 	for _, x := range []struct {
 		name string
 		f    finish
 		want string
 	}{
 		{"新的人", finish{desk: mei, uid: "zq.kao", person: "uid=zq.kao,ou=hq," + base, name: "高子晴", new: true, unused: true},
-			"高子晴你好，你的帳號開好了：zq.kao（總部）。\n請打開下面的連結，幫自己設密碼：\nhttps://x/start#abc\n12/27（日）11:52 前要設好。連結只能用一次，請不要轉傳給別人。打不開或過期了跟我說，我再給你一個。\n許美"},
+			"高子晴你好，你的帳號已建立：zq.kao（總部）。\n請開啟以下連結設定密碼：\nhttps://x/start#abc\n" + rest + "\n許美"},
 		{"新的人，第二個連結", finish{desk: mei, uid: "zq.kao", person: "uid=zq.kao,ou=hq," + base, name: "高子晴", unused: true},
-			"高子晴你好，你的帳號開好了：zq.kao（總部）。之前給過的連結不能用了，請用這一個。\n請打開下面的連結，幫自己設密碼：\nhttps://x/start#abc\n12/27（日）11:52 前要設好。連結只能用一次，請不要轉傳給別人。打不開或過期了跟我說，我再給你一個。\n許美"},
-		{"本來就有帳號，cn=admin 給的", finish{desk: &Desk{cfg: c, name: "cn=admin", rights: Rights{Root: true}}, uid: "amy", person: "uid=amy,ou=hq," + base, name: "Amy Wang"},
-			"Amy Wang 你好，這是重新設密碼的連結，帳號是 amy（總部）。之前給過的連結不能用了，請用這一個。\n先把開著的網頁，和手機、電腦裡會自動登入的程式關掉，再打開它：\nhttps://x/start#abc\n12/27（日）11:52 前要設好。連結只能用一次，請不要轉傳給別人。打不開或過期了跟我說，我再給你一個。"},
+			"高子晴你好，你的帳號已建立：zq.kao（總部）。先前的連結已失效，請使用這一個。\n請開啟以下連結設定密碼：\nhttps://x/start#abc\n" + rest + "\n許美"},
+		{"本來就有帳號，cn=admin 給的", finish{desk: &Desk{shared: &shared{}, cfg: c, name: "cn=admin", rights: Rights{Root: true}}, uid: "amy", person: "uid=amy,ou=hq," + base, name: "Amy Wang"},
+			"Amy Wang 你好，這是重新設定密碼的連結，帳號為 amy（總部）。先前的連結已失效，請使用這一個。\n請先關閉已登入的網頁，以及手機、電腦上會自動登入的程式，再開啟連結：\nhttps://x/start#abc\n" + rest},
 	} {
 		if got := x.f.message(secret.New("https://x/start#abc"), at).Reveal(); got != x.want {
 			t.Errorf("%s：\n%s\n應該是\n%s", x.name, got, x.want)
@@ -44,7 +45,7 @@ func TestMessage(t *testing.T) {
 
 	one := *c
 	one.Orgs = one.Orgs[:1]
-	f = finish{desk: &Desk{cfg: &one}, uid: "x", person: "uid=x,ou=hq," + base, name: "高", new: true, unused: true}
+	f = finish{desk: &Desk{shared: &shared{}, cfg: &one}, uid: "x", person: "uid=x,ou=hq," + base, name: "高", new: true, unused: true}
 	if got := f.message(secret.New("L"), at).Reveal(); strings.Contains(got, "總部") {
 		t.Errorf("只有一個組織的話不用寫：%s", got)
 	}
@@ -63,13 +64,13 @@ func TestNeverUsed(t *testing.T) {
 	t.Cleanup(func() { l.wipe(uid) })
 	l.save()
 	r := l.run(mei.Create(NewPerson{Org: "hq", SN: "測", GivenName: uid, UID: uid}))
-	if !strings.Contains(r.Message.Reveal(), "你的帳號開好了："+uid+"（總部）。\n") || !strings.Contains(r.Message.Reveal(), r.Link.Reveal()) {
+	if !strings.Contains(r.Message.Reveal(), "你的帳號已建立："+uid+"（總部）。\n") || !strings.Contains(r.Message.Reveal(), r.Link.Reveal()) {
 		t.Errorf("建好的訊息：%s", r.Message.Reveal())
 	}
 	link := func(want bool, why string) {
 		t.Helper()
 		r := l.run(mei.NewLink(uid))
-		if c := l.open(r); c.New != want || strings.Contains(r.Message.Reveal(), "開好了") != want {
+		if c := l.open(r); c.New != want || strings.Contains(r.Message.Reveal(), "已建立") != want {
 			t.Errorf("%s：沒有用過 = %v，訊息 %s", why, c.New, r.Message.Reveal())
 		}
 	}
@@ -85,7 +86,7 @@ func TestNeverUsed(t *testing.T) {
 		l.ok(l.store.Save(loginlog.Batch{Add: e}, store.Position{LastLine: at}))
 	}
 	save(time.Now(), event("ldapdesk-portal", loginlog.OK, ""))
-	link(true, "打開連結的時候，自助頁會用一次性密碼登入")
+	link(true, "打開連結的時候，自助網站會用一次性密碼登入")
 	save(time.Now().Add(-time.Hour))
 	link(false, "登入紀錄停住了，不知道他有沒有用過")
 	save(time.Now(), event("gitlab", loginlog.OK, ""))
@@ -133,17 +134,17 @@ func TestUnlockTitles(t *testing.T) {
 
 	own := l.person("hq")
 	plan, r := unlock(own)
-	if !plan.Light || r.Title != "測試"+own+" ("+own+") 可以登入了" || !strings.Contains(r.Notes[0], "那個服務自己也擋了他") {
+	if !plan.Light || r.Title != "測試"+own+" ("+own+") 已解鎖，可以登入" || !strings.Contains(r.Notes[0], "該服務另有鎖定") {
 		t.Errorf("有自己的密碼：%q %q", r.Title, r.Notes)
 	}
 
 	holds := l.person("hq")
 	l.run(mei.NewLink(holds))
 	plan, r = unlock(holds)
-	if !strings.HasSuffix(r.Title, "解鎖了，請他打開連結設密碼") || len(plan.Warn) != 0 || !strings.Contains(plan.Will[0], "打開之前給的連結") || !strings.HasPrefix(r.Notes[0], "連結到 ") || len(r.Notes) != 1 {
+	if !strings.HasSuffix(r.Title, "已解鎖，請使用者開啟連結設定密碼") || len(plan.Warn) != 0 || !strings.Contains(plan.Will[0], "開啟先前的連結") || !strings.HasPrefix(r.Notes[0], "連結有效至 ") || len(r.Notes) != 1 {
 		t.Errorf("手上有連結：%q %q %q", r.Title, plan.Will, r.Notes)
 	}
-	if _, err := lee.Unlock(holds); !strings.HasSuffix(err.Error(), "現在沒有被鎖住，請他再打開一次連結") {
+	if _, err := lee.Unlock(holds); !strings.HasSuffix(err.Error(), "未鎖定，請使用者重新開啟連結") {
 		t.Errorf("沒有鎖住的時候：%v", err)
 	}
 
@@ -152,14 +153,14 @@ func TestUnlockTitles(t *testing.T) {
 	l.run(wang.Move(gone, "branch"))
 	l.run(wang.Move(gone, "hq"))
 	plan, r = unlock(gone)
-	if !strings.HasSuffix(r.Title, "解鎖了，還要給他新的設密碼連結") || len(plan.Warn) != 1 {
+	if !strings.HasSuffix(r.Title, "已解鎖，仍需新的密碼連結") || len(plan.Warn) != 1 {
 		t.Errorf("連結不能用了：%q %q", r.Title, plan.Warn)
 	}
 
 	unknown := l.person("hq")
 	_, p := l.look(unknown)
 	l.ok(l.root.Modify(p.DN, directory.Replace("pwdReset", "TRUE")))
-	if _, r = unlock(unknown); !strings.HasSuffix(r.Title, "解鎖了，但是他還沒有自己的密碼") {
+	if _, r = unlock(unknown); !strings.HasSuffix(r.Title, "已解鎖，但未設定自己的密碼") {
 		t.Errorf("不知道是誰設的：%q", r.Title)
 	}
 }
@@ -199,17 +200,17 @@ func TestBeforeLink(t *testing.T) {
 		event     func(*directory.Person) loginlog.Event
 		want      string
 	}{
-		{"自己的密碼", own, 0, nil, "他現在的密碼會馬上失效"},
+		{"自己的密碼", own, 0, nil, "目前密碼會立即失效"},
 		{"連結過期了", linked, 4 * day, by("ldapdesk-admin", "admin.wang"), ""},
-		{"別的工具設的", other, 0, by("", "cn=admin"), "他現在的密碼會馬上失效"},
-		{"他自己改過，之後又被標成要改", other, 0, by("ldapdesk-portal", loginlog.Self), "他現在的密碼會馬上失效"},
-		{"查不到", other, 0, nil, "他現在的密碼會馬上失效。之前給過他的連結也是"},
+		{"別的工具設的", other, 0, by("", "cn=admin"), "目前密碼會立即失效"},
+		{"他自己改過，之後又被標成要改", other, 0, by("ldapdesk-portal", loginlog.Self), "目前密碼會立即失效"},
+		{"查不到", other, 0, nil, "目前密碼和先前的連結會立即失效"},
 	} {
 		if got := warn(x.uid, x.later, x.event); got != x.want {
 			t.Errorf("%s：%q，應該是 %q", x.name, got, x.want)
 		}
 	}
-	if got := warn(linked, 0, by("ldapdesk-admin", "admin.wang")); !strings.HasPrefix(got, "admin.wang 在 ") || !strings.Contains(got, "才給過他連結，還沒用，到 ") {
+	if got := warn(linked, 0, by("ldapdesk-admin", "admin.wang")); !strings.HasPrefix(got, "admin.wang 於 ") || !strings.Contains(got, "產生的連結尚未使用，有效至 ") {
 		t.Errorf("還能用的連結：%q", got)
 	}
 }
@@ -227,7 +228,7 @@ func TestLinkCut(t *testing.T) {
 	l.ok(err)
 	proxy.CutAt(proxy.FirstWrite(), true)
 	r := plan.Run()
-	if !strings.HasPrefix(r.Title, "不知道「產生測試"+uid) || r.Nothing || !has(r.Notes, "他現在的密碼可能已經失效了，要再產生一次連結給他") || has(r.Notes, "做過的會跳過") || !r.Message.Empty() {
+	if !strings.HasPrefix(r.Title, "無法確認「產生測試"+uid) || r.Nothing || !has(r.Notes, "目前密碼可能已失效，請重新產生密碼連結") || has(r.Notes, "已完成的步驟會略過") || !r.Message.Empty() {
 		t.Errorf("得到 %q %q", r.Title, r.Notes)
 	}
 	if ok, _ := l.can(uid, labtest.People); ok {
@@ -251,14 +252,14 @@ func TestRetryingWarns(t *testing.T) {
 	plan, err := lee.Unlock(uid)
 	l.ok(err)
 	r := l.run(plan, nil)
-	if !strings.HasSuffix(r.Title, "解鎖了，但是很快會再被鎖") || !strings.Contains(strings.Join(plan.Warn, ""), "GitLab 舊密碼還沒清掉") ||
-		!strings.Contains(r.Notes[0], "GitLab 舊密碼還沒清掉") || r.Copy.Button != "複製給他的處理步驟" || r.Copy.Text == "" {
+	if !strings.HasSuffix(r.Title, "已解鎖，但很快會再次鎖定") || !strings.Contains(strings.Join(plan.Warn, ""), "重複使用舊密碼登入 GitLab") ||
+		!strings.Contains(r.Notes[0], "未清除 GitLab 的舊密碼") || r.Copy.Button != "複製處理步驟" || r.Copy.Text == "" {
 		t.Errorf("得到 %q %q %q %+v", r.Title, plan.Warn, r.Notes, r.Copy)
 	}
 	plan, err = lee.NewLink(uid)
 	l.ok(err)
 	if !slices.ContainsFunc(plan.Warn, func(s string) bool {
-		return strings.HasPrefix(s, "有程式一直用舊密碼登入 GitLab，換密碼不會讓它停")
+		return strings.HasPrefix(s, "重複使用舊密碼登入 GitLab，變更密碼後仍可能鎖定")
 	}) {
 		t.Errorf("換密碼之前：%q", plan.Warn)
 	}

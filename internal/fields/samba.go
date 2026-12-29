@@ -2,13 +2,14 @@ package fields
 
 import (
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"ldapdesk/internal/lang"
 )
 
 // flagOrder 是 sambaAcctFlags 裡字母的順序。沒列到的接在後面，不會不見。
@@ -44,7 +45,9 @@ func rank(letter rune) int {
 const week = 7 * 24
 
 // Days 是星期幾，從星期日開始，和 LDAP 裡的順序一樣。
-var Days = [7]string{"日", "一", "二", "三", "四", "五", "六"}
+var Days = [7]lang.Text{
+	t("星期日", "Sunday"), t("星期一", "Monday"), t("星期二", "Tuesday"), t("星期三", "Wednesday"), t("星期四", "Thursday"), t("星期五", "Friday"), t("星期六", "Saturday"),
+}
 
 // Hour 是一星期裡的一個小時在表單上的寫法，例如星期一早上九點是 1-9。
 func Hour(day, hour int) string { return strconv.Itoa(day) + "-" + strconv.Itoa(hour) }
@@ -93,55 +96,65 @@ func hoursValue(w *World, form []string) string {
 	return strings.ToUpper(hex.EncodeToString(b))
 }
 
-// hoursSay 把可以的時間說成一種一句，例如「星期一到星期五 9 到 18 點」。
-func hoursSay(form []string) []string {
+// hoursSay 把可以的時間說成一種一句，例如「星期一到星期五 9:00–18:00」「Monday to Friday, 9 AM–6 PM」。
+func hoursSay(l lang.Lang, form []string) []string {
 	if len(form) == week {
-		return []string{"隨時都可以"}
+		return []string{l.T("不限時間", "Any time")}
 	}
 	var out []string
 	for day := 0; day < 7; day++ {
-		from, spans := day, spansOf(form, day)
+		from, spans := day, spansOf(l, form, day)
 		if spans == "" {
 			continue
 		}
-		for day+1 < 7 && spansOf(form, day+1) == spans { // 連著幾天都一樣的說一次就好
+		for day+1 < 7 && spansOf(l, form, day+1) == spans { // 連著幾天都一樣的說一次就好
 			day++
 		}
-		name := "星期" + Days[from]
+		name := Days[from].In(l)
 		switch {
 		case day-from == 6:
-			name = "每天"
+			name = l.T("每天", "Every day")
 		case day > from:
-			name += "到星期" + Days[day]
+			name = l.T("%s到%s", "%s to %s", name, Days[day])
 		}
-		out = append(out, name+" "+spans)
+		out = append(out, l.T("%s%s", "%s, %s", name, spans))
 	}
 	if len(out) == 0 {
-		return []string{"都不行"}
+		return []string{l.T("全部禁止", "Never")}
 	}
 	return out
 }
 
 // spansOf 是一天裡可以的時間，都不行是空的。
-func spansOf(form []string, day int) string {
+func spansOf(l lang.Lang, form []string, day int) string {
 	var spans []string
 	for h := 0; h < 24; h++ {
 		from := h
 		for h < 24 && slices.Contains(form, Hour(day, h)) {
 			h++
 		}
-		if h > from {
-			spans = append(spans, fmt.Sprintf("%d 到 %d 點", from, h))
+		switch {
+		case h-from == 24:
+			return l.T("全天", "all day")
+		case h > from:
+			spans = append(spans, clock(l, from)+"–"+clock(l, h))
 		}
 	}
-	return strings.Join(spans, "、")
+	return l.Join(spans)
 }
 
-// domainGroups 是每個 Windows 網域本來就有的群組，編號是固定的。名稱在 Windows 上看到的是英文，所以兩種都寫。
+// clock 是整點的寫法。24 是一天的結尾。
+func clock(l lang.Lang, hour int) string {
+	if l == lang.EN {
+		return time.Date(2000, 1, 1, hour, 0, 0, 0, time.UTC).Format("3 PM")
+	}
+	return strconv.Itoa(hour) + ":00"
+}
+
+// domainGroups 是每個 Windows 網域本來就有的群組，編號是固定的。Windows 上只有英文的名稱，所以不翻。
 var domainGroups = []Pick{
-	{"513", "Domain Users 網域使用者"}, {"512", "Domain Admins 網域管理員"}, {"514", "Domain Guests 網域訪客"}, {"515", "Domain Computers 網域電腦"},
-	{"516", "Domain Controllers 網域控制站"}, {"517", "Cert Publishers 憑證發行者"}, {"518", "Schema Admins 架構管理員"},
-	{"519", "Enterprise Admins 企業管理員"}, {"520", "Group Policy Creator Owners 群組原則建立者"},
+	{"513", "Domain Users"}, {"512", "Domain Admins"}, {"514", "Domain Guests"}, {"515", "Domain Computers"}, {"516", "Domain Controllers"},
+	{"517", "Cert Publishers"}, {"518", "Schema Admins"}, {"519", "Enterprise Admins"}, {"520", "Group Policy Creator Owners"},
 }
 
 // DomainGroups 是這個網域本來就有的群組，ID 是完整的 SID。
@@ -166,7 +179,7 @@ func sid(w *World, typed string) (string, error) {
 	case reSID.MatchString(typed):
 		return typed, nil
 	}
-	return "", errors.New("沒有「" + typed + "」這個人或群組，或是他沒有 SID")
+	return "", lang.Err("找不到「%s」，或沒有 SID", "\"%s\" not found or has no SID", typed)
 }
 
 // named 找一個有 SID 的人或群組。

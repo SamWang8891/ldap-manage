@@ -237,7 +237,7 @@ func (w *world) savedPassword(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(v.Problems) == 0 || !strings.Contains(v.Problems[0].Detail, "登入 nextcloud 時密碼錯太多次") {
+	if len(v.Problems) == 0 || v.Problems[0].Facts[0].Text != "密碼錯誤次數過多" || !strings.HasPrefix(v.Problems[0].Facts[1].Text, "nextcloud，") {
 		t.Errorf("畫面上沒有說對是哪個服務把他鎖住的：%+v", v.Problems)
 	}
 }

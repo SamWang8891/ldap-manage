@@ -12,7 +12,6 @@ import (
 	"ldapdesk/internal/diagnose"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/web"
-	"ldapdesk/internal/words"
 )
 
 // ip 是這個請求從哪裡來的，寫 log 用。
@@ -21,7 +20,7 @@ func (c *call) ip() string { return web.ClientIP(c.r, c.s.proxies).String() }
 // uid 是網址裡的人，順便設好出錯的時候要回到哪裡。
 func (c *call) uid() string {
 	c.whom = strings.ToLower(c.r.PathValue("uid"))
-	c.back = menuItem{Name: "回到他的頁面", URL: c.along(personURL(c.whom))}
+	c.back = menuItem{Name: c.t("返回使用者頁面", "Back to user page"), URL: c.along(personURL(c.whom))}
 	return c.whom
 }
 
@@ -34,18 +33,18 @@ func (c *call) act(a *ask) error {
 }
 
 func (c *call) link() error {
-	uid, d := c.uid(), c.d
-	return c.act(&ask{target: uid, build: func() (*desk.Plan, error) { return d.NewLink(uid) }})
+	uid := c.uid()
+	return c.act(&ask{target: uid, build: func(d *desk.Desk) (*desk.Plan, error) { return d.NewLink(uid) }})
 }
 
 func (c *call) disable() error {
-	uid, d := c.uid(), c.d
-	return c.act(&ask{target: uid, danger: true, build: func() (*desk.Plan, error) { return d.Disable(uid) }})
+	uid := c.uid()
+	return c.act(&ask{target: uid, danger: true, build: func(d *desk.Desk) (*desk.Plan, error) { return d.Disable(uid) }})
 }
 
 func (c *call) restore() error {
-	uid, d := c.uid(), c.d
-	err := c.act(&ask{target: uid, build: func() (*desk.Plan, error) { return d.Restore(uid) }})
+	uid := c.uid()
+	err := c.act(&ask{target: uid, build: func(d *desk.Desk) (*desk.Plan, error) { return d.Restore(uid) }})
 	if !desk.Is(err, desk.NotNow) {
 		return err
 	}
@@ -67,7 +66,7 @@ func continueURL(uid string) string {
 
 // services 收這個人的頁面上勾的服務。
 func (c *call) services() error {
-	uid, d := c.uid(), c.d
+	uid := c.uid()
 	switch {
 	case c.asked():
 		return c.answer()
@@ -79,13 +78,13 @@ func (c *call) services() error {
 	if len(add)+len(remove) == 0 {
 		return c.redirect(c.along(personURL(uid) + "?same=#services"))
 	}
-	return c.propose(&ask{target: uid, build: func() (*desk.Plan, error) { return d.SetServices(uid, add, remove) }})
+	return c.propose(&ask{target: uid, build: func(d *desk.Desk) (*desk.Plan, error) { return d.SetServices(uid, add, remove) }})
 }
 
 // fix 修一個問題。網址是 /people/{uid}/fix/{問題的 id}?do=修法&on=哪個服務或群組，
 // 一個人可以同時有兩個一樣的問題，例如兩個群組都沒生效，所以要有 on。
 func (c *call) fix() error {
-	uid, d := c.uid(), c.d
+	uid := c.uid()
 	id, q := diagnose.ID(c.r.PathValue("id")), c.r.URL.Query()
 	if c.asked() {
 		return c.answer()
@@ -108,12 +107,12 @@ func (c *call) fix() error {
 	}
 	switch to := elsewhere(uid, do); {
 	case !slices.Contains(p.Fixes, do):
-		return &desk.Error{Kind: desk.NotFound, Text: "這個問題沒有這種做法"}
+		return &desk.Error{Kind: desk.NotFound, Text: c.t("此問題不適用這個處理方式", "This fix doesn't apply to this problem")}
 	case to != "":
 		return c.redirect(c.along(to))
 	}
 	on := about(p) // 網址沒有寫的話，從這裡開始就是這一個，按下去的時候不能換成另一個
-	return c.propose(&ask{target: uid, danger: do == diagnose.FinishDisable, build: func() (*desk.Plan, error) {
+	return c.propose(&ask{target: uid, danger: do == diagnose.FinishDisable, build: func(d *desk.Desk) (*desk.Plan, error) {
 		b, err := d.Load()
 		if b == nil {
 			return nil, err
@@ -141,7 +140,7 @@ func (c *call) problemOf(b *desk.Board, uid string, id diagnose.ID, do diagnose.
 	return diagnose.Problem{}, c.gone(uid, id, do)
 }
 
-// gone 是問題已經沒有了。他可能正在電話上等，所以要說現在怎麼樣，例如「現在沒有被鎖住」。
+// gone 是問題已經沒有了。他可能正在電話上等，所以要說現在怎麼樣，例如「未鎖定」。
 // 只有對整個帳號做的才能這樣問，要知道是哪個服務或群組的不行。
 func (c *call) gone(uid string, id diagnose.ID, do diagnose.Fix) error {
 	if do == "" { // 自己打的網址沒有寫
@@ -153,11 +152,11 @@ func (c *call) gone(uid string, id diagnose.ID, do diagnose.Fix) error {
 			return err
 		}
 	}
-	return &desk.Error{Kind: desk.NotNow, Text: "這個問題已經沒有了，不用再修"}
+	return &desk.Error{Kind: desk.NotNow, Text: c.t("問題已排除", "This problem is already resolved")}
 }
 
 // about 是這個問題出在哪個服務。一個人同時會有兩個的只有這種，其他的不分，是空的：
-// 被鎖住的人有程式在重試的話也寫得出服務，但是重試停了，他還是鎖著，還是同一個問題。
+// 鎖定的人有程式在重試的話也寫得出服務，但是重試停了，他還是鎖著，還是同一個問題。
 func about(p diagnose.Problem) string {
 	if p.ID == diagnose.DeniedService {
 		return p.App
@@ -241,14 +240,14 @@ func (c *call) edit() error {
 	case c.r.Method != http.MethodPost:
 	case c.form("form") == "move":
 		org := c.form("org")
-		return c.propose(&ask{target: uid, build: func() (*desk.Plan, error) { return d.Move(uid, org) }})
+		return c.propose(&ask{target: uid, build: func(d *desk.Desk) (*desk.Plan, error) { return d.Move(uid, org) }})
 	case c.form("form") == "duties":
 		add, remove := changes(c.r.PostForm)
 		if len(add)+len(remove) == 0 {
 			same = "duties"
 			break
 		}
-		return c.propose(&ask{target: uid, build: func() (*desk.Plan, error) { return d.SetDuties(uid, add, remove) }})
+		return c.propose(&ask{target: uid, build: func(d *desk.Desk) (*desk.Plan, error) { return d.SetDuties(uid, add, remove) }})
 	default:
 		e, err := c.typed()
 		if err == nil && e == (desk.Edit{}) {
@@ -256,7 +255,7 @@ func (c *call) edit() error {
 			break
 		}
 		if err == nil {
-			err = c.propose(&ask{target: uid, build: func() (*desk.Plan, error) { return d.EditPerson(uid, e) }})
+			err = c.propose(&ask{target: uid, build: func(d *desk.Desk) (*desk.Plan, error) { return d.EditPerson(uid, e) }})
 		}
 		if !desk.Is(err, desk.BadInput) {
 			return err
@@ -278,11 +277,11 @@ func (c *call) edit() error {
 	}
 	p := v.Person
 	view := &editView{
-		frame: c.frame(words.Say("改", c.whose(p), "的資料"), "/people"), CanDuties: v.May.Duties, Duties: v.Duties, Same: same,
-		DutyTitle: words.Say(fullName(v.Person), "的管理權限和主機群組"),
-		UIDNote:   words.Say("帳號", p.UID, "打錯的話，請", c.s.o.Config.Labels.Admin, "改。"),
-		Back:      menuItem{Name: words.Say("回到", p.Name(), "的頁面"), URL: c.back.URL},
-		Names:     []field{{Name: "sn", Label: "姓", Value: p.SN}, {Name: "given_name", Label: "名", Value: p.GivenName}},
+		frame: c.frame(c.t("編輯%s", "Edit %s", c.whose(p)), "/people"), CanDuties: v.May.Duties, Duties: v.Duties, Same: same,
+		DutyTitle: c.t("%s的管理權限與主機群組", "Admin rights and host groups for %s", fullName(v.Person)),
+		UIDNote:   c.t("變更帳號名稱請聯絡%s", "To change the username, contact your %s", c.s.o.Config.Labels.Admin),
+		Back:      menuItem{Name: c.t("返回%s", "Back to %s", p.Name()), URL: c.back.URL},
+		Names:     []field{{Name: "sn", Label: c.t("姓", "Last name"), Value: p.SN}, {Name: "given_name", Label: c.t("名", "First name"), Value: p.GivenName}},
 	}
 	if v.May.Services {
 		view.Services = c.along(personURL(uid) + "#services")
@@ -291,7 +290,7 @@ func (c *call) edit() error {
 		view.Rename = personURL(uid) + "/rename"
 	}
 	if v.May.Mail {
-		view.Names = append(view.Names, field{Name: "mail", Label: "email", Value: p.Mail, Mono: true})
+		view.Names = append(view.Names, field{Name: "mail", Label: "Email", Value: p.Mail, Mono: true})
 	}
 	code := http.StatusOK
 	for i := range view.Names {
@@ -302,20 +301,20 @@ func (c *call) edit() error {
 			f.Value, f.Had = c.form(f.Name), c.form("had_"+f.Name)
 		}
 		if wrong != nil && wrong.Field == f.Name {
-			f.Error = wrong.Text
+			f.Error = c.err(wrong)
 		}
 	}
 	if v.May.Move {
 		view.Lost = v.Person.Org == ""
 		for _, o := range c.s.o.Config.Orgs {
 			if o.ID != p.Org {
-				view.Move = append(view.Move, option{Value: o.ID, Name: words.Say("搬到", o.Name)})
+				view.Move = append(view.Move, option{Value: o.ID, Name: c.t("移至%s", "Move to %s", o.Name)})
 			}
 		}
 	}
 	if v.May.Raw && !v.May.Duties {
 		_, err := d.SetDuties(uid, nil, nil)
-		view.NoDuties = c.s.text(explain(err).text)
+		view.NoDuties = c.s.text(c.why(err))
 	}
 	c.s.write(c.w, code, "edit", view)
 	return nil
@@ -327,7 +326,7 @@ func (c *call) whose(p *directory.Person) string {
 	if o == nil || len(c.s.o.Config.Orgs) == 1 {
 		return fullName(p)
 	}
-	return p.Name() + " (" + p.UID + "，" + o.Name + ")"
+	return c.t("%s(%s，%s)", "%s (%s, %s)", p.Name(), p.UID, o.Name)
 }
 
 // typed 是姓名和 email 改了什麼。和畫這一頁的時候一樣的不算，別人剛改過的才不會被改回去。
@@ -336,10 +335,10 @@ func (c *call) typed() (desk.Edit, error) {
 	for _, x := range []struct {
 		name, label string
 		to          *string
-	}{{"sn", "姓", &e.SN}, {"given_name", "名", &e.GivenName}, {"mail", "email ", &e.Mail}} {
+	}{{"sn", c.t("姓", "Last name"), &e.SN}, {"given_name", c.t("名", "First name"), &e.GivenName}, {"mail", "Email", &e.Mail}} {
 		had, now := c.form("had_"+x.name), c.form(x.name)
 		if now == "" && had != "" { // desk 的空白是「不改」，不說的話他會以為清掉了
-			return e, &desk.Error{Kind: desk.BadInput, Field: x.name, Text: x.label + "不能空白"}
+			return e, &desk.Error{Kind: desk.BadInput, Field: x.name, Text: c.t("請輸入%s", "%s is required", x.label)}
 		}
 		if now != had {
 			*x.to = now

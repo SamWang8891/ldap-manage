@@ -3,7 +3,7 @@ package admin
 import (
 	"cmp"
 	"crypto/rand"
-	"fmt"
+	"errors"
 	"net/http"
 	"slices"
 	"sync"
@@ -11,9 +11,9 @@ import (
 
 	"ldapdesk/internal/desk"
 	"ldapdesk/internal/directory"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/scope"
 	"ldapdesk/internal/secret"
-	"ldapdesk/internal/words"
 )
 
 // 會改東西的都分兩步：先給人看會發生什麼事，再按一次才做。
@@ -29,20 +29,20 @@ import (
 // ask 是一次確認。
 type ask struct {
 	id     string
-	path   string   // 在哪個網址問的
-	target string   // 對誰做，log 裡寫的
-	on     string   // 選單裡的哪一個，空的是使用者
-	home   menuItem // 做完回到哪裡。空的是回 target 的頁面
-	danger bool     // 按鈕用警示色
-	build  func() (*desk.Plan, error)
-	form   *newForm        // 新增使用者填了什麼，回去改的時候要放回去。其他動作是 nil
-	edit   *desk.EntryEdit // 在全部欄位那一頁改了什麼，也要放回去
-	scope  *scope.Scope    // 服務帳號的範圍勾了什麼
-	given  secret.String   // 剛給服務帳號的密碼，結果那一頁顯示一次就丟掉
-	bulk   *desk.Bulk      // 表格裡勾了哪些、要改成什麼
-	file   *peopleFile     // 一次新增很多人的檔案
-	draft  *desk.Draft     // 在樹上新增一筆，填了什麼
-	look   bool            // 沒有壞處的也要先看一頁，例如貼了一串名字，要看對到的是誰
+	path   string                               // 在哪個網址問的
+	target string                               // 對誰做，log 裡寫的
+	on     string                               // 選單裡的哪一個，空的是使用者
+	home   menuItem                             // 做完回到哪裡。空的是回 target 的頁面
+	danger bool                                 // 按鈕用警示色
+	build  func(*desk.Desk) (*desk.Plan, error) // 給它的是現在這個請求的，換了語言，下一次就用新的語言說
+	form   *newForm                             // 新增使用者填了什麼，回去改的時候要放回去。其他動作是 nil
+	edit   *desk.EntryEdit                      // 在「所有屬性」那一頁改了什麼，也要放回去
+	scope  *scope.Scope                         // 服務帳號的範圍勾了什麼
+	given  secret.String                        // 剛給服務帳號的密碼，結果那一頁顯示一次就丟掉
+	bulk   *desk.Bulk                           // 表格裡勾了哪些、要改成什麼
+	file   *peopleFile                          // 一次新增很多人的檔案
+	draft  *desk.Draft                          // 在樹上新增一筆，填了什麼
+	look   bool                                 // 沒有壞處的也要先看一頁，例如貼了一串名字，要看對到的是誰
 
 	mu      sync.Mutex // 做的時候一直鎖著，同時按兩次的話，第二個等第一個做完，看同一份結果
 	shown   *desk.Plan // 給他看過的，還沒看過是 nil
@@ -112,7 +112,7 @@ func (c *call) asked() bool {
 // propose 記下他要做什麼，再帶他到確認頁。現在就做不了的話回傳原因。
 // 沒有壞處、也沒有要先知道的事，按了按鈕就直接做。用 GET 打開的不行，那可能只是瀏覽器先幫他載入。
 func (c *call) propose(a *ask) error {
-	p, err := a.build()
+	p, err := a.build(c.d)
 	if err != nil {
 		return err
 	}
@@ -139,10 +139,10 @@ func (c *call) propose(a *ask) error {
 func (c *call) didURL(a *ask) string { return c.along(personURL(a.target) + "?did=" + a.id + "#did") }
 
 // tell 是什麼都沒有做，回他的頁面說為什麼。
-func (c *call) tell(why string) error {
-	r := &desk.Report{Title: why, Nothing: true}
-	if c.r.Method == http.MethodPost { // 只是打開來看的，本來就不會改到什麼
-		r.Notes = []string{"什麼都沒有改。"}
+func (c *call) tell(why error) error {
+	r := &desk.Report{Title: c.err(why), Nothing: true}
+	if e, ok := errors.AsType[*desk.Error](why); c.r.Method == http.MethodPost && !(ok && e.Same) { // 只是打開來看的，本來就不會改到什麼
+		r.Notes = []string{c.t("未變更", "Nothing was changed")}
 	}
 	a := &ask{id: rand.Text(), target: c.whom, report: r}
 	c.v.add(a)
@@ -164,21 +164,21 @@ func (c *call) answer() error {
 		if r == nil || r.Undo == nil {
 			return errGone
 		}
-		return c.propose(&ask{target: a.target, on: a.on, home: a.home, build: r.Undo})
+		return c.propose(&ask{target: a.target, on: a.on, home: a.home, build: func(*desk.Desk) (*desk.Plan, error) { return r.Undo() }})
 	}
 	if q.Has("again") {
 		a := c.v.find(c.r.URL.Path, q.Get("again"))
 		if a == nil {
 			return errGone
 		}
-		c.back = a.backTo(c.back)
+		c.back = c.backTo(a)
 		return c.propose(&ask{target: a.target, on: a.on, home: a.home, danger: a.danger, build: a.build, form: a.form, edit: a.edit, scope: a.scope, given: a.given, bulk: a.bulk, file: a.file, draft: a.draft, look: a.look})
 	}
 	a := c.v.find(c.r.URL.Path, q.Get("id"))
 	if a == nil {
 		return errGone
 	}
-	c.back = a.backTo(c.back)
+	c.back = c.backTo(a)
 	if c.r.Method == http.MethodPost {
 		if v := c.mistyped(a); v != nil {
 			c.s.write(c.w, http.StatusUnprocessableEntity, "confirm", v)
@@ -203,7 +203,7 @@ func (c *call) answer() error {
 		}
 		return c.show("report", c.reportView(a, b))
 	}
-	p, err := a.build()
+	p, err := a.build(c.d)
 	if err != nil {
 		return err
 	}
@@ -213,20 +213,23 @@ func (c *call) answer() error {
 }
 
 // backTo 是不做的話回到哪裡。新增使用者要回到填好的表單。
-func (a *ask) backTo(usual menuItem) menuItem {
+func (c *call) backTo(a *ask) menuItem {
+	back := menuItem{Name: c.t("返回編輯", "Back to editing")}
 	switch {
 	case a.edit != nil || a.scope != nil:
-		return menuItem{Name: "回去改", URL: withParam(a.home.URL, "back", a.id)}
+		back.URL = withParam(a.home.URL, "back", a.id)
 	case a.bulk != nil && a.bulk.Field != "":
-		return menuItem{Name: "回去改", URL: withParam(a.path+"?"+queryOf(a.home.URL), "pick", a.id)}
+		back.URL = withParam(a.path+"?"+queryOf(a.home.URL), "pick", a.id)
 	case a.draft != nil:
-		return menuItem{Name: "回去改", URL: withParam(draftURL(*a.draft), "back", a.id)}
+		back.URL = withParam(draftURL(*a.draft), "back", a.id)
 	case a.form != nil:
-		return menuItem{Name: "回去改", URL: "/people/new?back=" + a.id}
+		back.URL = "/people/new?back=" + a.id
 	case a.file != nil:
-		return menuItem{Name: "回去改", URL: "/import?back=" + a.id}
+		back.URL = "/import?back=" + a.id
+	default:
+		return c.back
 	}
-	return usual
+	return back
 }
 
 // do 是按下去了。
@@ -237,14 +240,14 @@ func (c *call) do(a *ask) error {
 	if a.report != nil {
 		return nil
 	}
-	p, err := a.build()
+	p, err := a.build(c.d)
 	if err != nil {
 		return err
 	}
 	if a.shown == nil {
 		return nil
 	}
-	// 看過之後情況變了，要做的已經不是同一件事：看到「把停用做完」，但是別人先把他恢復了。先給他看
+	// 看過之後情況變了，要做的已經不是同一件事：看到「完成停用」，但是別人先把他恢復了。先給他看
 	if a.changed = p.Button != a.shown.Button; a.changed {
 		return nil
 	}
@@ -290,13 +293,13 @@ func (c *call) confirmView(a *ask, p *desk.Plan) *confirmView {
 		Button: p.Button, Danger: a.danger, Action: c.r.URL.RequestURI(), Back: c.back,
 	}
 	if p.Type != "" {
-		v.Type = &field{Name: "typed", Label: "確定的話，打一次 " + p.Type, Mono: true, Need: true}
+		v.Type = &field{Name: "typed", Label: c.t("輸入「%s」以確認", `Type "%s" to confirm`, p.Type), Mono: true, Need: true}
 	}
 	if a.form != nil && c.d.Rights().Admin { // 別人不知道這些是什麼，看了只會以為還要做什麼
-		v.Note = "uidNumber、sambaSID 和主要群組會自動處理，不用填。"
+		v.Note = c.t("uidNumber、sambaSID 與主要群組會自動設定", "uidNumber, sambaSID, and the primary group are set automatically")
 	}
 	if a.file != nil {
-		v.Note = a.file.skipped("這次不會建。做完的那一頁可以接著改。") + a.file.unusedText(c.d.Rights().Admin, c.s.o.Config.Labels.Admin)
+		v.Note = c.then(c.skipping(a.file), c.unusedText(a.file))
 	}
 	return v
 }
@@ -318,7 +321,7 @@ type reportView struct {
 	Leader  string // 剩下的要請誰做
 	Back    menuItem
 	Create  bool   // 剛新增完，給他「再新增一位」
-	Fields  string // 剛建好的人的全部欄位，只給系統管理員
+	Fields  string // 剛建好的人的所有屬性，只給系統管理員
 }
 
 type stepView struct {
@@ -326,10 +329,10 @@ type stepView struct {
 	Bad, Weak         bool
 }
 
-// sendView 是要傳給他的話，裡面有設密碼連結。只有這裡會寫出來。
+// sendView 是要傳給他的話，裡面有密碼連結。只有這裡會寫出來。
 type sendView struct {
 	Who         string // 高子晴 (zq.kao)
-	Title       string // 「把這段話傳給高子晴 (zq.kao)」
+	Title       string // 「傳送訊息給高子晴 (zq.kao)」
 	Label, Copy string // 那一格的名稱、複製整格的按鈕
 	Text, Link  string
 	Until       string // 連結什麼時候過期
@@ -337,16 +340,16 @@ type sendView struct {
 
 // reportView 的 b 是現在的資料，斷線的話是 nil。
 func (c *call) reportView(a *ask, b *desk.Board) *reportView {
-	r, leader := a.report, c.s.o.Config.Labels.Admin
-	if c.d.Rights().Admin {
-		leader = "你" // 他自己就是
+	r, leader := a.report, c.t("需由%s處理", "Left for your %s", c.s.o.Config.Labels.Admin)
+	if c.d.Rights().Admin { // 他自己就是
+		leader = c.t("待處理", "Needs attention")
 	}
 	v := &reportView{
-		frame: c.frame(r.Title, cmp.Or(a.on, "/people")), Nothing: r.Nothing && desk.Is(r.Err, desk.NotNow), Steps: stepsOf(r), Notes: c.s.texts(r.Notes[len(r.Fill):]),
-		Left: r.Left, Leader: words.Say("還剩下這些要", leader, "處理"), Back: a.home, Create: a.form != nil,
+		frame: c.frame(r.Title, cmp.Or(a.on, "/people")), Nothing: r.Nothing && desk.Is(r.Err, desk.NotNow), Steps: c.stepsOf(r), Notes: c.s.texts(r.Notes[len(r.Fill):]),
+		Left: r.Left, Leader: leader, Back: a.home, Create: a.form != nil,
 		Copy: c.copyView("notes-text", r.Copy),
 	}
-	name, who := "他", "他"
+	name, who := a.target, a.target // 讀不到 LDAP 的話不知道姓名
 	if b != nil && a.home.URL == "" {
 		if p := b.Snap.Person(a.target); p != nil {
 			name, who = p.Name(), fullName(p)
@@ -357,15 +360,15 @@ func (c *call) reportView(a *ask, b *desk.Board) *reportView {
 	case a.form != nil && (len(r.Steps) == 0 || r.Steps[0].State != desk.Done): // 帳號沒有建出來，沒有他的頁面可以看
 		v.Back = c.back
 	case a.form == nil && b != nil && b.Snap.Person(a.target) == nil: // 剛刪掉
-		v.Back = toList
+		v.Back = c.s.toList()
 	default:
-		v.Back = menuItem{Name: words.Say("回到", name, "的頁面"), URL: c.along(personURL(a.target))}
+		v.Back = menuItem{Name: c.t("返回%s", "Back to %s", name), URL: c.along(personURL(a.target))}
 		if a.form != nil && c.d.Rights().Admin {
 			v.Fields = personURL(a.target) + "/fields"
 		}
 	}
 	if r.OK() && len(r.Steps) > 1 && a.home.URL == "" { // 一次加很多人的，要看得到每一個
-		v.Fine = fmt.Sprintf("%d 個步驟都做好了", len(r.Steps))
+		v.Fine = c.t("%d 個步驟已完成", lang.N(len(r.Steps), "%d step completed", "%d steps completed"), len(r.Steps))
 	}
 	if a.home.URL != "" {
 		v.Back = a.home
@@ -380,12 +383,12 @@ func (c *call) reportView(a *ask, b *desk.Board) *reportView {
 		if a.form != nil {
 			q.Set("uid", a.target) // 斷線的話要重新登入，那時候 again 已經沒有用了，還要知道剛剛在建誰
 		}
-		v.Err, v.Again = c.s.text(r.Err.Error()), withQuery(c.r.URL.EscapedPath(), q)
+		v.Err, v.Again = c.s.text(c.err(r.Err)), withQuery(c.r.URL.EscapedPath(), q)
 	}
 	if !r.Link.Empty() {
 		v.Send = c.sendView(r, who)
 	}
-	v.Fill, v.Once = a.settings(r)
+	v.Fill, v.Once = c.settings(a, r)
 	if r.Undo != nil {
 		v.Undo = c.undoOf(a)
 	}
@@ -395,25 +398,25 @@ func (c *call) reportView(a *ask, b *desk.Board) *reportView {
 func (c *call) sendView(r *desk.Report, who string) *sendView {
 	v := &sendView{Who: who, Link: r.Link.Reveal(), Until: c.clock(r.Expires)}
 	if r.Message.Empty() {
-		v.Title, v.Label, v.Copy, v.Text = words.Say("把這個連結傳給", who), "設密碼連結", "複製連結", v.Link
+		v.Title, v.Label, v.Copy, v.Text = c.t("傳送連結給%s", "Send this link to %s", who), c.t("密碼連結", "Password link"), c.t("複製連結", "Copy link"), v.Link
 	} else {
-		v.Title, v.Label, v.Copy, v.Text = words.Say("把這段話傳給", who), "要傳給他的話", "複製整段訊息", r.Message.Reveal()
+		v.Title, v.Label, v.Copy, v.Text = c.t("傳送訊息給%s", "Send this message to %s", who), c.t("訊息", "Message"), c.t("複製訊息", "Copy message"), r.Message.Reveal()
 	}
 	return v
 }
 
-func stepsOf(r *desk.Report) (out []stepView) {
+func (c *call) stepsOf(r *desk.Report) (out []stepView) {
 	for _, s := range r.Steps {
 		x := stepView{Text: s.Text, Note: s.Note}
 		switch s.State {
 		case desk.Done:
-			x.State = "做好了"
+			x.State = c.t("已完成", "Done")
 		case desk.Skipped:
-			x.State, x.Weak = "跳過", true
+			x.State, x.Weak = c.t("已略過", "Skipped"), true
 		case desk.Failed:
-			x.State, x.Bad = "沒成功", true
+			x.State, x.Bad = c.t("失敗", "Failed"), true
 		default:
-			x.State, x.Weak = "還沒做", true
+			x.State, x.Weak = c.t("未執行", "Not run"), true
 		}
 		out = append(out, x)
 	}

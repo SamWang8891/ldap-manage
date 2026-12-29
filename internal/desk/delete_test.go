@@ -57,7 +57,7 @@ func TestDelete(t *testing.T) {
 	l.ok(l.root.Modify(l.cfg.Access.Protected, directory.Add("uniqueMember", p.DN)))
 
 	wang := l.as("admin.wang")
-	if _, err := wang.Delete(uid); !Is(err, NotNow) || !strings.Contains(err.Error(), "要先停用") {
+	if _, err := wang.Delete(uid); !Is(err, NotNow) || !strings.Contains(err.Error(), "請先停用") {
 		t.Errorf("還沒停用：%v", err)
 	}
 	l.run(wang.Disable(uid))
@@ -75,12 +75,12 @@ func TestDelete(t *testing.T) {
 	if plan.Type != uid || plan.Light {
 		t.Errorf("要打帳號才能刪：%+v", plan)
 	}
-	for _, want := range []string{"刪掉帳號 " + uid, "移出受保護", "移出 t-list-" + uid, "移出 sudo 規則 t-number-" + uid, "移出 t-team-" + uid, "其他資料裡寫的他", boss, "t-role-" + uid, "GitLab", "1 把 SSH key", "t-rule-" + uid} {
+	for _, want := range []string{"刪除帳號 " + uid, "從受保護移除", "從 t-list-" + uid + " 移除", "從 sudo 規則 t-number-" + uid + " 移除", "從 t-team-" + uid + " 移除", "從其他資料移除此使用者", boss, "t-role-" + uid, "GitLab", "1 把 SSH 金鑰", "t-rule-" + uid} {
 		if !has(plan.Will, want) {
 			t.Errorf("會刪掉的沒有寫「%s」：%q", want, plan.Will)
 		}
 	}
-	for _, want := range []string{"不能復原", "編號 " + number + "，這個編號之後不會給新的人", "這些服務裡的帳號和資料不會刪"} {
+	for _, want := range []string{"無法復原", "uidNumber " + number + "。此編號不會再分配", "以下服務中的帳號與資料不會刪除"} {
 		if !has(plan.Warn, want) {
 			t.Errorf("提醒沒有寫「%s」：%q", want, plan.Warn)
 		}
@@ -103,7 +103,7 @@ func TestDelete(t *testing.T) {
 	l.ok(plan.Typed(" " + strings.ToUpper(uid) + " "))
 	r := l.run(plan, nil)
 	l.gone(uid)
-	if !has(r.Notes, "編號 "+number) || !strings.Contains(r.Copy.Text, "GitLab") {
+	if !has(r.Notes, "uidNumber "+number) || !strings.Contains(r.Copy.Text, "GitLab") {
 		t.Errorf("做完要說還有什麼留著：%q %q", r.Notes, r.Copy.Text)
 	}
 	l.wantValues(posix, "memberUid", "localbot")
@@ -114,7 +114,7 @@ func TestDelete(t *testing.T) {
 
 	b, err := wang.Load() // 他不在名單上了，但是查紀錄還是找得到
 	l.ok(err)
-	if n := b.Who("測試" + uid); !strings.HasSuffix(n.Note, "刪掉了") || !slices.Contains(n.UIDs, uid) || !slices.Contains(n.UIDs, uid+"@example.org") {
+	if n := b.Who("測試" + uid); !strings.HasSuffix(n.Note, "刪除") || !slices.Contains(n.UIDs, uid) || !slices.Contains(n.UIDs, uid+"@example.org") {
 		t.Errorf("找刪掉的人：%+v", n)
 	}
 	list, err := l.store.DeletedPeople()
@@ -124,7 +124,7 @@ func TestDelete(t *testing.T) {
 	}
 	audits, err := l.store.Audits(store.AuditQuery{Targets: []string{uid}, Limit: 1})
 	l.ok(err)
-	for _, want := range []string{"測試" + uid, "編號 " + number, "總部", "GitLab", "受保護"} {
+	for _, want := range []string{"測試" + uid, "uidNumber " + number, "總部", "GitLab", "受保護"} {
 		if len(audits) != 1 || audits[0].Action != "刪除使用者" || !strings.Contains(audits[0].Detail, want) {
 			t.Errorf("操作紀錄沒有「%s」：%+v", want, audits)
 		}
@@ -140,7 +140,7 @@ func TestDeleteRefuses(t *testing.T) {
 			t.Errorf("%s：得到 %v，應該有「%s」", uid, err, want)
 		}
 	}
-	refused(l.as("admin.wang"), "admin.wang", "不能刪掉自己")
+	refused(l.as("admin.wang"), "admin.wang", "不能刪除自己")
 
 	below := l.person("hq")
 	l.run(root.Disable(below))
@@ -148,7 +148,7 @@ func TestDeleteRefuses(t *testing.T) {
 	child := "cn=more," + p.DN
 	l.ok(l.root.Create(child, directory.Attr{Name: "objectClass", Values: []string{"organizationalRole"}}))
 	t.Cleanup(func() { _ = l.root.Remove(child); l.wipe(below) })
-	refused(root, below, "底下還有 1 筆")
+	refused(root, below, "底下還有 1 筆資料")
 
 	o := l.options()
 	o.Store = nil
@@ -157,7 +157,7 @@ func TestDeleteRefuses(t *testing.T) {
 	defer d.Close()
 	uid := l.person("hq")
 	l.run(root.Disable(uid))
-	refused(d, uid, "沒有放操作紀錄的資料庫")
+	refused(d, uid, "沒有操作紀錄資料庫")
 }
 
 // 他是最後一位系統管理員的話不能刪。停用的時候已經移出名單了，要從標記看出他原本是。
@@ -168,12 +168,12 @@ func TestDeleteLastAdmin(t *testing.T) {
 	p.Mark = &directory.Mark{Kind: directory.Disabled, Also: []string{cnOf(w.cfg.Access.Admins)}}
 	refused := func(why, want string) {
 		t.Helper()
-		d := &Desk{cfg: w.cfg, conn: &directory.Conn{}, uid: AdminUID, rights: Rights{Root: true, Admin: true}, o: Options{Now: func() time.Time { return w.now }}}
+		d := &Desk{shared: &shared{}, cfg: w.cfg, conn: &directory.Conn{}, uid: AdminUID, rights: Rights{Root: true, Admin: true}, o: Options{Now: func() time.Time { return w.now }}}
 		if err := (&Board{Snap: w.s, d: d}).canDelete(p, d.hadOf(w.s, p)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s：得到 %v", why, err)
 		}
 	}
-	const last, passed = "最後一位", "沒有放操作紀錄的資料庫" // 後面那句是過了這一關，才檢查的下一件事
+	const last, passed = "最後一位", "沒有操作紀錄資料庫" // 後面那句是過了這一關，才檢查的下一件事
 	refused("沒有別人了", last)
 	other := w.person("hq", "admin.two", "何承恩", w.cfg.Access.Admins)
 	refused("還有別人", passed)
@@ -192,7 +192,7 @@ func TestDeleteOffByOthers(t *testing.T) {
 	wang := l.as("admin.wang")
 	plan, err := wang.Delete(uid)
 	l.ok(err)
-	if plan.Type != "" || !strings.Contains(plan.Title, "停用做完") || !has(plan.Warn, "要先補做這一步") {
+	if plan.Type != "" || plan.action != finishDisable || !has(plan.Warn, "須先完成停用") {
 		t.Errorf("%+v", plan)
 	}
 	l.run(plan, nil)
@@ -289,14 +289,14 @@ func TestDeleteCut(t *testing.T) {
 	remove := plan.steps[n-1].run
 	plan.steps[n-1].run = func() (State, string, error) { proxy.CutAt(1, true); return remove() }
 	r := d.work(plan)
-	if !strings.HasSuffix(r.Title, "只刪了一半") || !has(r.Notes, "到他的頁面再按一次「刪除帳號」會接著做。找不到他的話，就是已經刪掉了") {
+	if !strings.HasSuffix(r.Title, "刪除未完成") || !has(r.Notes, "到使用者頁面再按一次「刪除使用者」繼續。找不到使用者表示已刪除") {
 		t.Errorf("得到 %q %q", r.Title, r.Notes)
 	}
 	l.gone(uid)
-	if _, err := l.as("admin.wang").Delete(uid); !Is(err, NotFound) || !strings.HasPrefix(err.Error(), "沒有 "+uid+" 這個人了。") || !strings.HasSuffix(err.Error(), "刪掉了") {
+	if _, err := l.as("admin.wang").Delete(uid); !Is(err, NotFound) || !strings.Contains(err.Error(), uid) || !strings.HasSuffix(err.Error(), "刪除") {
 		t.Errorf("回來要說刪掉了：%v", err)
 	}
-	if _, err := l.as("mgr.mei").Delete(uid); err == nil || strings.Contains(err.Error(), "刪掉") {
+	if _, err := l.as("mgr.mei").Delete(uid); err == nil || strings.Contains(err.Error(), "刪除") {
 		t.Errorf("別人不用知道：%v", err)
 	}
 }
@@ -324,12 +324,12 @@ func TestAfterDelete(t *testing.T) {
 	}
 	// 自己填也不行
 	entry := l.cfg.PersonDN(l.cfg.Org("hq"), "t.after")
-	if _, err := wang.EditEntry(EntryEdit{DN: entry, Cells: []CellEdit{l.fill(wang, entry, "uidNumber", fmt.Sprint(number))}}); err == nil || !strings.Contains(err.Error(), "刪掉了") {
+	if _, err := wang.EditEntry(EntryEdit{DN: entry, Cells: []CellEdit{l.fill(wang, entry, "uidNumber", fmt.Sprint(number))}}); err == nil || !strings.Contains(err.Error(), "已刪除的使用者") {
 		t.Errorf("填刪掉的人的編號：%v", err)
 	}
 
 	// 直接寫原始資料、匯入檔案的地方不擋，但是一定要說
-	const gone = "檔案可能還在主機上"
+	const gone = "主機上可能仍有其檔案"
 	plan, err := wang.RawModify(entry, []directory.Mod{directory.Replace("uidNumber", fmt.Sprint(number))})
 	if err != nil || !has(plan.Warn, gone) {
 		t.Errorf("改原始資料：%v %+v", err, plan)
@@ -351,7 +351,7 @@ func TestAfterDelete(t *testing.T) {
 		return text + "\n"
 	}
 	plan, err = wang.ImportLDIF(ldif(uid, 59001) + ldif("t.twin", 59001))
-	if err != nil || !has(plan.Warn, "認人") || !has(plan.Warn, "兩個人在主機上會變成同一個") {
+	if err != nil || !has(plan.Warn, "識別使用者") || !has(plan.Warn, "主機會視為同一使用者") {
 		t.Errorf("匯入兩個一樣的編號、用過的帳號：%v %+v", err, plan)
 	}
 
@@ -363,7 +363,7 @@ func TestAfterDelete(t *testing.T) {
 		}
 		plan, err := l.as(who).Create(n)
 		l.ok(err)
-		i := slices.IndexFunc(plan.Warn, func(s string) bool { return strings.Contains(s, "服務可能用帳號或 email 認人") })
+		i := slices.IndexFunc(plan.Warn, func(s string) bool { return strings.Contains(s, "以帳號或 Email 識別使用者的服務") })
 		if i < 0 || name != "" && !strings.Contains(plan.Warn[i], uid) && !strings.Contains(plan.Warn[i], name) {
 			t.Errorf("%s 要看到提醒：%q", who, plan.Warn)
 		}
@@ -371,7 +371,7 @@ func TestAfterDelete(t *testing.T) {
 			t.Errorf("不歸他管的人叫什麼名字，不能說：%q", plan.Warn[i])
 		}
 	}
-	if plan, err := wang.Rename("t.after", NewName{UID: uid}); err != nil || !has(plan.Warn, "認人") {
+	if plan, err := wang.Rename("t.after", NewName{UID: uid}); err != nil || !has(plan.Warn, "識別使用者的服務可能") {
 		t.Errorf("改名也要提醒：%v %+v", err, plan)
 	}
 	l.run(mei.Create(same))
@@ -385,18 +385,18 @@ func TestNameAfterRename(t *testing.T) {
 	t.Cleanup(func() { l.wipe(one); l.wipe(two); l.wipe(uid) })
 	l.run(wang.Rename(uid, NewName{UID: one, Mail: true}))
 	l.run(wang.Rename(one, NewName{UID: two, Mail: true}))
-	for who, want := range map[string]string{"admin.wang": two, "mgr.mei": two, "branch.mgr": "以前有別人用過這個帳號"} {
+	for who, want := range map[string]string{"admin.wang": two, "mgr.mei": two, "branch.mgr": "此帳號曾屬於其他使用者"} {
 		n := NewPerson{Org: "hq", SN: "新", GivenName: "人", UID: uid}
 		if who == "branch.mgr" {
 			n.Org = "branch"
 		}
 		plan, err := l.as(who).Create(n)
 		l.ok(err)
-		if !has(plan.Warn, "改了名字") || !has(plan.Warn, want) || who == "branch.mgr" && has(plan.Warn, two) {
+		if !has(plan.Warn, "變更帳號名稱") || !has(plan.Warn, want) || who == "branch.mgr" && has(plan.Warn, two) {
 			t.Errorf("%s：%q", who, plan.Warn)
 		}
 	}
-	if plan, err := wang.Rename(two, NewName{UID: uid}); err != nil || has(plan.Warn, "以前是") || has(plan.Warn, "別人用過") {
+	if plan, err := wang.Rename(two, NewName{UID: uid}); err != nil || has(plan.Warn, "曾屬於") {
 		t.Errorf("改回自己以前的名字不用提醒：%v %q", err, plan.Warn)
 	}
 	other := l.person("hq")
@@ -406,7 +406,7 @@ func TestNameAfterRename(t *testing.T) {
 	for user, warned := range map[string]bool{other: true, two: false} { // email 也一起換掉了，空出來的一樣要提醒
 		_, p := l.look(user)
 		plan, err := wang.EditPerson(user, Edit{SN: p.SN, GivenName: p.GivenName, Mail: uid + "@example.org"})
-		if err != nil || has(plan.Warn, "這個 email 以前是") != warned {
+		if err != nil || has(plan.Warn, "此 Email 曾屬於") != warned {
 			t.Errorf("%s 用 %s 的 email：%v %+v", user, uid, err, plan)
 		}
 	}
@@ -420,7 +420,7 @@ func TestMailAfterDelete(t *testing.T) {
 	l.run(d.Disable(uid))
 	l.remove(d, uid)
 	_, p := l.look(other)
-	const want = "這個帳號或 email 以前是"
+	const want = "此帳號或 Email 曾屬於"
 	if plan, err := d.EditPerson(other, Edit{SN: p.SN, GivenName: p.GivenName, Mail: mail}); err != nil || !has(plan.Warn, want) {
 		t.Errorf("改資料：%v %+v", err, plan)
 	}
@@ -440,7 +440,7 @@ func TestNumbersWithoutStore(t *testing.T) {
 	l := newLab(t)
 	d := l.as("admin.wang")
 	d.o.Store = nil // 這台沒有，或是打不開
-	const want = "查不到刪掉的人用過哪些編號"
+	const want = "無法查詢已刪除使用者的 uidNumber"
 	if _, err := d.Create(NewPerson{Org: "hq", SN: "測", GivenName: "試", UID: "t.nostore"}); !Is(err, NotNow) || !strings.Contains(err.Error(), want) {
 		t.Errorf("新增：%v", err)
 	}
@@ -461,10 +461,10 @@ func TestNumbersWithoutStore(t *testing.T) {
 	l.run(d.Fill(numbered))
 
 	entry := l.cfg.PersonDN(l.cfg.Org("hq"), numbered)
-	if plan, err := d.RawModify(entry, []directory.Mod{directory.Replace("uidNumber", "61991")}); err != nil || !has(plan.Warn, "查不到這個編號是不是刪掉的人的") {
+	if plan, err := d.RawModify(entry, []directory.Mod{directory.Replace("uidNumber", "61991")}); err != nil || !has(plan.Warn, "無法確認此編號是否曾屬於已刪除的使用者") {
 		t.Errorf("改原始資料：%v %+v", err, plan)
 	}
-	if plan, err := d.Rename(numbered, NewName{UID: "t.nostore3"}); err != nil || !has(plan.Warn, "查不到以前有沒有別人用過") {
+	if plan, err := d.Rename(numbered, NewName{UID: "t.nostore3"}); err != nil || !has(plan.Warn, "無法確認此帳號或 Email 是否曾由其他人使用") {
 		t.Errorf("改名：%v %+v", err, plan)
 	}
 }

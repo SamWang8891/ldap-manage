@@ -17,21 +17,21 @@
 {{define "icon"}}<svg class="icon" role="img" aria-label="{{.Kind.Name}}"><use href="#{{.Icon}}"/></svg>{{end}}
 
 {{define "tree-node"}}<div class="node{{if .On}} on{{end}}">
-{{- if .Toggle}}<a class="fork" href="{{.Toggle}}" aria-expanded="{{if .Level}}true{{else}}false{{end}}"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg><span class="visually-hidden">{{if .Level}}收起{{else}}打開{{end}} {{.Name}}</span></a>{{else}}<span class="fork"></span>{{end -}}
+{{- if .Toggle}}<a class="fork" href="{{.Toggle}}" aria-expanded="{{if .Level}}true{{else}}false{{end}}"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg><span class="visually-hidden">{{if .Level}}{{t "收起%s" "Collapse %s" .Name}}{{else}}{{t "展開%s" "Expand %s" .Name}}{{end}}</span></a>{{else}}<span class="fork"></span>{{end -}}
 <a class="leaf" href="{{.URL}}" title="{{.DN}}"{{if .On}} aria-current="true"{{end}}>{{template "icon" .}}<span class="leaf-name">{{if .Label}}{{.Label}} <span class="mono small">{{.Name}}</span>{{else}}{{.Name}}{{end}}{{if .Where}} <span class="leaf-where small">{{.Where}}</span>{{end}}</span></a>
 </div>{{end}}
 
 {{define "tree-level"}}<ul class="twigs">
 {{- if .Find}}
 <li class="twig-find"><p class="small">{{.Note}}</p>
-<form method="get" action="/tree" role="search" aria-label="在 {{.Name}} 底下找"><input type="hidden" name="in" value="{{.DN}}"><input type="search" name="q" aria-label="在 {{.Name}} 底下找" placeholder="在 {{.Name}} 底下找" autocomplete="off" autocapitalize="none" spellcheck="false"><button class="button">找</button></form></li>
+<form method="get" action="/tree" role="search" aria-label="{{t "在%s底下搜尋" "Search under %s" .Name}}"><input type="hidden" name="in" value="{{.DN}}"><input type="search" name="q" aria-label="{{t "在%s底下搜尋" "Search under %s" .Name}}" placeholder="{{t "在%s底下搜尋" "Search under %s" .Name}}" autocomplete="off" autocapitalize="none" spellcheck="false"><button class="button">{{t "搜尋" "Search"}}</button></form></li>
 {{- end}}
 {{- range .Nodes}}
 <li data-dn="{{.DN}}"{{if .Full}} data-full{{end}}>{{template "tree-node" .}}{{with .Level}}{{template "tree-level" .}}{{end}}</li>
 {{- end}}
 </ul>{{end}}
 
-{{define "tree-entry"}}<p class="to-list"><a href="{{.BackURL}}">回到樹</a></p>
+{{define "tree-entry"}}<p class="to-list"><a href="{{.BackURL}}">{{t "返回目錄樹" "Back to directory tree"}}</a></p>
 <div class="head">
 <div class="name">
 <h1 id="entry-title" tabindex="-1">{{.Title}}</h1>
@@ -39,7 +39,7 @@
 </div>
 {{- if not .Editor}}
 <div class="actions">
-<a class="button outline" href="{{.Edit}}">改</a>
+<a class="button outline" href="{{.Edit}}">{{t "編輯" "Edit"}}</a>
 {{- range .Actions}}
 <a class="button" href="{{.URL}}">{{.Name}}</a>
 {{- end}}
@@ -48,13 +48,13 @@
 </div>
 <p class="mono small path">{{range $i, $x := .Path}}{{if $i}},{{end}}{{if $x.On}}<span>{{$x.Name}}</span>{{else}}<a href="{{$x.URL}}">{{$x.Name}}</a>{{end}}{{end}}</p>
 {{- if .Person.URL}}
-<p class="info">服務、停用和密碼在他的頁面做，相關的地方會一起改。<a href="{{.Person.URL}}">{{.Person.Name}}</a></p>
+<p class="info">{{t "服務、停用和密碼請在使用者頁面變更，相關屬性會一併更新。" "Change services, status, and passwords on the user page, which also updates related attributes. "}}<a href="{{.Person.URL}}">{{.Person.Name}}</a></p>
 {{- end}}
 {{- if .Editor}}
 {{template "editor" .Editor}}
 {{- else}}
 {{- with .Below}}
-<p class="below">底下有 {{.Total}} 筆：{{range $i, $x := .Kinds}}{{if $i}}、{{end}}{{$x}}{{end}}</p>
+<p class="below">{{t "底下%s筆" "Entries below: %s" .Total}}{{with .Kinds}}{{t "（" " ("}}{{range $i, $x := .}}{{if $i}}{{t "、" ", "}}{{end}}{{$x}}{{end}}{{t "）" ")"}}{{end}}</p>
 {{- end}}
 {{- template "look" .}}
 {{- end}}{{end}}
@@ -67,11 +67,11 @@
 {{- end}}
 {{- if .Own}}
 <details class="facts">
-<summary>LDAP 自己記的 ({{len .Own}})</summary>
+<summary>{{t "系統屬性（%d）" "Operational attributes (%d)" (len .Own)}}</summary>
 {{template "look-rows" .Own}}
 </details>
 {{- end}}
-<p class="small muted">object class：{{range $i, $x := .Kinds}}{{if $i}}、{{end}}{{if .URL}}<a class="mono" href="{{.URL}}">{{.Name}}</a>{{else}}<span class="mono">{{.Name}}</span>{{end}}{{end}}</p>{{end}}
+<p class="small muted">{{t "object class：" "Object classes: "}}{{range $i, $x := .Kinds}}{{if $i}}{{t "、" ", "}}{{end}}{{if .URL}}<a class="mono" href="{{.URL}}">{{.Name}}</a>{{else}}<span class="mono">{{.Name}}</span>{{end}}{{end}}</p>{{end}}
 
 {{define "look-rows"}}<dl>
 {{- range .}}
@@ -84,9 +84,9 @@
 
 {{define "look-values"}}{{range .First}}{{template "look-value" .}}{{end}}
 {{- if .Rest}}
-<details><summary>還有 {{len .Rest}} 個</summary>{{range .Rest}}{{template "look-value" .}}{{end}}</details>
+<details><summary>{{t "還有%d 個" "%d more" (len .Rest)}}</summary>{{range .Rest}}{{template "look-value" .}}{{end}}</details>
 {{- end}}
 {{- with .Note}}<p class="muted">{{.}}</p>{{end}}
-{{- with .Files}}<p><a href="{{.}}">看檔案</a></p>{{end}}{{end}}
+{{- with .Files}}<p><a href="{{.}}">{{t "檢視檔案" "View file"}}</a></p>{{end}}{{end}}
 
 {{define "look-value"}}<p>{{if .URL}}<a href="{{.URL}}">{{.Text}}</a>{{else}}{{.Text}}{{end}}</p>{{end}}

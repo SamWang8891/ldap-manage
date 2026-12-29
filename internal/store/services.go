@@ -2,9 +2,9 @@ package store
 
 import (
 	"database/sql"
-	"fmt"
 	"time"
 
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/loginlog"
 )
 
@@ -26,7 +26,7 @@ func (s *Store) ServiceUses(since time.Time, accounts ...string) ([]Use, error) 
 		return u, err
 	})
 	if err != nil {
-		return nil, fmt.Errorf("讀不到服務帳號用過什麼：%w", err)
+		return nil, lang.Err("無法讀取服務帳號的使用紀錄：%s", "Can't read service account activity: %s", err)
 	}
 	return out, nil
 }
@@ -38,7 +38,7 @@ func (s *Store) pruneUses(before int64) error {
 	_, err := s.db.Exec(`DELETE FROM service_use WHERE at < ? OR rowid IN (
 		SELECT id FROM (SELECT rowid AS id, row_number() OVER (PARTITION BY account ORDER BY at DESC) AS n FROM service_use) WHERE n > ?)`, before, maxUses)
 	if err != nil {
-		return fmt.Errorf("刪不掉服務帳號舊的紀錄：%w", err)
+		return lang.Err("無法刪除服務帳號的舊紀錄：%s", "Can't delete old service account activity: %s", err)
 	}
 	return nil
 }

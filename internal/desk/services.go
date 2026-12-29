@@ -36,7 +36,7 @@ type ServiceAccount struct {
 	Fields       []ScopeField
 
 	Used    time.Time // 最近一次登入或查東西，沒有紀錄是零值
-	UsedAt  string    // 最近一次寫成一句話：「3 分鐘前，從 192.0.2.10」
+	UsedAt  string    // 最近一次寫成一句話：「3 分鐘前，來源 192.0.2.10」
 	LogNote string    // 登入紀錄看不到或停住的時候要寫的話，正常是空的
 	From    string    // 從哪台機器來的，認得的話是設定檔取的名字
 	Asked   []string  // 最近 7 天查過哪些欄位，畫面上的名稱
@@ -54,7 +54,7 @@ const AskedDays = 7
 // ServiceAccounts 列出每一個服務帳號，設定檔沒寫的也有。只有系統管理員能看。
 func (d *Desk) ServiceAccounts() ([]*ServiceAccount, error) {
 	if !d.rights.Admin {
-		return nil, d.onlyAdmin("能看服務帳號")
+		return nil, d.onlyAdmin()
 	}
 	s, err := d.load()
 	if err != nil {
@@ -81,7 +81,7 @@ func (d *Desk) pick(list []*ServiceAccount, name string) (*ServiceAccount, error
 		i = slices.IndexFunc(list, func(x *ServiceAccount) bool { return name != "" && x.Code == name })
 	}
 	if i < 0 {
-		return nil, &Error{Kind: NotFound, Text: say("沒有", name, "這個服務帳號")}
+		return nil, refuse(NotFound, "找不到服務帳號：%s", "Service account not found: %s", name)
 	}
 	return list[i], nil
 }
@@ -168,17 +168,21 @@ func (d *Desk) service(s *directory.Snapshot, e *directory.Entry) *ServiceAccoun
 		x.Off = true
 	}
 	if k, fresh := s.KindOf(e.DN, ldapTime(e.Get("pwdChangedTime"))); fresh { // 改過密碼的還沒檢查，不能寫舊的
-		x.Stored = strings.Join(k.Kinds, "、")
+		var kinds []string
+		for _, kind := range k.Kinds {
+			kinds = append(kinds, directory.KindName(d.cfg.Lang, kind))
+		}
+		x.Stored = d.cfg.Lang.Join(kinds)
 	}
 	x.People, x.Sees = len(inScope(s, scope.Scope{})), len(inScope(s, x.Scope))
 	x.Who, x.See, x.Change, x.Words = d.scopeWho(x.Scope), d.scopeSee(x.Scope), d.scopeChange(x.Scope), d.scopeWords(x.Scope)
 	if x.nt && !x.Scope.Limited {
-		x.See, x.Words = x.See+andNT, x.Words+andNT
+		x.See, x.Words = d.andNT(x.See), d.andNT(x.Words)
 	}
 	if roles := d.rolesOf(s, x.DN); len(roles) > 0 {
-		x.Roles = strings.Join(roles, "、")
+		x.Roles = d.cfg.Lang.Join(roles)
 		if !x.Scope.Limited { // 限制了的話，規則在看角色之前就決定完了
-			x.Words += "。它在 " + x.Roles + " 裡，所以也能改那個角色能改的"
+			x.Words = d.t("%s。屬於%s，同時擁有該角色的權限", "%s. Also has the rights of %s", x.Words, x.Roles)
 		}
 	}
 	return x
@@ -198,8 +202,8 @@ func (d *Desk) rolesOf(s *directory.Snapshot, account string) (out []string) {
 	return out
 }
 
-// 用 NT hash 登入的服務讀得到每個人的，不能說它看不到密碼。
-const andNT = "，還有 NT hash"
+// andNT 用在以 NT hash 登入的服務：它讀得到每個人的，不能說它看不到密碼。
+func (d *Desk) andNT(s string) string { return d.t("%s，含 NT hash", "%s, plus the NT hash", s) }
 
 // ReadsNT 說它是不是用 NT hash 登入的服務。
 func (x *ServiceAccount) ReadsNT() bool { return x.nt }
@@ -223,11 +227,11 @@ func (d *Desk) serviceUses() (uses []store.Use, note string, err error) {
 func (d *Desk) usedAt(x *ServiceAccount) string {
 	switch ago := d.o.Now().Sub(x.Used); {
 	case x.Used.IsZero():
-		return "沒有登入過的紀錄"
+		return d.t("沒有登入紀錄", "No sign-ins recorded")
 	case ago < time.Hour:
-		return words.Minutes(max(ago, 0)) + "前，" + say("從", x.From)
+		return d.t("%s前，來源%s", "%s ago from %s", words.Minutes(d.cfg.Lang, max(ago, 0)), x.From)
 	}
-	return words.Clock(d.cfg, x.Used, d.o.Now()) + "，" + say("從", x.From)
+	return d.t("%s，來源%s", "%s from %s", words.Clock(d.cfg, x.Used, d.o.Now()), x.From)
 }
 
 func (d *Desk) used(x *ServiceAccount, uses []store.Use) error {
@@ -279,7 +283,7 @@ type ServicePage struct {
 
 // ServicePage 讀一次就把那一頁要的都算好。
 func (d *Desk) ServicePage(name string) (*ServicePage, error) {
-	s, x, err := d.account(name, "能看服務帳號")
+	s, x, err := d.account(name)
 	if err != nil {
 		return nil, err
 	}

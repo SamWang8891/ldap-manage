@@ -39,7 +39,7 @@ func TestRaw(t *testing.T) {
 	title := directory.Replace("title", "新的")
 	plan, err := d.RawModify(entry, []directory.Mod{title})
 	l.ok(err)
-	if want := []string{"# 測試" + uid + " (" + uid + ") 的 title 會加上新的", "dn: " + entry, "changetype: modify", "replace: title", "title:: 5paw55qE"}; !slices.Equal(plan.Will, want) {
+	if want := []string{"# 加入 title：新的", "dn: " + entry, "changetype: modify", "replace: title", "title:: 5paw55qE"}; !slices.Equal(plan.Will, want) {
 		t.Errorf("會送出 %q，應該是 %q", plan.Will, want)
 	}
 	l.run(plan, nil)
@@ -51,7 +51,7 @@ func TestRaw(t *testing.T) {
 	t.Cleanup(func() { _ = l.root.Remove(copied) })
 	attrs := []directory.Attr{{Name: "objectClass", Values: []string{"groupOfUniqueNames"}}, {Name: "cn", Values: []string{"app-t-copy"}}, {Name: "uniqueMember", Values: []string{entry}}}
 	l.run(d.RawCreate(copied, attrs))
-	if _, err := d.RawDelete(copied, "app-t-copy"); !Is(err, NotNow) || !strings.Contains(err.Error(), "還有 1 個人") {
+	if _, err := d.RawDelete(copied, "app-t-copy"); !Is(err, NotNow) || !strings.Contains(err.Error(), "仍有 1 個成員") {
 		t.Errorf("和在群組那一頁一樣，還有人就不能刪：%v", err)
 	}
 	l.ok(l.root.Modify(copied, directory.Replace("uniqueMember", l.cfg.LDAP.AdminDN)))

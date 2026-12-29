@@ -21,12 +21,12 @@ func (l *lab) later(user string) *Desk {
 	return l.asVia(user, &c)
 }
 
-// 期限只有自助頁會看，過期的連結裡的密碼在 LDAP 還能登入。做完之後就真的不行了，也沒有人知道新的。
+// 期限只有自助網站會看，過期的連結裡的密碼在 LDAP 還能登入。做完之後就真的不行了，也沒有人知道新的。
 func TestExpireLink(t *testing.T) {
 	l := newLab(t)
 	uid := l.person("hq", "mantis")
 	old := l.open(l.run(l.as("mgr.mei").NewLink(uid)))
-	if _, err := l.as("desk.lee").ExpireLink(uid); !Is(err, NotNow) || !strings.Contains(err.Error(), "還沒過期") {
+	if _, err := l.as("desk.lee").ExpireLink(uid); !Is(err, NotNow) || !strings.Contains(err.Error(), "未過期") {
 		t.Errorf("還能用的連結：%v", err)
 	}
 
@@ -45,7 +45,7 @@ func TestExpireLink(t *testing.T) {
 		t.Fatalf("應該說連結過期了：%+v", v.Problems)
 	}
 	choices := v.Choices(v.Problems[i])
-	if len(choices) != 2 || choices[0].Fix != diagnose.NewLink || choices[1].Text != "讓舊連結完全失效" {
+	if len(choices) != 2 || choices[0].Fix != diagnose.NewLink || choices[1].Text != "撤銷連結" {
 		t.Errorf("按鈕是 %+v", choices)
 	}
 	if ok, _ := l.can(uid, old.Password); !ok {
@@ -58,7 +58,7 @@ func TestExpireLink(t *testing.T) {
 		t.Errorf("%+v", plan)
 	}
 	r := l.run(plan, nil)
-	if r.Link != (secret.String{}) || r.Message != (secret.String{}) || !strings.HasSuffix(r.Title, "的舊連結完全失效了") {
+	if r.Link != (secret.String{}) || r.Message != (secret.String{}) || !strings.HasSuffix(r.Title, "的連結已撤銷") {
 		t.Errorf("不能有新的連結：%q %+v", r.Title, r.Steps)
 	}
 	if ok, _ := l.can(uid, old.Password); ok {
@@ -68,10 +68,10 @@ func TestExpireLink(t *testing.T) {
 		t.Error("他還是沒有自己的密碼")
 	}
 
-	if v := view(); len(v.Problems) != 1 || !strings.Contains(v.Problems[0].Detail, "完全失效") || slices.Contains(v.Problems[0].Fixes, diagnose.ExpireLink) {
+	if v := view(); len(v.Problems) != 1 || !strings.Contains(v.Problems[0].Detail, "連結已撤銷") || slices.Contains(v.Problems[0].Fixes, diagnose.ExpireLink) {
 		t.Errorf("做完之後：%+v", v.Problems)
 	}
-	if _, err := lee.ExpireLink(uid); !Is(err, NotNow) || !strings.Contains(err.Error(), "不用再做") {
+	if _, err := lee.ExpireLink(uid); !Is(err, NotNow) || !strings.Contains(err.Error(), "沒有可撤銷的連結") {
 		t.Errorf("再做一次：%v", err)
 	}
 	audits, err := l.store.Audits(store.AuditQuery{Targets: []string{uid}, Limit: 1})
@@ -95,7 +95,7 @@ func TestExpireLinkRefuses(t *testing.T) {
 	other := l.person("hq") // 別的工具設的密碼，也要求他改
 	_, p := l.look(other)
 	l.ok(l.root.Modify(p.DN, directory.Replace("pwdReset", "TRUE")))
-	if _, err := lee.ExpireLink(other); !Is(err, NotNow) || !strings.Contains(err.Error(), "查不到") {
+	if _, err := lee.ExpireLink(other); !Is(err, NotNow) || !strings.Contains(err.Error(), "無法確認") {
 		t.Errorf("別的工具設的密碼：%v", err)
 	}
 	if ok, _ := l.can(other, labtest.People); !ok {

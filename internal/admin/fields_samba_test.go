@@ -13,22 +13,22 @@ func TestSambaPage(t *testing.T) {
 	host := "uid=t-page-pc$," + l.cfg.LDAP.Base
 	t.Cleanup(func() { _, _ = l.root.Remove(entry), l.root.Remove(host) })
 
-	b := l.as("admin.wang").open("/groups").press("Samba 網域和電腦").want(200, "Samba 網域", "加一台電腦") // 別的測試同時也會建網域
+	b := l.as("admin.wang").open("/groups").press("Samba 網域").want(200, "Samba 網域與電腦", "新增電腦") // 別的測試同時也會建網域
 	b.press("建立網域").want(200, "netbios name")
 	if b.id("name").attrs["value"] != l.cfg.Account.SambaDomain || b.id("sid").attrs["value"] != l.cfg.Account.SambaSID {
 		t.Error("要先填設定檔寫的網域")
 	}
-	b.fill("name", "T-PAGE").fill("sid", "S-1").press("看看會做什麼").want(422, "SID 要像")
+	b.fill("name", "T-PAGE").fill("sid", "S-1").press("預覽").want(422, "SID 格式為 S-1-5-21-111-222-333")
 	if b.id("sid").attrs["aria-invalid"] != "true" || b.id("name").attrs["value"] != "T-PAGE" {
 		t.Error("沒有標出是哪一格，或是打好的不見了")
 	}
-	b.fill("sid", "S-1-5-21-61-62-63").press("看看會做什麼").want(200, "多一個網域 T-PAGE", "account.samba_sid 是別的").press("建立網域").want(200, "建好了").
-		press("設它的密碼規則").want(200, "網域的 SID", "打錯幾次就鎖住").press("回到 Samba 網域和電腦").want(200, "T-PAGE", "沒有人用").press("全部欄位：T-PAGE").press("回到 Samba 網域和電腦").want(200)
+	b.fill("sid", "S-1-5-21-61-62-63").press("預覽").want(200, "建立網域 T-PAGE，SID 為 S-1-5-21-61-62-63", "account.samba_sid 不同").press("建立網域").want(200, "已建立網域 T-PAGE").
+		press("設定密碼規則").want(200, "網域 SID", "鎖定前的錯誤次數").press("返回 Samba 網域").want(200, "T-PAGE S-1-5-21-61-62-63 未使用").press("所有屬性：T-PAGE").press("返回 Samba 網域").want(200)
 
-	b.press("加一台電腦").want(200, "放在哪裡").fill("name", "T_BAD").fill("home", "/dev/null").press("看看會做什麼").want(422, "最多 15 個字")
-	b.fill("name", "T-Page-PC").fill("about", "測試 <b>").press("看看會做什麼").want(422, "選一個放電腦的地方")
-	b.fill("place", l.cfg.LDAP.Base).press("看看會做什麼").want(200, "多一個電腦帳號 t-page-pc$").press("加這台電腦").want(200, "加好了").press("回到 Samba 網域和電腦").want(200, "t-page-pc", "測試 <b>")
-	b.press("全部欄位：t-page-pc").want(200, "電腦名稱", "Domain Computers 網域電腦 (515)").press("回到 Samba 網域和電腦")
+	b.press("新增電腦").want(200, "位置").fill("name", "T_BAD").fill("home", "/dev/null").press("預覽").want(422, "最多 15 個字元")
+	b.fill("name", "T-Page-PC").fill("about", "測試 <b>").press("預覽").want(422, "請選擇位置")
+	b.fill("place", l.cfg.LDAP.Base).press("預覽").want(200, "建立電腦帳號 t-page-pc$").press("新增電腦").want(200, "已新增電腦 t-page-pc").press("返回 Samba 網域").want(200, "t-page-pc", "測試 <b>")
+	b.press("所有屬性：t-page-pc").want(200, "電腦名稱", "Domain Computers (515)").press("返回 Samba 網域")
 
 	for _, user := range []string{"mgr.mei", "desk.lee"} {
 		m := l.as(user)
@@ -46,6 +46,6 @@ func TestSambaPage(t *testing.T) {
 		}
 	}
 
-	b.press("刪掉電腦 t-page-pc").want(200, "要重新加入網域").press("刪掉電腦").want(200, "刪掉了").press("回到 Samba 網域和電腦").want(200).not("t-page-pc")
-	b.press("刪掉網域 T-PAGE").want(200, "S-1-5-21-61-62-63").press("刪掉網域").want(200, "刪掉了").press("回到 Samba 網域和電腦").want(200).not("T-PAGE")
+	b.press("刪除：t-page-pc").want(200, "需重新加入網域").press("刪除電腦").want(200, "已刪除電腦 t-page-pc").press("返回 Samba 網域").want(200).not("t-page-pc")
+	b.press("刪除：T-PAGE").want(200, "S-1-5-21-61-62-63").press("刪除網域").want(200, "已刪除網域 T-PAGE").press("返回 Samba 網域").want(200).not("T-PAGE")
 }

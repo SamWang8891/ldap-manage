@@ -11,10 +11,13 @@ import (
 	"encoding/pem"
 	"errors"
 	"math/big"
+	"regexp"
 	"strings"
 	"testing"
 
 	"golang.org/x/crypto/ssh"
+
+	"ldapdesk/internal/lang"
 )
 
 // 都是用 ssh-keygen 真的產生的，私鑰已經丟掉了。sk 的兩把沒有實體的金鑰可以用，是拿 ed 和 ec 的內容組出來的。
@@ -122,30 +125,38 @@ func TestParseTidiesUp(t *testing.T) {
 	}
 }
 
+// english 確認這個錯誤用英文說的時候，沒有漏掉的中文。
+func english(t *testing.T, err error) {
+	t.Helper()
+	if got := lang.EN.Err(err); got == "" || regexp.MustCompile(`[\p{Han}：，。「」（）]`).MatchString(got) {
+		t.Errorf("英文是 %q", got)
+	}
+}
+
 func TestParseRejects(t *testing.T) {
 	b64 := strings.Fields(ed)[1]
 	n := "\x00" + strings.Repeat("\xff", 384)
 	for _, x := range []struct{ name, input, want string }{ // want 是原因裡要有的字
 		{"空的", "", "請貼上"},
 		{"只有空白", " \r\n\t ", "請貼上"},
-		{"亂打", "hello", "看不出這是 SSH key"},
-		{"很長的亂打", strings.Repeat("x", 9000), "看不出這是 SSH key"},
-		{"只貼到 key 的中間", ed[30:70], "看不出這是 SSH key"},
+		{"亂打", "hello", "這不是 SSH 金鑰"},
+		{"很長的亂打", strings.Repeat("x", 9000), "這不是 SSH 金鑰"},
+		{"只貼到 key 的中間", ed[30:70], "這不是 SSH 金鑰"},
 		{"兩把一起貼，第二行會變成另一把 key", ed + "\n" + ed2, "一行"},
 		{"兩把都沒有註解", bare(ed) + "\n" + bare(ed2), "一行"},
 		{"兩把，第一把斷成兩行", ed[:40] + "\n" + ed[40:] + "\n" + ed2, "一行"},
 		{"斷成兩行，少了後面", ed[:30] + "\n" + ed[30:60], "不完整"},
-		{"檔案的位置", "~/.ssh/id_ed25519.pub", "這是檔案的位置，不是內容。請在終端機執行 `cat ~/.ssh/id_ed25519.pub`"},
-		{"Windows 的檔案位置", `C:\Users\me\.ssh\id_rsa.pub`, "這是檔案的位置"},
-		{"只有檔名", "id_ed25519.pub", "這是檔案的位置"},
-		{"指紋", "SHA256:CBuKupAAG+8qJoELPi5juy0fgFJ81em7F66hEKQGyBM", "這是 key 的指紋"},
-		{"ssh-keygen -l 印的那一行", "256 SHA256:CBuKupAAG+8qJoELPi5juy0fgFJ81em7F66hEKQGyBM ed@test (ED25519)", "這是 key 的指紋"},
-		{"舊的指紋", "MD5:0a:1b:2c:3d:4e:5f:60:71:82:93:a4:b5:c6:d7:e8:f9", "這是 key 的指紋"},
+		{"檔案的位置", "~/.ssh/id_ed25519.pub", "這是檔案路徑，不是內容。請在終端機執行 `cat ~/.ssh/id_ed25519.pub`"},
+		{"Windows 的檔案位置", `C:\Users\me\.ssh\id_rsa.pub`, "這是檔案路徑"},
+		{"只有檔名", "id_ed25519.pub", "這是檔案路徑"},
+		{"指紋", "SHA256:CBuKupAAG+8qJoELPi5juy0fgFJ81em7F66hEKQGyBM", "這是指紋，不是金鑰"},
+		{"ssh-keygen -l 印的那一行", "256 SHA256:CBuKupAAG+8qJoELPi5juy0fgFJ81em7F66hEKQGyBM ed@test (ED25519)", "這是指紋，不是金鑰"},
+		{"舊的指紋", "MD5:0a:1b:2c:3d:4e:5f:60:71:82:93:a4:b5:c6:d7:e8:f9", "這是指紋，不是金鑰"},
 		{"PuTTY 存的公鑰", "---- BEGIN SSH2 PUBLIC KEY ----\nComment: \"me\"\n" + b64 + "\n---- END SSH2 PUBLIC KEY ----", "PuTTYgen"},
 		// 主機只看第一把，第二把變成註解。收下的話他會以為兩把都加好了
-		{"兩把中間的換行不見了", ed + ed2, "一次放一把"},
-		{"兩把用空白隔開", bare(ed) + " " + ed2, "一次放一把"},
-		{"第二把很長", ed + " " + rsa3072, "一次放一把"},
+		{"兩把中間的換行不見了", ed + ed2, "一次一把"},
+		{"兩把用空白隔開", bare(ed) + " " + ed2, "一次一把"},
+		{"第二把很長", ed + " " + rsa3072, "一次一把"},
 		{"前面有 command=", `command="/bin/sh" ` + ed, "command="},
 		{"前面有 restrict", "restrict " + ed, "command="},
 		{"前面是另一種類型的名字", "ssh-rsa " + ed, "command="},
@@ -158,19 +169,19 @@ func TestParseRejects(t *testing.T) {
 		{"ecdsa 的點不在曲線上", build("ecdsa-sha2-nistp256", "nistp256", "\x04"+strings.Repeat("k", 64)), "不完整"},
 		{"RSA 的數字是負的，OpenSSH 不認", build("ssh-rsa", e65537, strings.Repeat("\x80", 512)), "不完整"},
 		{"RSA 的指數是 1，等於沒有加密", build("ssh-rsa", "\x01", n), "不完整"},
-		{"DSA", build("ssh-dss", "p", "q", "g", "y"), "這種 key 不收。請用 `ssh-keygen -t ed25519` 做一把新的"},
-		{"憑證", edCert, "這種 key 不收"},
+		{"DSA", build("ssh-dss", "p", "q", "g", "y"), "不支援這種金鑰。請執行 `ssh-keygen -t ed25519` 產生新的金鑰"},
+		{"憑證", edCert, "不支援這種金鑰"},
 		{"RSA 1024", rsaOf(1024), "1024"},
-		{"RSA 2048", rsa2048, "這把 RSA 只有 2048 位元，不夠安全。請用 `ssh-keygen -t ed25519` 做一把新的"},
+		{"RSA 2048", rsa2048, "RSA 只有 2048 位元，安全性不足。請執行 `ssh-keygen -t ed25519` 產生新的金鑰"},
 		{"RSA 2048，斷成兩行", rsa2048[:80] + "\n" + rsa2048[80:], "2048"},
 		{"RSA 差一個位元", rsaOf(3071), "3071"},
 		{"註解有中文", bare(ed) + " 註解", "中文"},
 		{"註解 201 個字", bare(ed) + " " + strings.Repeat("c", 201), "200"},
-		// 這些在畫面上看不出來，說成「不是可以用的公鑰」的話，他會以為是 key 的類型不對
-		{"從網頁複製，空白變成 NBSP", strings.ReplaceAll(ed, " ", "\u00a0"), "看不見的字"},
-		{"最前面有 BOM", "\ufeff" + ed, "看不見的字"},
-		{"類型後面有零寬空白", strings.Replace(ed, " ", "\u200b ", 1), "看不見的字"},
-		{"內容塞了很多東西", build("sk-ssh-ed25519@openssh.com", strings.Repeat("k", 32), strings.Repeat("a", 9000)), "太長"},
+		// 這些在畫面上看不出來，說成「不支援的公鑰」的話，他會以為是 key 的類型不對
+		{"從網頁複製，空白變成 NBSP", strings.ReplaceAll(ed, " ", "\u00a0"), "隱藏字元"},
+		{"最前面有 BOM", "\ufeff" + ed, "隱藏字元"},
+		{"類型後面有零寬空白", strings.Replace(ed, " ", "\u200b ", 1), "隱藏字元"},
+		{"內容塞了很多東西", build("sk-ssh-ed25519@openssh.com", strings.Repeat("k", 32), strings.Repeat("a", 9000)), "過長"},
 	} {
 		t.Run(x.name, func(t *testing.T) {
 			k, err := Parse(x.input)
@@ -183,6 +194,7 @@ func TestParseRejects(t *testing.T) {
 			if k != (Key{}) {
 				t.Error("不收的時候不能有內容")
 			}
+			english(t, err)
 		})
 	}
 	if _, err := Parse(rsaOf(3072)); err != nil {
@@ -243,10 +255,10 @@ func TestPrivateKey(t *testing.T) {
 				t.Error("私鑰不能放回輸入框")
 			}
 			r := Read(input)
-			if r.Problem != ErrPrivateKey.Error() {
+			if !errors.Is(r.Problem, ErrPrivateKey) {
 				t.Error("LDAP 裡已經有的私鑰也要認出來")
 			}
-			shown := err.Error() + r.Problem + r.Comment + r.Type + r.Fingerprint
+			shown := err.Error() + lang.ZH.Err(r.Problem) + r.Comment + r.Type + r.Fingerprint
 			for _, chunk := range strings.Fields(input) {
 				if len(chunk) >= 40 && strings.Contains(shown, chunk) {
 					t.Error("會顯示在畫面上的欄位裡有私鑰")
@@ -275,7 +287,7 @@ func TestRead(t *testing.T) {
 		"兩把黏在同一行":      ed + ed2, // 舊程式會收，主機只看第一把
 	} {
 		got := Read(stored)
-		if got.Problem != "" || got.Fingerprint != edPrint {
+		if got.Problem != nil || got.Fingerprint != edPrint {
 			t.Errorf("%s：這把還能用，得到 %+v", name, got)
 		}
 		if got.Stored != stored {
@@ -290,14 +302,15 @@ func TestRead(t *testing.T) {
 		{"太弱", rsa2048, "2048", "rsa2048@test", "SHA256:GrWywPf3+VuNvPgZSv0zT947RBmhbymVVltJBxCz2Wo", 2048},
 		{"前面有選項", `from="10.0.0.0/8",no-pty ` + ed, "command=", "ed@test", edPrint, 256},
 		{"有兩行", ed + "\n" + ed2, "一行", "", "", 0},
-		{"DSA", build("ssh-dss", "p", "q", "g", "y") + " old", "只收", "", "", 0},
+		{"DSA", build("ssh-dss", "p", "q", "g", "y") + " old", "不支援的公鑰", "", "", 0},
 		{"壞掉的", "ssh-ed25519 AAAA1 laptop", "不完整", "", "", 0},
-		{"空的", "", "只收", "", "", 0},
-		{"不是文字", "\xff\xfe\x00", "只收", "", "", 0},
+		{"空的", "", "不支援的公鑰", "", "", 0},
+		{"不是文字", "\xff\xfe\x00", "不支援的公鑰", "", "", 0},
 		{"想放網頁語法進來的", evil, "不完整", "", "", 0},
 	} {
 		got := Read(x.stored)
-		if !strings.Contains(got.Problem, x.problem) {
+		english(t, got.Problem)
+		if !strings.Contains(lang.ZH.Err(got.Problem), x.problem) {
 			t.Errorf("%s：原因應該有「%s」，得到 %q", x.name, x.problem, got.Problem)
 		}
 		if got.Comment != x.comment || got.Fingerprint != x.fingerprint || got.Bits != x.bits || got.Stored != x.stored {
@@ -316,8 +329,8 @@ func TestNamed(t *testing.T) {
 		{"", ed, ""},
 		{" \t ", ed, ""},
 		{" work   laptop ", bare(ed) + " work laptop", ""},
-		{strings.Repeat("c", 201), "", "名字太長，最多 200 個字"},
-		{"家裡的筆電", "", "名字只能用英文、數字和一般符號，例如 work-laptop"},
+		{strings.Repeat("c", 201), "", "名稱最多 200 個字元"},
+		{"家裡的筆電", "", "名稱只能有英文、數字和一般符號，例如 work-laptop"},
 		{"-----BEGIN OPENSSH PRIVATE KEY-----", "", ErrPrivateKey.Error()},
 	} {
 		got, err := k.Named(x.name)

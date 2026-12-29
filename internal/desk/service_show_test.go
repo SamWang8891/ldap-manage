@@ -30,7 +30,7 @@ func TestServiceSettings(t *testing.T) {
 		}
 	}
 	text := strings.Join(got, "\n")
-	if !strings.Contains(text, "bind DN：cn=show-app,ou=services,"+base) || !strings.Contains(text, about+"建的時候打的那個") || strings.Contains(text, pw.Reveal()) {
+	if !strings.Contains(text, "bind DN：cn=show-app,ou=services,"+base) || !strings.Contains(text, about+"建立時設定的密碼。遺失請執行 ldapdesk service passwd show-app") || strings.Contains(text, pw.Reveal()) {
 		t.Errorf("得到 %s", text)
 	}
 

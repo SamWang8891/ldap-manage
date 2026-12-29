@@ -9,7 +9,7 @@ import (
 	"ldapdesk/internal/fields"
 )
 
-// 「欄位總表」：這台 LDAP 有哪些欄位和 object class，各是什麼、誰可以有。
+// 「Schema」：這台 LDAP 有哪些屬性和 object class，各是什麼、誰可以有。
 
 func schemaURL(name string) string { return withQuery("/schema", url.Values{"name": {name}}) }
 
@@ -21,7 +21,7 @@ type schemaView struct {
 	Count   string // 總共有幾個欄位，還沒找的時候說
 	Attr    *attrView
 	Class   *classView
-	More    bool // 太多，沒有全部列出來
+	Cut     bool // 太多，沒有全部列出來
 }
 
 type attrView struct {
@@ -48,29 +48,29 @@ type namedLink struct {
 const mostFound = 100
 
 func (c *call) schema() error {
-	c.back = menuItem{Name: "回到欄位總表", URL: "/schema"}
+	c.back = menuItem{Name: c.t("返回 Schema", "Back to schema"), URL: "/schema"}
 	b, err := c.d.Book()
 	if err != nil {
 		return err
 	}
 	q := c.r.URL.Query()
 	v := &schemaView{Q: strings.TrimSpace(q.Get("q"))}
-	title := "欄位總表"
+	title := "Schema"
 	if name := q.Get("name"); name != "" {
 		if a := b.Attr(name); a != nil {
 			v.Attr = attrViewOf(b, a)
 			title = cmp.Or(a.Label, a.Name)
 		} else if x := b.Class(name); x != nil {
-			v.Class = classViewOf(b, x)
+			v.Class = c.classViewOf(b, x)
 			title = x.Name
 		} else {
-			return &desk.Error{Kind: desk.NotFound, Text: "這台 LDAP 沒有 " + name + " 這個欄位或 object class"}
+			return &desk.Error{Kind: desk.NotFound, Text: c.t("找不到屬性或 object class：%s", "No attribute or object class named %s", name)}
 		}
 	}
 	switch {
 	case v.Q != "":
 		v.Attrs, v.Classes = b.Find(v.Q)
-		v.More = len(v.Attrs) > mostFound || len(v.Classes) > mostFound
+		v.Cut = len(v.Attrs) > mostFound || len(v.Classes) > mostFound
 		v.Attrs, v.Classes = v.Attrs[:min(len(v.Attrs), mostFound)], v.Classes[:min(len(v.Classes), mostFound)]
 	case v.Attr == nil && v.Class == nil:
 		v.Count, v.Classes = thousands(len(b.Attrs)), b.Classes
@@ -97,7 +97,7 @@ func attrViewOf(b *fields.Book, a *fields.AttrPage) *attrView {
 	return v
 }
 
-func classViewOf(b *fields.Book, x *fields.ClassPage) *classView {
+func (c *call) classViewOf(b *fields.Book, x *fields.ClassPage) *classView {
 	links := func(names []string) (out []namedLink) {
 		for _, n := range names {
 			l := namedLink{menuItem: menuItem{Name: n, URL: schemaURL(n)}}
@@ -108,6 +108,10 @@ func classViewOf(b *fields.Book, x *fields.ClassPage) *classView {
 		}
 		return out
 	}
-	kind := [...]string{"每一筆資料要剛好有一種這樣的", "可以另外加到一筆資料上", "不能直接用，只給別的 object class 接著寫"}[x.Kind]
+	kind := [...]string{
+		c.t("STRUCTURAL：每筆資料必有且只有一個", "Structural: every entry has exactly one"),
+		c.t("AUXILIARY：可附加到任何資料", "Auxiliary: can be added to an entry"),
+		c.t("ABSTRACT：不能直接使用，僅供其他 object class 繼承", "Abstract: can't be used directly, only inherited by other classes"),
+	}[x.Kind]
 	return &classView{ClassPage: x, Kind: kind, Parents: classLinks(x.Parents), Must: links(x.Must), May: links(x.May), Used: usedURL("(objectClass=" + x.Name + ")")}
 }

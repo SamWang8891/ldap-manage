@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"ldapdesk/internal/lang"
 )
 
 func TestPages(t *testing.T) {
@@ -18,7 +20,7 @@ func TestPages(t *testing.T) {
 		"templates/bad/layout.html":   {Data: []byte(`{{define "layout"}}{{end}}`)},
 		"templates/bad/unclosed.html": {Data: []byte(`{{define "main"}}{{if}}`)},
 	}
-	pages, err := LoadPages(files, "one", template.FuncMap{"up": strings.ToUpper})
+	pages, err := LoadPages(lang.ZH, files, "one", template.FuncMap{"up": strings.ToUpper})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,10 +42,10 @@ func TestPages(t *testing.T) {
 	if err := pages.Write(w, 200, "layout", nil); err == nil {
 		t.Error("外框不是一頁")
 	}
-	if _, err := LoadPages(files, "bad", nil); err == nil || !strings.Contains(err.Error(), "unclosed.html") {
+	if _, err := LoadPages(lang.ZH, files, "bad", nil); err == nil || !strings.Contains(err.Error(), "unclosed.html") {
 		t.Errorf("要說是哪個檔案寫錯，得到 %v", err)
 	}
-	if _, err := LoadPages(files, "missing", nil); err == nil {
+	if _, err := LoadPages(lang.ZH, files, "missing", nil); err == nil {
 		t.Error("沒有這個網站的模板，應該要失敗")
 	}
 }

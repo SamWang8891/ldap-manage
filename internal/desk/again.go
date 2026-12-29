@@ -13,7 +13,7 @@ func (d *Desk) Again(pw secret.String) (*Desk, error) {
 	if err != nil {
 		return nil, err
 	}
-	n := &Desk{cfg: d.cfg, conn: conn, o: d.o, uid: d.uid, name: d.uid, seen: map[string]time.Time{}}
+	n := &Desk{cfg: d.cfg, conn: conn, o: d.o, uid: d.uid, name: d.uid, shared: &shared{seen: map[string]time.Time{}}}
 	if err := n.login(d.conn.DN(), pw); err != nil {
 		conn.Close()
 		return nil, err

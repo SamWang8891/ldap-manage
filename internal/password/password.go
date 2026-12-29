@@ -5,8 +5,6 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"unicode"
@@ -15,20 +13,25 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	"ldapdesk/internal/config"
+	"ldapdesk/internal/lang"
 	"ldapdesk/internal/secret"
 	"ldapdesk/internal/words"
 )
 
 // kinds 是設定檔 password.require 可以寫的種類。字元表和 server 檢查密碼用的一樣，所以中文和全形字
 // 不算任何一種，不然這裡說可以、送出去卻被 server 退回來。
-var kinds = []struct{ id, name, chars string }{
-	{"upper", "大寫", "ABCDEFGHIJKLMNOPQRSTUVWXYZ"},
-	{"lower", "小寫", "abcdefghijklmnopqrstuvwxyz"},
-	{"digit", "數字", "0123456789"},
-	{"symbol", "符號", "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"},
+var kinds = []struct {
+	id    string
+	name  lang.Text
+	chars string
+}{
+	{"upper", lang.Text{ZH: "大寫", EN: "uppercase"}, "ABCDEFGHIJKLMNOPQRSTUVWXYZ"},
+	{"lower", lang.Text{ZH: "小寫", EN: "lowercase"}, "abcdefghijklmnopqrstuvwxyz"},
+	{"digit", lang.Text{ZH: "數字", EN: "a number"}, "0123456789"},
+	{"symbol", lang.Text{ZH: "符號", EN: "a symbol"}, "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"},
 }
 
-// maxLength 是 server 算 NT hash 時會看的字數，後面的它不看。再長的話別的服務都能登入，只有 NAS 不行。
+// maxLength 是 server 算 NT hash 時會看的字數，後面的它不看。再長的話別的服務都能登入，只有 Samba 不行。
 const maxLength = 256
 
 // Check 檢查新密碼，不能用就回傳原因，可以直接給他看。
@@ -37,20 +40,20 @@ func Check(r config.Password, uid string, pw secret.String) error {
 	least := max(r.MinLength, 1) // LDAP 收到空的新密碼會自己產生一個，沒有人知道是什麼，所以一定要擋
 	switch n := utf8.RuneCountInString(s); {
 	case strings.TrimSpace(s) != s:
-		return errors.New("密碼的開頭和結尾不能有空白")
+		return lang.Err("密碼前後不能有空白", "Password can't start or end with a space")
 	case !utf8.ValidString(s) || strings.ContainsFunc(s, unusable):
-		return errors.New("密碼裡有不能用的字，例如表情符號、全形空白，或是看不見的字元")
+		return lang.Err("密碼含有不支援的字元，例如表情符號、全形空白或隱藏字元", "Password has unsupported characters, such as emoji or hidden characters")
 	case n < least:
-		return fmt.Errorf("密碼太短，至少要 %d 個字", least)
+		return lang.Err("密碼至少需要%d 個字元", "Password must be at least %d characters", least)
 	case n > maxLength:
-		return fmt.Errorf("密碼太長，最多 %d 個字", maxLength)
+		return lang.Err("密碼最多%d 個字元", "Password can be at most %d characters", maxLength)
 	}
 	if m := missing(r.Require, s); len(m) > 0 {
-		return errors.New("密碼裡還要有" + list(m))
+		return lang.Err("密碼缺少：%s", "Password needs: %s", names(m))
 	}
 	for _, w := range forbidden(r, uid) {
-		if strings.Contains(plain(s), w.Plain) {
-			return errors.New("密碼裡不能有" + w.Name)
+		if strings.Contains(plain(s), w.plain) {
+			return lang.Err("密碼不能包含%s", "Password can't contain %s", w.name)
 		}
 	}
 	return nil
@@ -60,23 +63,26 @@ func Check(r config.Password, uid string, pw secret.String) error {
 func plain(s string) string { return strings.ToLower(norm.NFKC.String(s)) }
 
 // word 是密碼裡不能有的字，和畫面上怎麼說它。
-type word struct{ Plain, Name string }
+type word struct {
+	plain string
+	name  lang.Text
+}
 
 func forbidden(r config.Password, uid string) []word {
 	var out []word
 	if r.ForbidUsername && uid != "" {
-		out = append(out, word{plain(uid), "你的帳號"})
+		out = append(out, word{plain(uid), lang.Text{ZH: "帳號名稱", EN: "the username"}})
 	}
 	for _, w := range r.ForbiddenWords {
 		if w != "" {
-			out = append(out, word{plain(w), "「" + w + "」"})
+			out = append(out, word{plain(w), lang.Text{ZH: "「" + w + "」", EN: `"` + w + `"`}})
 		}
 	}
 	return out
 }
 
 // unusable 說這個字能不能放進密碼。看不見的字多半是貼上時帶進來的，之後自己打就登不進去。
-// 超過 U+FFFF 的字 (例如表情符號) server 會把 NT hash 算錯，變成別的服務都能登入、只有 NAS 不行。
+// 超過 U+FFFF 的字 (例如表情符號) server 會把 NT hash 算錯，變成別的服務都能登入、只有 Samba 不行。
 func unusable(r rune) bool {
 	return !unicode.IsPrint(r) || r > 0xFFFF ||
 		// 這兩類 IsPrint 說是文字，畫面上其實什麼都沒有
@@ -84,35 +90,39 @@ func unusable(r rune) bool {
 }
 
 // Describe 是輸入框下面的說明，設定裡的每一條都要寫出來。
-// 例如「至少 10 個字，要有大寫、小寫和數字。不能有你的帳號、「example」或「password」」。
-func Describe(r config.Password) string {
-	s := fmt.Sprintf("至少 %d 個字", r.MinLength)
+// 例如「10 字元以上，需有大寫、小寫、數字。不能包含帳號名稱、「example」或「password」」。
+func Describe(l lang.Lang, r config.Password) string {
+	s := l.T("%d 字元以上", "%d+ characters", r.MinLength)
 	if all := missing(r.Require, ""); len(all) > 0 {
-		s += "，要有" + list(all)
+		s = l.T("%s，需有%s", "%s with %s", s, names(all))
 	}
 	var not []string
-	for _, w := range forbidden(r, "他") { // 他是誰都沒關係，只要說明的字
-		not = append(not, w.Name)
+	for _, w := range forbidden(r, "x") { // 是誰都沒關係，只要說明的字
+		not = append(not, w.name.In(l))
 	}
 	if len(not) > 0 {
-		s += "。不能有" + words.Or(not...)
+		s = l.T("%s。不能包含%s", "%s. Can't contain %s", s, words.Or(l, not...))
 	}
 	return s
 }
 
 // ForPage 是給 portal.js 的規則，讓它在送出之前先檢查，不用等 server 退回來再全部重打。
 // 規則只有設定檔和這裡這一份，網頁只照著做。
-func ForPage(r config.Password, uid string) string {
+func ForPage(l lang.Lang, r config.Password, uid string) string {
 	type kind struct{ Name, Chars string }
+	type not struct{ Plain, Name string }
 	rules := struct {
 		Min, Max int
 		Need     []kind
-		Not      []word
-	}{Min: max(r.MinLength, 1), Max: maxLength, Need: []kind{}, Not: append([]word{}, forbidden(r, uid)...)}
+		Not      []not
+	}{Min: max(r.MinLength, 1), Max: maxLength, Need: []kind{}, Not: []not{}}
 	for _, k := range kinds {
 		if slices.Contains(r.Require, k.id) {
-			rules.Need = append(rules.Need, kind{k.name, k.chars})
+			rules.Need = append(rules.Need, kind{k.name.In(l), k.chars})
 		}
+	}
+	for _, w := range forbidden(r, uid) {
+		rules.Not = append(rules.Not, not{w.plain, w.name.In(l)})
 	}
 	b, _ := json.Marshal(rules) // 只有字和數字，不會失敗
 	return string(b)
@@ -132,21 +142,23 @@ func OneTime() secret.String {
 }
 
 // missing 說 s 少了 require 裡的哪幾種。順序是固定的，不管設定檔怎麼寫。
-func missing(require []string, s string) []string {
-	var names []string
+func missing(require []string, s string) []lang.Text {
+	var out []lang.Text
 	for _, k := range kinds {
 		if slices.Contains(require, k.id) && !strings.ContainsAny(s, k.chars) {
-			names = append(names, k.name)
+			out = append(out, k.name)
 		}
 	}
-	return names
+	return out
 }
 
-// list 接成「大寫、小寫和數字」。
-func list(names []string) string {
-	last := len(names) - 1
-	if last < 1 {
-		return strings.Join(names, "")
+// names 接成「大寫、小寫、數字」。
+type names []lang.Text
+
+func (n names) In(l lang.Lang) string {
+	var out []string
+	for _, x := range n {
+		out = append(out, x.In(l))
 	}
-	return strings.Join(names[:last], "、") + "和" + names[last]
+	return l.Join(out)
 }

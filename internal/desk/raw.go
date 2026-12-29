@@ -11,9 +11,10 @@ import (
 
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 )
 
-// secretAttrs 不顯示，也不能在這裡改。改密碼要走「產生設密碼連結」，不然 NAS 的密碼不會一起更新。
+// secretAttrs 不顯示，也不能在這裡改。改密碼要走「產生密碼連結」，不然 Samba 的密碼不會一起更新。
 // userPKCS12 裡面有私鑰。
 var secretAttrs = []string{"userPassword", "sambaNTPassword", "sambaLMPassword", "pwdHistory", "sambaPasswordHistory", "userPKCS12"}
 
@@ -27,6 +28,9 @@ func isSecret(attr string) bool {
 	}
 	return slices.ContainsFunc(secretAttrs, func(s string) bool { return strings.EqualFold(s, name) })
 }
+
+// HiddenValue 是不能顯示的值換成的字。
+var HiddenValue = lang.Text{ZH: "[隱藏]", EN: "[hidden]"}
 
 // RawEntry 是任何一筆資料的全部欄位。
 type RawEntry struct {
@@ -48,7 +52,7 @@ func (d *Desk) Raw(entry string) (*RawEntry, error) {
 	if !d.rights.Admin {
 		o := d.cfg.OrgOf(entry)
 		if o == nil || d.rights.In(o.ID) == None {
-			return nil, noRight("只能看自己管的人")
+			return nil, refuse(NoRight, "權限不足，只能檢視所屬組織的使用者", "Permission denied. You can only view users in your organization")
 		}
 	}
 	if _, err := d.load(); err != nil { // 登入之後才被停用的話，要在這裡停下來
@@ -67,7 +71,7 @@ func (d *Desk) Raw(entry string) (*RawEntry, error) {
 		for _, a := range list {
 			r := RawAttr{Name: a.Name, System: i == 1}
 			if isSecret(a.Name) {
-				r.Hidden, r.Values = true, []string{"[隱藏]"}
+				r.Hidden, r.Values = true, []string{HiddenValue.In(d.cfg.Lang)}
 			} else {
 				for _, v := range a.Values {
 					if !readable(v) {
@@ -112,7 +116,7 @@ func safeFilter(filter string) (string, error) {
 	}
 	for _, m := range filterAttr.FindAllStringSubmatch(filter, -1) {
 		if isSecret(strings.TrimSpace(m[1])) {
-			return "", notNow("不能用密碼的欄位或欄位的編號搜尋")
+			return "", refuse(NotNow, "不可用密碼屬性或屬性 OID 搜尋", "Can't search by password attributes or attribute OIDs")
 		}
 	}
 	return filter, nil
@@ -120,7 +124,7 @@ func safeFilter(filter string) (string, error) {
 
 func (d *Desk) rawSearch(base string, scope directory.Scope, filter string) ([]string, error) {
 	if !d.rights.Admin {
-		return nil, d.onlyAdmin("能看任何一筆資料")
+		return nil, d.onlyAdmin()
 	}
 	if _, err := d.load(); err != nil {
 		return nil, err
@@ -137,7 +141,7 @@ func (d *Desk) rawSearch(base string, scope directory.Scope, filter string) ([]s
 	return out, nil
 }
 
-// RawModify 改一筆資料。Will 前面是給人看的幾行 (# 開頭)，後面是會送出的 LDIF，一行一個。
+// RawModify 改一筆資料。Will 前面是給人看的幾行 (「# 」開頭)，後面是會送出的 LDIF，一行一個。
 // 已經改好的不會再送，所以斷線之後再做一次沒關係。中間被別人改過的話不寫，會說現在是什麼。
 func (d *Desk) RawModify(entry string, mods []directory.Mod) (*Plan, error) {
 	return d.plan(func() (*Plan, error) {
@@ -153,15 +157,17 @@ func (d *Desk) RawModify(entry string, mods []directory.Mod) (*Plan, error) {
 		if err != nil {
 			return nil, err
 		}
-		changes, err := rawChanges(now, mods)
-		if err != nil {
-			return nil, err
+		changes, old := rawChanges(now, mods)
+		if old != nil {
+			return nil, refuse(NotNow, "%s剛有變更，%s。未寫入，請重新確認", "%s just changed. %s. Nothing was written. Review it again", old.attr, old)
 		}
+		l := d.cfg.Lang
 		target, owner := rawTarget(s, entry)
-		plan := &Plan{Title: "改 " + entry, Button: "寫入", action: "改原始資料", target: target, done: "改好了"}
+		plan := &Plan{Title: d.t("編輯%s", "Edit %s", owner), Button: d.t("儲存", "Save"), action: actRaw, target: target, done: d.t("已儲存", "Saved")}
 		if len(changes) == 0 {
-			plan.Will = []string{"# 現在就是這樣了，不用再改"}
-			plan.steps = []step{{text: "改 " + strings.Join(compact(attrs), "、"), run: func() (State, string, error) { return Skipped, "本來就是這樣", nil }}}
+			same := d.t("未變更", "No changes")
+			plan.Will = []string{"# " + same}
+			plan.steps = []step{{text: d.t("編輯%s", "Edit %s", l.Join(compact(attrs))), run: func() (State, string, error) { return Skipped, same, nil }}}
 			return plan, nil
 		}
 		var send []directory.Mod
@@ -169,9 +175,9 @@ func (d *Desk) RawModify(entry string, mods []directory.Mod) (*Plan, error) {
 		var also []also
 		kept := false
 		for _, c := range changes {
-			send, did = append(send, c.mods...), append(did, c.text(""))
-			also = append(also, moved(s, entry, c.attr, c.gone, c.made)...)
-			plan.Will = append(plan.Will, "# "+say(owner, "的", c.text("會")))
+			send, did = append(send, c.mods...), append(did, c.text(l))
+			also = append(also, moved(l, s, entry, c.attr, c.gone, c.made)...)
+			plan.Will = append(plan.Will, "# "+c.text(l))
 			kept = kept || len(c.gone) > 0 && !unsaid(c.attr)
 			same, err := d.sameNumber(d.everywhere, entry, c.attr, c.made, isPosixGroup(now.All("objectClass")))
 			if err != nil {
@@ -183,23 +189,23 @@ func (d *Desk) RawModify(entry string, mods []directory.Mod) (*Plan, error) {
 			}
 			plan.Warn = slices.Concat(plan.Warn, same, warn)
 			if own := d.ownLines(c.attr, c.gone); len(own) > 0 { // 不擋，壞掉的記號只有這裡拿得掉
-				plan.heed(unmarked(own))
+				plan.heed(unmarked(l, own))
 			}
 		}
 		plan.Will = append(plan.Will, ldifModify(entry, send)...)
-		plan.steps = []step{{text: strings.Join(did, "；"), also: also, run: func() (State, string, error) {
+		plan.steps = []step{{text: strings.Join(did, l.T("；", "; ")), also: also, run: func() (State, string, error) {
 			err := write(func() error { return d.conn.Modify(entry, send...) }, func() (bool, error) {
 				now, err := d.conn.Entry(entry, "*", "+")
 				if err != nil {
 					return false, err
 				}
-				left, err := rawChanges(now, send)
-				return err == nil && len(left) == 0, nil
+				left, old := rawChanges(now, send)
+				return old == nil && len(left) == 0, nil
 			})
 			return Done, "", d.rawError(entry, changes, err)
 		}}}
 		if kept && d.o.Store != nil {
-			plan.notes = []string{"改錯的話，操作紀錄裡有原本的值"}
+			plan.notes = []string{d.t("原值保留在操作紀錄", "The previous values are in the audit log")}
 		}
 		return plan, nil
 	})
@@ -213,7 +219,7 @@ func (d *Desk) RawCreate(entry string, attrs []directory.Attr) (*Plan, error) {
 			names[i] = a.Name
 		}
 		if len(attrs) == 0 {
-			return nil, notNow("還沒有任何欄位")
+			return nil, refuse(NotNow, "未填寫任何屬性", "No attributes entered")
 		}
 		s, err := d.rawAllowed(names)
 		if err != nil {
@@ -224,8 +230,8 @@ func (d *Desk) RawCreate(entry string, attrs []directory.Attr) (*Plan, error) {
 			target = strings.ToLower(uid)
 		}
 		plan := &Plan{
-			Title: "建立 " + entry, Button: "寫入", action: "建原始資料", target: target,
-			Will: []string{ldifLine("dn", entry), "changetype: add"}, done: "建好了",
+			Title: d.t("新增%s", "Create %s", entry), Button: d.t("新增", "Create"), action: actRawCreate, target: target,
+			Will: []string{ldifLine("dn", entry), "changetype: add"}, done: d.t("已新增", "Created"),
 		}
 		var all []rawChange
 		var also []also
@@ -234,13 +240,13 @@ func (d *Desk) RawCreate(entry string, attrs []directory.Attr) (*Plan, error) {
 				plan.Will = append(plan.Will, ldifLine(a.Name, v))
 			}
 			all = append(all, rawChange{attr: a.Name, made: a.Values})
-			also = append(also, moved(s, entry, a.Name, nil, a.Values)...)
+			also = append(also, moved(d.cfg.Lang, s, entry, a.Name, nil, a.Values)...)
 		}
 		first, err := d.gate(s).create(&directory.Entry{DN: entry, Attrs: attrs})
 		if err != nil {
 			return nil, err
 		}
-		plan.take("", first)
+		plan.take(first, nil)
 		there := func() (exists, same bool, err error) {
 			e, err := d.conn.Entry(entry, "*")
 			if directory.Is(err, directory.NotFound) {
@@ -261,11 +267,11 @@ func (d *Desk) RawCreate(entry string, attrs []directory.Attr) (*Plan, error) {
 			return nil, err
 		}
 		if exists && !same {
-			return nil, notNow("已經有這一筆了，內容不一樣。要改的話直接打開它改")
+			return nil, refuse(NotNow, "已有內容不同的同名資料，請直接編輯該筆", "An entry with this name already exists with different contents. Edit it instead")
 		}
-		plan.steps = []step{{text: "建立 " + entry, also: also, run: func() (State, string, error) {
+		plan.steps = []step{{text: plan.Title, also: also, run: func() (State, string, error) {
 			if exists { // 上次斷線的時候其實建好了
-				return Skipped, "已經有了，內容一樣", nil
+				return Skipped, d.t("已存在，內容相同", "Already exists with the same contents"), nil
 			}
 			err := write(func() error { return d.conn.Create(entry, attrs...) }, func() (bool, error) {
 				_, same, err := there()
@@ -282,7 +288,7 @@ func (d *Desk) RawDelete(entry, typed string) (*Plan, error) {
 	return d.plan(func() (*Plan, error) {
 		p, err := d.deleting(entry, typed)
 		if err == nil && p.action == actRawDelete {
-			p.Title, p.Will = "刪掉 "+p.target, []string{ldifLine("dn", p.target), "changetype: delete"}
+			p.Title, p.Will = d.t("刪除%s", "Delete %s", p.target), []string{ldifLine("dn", p.target), "changetype: delete"}
 		}
 		return p, err
 	})
@@ -300,11 +306,11 @@ func RawName(entry string) string {
 // rawAllowed 說能不能改這些欄位，順便重新讀一次 LDAP，確認他還是系統管理員。
 func (d *Desk) rawAllowed(attrs []string) (*directory.Snapshot, error) {
 	if !d.rights.Admin {
-		return nil, d.onlyAdmin("能改任何一筆資料")
+		return nil, d.onlyAdmin()
 	}
 	for _, a := range attrs {
 		if isSecret(a) {
-			return nil, notNow("密碼不能在這裡改，請用「產生設密碼連結」。服務帳號用 service passwd。欄位要寫名字，不能寫編號")
+			return nil, refuse(NotNow, "無法在此變更密碼。使用者請用「%s」，服務帳號請用 ldapdesk service passwd。屬性請寫名稱，不可用 OID", `Passwords can't be changed here. Use "%s" for users, or ldapdesk service passwd for service accounts. Write attribute names, not OIDs`, d.act(actLink))
 		}
 	}
 	return d.load()

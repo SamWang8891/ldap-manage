@@ -23,18 +23,18 @@ func (d *Desk) RenameEntry(entry, name string) (*Plan, error) {
 		name := strings.TrimSpace(name)
 		switch {
 		case attr == "":
-			return nil, notNow("它的名字是兩個欄位組成的，不能在這裡改")
+			return nil, refuse(NotNow, "名稱由多個屬性組成，無法在此重新命名", "The name uses more than one attribute, so it can't be renamed here")
 		case name == "":
-			return nil, badInput("name", "要填新的名字")
+			return nil, wrongInput("name", "請輸入新名稱", "Enter a new name")
 		case name == old:
-			return nil, badInput("name", "它現在就叫這個名字")
+			return nil, wrongInput("name", "名稱未變更", "The name is unchanged")
 		}
 		p, err := d.relocate(entry, Renamed(entry, name))
 		if err != nil {
 			return nil, err
 		}
-		p.Title, p.Button, p.action = say("把", old, "改名成", name), "改名", "改原始資料的名字"
-		p.done, p.notDone = say("改名成", name, "了"), "名字改好了，但是還有地方寫著舊的"
+		p.Title, p.Button, p.action = d.t("將%s重新命名為%s", "Rename %s to %s", old, name), d.t("重新命名", "Rename"), actRawRename
+		p.done, p.notDone = d.t("已重新命名為%s", "Renamed to %s", name), d.t("已重新命名，部分資料仍使用舊名稱", "Renamed, but some entries still use the old name")
 		return p, nil
 	})
 }
@@ -44,20 +44,20 @@ func (d *Desk) MoveEntry(entry, parent string) (*Plan, error) {
 	return d.plan(func() (*Plan, error) {
 		attr, name := dn.First(entry)
 		if attr == "" {
-			return nil, notNow("它的名字是兩個欄位組成的，不能在這裡搬")
+			return nil, refuse(NotNow, "名稱由多個屬性組成，無法在此移動", "The name uses more than one attribute, so it can't be moved here")
 		}
 		if parent == "" {
-			return nil, badInput("to", "要選搬到哪裡")
+			return nil, wrongInput("to", "請選擇目的位置", "Select a destination")
 		}
 		if dn.Equal(parent, dn.Parent(entry)) {
-			return nil, badInput("to", "它現在就在這裡")
+			return nil, wrongInput("to", "已在此位置", "It's already there")
 		}
 		p, err := d.relocate(entry, dn.Join(attr, name, parent))
 		if err != nil {
 			return nil, err
 		}
-		p.Title, p.Button, p.action = say("把", name, "搬到", RawName(parent)), "搬過去", "搬原始資料"
-		p.done, p.notDone = say(name, "搬到", RawName(parent), "了"), "搬過去了，但是還有地方寫著舊的位置"
+		p.Title, p.Button, p.action = d.t("將%s移動到%s", "Move %s to %s", name, RawName(parent)), d.t("移動", "Move"), actRawMove
+		p.done, p.notDone = d.t("已將%s移動到%s", "%s moved to %s", name, RawName(parent)), d.t("已移動，部分資料仍使用舊位置", "Moved, but some entries still use the old location")
 		return p, nil
 	})
 }
@@ -95,7 +95,7 @@ func (d *Desk) relocate(entry, to string) (*Plan, error) {
 			return nil, err
 		}
 		if there && !dn.Equal(entry, to) { // 只改大小寫的話，新的和舊的是同一筆
-			return nil, badInput("name", "那裡已經有同名的一筆了")
+			return nil, sameNameThere()
 		}
 	}
 	p := &Plan{}
@@ -108,20 +108,24 @@ func (d *Desk) relocate(entry, to string) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	p.target, p.Will, p.unsure = entry, []string{"DN 從 " + entry + " 改成 " + to}, "再做一次就會接下去"
-	p.goOn = "舊的 DN 還寫在上面那幾筆裡，用同樣的步驟再做一次會接下去"
-	p.steps = []step{{text: "改成 " + to, run: func() (State, string, error) {
+	p.target, p.Will = entry, []string{d.t("DN 由%s改為%s", "Change the DN from %s to %s", entry, to)}
+	p.goOn = d.t("上列資料仍使用舊 DN，請再執行一次以繼續", "The entries above still use the old DN. Run it again to continue")
+	p.steps = []step{{text: d.t("DN 改為%s", "Change the DN to %s", to), run: func() (State, string, error) {
 		if moved {
-			return Skipped, "已經改好了", nil
+			return Skipped, d.t("已完成", "Already done"), nil
 		}
 		rdn, parent := CutDN(to)
 		return Done, "", d.toDN(entry, to, rdn, false, parent)
 	}}}
 	if len(marks) > 0 {
-		p.Will = append(p.Will, "這幾筆寫著它，會一起換成新的："+short(rawNames(marks)))
-		p.steps = append(p.steps, step{text: "換掉寫著舊 DN 的地方", soft: true, run: func() (State, string, error) { return d.repoint(entry, to) }})
+		p.Will = append(p.Will, d.t("同步更新引用此 DN 的資料：%s", "Update entries that refer to it: %s", short(d.cfg.Lang, rawNames(marks))))
+		p.steps = append(p.steps, step{text: d.t("更新引用舊 DN 的資料", "Update entries that refer to the old DN"), soft: true, run: func() (State, string, error) { return d.repoint(entry, to) }})
 	}
 	return p, nil
+}
+
+func sameNameThere() error {
+	return wrongInput("name", "已有同名資料", "An entry with this name already exists")
 }
 
 // Loose 說這一筆能不能改名或搬走，不能的話回傳原因。
@@ -147,7 +151,7 @@ func Renamed(entry, name string) string {
 // loose 說這一筆能不能改名、搬走或刪掉，不能的話回傳原因。
 func (d *Desk) loose(s *directory.Snapshot, e *directory.Entry) error {
 	if s.ByDN(e.DN) == nil && strings.EqualFold(e.Get("hasSubordinates"), "TRUE") {
-		return notNow("底下還有別的資料。要先把它們搬走或刪掉")
+		return refuse(NotNow, "底下還有資料，請先移動或刪除", "Entry has children. Move or delete them first")
 	}
 	return d.gate(s).fixed(e.DN)
 }
@@ -294,12 +298,12 @@ func (d *Desk) deleting(entry, typed string) (*Plan, error) {
 		return nil, err
 	}
 	if s.ByDN(entry) != nil {
-		return nil, notNow("人不能在這裡刪，會漏掉群組和紀錄。到他的頁面先停用，再按「" + deletePerson + "」")
+		return nil, refuse(NotNow, "無法在此刪除使用者，會遺漏群組與紀錄。請到使用者頁面，先停用再刪除", "Users can't be deleted here, because groups and records would be missed. Disable, then delete the account on the user's page")
 	}
 	e, err := d.conn.Entry(entry, "*", "+")
 	if directory.Is(err, directory.NotFound) && sameName(entry, typed) { // 斷線之後再做一次，其實刪掉了
 		p := d.gate(s).deletePlain(&directory.Entry{DN: entry})
-		p.steps[0].run = func() (State, string, error) { return Skipped, "已經不在了", nil }
+		p.steps[0].run = func() (State, string, error) { return Skipped, d.t("已刪除", "Already deleted"), nil }
 		return p, nil
 	}
 	if err != nil {
@@ -313,7 +317,7 @@ func (d *Desk) deleting(entry, typed string) (*Plan, error) {
 		return nil, err
 	}
 	if !sameName(e.DN, typed) {
-		return nil, badInput("name", "要打「"+RawName(e.DN)+"」才能刪")
+		return nil, wrongInput("name", "請輸入「%s」以確認", `Type "%s" to confirm`, RawName(e.DN))
 	}
 	return p, nil
 }
