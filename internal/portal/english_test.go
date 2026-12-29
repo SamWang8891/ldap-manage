@@ -81,8 +81,7 @@ func TestEnglish(t *testing.T) {
 		p, given := l.person("hq", "vpn", "mantis"), l.pw()
 		b := l.english()
 		b.login(p, labtest.People).wantTo("/")
-		b.get("/").want(200, "Current password", "New password 10+ characters", "Confirm new password", "Check your browser and phone apps",
-			"For services without a link, ask your Organization manager where and how to sign in Need another service? Contact your Organization manager").inEnglish()
+		b.get("/").want(200, "Current password", "New password 10+ characters", "Confirm new password", "Need another service? Contact your Organization manager").inEnglish()
 		b.change("", "short", "").want(422, "Password not changed. Enter your current password. "+short+"all three fields again").inEnglish()
 		new := l.pw()
 		b.follow(b.change(labtest.People.Reveal(), new.Reveal(), new.Reveal()).wantTo("/")).want(200, "Password changed You're still signed in here").inEnglish()
@@ -146,5 +145,5 @@ func TestDonePageInBothLanguages(t *testing.T) {
 	b := l.browser()
 	b.follow(b.set(l.person("hq", "mantis").link(), l.pw())).want(200, "檢查瀏覽器和手機 app 是否存有舊密碼")
 	b.cookies["ldapdesk-lang"] = "en"
-	b.get("/start/done").want(200, "Check your browser and phone apps", "ask the person who sent your password link").without("檢查瀏覽器").inEnglish()
+	b.get("/start/done").want(200, "Check your browser and phone apps").without("檢查瀏覽器").inEnglish()
 }

@@ -88,7 +88,7 @@ func TestFirstTime(t *testing.T) {
 	b.get("/start/set").want(200, "許志豪，請設定密碼") // 重新整理，或去看一下訊息再回來
 	new := l.pw()
 	a = b.follow(b.press(new).wantTo("/start/done")).want(200, "許志豪，密碼已設定",
-		"可以使用新密碼登入： GitLab 第一次要先用網頁登入，之後 git 才能用密碼 VPN 沒有連結的服務，請向提供密碼連結的人詢問網址和使用方式 帳號 "+uid+" 組織 總部",
+		"可以使用新密碼登入： GitLab 第一次要先用網頁登入，之後 git 才能用密碼 VPN 帳號 "+uid+" 組織 總部",
 		"變更密碼或管理 SSH 金鑰：http://localhost:8081（組織：總部）").
 		without("請更新以下位置") // 剛建立的帳號，沒有哪裡存著舊密碼
 	if !strings.Contains(a.body, `<a href="https://git.example.org">GitLab</a>`) {
@@ -339,7 +339,7 @@ func TestLinkCut(t *testing.T) {
 			proxy.CutAt(0, false)
 			switch x.text {
 			case done:
-				b.follow(a.wantTo("/start/done")).want(200, "密碼已設定", "git 才能用密碼 Mantis 沒有連結的服務", "請更新以下位置儲存的舊密碼", "GitLab Windows：打開「控制台", "Mantis 檢查瀏覽器和手機 app 是否存有舊密碼") // 讀不到就用連結裡寫的
+				b.follow(a.wantTo("/start/done")).want(200, "密碼已設定", "git 才能用密碼 Mantis", "請更新以下位置儲存的舊密碼", "GitLab Windows：打開「控制台", "Mantis 檢查瀏覽器和手機 app 是否存有舊密碼") // 讀不到就用連結裡寫的
 			case form:
 				if a.want(503, form, "請設定密碼"); !strings.Contains(a.body, `name="new"`) {
 					t.Error("表單要留著，讓他可以再按一次")

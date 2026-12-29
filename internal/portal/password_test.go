@@ -51,19 +51,18 @@ func TestChangePassword(t *testing.T) {
 	l := newLab(t)
 	p := l.person("hq", "vpn", "mantis", "gitlab")
 	b := p.browser()
-	b.get("/").want(200, "變更密碼", "10 字元以上，需有大寫、小寫、數字",
-		"帳號重複鎖定 儲存的舊密碼會持續嘗試登入，造成帳號鎖定", "GitLab Windows：打開「控制台", "VPN 打開 VPN 的連線設定",
-		"Mantis 檢查瀏覽器和手機 app 是否存有舊密碼，並更新為新密碼") // 沒有寫 steps 的也不能漏掉
-
-	if text := b.get("/").text; strings.Index(text, "GitLab Windows") > strings.Index(text, "VPN 打開") {
-		t.Error("要照設定檔的順序，不是加入群組的順序")
-	}
+	const stale = "儲存的舊密碼" // 改好之後才說，平常不用
+	b.get("/").want(200, "變更密碼", "10 字元以上，需有大寫、小寫、數字").without(stale)
 
 	old := labtest.People
 	for range 2 { // 改完還可以接著用，不用重新登入
 		new := l.pw()
 		a := b.follow(b.change(old.Reveal(), new.Reveal(), new.Reveal()).wantTo("/"))
-		a.want(200, "密碼已變更 此網站不需重新登入 請更新以下位置儲存的舊密碼 儲存的舊密碼會持續嘗試登入", "GitLab", "變更密碼").without("帳號重複鎖定")
+		a.want(200, "密碼已變更 此網站不需重新登入 請更新以下位置儲存的舊密碼 儲存的舊密碼會持續嘗試登入，造成帳號鎖定", "變更密碼",
+			"GitLab Windows：打開「控制台", "VPN 打開 VPN 的連線設定", "Mantis 檢查瀏覽器和手機 app 是否存有舊密碼，並更新為新密碼") // 沒有寫 steps 的也不能漏掉
+		if strings.Index(a.text, "GitLab Windows") > strings.Index(a.text, "VPN 打開") {
+			t.Error("要照設定檔的順序，不是加入群組的順序")
+		}
 		if a.title != "密碼已變更 - 變更密碼 - 我的帳號" || !strings.Contains(a.body, `role="status"`) {
 			t.Errorf("用聽的也要知道改好了，標題是 %q", a.title)
 		}
@@ -73,9 +72,7 @@ func TestChangePassword(t *testing.T) {
 		}
 		old = new
 	}
-	if a := b.get("/").want(200, "帳號重複鎖定").without("密碼已變更"); !strings.Contains(a.body, "<details class=\"help\">\n<summary>帳號重複鎖定</summary>") { // 只說一次
-		t.Error("平常要折起來，每次都打開的話，真的要看的時候也不會看")
-	}
+	b.get("/").want(200).without("密碼已變更", stale) // 只說一次
 	if want := "msg=已變更密碼 uid=" + p.uid + " org=hq ip=" + b.ip; strings.Count(l.logged(), want) != 2 {
 		t.Errorf("每次修改要有一行 log\n%s", l.logged())
 	}
@@ -88,7 +85,7 @@ func TestChangePassword(t *testing.T) {
 
 	none := l.person("hq") // 沒有服務的話，沒有哪裡開著
 	b, new = none.browser(), l.pw()
-	b.follow(b.change(labtest.People.Reveal(), new.Reveal(), new.Reveal()).wantTo("/")).want(200, "密碼已變更").without("請更新以下位置", "帳號重複鎖定")
+	b.follow(b.change(labtest.People.Reveal(), new.Reveal(), new.Reveal()).wantTo("/")).want(200, "密碼已變更").without(stale)
 }
 
 // 這些不用問 LDAP 就知道不行，所以不能送出去，也不算打錯一次。

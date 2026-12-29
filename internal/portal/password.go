@@ -21,7 +21,6 @@ type passwordPage struct {
 	Places  []place
 
 	Services []door
-	NoURL    string // 有服務沒寫網址，要問誰
 	More     string // 需要別的服務要找誰
 	Contact  []string
 }
@@ -46,9 +45,6 @@ func (s *Site) showPassword(w http.ResponseWriter, r *http.Request, code int, p 
 		codes := s.services(e)
 		x.Places = s.places(codes)
 		x.Services = s.doors(codes)
-		if noURL(x.Services) {
-			x.NoURL = s.t("沒有連結的服務，請向%s詢問網址和使用方式", "For services without a link, ask your %s where and how to sign in", s.cfg.Labels.Manager)
-		}
 		if x.More = s.noService(); len(x.Services) > 0 {
 			x.More = s.t("需要其他服務時，請聯絡%s", "Need another service? Contact your %s", s.cfg.Labels.Manager)
 		}

@@ -157,10 +157,10 @@ func TestTwoPages(t *testing.T) {
 
 	p := l.person("hq", "gitlab", "vpn", "harbor-admins")
 	b := p.browser() // 登入之後是改密碼
-	a := tabs(b.get("/"), "/").want(200, "目前密碼", "可用的服務 GitLab 第一次要先用網頁登入", "沒有連結的服務，請向組織管理員詢問網址和使用方式 需要其他服務時，請聯絡組織管理員").without("Harbor")
+	a := tabs(b.get("/"), "/").want(200, "目前密碼", "可用的服務 GitLab 第一次要先用網頁登入", "需要其他服務時，請聯絡組織管理員").without("Harbor", "詢問網址")
 	shows(a, `<a href="https://git.example.org">GitLab</a>`)
 	tabs(b.change("", "", ""), "/").want(422)
-	tabs(l.person("hq").browser().get("/"), "/").want(200, "尚無可用的服務，請聯絡組織管理員").without("沒有連結的服務", "帳號重複鎖定")
+	tabs(l.person("hq").browser().get("/"), "/").want(200, "尚無可用的服務，請聯絡組織管理員").without("需要其他服務", "儲存的舊密碼")
 	shows(l.person("hq", "wikijs").browser().get("/"), `<p>用 <code>ssh -p 2222 wiki.example.org</code> 連</p>`) // 設定檔裡的指令
 
 	a = tabs(b.get("/keys"), "/keys").want(200, needless).without("服務", "<summary>辨識金鑰")

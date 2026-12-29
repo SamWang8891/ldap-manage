@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"errors"
 	"net/http"
-	"slices"
 	"time"
 
 	"ldapdesk/internal/config"
@@ -359,17 +358,11 @@ func (s *Site) doors(codes []string) []door {
 	return out
 }
 
-// noURL 是有沒有服務只看得到名字。有的話要說去問誰。
-func noURL(all []door) bool {
-	return slices.ContainsFunc(all, func(d door) bool { return d.URL == "" && len(d.First) == 0 })
-}
-
 type readyPage struct {
 	page
 	ready
 	Services []door
 	Places   []place // 可能存著舊密碼的地方
-	NoURL    string
 	Ask      string
 	Home     string // 自助網站的網址
 }
@@ -388,9 +381,6 @@ func (s *Site) started(w http.ResponseWriter, r *http.Request) {
 	p.Start = true
 	if !x.first {
 		p.Places = s.places(x.can)
-	}
-	if noURL(p.Services) {
-		p.NoURL = s.t("沒有連結的服務，請向提供密碼連結的人詢問網址和使用方式", "For services without a link, ask the person who sent your password link where and how to sign in")
 	}
 	p.Ask = s.noService()
 	s.show(w, r, http.StatusOK, "ready", p)

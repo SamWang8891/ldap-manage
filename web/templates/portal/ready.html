@@ -4,8 +4,7 @@
 <div class="intro">
 <h1>{{.Person}}{{t "，" ","}}<br>{{t "密碼已設定" "your password is set"}}</h1>
 {{if .Services}}<p>{{t "可以使用新密碼登入：" "Sign in with your new password:"}}</p>
-{{template "doors" .Services}}
-{{with .NoURL}}<p>{{.}}</p>{{end}}{{else}}<p>{{.Ask}}</p>{{end}}
+{{template "doors" .Services}}{{else}}<p>{{.Ask}}</p>{{end}}
 </div>
 {{template "whose" .}}
 {{with .Places}}<section class="warning">
