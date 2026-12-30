@@ -212,7 +212,7 @@ func (b *browser) press(name string) *browser {
 		return (n.tag == "a" || n.tag == "button") && n.visible() && !n.has("disabled") && n.String() == name
 	})
 	if len(found) == 0 {
-		b.t.Fatalf("%s 沒有「%s」可以按，有的是 %q", b.where(), name, b.buttons())
+		b.t.Fatalf("%s 沒有「%s」可以按，有的是 %q。頁面是 %q", b.where(), name, b.buttons(), b.page.String())
 	}
 	n := found[0]
 	if n.tag == "a" {

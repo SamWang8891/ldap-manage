@@ -113,6 +113,9 @@ func (l *lab) hide(s ...string) {
 
 // clean 說 log 和操作紀錄裡沒有密碼、連結，也沒有沒想到的錯誤。
 func (l *lab) clean() {
+	if l.t.Failed() { // 連不到 LDAP 之類的，真正的原因只寫在 log 裡
+		l.t.Logf("網站的 log：\n%s", l.logged())
+	}
 	audits, err := l.store.Audits(store.AuditQuery{})
 	if err != nil {
 		l.t.Error(err)

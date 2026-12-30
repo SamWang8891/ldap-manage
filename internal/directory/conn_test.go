@@ -9,11 +9,15 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"net"
 	"os"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	ber "github.com/go-asn1-ber/asn1-ber"
+	"github.com/go-ldap/ldap/v3"
 
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/directory"
@@ -442,5 +446,98 @@ func TestPasswordKinds(t *testing.T) {
 		if got, err := login(t, c, x, labtest.People).PasswordKinds(); err != nil || len(got) != 0 {
 			t.Errorf("%s 看到 %d 個，%v", x, len(got), err)
 		}
+	}
+}
+
+// busyServer 是一台假的 LDAP，除了 Dial 自己問的那一次，前 busy 次都說 Busy，再來才說沒有東西。asked 是被問了幾次。
+func busyServer(t *testing.T, busy int) (url string, asked chan int) {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = l.Close() })
+	asked = make(chan int, 1)
+	go func() {
+		n := 0
+		defer func() { asked <- n }()
+		c, err := l.Accept()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		for first := true; ; first = false {
+			q, err := ber.ReadPacket(c)
+			if err != nil || len(q.Children) < 2 {
+				return
+			}
+			var done ber.Tag
+			switch q.Children[1].Tag {
+			case ldap.ApplicationSearchRequest:
+				done = ldap.ApplicationSearchResultDone
+			case ldap.ApplicationModifyRequest:
+				done = ldap.ApplicationModifyResponse
+			default: // 要斷線了
+				return
+			}
+			code := ldap.LDAPResultSuccess
+			if !first {
+				if n++; n <= busy {
+					code = ldap.LDAPResultBusy
+				}
+			}
+			body := ber.Encode(ber.ClassApplication, ber.TypeConstructed, done, nil, "")
+			body.AppendChild(ber.NewInteger(ber.ClassUniversal, ber.TypePrimitive, ber.TagEnumerated, code, ""))
+			body.AppendChild(ber.NewString(ber.ClassUniversal, ber.TypePrimitive, ber.TagOctetString, "", ""))
+			body.AppendChild(ber.NewString(ber.ClassUniversal, ber.TypePrimitive, ber.TagOctetString, "", ""))
+			a := ber.NewSequence("")
+			a.AppendChild(ber.NewInteger(ber.ClassUniversal, ber.TypePrimitive, ber.TagInteger, q.Children[0].Value, ""))
+			a.AppendChild(body)
+			if _, err := c.Write(a.Bytes()); err != nil {
+				return
+			}
+		}
+	}()
+	return "ldap://" + l.Addr().String(), asked
+}
+
+// server 說 Busy 是請我們再問一次，不能說成連不到。一直 Busy 的話不能問個不停，寫入不能自己再做一次。
+func TestBusy(t *testing.T) {
+	search := func(c *directory.Conn) error { _, err := c.Search(base, directory.Sub, "(uid=x)"); return err }
+	some := func(c *directory.Conn) error { _, _, err := c.SearchSome(base, directory.Sub, "(uid=x)"); return err }
+	write := func(c *directory.Conn) error {
+		return c.Modify(hq("x"), directory.Mod{Op: directory.ReplaceValue, Attr: "cn", Values: []string{"x"}})
+	}
+	for _, x := range []struct {
+		name  string
+		busy  int
+		do    func(*directory.Conn) error
+		asked int
+		ok    bool
+	}{
+		{"沒有 Busy 就只問一次", 0, search, 1, true},
+		{"Busy 兩次", 2, search, 3, true},
+		{"看樹的也一樣", 2, some, 3, true},
+		{"一直 Busy", 99, search, 5, false},
+		{"寫入只做一次", 1, write, 1, false},
+	} {
+		t.Run(x.name, func(t *testing.T) {
+			t.Parallel()
+			c := labtest.Config(t)
+			var asked chan int
+			c.LDAP.URL, asked = busyServer(t, x.busy)
+			conn, err := directory.Dial(c, "ldapdesk-test")
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = x.do(conn)
+			conn.Close()
+			if x.ok != (err == nil) || !x.ok && !directory.Is(err, directory.Unreachable) {
+				t.Errorf("得到 %v", err)
+			}
+			if n := <-asked; n != x.asked {
+				t.Errorf("問了 %d 次，應該是 %d 次", n, x.asked)
+			}
+		})
 	}
 }

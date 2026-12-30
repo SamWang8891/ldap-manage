@@ -10,7 +10,7 @@ import (
 // SearchSome 和 Search 一樣，但是只拿得到一部分也沒關係：more 是還有別的沒有給。看樹和找東西用，
 // 要算數的 (名單、檢查、匯出) 一定要用 Search，不能把前 500 筆當成全部。
 func (c *Conn) SearchSome(base string, scope Scope, filter string, attrs ...string) (list []*Entry, more bool, err error) {
-	r, err := c.l.Search(ldap.NewSearchRequest(base, scopes[scope], ldap.NeverDerefAliases, 0, int(wait/time.Second), false, filter, attrs, nil))
+	r, err := c.find(ldap.NewSearchRequest(base, scopes[scope], ldap.NeverDerefAliases, 0, int(wait/time.Second), false, filter, attrs, nil))
 	if le, ok := errors.AsType[*ldap.Error](err); ok && le.ResultCode == ldap.LDAPResultSizeLimitExceeded && r != nil {
 		return entries(r), true, nil
 	}

@@ -44,7 +44,7 @@ func Dial(c *config.Config, app string) (*Conn, error) {
 	l.SetTimeout(wait)
 	conn := &Conn{l: l, cfg: c}
 	// 查不到東西沒關係，只是要在 log 裡留下記號
-	_, err = l.Search(ldap.NewSearchRequest("", ldap.ScopeBaseObject, ldap.NeverDerefAliases, 1, 0, false,
+	_, err = conn.find(ldap.NewSearchRequest("", ldap.ScopeBaseObject, ldap.NeverDerefAliases, 1, 0, false,
 		"(cn="+ldap.EscapeFilter(app)+")", []string{"1.1"}, nil))
 	if Is(conn.explain(err, nil), Unreachable) {
 		_ = l.Close()
@@ -165,10 +165,25 @@ const (
 
 var scopes = [...]int{ldap.ScopeBaseObject, ldap.ScopeSingleLevel, ldap.ScopeWholeSubtree}
 
+// maxTries 是 server 一直說 Busy 的話，總共問幾次。中間越等越久，全部加起來半秒。
+const maxTries = 5
+
+// find 送出搜尋。Busy 是 server 要我們再問一次，例如找到一半，那一筆剛好被別人刪掉，不是連不到。
+// 只有搜尋會自己再試，寫入不會：再做一次不一定是一樣的意思。
+func (c *Conn) find(r *ldap.SearchRequest) (*ldap.SearchResult, error) {
+	for try := 1; ; try++ {
+		got, err := c.l.Search(r)
+		if try == maxTries || !ldap.IsErrorWithCode(err, ldap.LDAPResultBusy) {
+			return got, err
+		}
+		time.Sleep(time.Duration(try) * 50 * time.Millisecond)
+	}
+}
+
 // Search 搜尋。filter 裡的使用者輸入要先用 ldap.EscapeFilter。超過 server 的筆數上限會回錯誤，
 // 不會默默只給一部分。
 func (c *Conn) Search(base string, scope Scope, filter string, attrs ...string) ([]*Entry, error) {
-	r, err := c.l.Search(ldap.NewSearchRequest(base, scopes[scope], ldap.NeverDerefAliases, 0, int(wait/time.Second), false, filter, attrs, nil))
+	r, err := c.find(ldap.NewSearchRequest(base, scopes[scope], ldap.NeverDerefAliases, 0, int(wait/time.Second), false, filter, attrs, nil))
 	if err != nil {
 		return nil, c.explain(err, nil)
 	}
