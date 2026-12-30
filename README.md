@@ -206,7 +206,7 @@ Work happens on `dev`. To release, open a PR into `main`. `.github/workflows/ci.
 
 **To publish a new version, change `VERSION` and `LDAPDESK_VERSION` in `deploy/.env.example` in the same PR.** The tests fail if they differ. If that version was already released, merging into `main` only runs the tests, and the PR shows a warning.
 
-Raise the third number for fixes and the second for new features. Raise the first when people who upgrade have to change their config file or apply the ACL rules again.
+Raise the third number for fixes and the second for new features. Raise the first when people who upgrade have to change their config file or apply the ACL rules again. Before 1.0, raise the second for that too.
 
 ## Folders
 
