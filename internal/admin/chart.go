@@ -8,6 +8,7 @@ import (
 
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/desk"
+	"ldapdesk/internal/directory"
 	"ldapdesk/internal/lang"
 	"ldapdesk/internal/loginlog"
 	"ldapdesk/internal/words"
@@ -33,12 +34,28 @@ type chartRow struct {
 
 // mark 是一分鐘裡的登入。同一分鐘的畫成一個，不然有人狂試的時候要畫幾千個。
 type mark struct {
-	X, Tip string
-	at     time.Time
-	count  int
+	X string
+	tip
+	count int
+	last  []desk.Login // 最近的幾次，舊的在前
 }
 
-type block struct{ X, Width, Tip string }
+// maxInTip 是同一分鐘有好幾次的時候，說明裡最多列幾次。
+const maxInTip = 6
+
+type block struct {
+	X, Width string
+	tip
+}
+
+// tip 是滑鼠停在上面會看到的。admin.js 照「標題、一行一項」拆開來排，沒有 JavaScript 就是瀏覽器自己的小字。
+type tip struct {
+	Title string
+	Bad   bool
+	Facts []fact
+}
+
+type fact struct{ Name, Text string }
 
 type tick struct {
 	X, Text string
@@ -70,10 +87,10 @@ func newChart(cfg *config.Config, v *desk.View, now time.Time) *chart {
 			rows[key], keys = row, append(keys, key)
 		}
 		if good {
-			row.OKs = addMark(row.OKs, l.At, percent(place(l.At)))
+			row.OKs = addMark(row.OKs, l, percent(place(l.At)))
 			continue
 		}
-		row.Fails = addMark(row.Fails, l.At, percent(place(l.At)))
+		row.Fails = addMark(row.Fails, l, percent(place(l.At)))
 		if l.What.Failed() {
 			row.failed = append(row.failed, l.At)
 		}
@@ -92,19 +109,17 @@ func newChart(cfg *config.Config, v *desk.View, now time.Time) *chart {
 		}
 		var parts []string
 		for _, x := range []struct {
-			one, many, all lang.Text // 一次、同一分鐘好幾次、總共
-			often          string
-			marks          []*mark
+			all   lang.Text
+			often string
+			marks []*mark
 		}{
-			{lang.Text{ZH: "%s失敗", EN: "%s, failed"}, lang.Text{ZH: "%s失敗 %d 次", EN: "%s, %d failed"}, lang.Text{ZH: "失敗 %d 次", EN: "%d failed"}, row.Often, row.Fails},
-			{lang.Text{ZH: "%s成功", EN: "%s, succeeded"}, lang.Text{ZH: "%s成功 %d 次", EN: "%s, %d succeeded"}, lang.Text{ZH: "成功 %d 次", EN: "%d succeeded"}, "", row.OKs},
+			{lang.Text{ZH: "失敗 %d 次", EN: "%d failed"}, row.Often, row.Fails},
+			{lang.Text{ZH: "成功 %d 次", EN: "%d succeeded"}, "", row.OKs},
 		} {
 			total := 0
 			for _, m := range x.marks {
 				total += m.count
-				if m.Tip = cfg.T(x.one.ZH, x.one.EN, clock(m.at)); m.count > 1 {
-					m.Tip = cfg.T(x.many.ZH, x.many.EN, clock(m.at), m.count)
-				}
+				m.tip = m.explain(cfg, row.Name, cfg.T(x.all.ZH, x.all.EN, m.count), v.Person)
 			}
 			if total == 0 {
 				continue
@@ -113,7 +128,7 @@ func newChart(cfg *config.Config, v *desk.View, now time.Time) *chart {
 			if x.often != "" {
 				part = cfg.T("%s，%s", "%s, %s", part, x.often)
 			}
-			parts = append(parts, cfg.T("%s，最後一次%s", "%s, last at %s", part, clock(x.marks[len(x.marks)-1].at)))
+			parts = append(parts, cfg.T("%s，最後一次%s", "%s, last at %s", part, clock(x.marks[len(x.marks)-1].last[0].At)))
 		}
 		c.Rows = append(c.Rows, row)
 		text = append(text, cfg.T("%s：%s", "%s: %s", row.Name, strings.Join(parts, cfg.T("；", "; "))))
@@ -127,7 +142,7 @@ func newChart(cfg *config.Config, v *desk.View, now time.Time) *chart {
 		when := cfg.T("%s到%s", "%s to %s", clock(s.From), clock(s.To))
 		locked = append(locked, when)
 		start, end := max(place(s.From), 0), min(place(s.To), 100)
-		c.Locked = append(c.Locked, block{X: percent(start), Width: percent(end - start), Tip: cfg.T("已鎖定%s", "Locked %s", when)})
+		c.Locked = append(c.Locked, block{X: percent(start), Width: percent(end - start), tip: tip{Title: cfg.T("帳號已鎖定", "Account locked"), Bad: true, Facts: []fact{{cfg.T("時間", "Time"), when}}}})
 	}
 	if len(locked) > 0 {
 		text = append(text, cfg.T("帳號鎖定時間：%s", "Account locked: %s", cfg.Lang.Join(locked)))
@@ -153,10 +168,78 @@ func newChart(cfg *config.Config, v *desk.View, now time.Time) *chart {
 	return c
 }
 
-func addMark(marks []*mark, at time.Time, x string) []*mark {
-	if n := len(marks); n > 0 && marks[n-1].at.Truncate(time.Minute).Equal(at.Truncate(time.Minute)) {
-		marks[n-1].count++
+func addMark(marks []*mark, l desk.Login, x string) []*mark {
+	if n := len(marks); n > 0 && marks[n-1].last[0].At.Truncate(time.Minute).Equal(l.At.Truncate(time.Minute)) {
+		m := marks[n-1]
+		m.count++
+		if m.last = append(m.last, l); len(m.last) > maxInTip {
+			m.last = m.last[1:]
+		}
 		return marks
 	}
-	return append(marks, &mark{X: x, at: at, count: 1})
+	return append(marks, &mark{X: x, count: 1, last: []desk.Login{l}})
+}
+
+// explain 說這一格是什麼時候、從哪裡、結果怎樣。total 是「失敗 3 次」，只有一次的話直接寫結果。
+func (m *mark) explain(cfg *config.Config, service, total string, p *directory.Person) tip {
+	clock := func(l desk.Login) string { // 要有秒，才對得上登入紀錄和 slapd 的 log
+		return l.At.In(cfg.Location()).Format(cfg.T("15:04:05", "3:04:05 PM"))
+	}
+	result := func(l desk.Login) string {
+		if l.Locks {
+			return cfg.T("%s，觸發鎖定", "%s, triggered lockout", l.Text)
+		}
+		return l.Text
+	}
+	from := func(l desk.Login) string { // 知道是哪個服務的話，IP 是那台主機，不是使用者的電腦
+		if l.App != "" && l.IP != "" {
+			return cfg.T("%s(服務主機)", "%s (service host)", l.IP)
+		}
+		return l.IP
+	}
+	first := m.last[0]
+	x := tip{Title: total, Bad: first.Bad}
+	add := func(name, text string) {
+		if text != "" {
+			x.Facts = append(x.Facts, fact{name, text})
+		}
+	}
+	if m.count == 1 {
+		x.Title = result(first)
+		add(cfg.T("時間", "Time"), clock(first))
+	}
+	add(cfg.T("服務", "Service"), service)
+	same := func(get func(desk.Login) string) bool { // 每一次都一樣的，寫一次就好
+		return !slices.ContainsFunc(m.last, func(l desk.Login) bool { return get(l) != get(first) })
+	}
+	oneIP, oneName := same(from), same(func(l desk.Login) string { return l.UID })
+	if oneIP {
+		add(cfg.T("來源 IP", "Source IP"), from(first))
+	}
+	typed := func(l desk.Login) string { // 用 email 登入的才要寫，不然就是這個人的帳號
+		if p != nil && l.UID == p.UID {
+			return ""
+		}
+		return l.UID
+	}
+	if oneName {
+		add(cfg.T("帳號", "Username"), typed(first))
+	}
+	if m.count == 1 {
+		return x
+	}
+	for _, l := range slices.Backward(m.last) {
+		parts := []string{result(l)}
+		if !oneIP && l.IP != "" {
+			parts = append(parts, l.IP)
+		}
+		if name := typed(l); !oneName && name != "" {
+			parts = append(parts, name)
+		}
+		add(clock(l), strings.Join(parts, cfg.T("，", ", ")))
+	}
+	if n := m.count - len(m.last); n > 0 {
+		add(cfg.T("更早", "Earlier"), cfg.T("%d 筆", lang.N(n, "%d entry", "%d entries"), n))
+	}
+	return x
 }

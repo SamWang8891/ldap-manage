@@ -60,6 +60,35 @@ const (
 	inEnglish = "const t = (zh, en) => en;\n"
 )
 
+// 時間軸的說明是頁面上的 <title>，第一行是標題，下面一行一項。拆錯的話字會跑到別格。
+func TestTimelineTip(t *testing.T) {
+	const page = `
+const made = (tag) => ({ tag, on: [], append(...all) { this.on.push(...all); }, classList: { toggle(name, yes) { made.bad = yes; } } });
+const document = { createElement: made }, tip = { replaceChildren(...all) { this.on = all; } };
+const say = (text) => {
+  let left = { textContent: text, classList: { contains: () => true }, remove() { left = null; } };
+  const mark = { dataset: {}, querySelector: () => left, classList: { toggle() {}, contains: () => true } };
+  const read = () => { explain(mark); return [tip.on[0].textContent, ...tip.on[1].on.map((x) => x.tag + "=" + x.textContent)].join("|"); };
+  const first = read();
+  if (left || read() !== first) throw new Error("第二次不一樣，或瀏覽器自己的小字還在");
+  return first;
+};
+`
+	explain := adminFunc(t, "explain")
+	for _, x := range []struct{ lang, text, want string }{
+		{inChinese, "密碼錯誤\n時間：13:31:07\n來源 IP：2001:db8::1 (服務主機)", "密碼錯誤|dt=時間|dd=13:31:07|dt=來源 IP|dd=2001:db8::1 (服務主機)"},
+		{inEnglish, "2 failed\nService: Files: old\n1:31:07 PM: Wrong password, 192.0.2.1", "2 failed|dt=Service|dd=Files: old|dt=1:31:07 PM|dd=Wrong password, 192.0.2.1"},
+	} {
+		text, err := json.Marshal(x.text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.TrimSpace(node(t, "-e", x.lang+explain+page+"console.log(say("+string(text)+"))")); got != x.want {
+			t.Errorf("拆成 %s\n應該是 %s", got, x.want)
+		}
+	}
+}
+
 // 邊打邊找的結果要和按 Enter 之後一樣。
 func TestSearchIsTheSame(t *testing.T) {
 	matches := adminFunc(t, "matches")

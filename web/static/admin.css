@@ -473,13 +473,38 @@ tr[data-now] .under { color: var(--ink-soft); }
 
 .marks .locked { fill: var(--bad-band); }
 
-.marks .edge { fill: var(--bad); }
+.marks .edge { fill: var(--bad); pointer-events: none; }
 
 .marks :is(.fail, .ok) {
-  stroke: transparent; /* 線很細，讓滑鼠在旁邊一點也看得到時間 */
+  stroke: transparent; /* 沒有 JavaScript 的時候，線很細，讓滑鼠在旁邊一點也看得到時間 */
   stroke-width: 10px;
   pointer-events: all;
 }
+
+.marks :is(.fail, .ok).on { stroke: var(--ink); stroke-width: 2px; } /* 說明框在說的是這一格 */
+
+/* 滑鼠移到一格上，說明那一次登入 (admin.js) */
+.tip {
+  position: fixed;
+  z-index: 8;
+  max-width: min(360px, calc(100vw - 16px));
+  padding: 10px 14px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+  pointer-events: none;
+}
+
+.tip strong { font-weight: 600; }
+
+.tip dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 14px; margin: 4px 0 0; font-variant-numeric: tabular-nums; }
+
+.tip dt { color: var(--ink-weak); }
+
+.tip dd { margin: 0; overflow-wrap: anywhere; }
 
 .marks .fail { fill: var(--bad); transform: translate(-2.5px, -11px); } /* 中間對準時間 */
 

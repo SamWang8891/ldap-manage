@@ -225,6 +225,89 @@ if (chosen) {
   if (at.bottom > box.bottom) list.scrollTop += at.top - box.top - box.height / 2;
 }
 
+// 登入的時間軸：滑鼠移到哪一格，就說那一格是什麼時候、從哪裡、結果怎樣。內容是那一格的 <title>。
+// 一格只有 5px，又常常擠在一起，所以找離滑鼠最近的那一格，不用剛好指到。都掛在 document 上，換 tab 之後還是有用
+
+const tip = document.createElement("div");
+tip.className = "tip";
+tip.hidden = true;
+tip.setAttribute("aria-hidden", "true"); // 圖本身有整段的文字，下面的「最近登入」也有每一筆
+document.body.append(tip);
+let marked = null; // 現在說的是哪一格
+
+function unmark() {
+  marked?.classList.remove("on");
+  marked = null;
+  tip.hidden = true;
+}
+
+// markAt 是滑鼠下面的那一格，或鎖定的那一段
+function markAt(event) {
+  const row = event.target.closest?.(".marks");
+  if (!row) return null;
+  const at = event.clientX - row.getBoundingClientRect().left;
+  let best = null, near = event.pointerType === "touch" ? 16 : 9; // 手指沒有滑鼠準
+  for (const mark of row.querySelectorAll(".fail, .ok")) {
+    const away = Math.abs(mark.x.baseVal.value - at);
+    if (away <= near) [best, near] = [mark, away];
+  }
+  return best ?? event.target.closest(".locked");
+}
+
+function explain(mark) {
+  const title = mark.querySelector("title");
+  if (title) { // 拿掉，不然過一下瀏覽器自己的小字也會跑出來
+    mark.dataset.tip = title.textContent;
+    mark.classList.toggle("bad", title.classList.contains("bad"));
+    title.remove();
+  }
+  const [head, ...facts] = mark.dataset.tip.split("\n");
+  const strong = document.createElement("strong");
+  strong.textContent = head;
+  strong.classList.toggle("bad", mark.classList.contains("bad"));
+  const list = document.createElement("dl");
+  for (const line of facts) {
+    const colon = t("：", ": "), cut = line.indexOf(colon);
+    for (const [tag, words] of [["dt", line.slice(0, cut)], ["dd", line.slice(cut + colon.length)]]) {
+      const part = document.createElement(tag);
+      part.textContent = words;
+      list.append(part);
+    }
+  }
+  tip.replaceChildren(strong, list);
+}
+
+function point(event) {
+  const mark = markAt(event);
+  if (mark === marked) return;
+  unmark();
+  if (!mark) return;
+  marked = mark;
+  mark.classList.add("on");
+  explain(mark);
+  tip.hidden = false;
+  // 放在那一格的正上方，放不下就放下面，左右不超出畫面
+  const at = mark.getBoundingClientRect(), row = mark.closest(".marks").getBoundingClientRect(), box = tip.getBoundingClientRect();
+  const middle = mark.matches(".locked") ? event.clientX : at.left + at.width / 2;
+  const above = row.top - box.height - 6;
+  tip.style.left = Math.max(8, Math.min(middle - box.width / 2, document.documentElement.clientWidth - box.width - 8)) + "px";
+  tip.style.top = (above >= 8 ? above : row.bottom + 6) + "px";
+}
+
+document.addEventListener("pointermove", point);
+document.addEventListener("pointerdown", point); // 手指點一下只有這個。點別的地方就收起來
+document.documentElement.addEventListener("pointerleave", (event) => {
+  if (event.pointerType === "mouse") unmark();
+});
+document.addEventListener("scroll", unmark, true);
+document.addEventListener("click", (event) => { // 用鍵盤換 tab 的時候滑鼠沒有動
+  if (!event.target.closest?.(".marks")) unmark();
+});
+addEventListener("popstate", unmark);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") unmark();
+});
+
 // 一個人的服務：選了角色就幫他勾好，還沒按「更新服務」就要看得出來
 
 // ticks 是換了角色之後要勾哪些：舊角色有、新角色沒有的拿掉，另外加的不動。和 internal/admin/role.go 的 takeRole 一樣。
