@@ -23,6 +23,7 @@ type passwordPage struct {
 	Services []door
 	More     string // 需要別的服務要找誰
 	Contact  []string
+	Unlocker string // 鎖定帳號之後要請誰恢復
 }
 
 func (s *Site) askPassword(w http.ResponseWriter, r *http.Request, p *person, e *directory.Entry) {
@@ -49,7 +50,7 @@ func (s *Site) showPassword(w http.ResponseWriter, r *http.Request, code int, p 
 		if x.More = s.noService(); len(x.Services) > 0 {
 			x.More = s.t("需要其他服務時，請聯絡%s", "Need another service? Contact your %s", s.cfg.Labels.Manager)
 		}
-		x.Contact = s.contact(p.org)
+		x.Contact, x.Unlocker = s.contact(p.org), s.unlockers()
 	}
 	s.show(w, r, code, "password", x)
 }

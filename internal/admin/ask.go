@@ -47,6 +47,7 @@ type ask struct {
 	mu      sync.Mutex // 做的時候一直鎖著，同時按兩次的話，第二個等第一個做完，看同一份結果
 	shown   *desk.Plan // 給他看過的，還沒看過是 nil
 	changed bool       // 按下去的時候已經和看過的不一樣了，要再看一次
+	option  bool       // 勾了 desk.Plan 的 Option，再看一次的時候要還在
 	report  *desk.Report
 	when    time.Time // 什麼時候做的
 }
@@ -172,7 +173,7 @@ func (c *call) answer() error {
 			return errGone
 		}
 		c.back = c.backTo(a)
-		return c.propose(&ask{target: a.target, on: a.on, home: a.home, danger: a.danger, build: a.build, form: a.form, edit: a.edit, scope: a.scope, given: a.given, bulk: a.bulk, file: a.file, draft: a.draft, look: a.look})
+		return c.propose(&ask{target: a.target, on: a.on, home: a.home, danger: a.danger, build: a.build, form: a.form, edit: a.edit, scope: a.scope, given: a.given, bulk: a.bulk, file: a.file, draft: a.draft, look: a.look, option: a.option})
 	}
 	a := c.v.find(c.r.URL.Path, q.Get("id"))
 	if a == nil {
@@ -240,6 +241,7 @@ func (c *call) do(a *ask) error {
 	if a.report != nil {
 		return nil
 	}
+	a.option = c.form("option") != ""
 	p, err := a.build(c.d)
 	if err != nil {
 		return err
@@ -251,6 +253,7 @@ func (c *call) do(a *ask) error {
 	if a.changed = p.Button != a.shown.Button; a.changed {
 		return nil
 	}
+	a.shown.Choose(a.option)
 	r := a.shown.Run()
 	switch { // 這兩種都是什麼都還沒做
 	case desk.Is(r.Err, desk.Over):
@@ -279,6 +282,8 @@ type confirmView struct {
 	Changed bool // 看過之後有人改過，這是新的
 	Will    []string
 	Warn    [][]bit
+	Option  string // 可以另外勾的一件事，沒有是空的
+	Chosen  bool
 	Type    *field // 要先打一次帳號之類的才能按，不用打是 nil
 	Button  string
 	Danger  bool
@@ -290,7 +295,7 @@ type confirmView struct {
 func (c *call) confirmView(a *ask, p *desk.Plan) *confirmView {
 	v := &confirmView{
 		frame: c.frame(p.Title, cmp.Or(a.on, "/people")), Changed: a.changed, Will: p.Will, Warn: c.s.texts(p.Warn),
-		Button: p.Button, Danger: a.danger, Action: c.r.URL.RequestURI(), Back: c.back,
+		Option: p.Option, Chosen: a.option, Button: p.Button, Danger: a.danger, Action: c.r.URL.RequestURI(), Back: c.back,
 	}
 	if p.Type != "" {
 		v.Type = &field{Name: "typed", Label: c.t("輸入「%s」以確認", `Type "%s" to confirm`, p.Type), Mono: true, Need: true}

@@ -68,6 +68,14 @@ func (l *limits) each(kind, set, access string) []string {
 
 func (l *limits) limited(access string) []string { return l.by(l.has(scope.Mark), access) }
 
+// all 是每一個服務帳號，不管有沒有限制。
+func (l *limits) all(access string) (out []string) {
+	for _, w := range l.who {
+		out = append(out, w+" "+access)
+	}
+	return out
+}
+
 func (l *limits) rule(what string, who ...[]string) {
 	l.b.rule(what, append(slices.Concat(who...), "* break")...)
 }
@@ -114,15 +122,9 @@ func (l *limits) free() {
 	for _, g := range l.roles {
 		roles = append(roles, group(g)+" break")
 	}
-	all := func(access string) (out []string) {
-		for _, w := range l.who {
-			out = append(out, w+" "+access)
-		}
-		return out
-	}
 	l.b.say("沒有限制的服務帳號：除了密碼和密碼狀態全部都讀得到，什麼都不能改")
-	l.rule("attrs=userPassword", l.limited("break"), roles, all("none"))
-	l.rule("*", l.limited("break"), roles, all("read"))
+	l.rule("attrs=userPassword", l.limited("break"), roles, l.all("none"))
+	l.rule("*", l.limited("break"), roles, l.all("read"))
 }
 
 func (l *limits) rules() {

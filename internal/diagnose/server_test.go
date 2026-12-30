@@ -308,6 +308,7 @@ func TestFindingActions(t *testing.T) {
 		}, true, "", ""},
 		{"登入紀錄停住了", func(w *world) { w.LogAt = ago(time.Hour) }, true, "", ""},
 		{"server 沒有打開鎖定", func(w *world) { w.Snap.Policy.MaxFailure = 0 }, true, "", ""},
+		{"自己鎖定帳號的人", (*world).selfLock, true, "", ""},
 		{"只是和設定檔不一樣", func(w *world) { w.Snap.Policy.Duration = 90 }, false, "", ""},
 		{"編號一樣", func(w *world) { w.person("yiting.chen", hq).UIDNumber = w.p.UIDNumber }, false, "", ""},
 	} {

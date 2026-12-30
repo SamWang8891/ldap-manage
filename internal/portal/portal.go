@@ -102,6 +102,8 @@ func (s *Site) routes() http.Handler {
 	mux.HandleFunc("POST /keys", s.member(settled(s.addKey)))
 	mux.HandleFunc("GET /keys/delete", s.member(settled(s.askDelete)))
 	mux.HandleFunc("POST /keys/delete", s.member(settled(s.deleteKey)))
+	mux.HandleFunc("GET /lock", s.member(settled(s.askLock)))
+	mux.HandleFunc("POST /lock", s.member(settled(s.lock)))
 	mux.HandleFunc("GET /start", s.askLink)
 	mux.HandleFunc("POST /start", s.openLink)
 	mux.HandleFunc("GET /start/set", s.askNew)

@@ -102,8 +102,19 @@ var wordCases = []struct {
 		w.p.SambaFlags, w.p.SSHKeys = "[U          ]", []string{"ssh-ed25519 AAAA laptop"}
 	}, HalfDisabled,
 		"停用未完成",
-		"剩餘存取權：Samba、SSH 金鑰、GitLab | 停用者：許美 (mgr.mei)，12/20 10:05",
+		"剩餘存取權：Samba、GitLab | 停用者：許美 (mgr.mei)，12/20 10:05",
 		"完成停用，或恢復帳號。不確定請先詢問許美"},
+	{"別的工具停用的，SSH 金鑰還在", func(w *world) {
+		w.disable()
+		w.p.Mark, w.p.SSHKeys = nil, []string{"ssh-ed25519 AAAA laptop"}
+	}, HalfDisabled,
+		"停用未完成",
+		"剩餘存取權：SSH 金鑰 | 停用者：不明，不是由 ldapdesk 停用",
+		"完成停用，或恢復帳號。不確定請先詢問使用者的主管"},
+	{"自己鎖定的", (*world).selfLock, SelfLocked,
+		"使用者自行鎖定帳號",
+		"鎖定時間：13:31",
+		"帳號可能遭盜用。請先向使用者本人確認，再恢復帳號，恢復時會產生新的密碼連結"},
 	{"停用沒做完，還在兩個地方", func(w *world) { w.disable(); w.join(w.p, "app-vpn", "app-gitlab") }, HalfDisabled,
 		"停用未完成",
 		"剩餘存取權：GitLab、VPN | 停用者：許美 (mgr.mei)，12/20 10:05",
@@ -713,7 +724,8 @@ func TestShort(t *testing.T) {
 		{"已過期", Expired, func(w *world) { w.p.HostExpiry = ago(day) }},
 		{"帳號變更未完成", RenameIncomplete, func(w *world) { w.p.Descriptions = halfRenamed }},
 		{"DN 格式錯誤", WrongName, func(w *world) { w.p.DN = "cn=Ming Wang," + hq }},
-		{"停用未完成", HalfDisabled, func(w *world) { w.disable(); w.p.SSHKeys = []string{"ssh-ed25519 AAAA"} }},
+		{"停用未完成", HalfDisabled, func(w *world) { w.disable(); w.p.SambaFlags = "[U          ]" }},
+		{"自行鎖定", SelfLocked, (*world).selfLock},
 		{"Samba 已停用", HalfDisabled, func(w *world) { w.p.SambaFlags = "[DU         ]" }},
 		{"已鎖定", Locked, func(w *world) { w.p.Locked = ago(time.Minute) }},
 		{"已鎖定", Locked, func(w *world) { w.p.LockedNoEnd = true }},

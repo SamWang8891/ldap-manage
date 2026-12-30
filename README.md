@@ -20,7 +20,7 @@ The terminal interface:
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/en/tui-dark.png"><img src="docs/pictures/en/tui-light.png" alt="Terminal interface: the same user, with the available keys at the bottom"></picture>
 
-The self-service site keeps passwords and SSH keys on separate pages:
+The self-service site keeps passwords and SSH keys on separate pages. Users who think their password has leaked can lock their own account right away, and a manager restores it later:
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/en/portal-dark.png"><img src="docs/pictures/en/portal-light.png" alt="Self-service site: change password"></picture>
 

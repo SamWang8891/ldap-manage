@@ -179,6 +179,17 @@ func TestRules(t *testing.T) {
 			4.03 ming.wang refused ip=10.0.0.5
 			5.03 ming.wang denied ip=10.0.0.5`},
 
+		{"本人鎖定自己的帳號，別人停用他的不算", join(
+			login(0, 1, "10.0.0.5", "jh.lin", 0), `
+			1 conn=1 op=1 MOD dn="uid=jh.lin,{E}"
+			1 conn=1 op=1 MOD attr=sambaAcctFlags sambaAcctFlags description pwdEndTime
+			1 conn=1 op=1 RESULT tag=103 err=0 qtime=0.000006 etime=0.003932 text=
+			2 conn=1 op=2 MOD dn="uid=ming.wang,{E}"
+			2 conn=1 op=2 MOD attr=pwdEndTime sambaAcctFlags description
+			2 conn=1 op=2 RESULT tag=103 err=0 qtime=0.000006 etime=0.003932 text=`,
+		), `0.03 jh.lin ok ip=10.0.0.5
+			1 jh.lin self_locked ip=10.0.0.5 by=self`},
+
 		{"直接改 userPassword 也是改密碼，沒成功的不算", join(
 			accept(0, 1, "10.0.0.5"), bind(0, 1, 0, "cn=admin,{B}", 0), `
 			1 conn=1 op=1 MOD dn="uid=jh.lin,{E}"

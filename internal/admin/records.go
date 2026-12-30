@@ -44,7 +44,7 @@ func (c *call) logRow(l desk.Login) logRow {
 // where 是哪個服務。不知道的話要說，旁邊放那台機器的名字。改密碼、解鎖、重新啟動本來就不是從哪個服務來的，不用說。
 func where(in lang.Lang, l desk.Login) string {
 	switch l.What {
-	case loginlog.PasswordChanged, loginlog.Unlocked, loginlog.Restart:
+	case loginlog.PasswordChanged, loginlog.Unlocked, loginlog.SelfLocked, loginlog.Restart:
 		return l.Where
 	}
 	switch {

@@ -170,6 +170,26 @@ func TestDisableAndRestore(t *testing.T) {
 	}
 }
 
+// SSH 金鑰預設留著，按 x 勾選才會刪掉。
+func TestKeepKeys(t *testing.T) {
+	l := newLab(t)
+	uid := l.person("hq", "", "gitlab")
+	l.ok(l.root.Modify(l.look(uid).DN, directory.Add("sshPublicKey", "ssh-ed25519 AAAA x")))
+	u := l.open("mgr.mei").pick(uid)
+	u.press("d").sees("[ ] 刪除 1 把 SSH 金鑰（按 x 切換）", "x 勾選")
+	u.press("x").sees("[x] 刪除 1 把 SSH 金鑰", "x 取消勾選")
+	u.press("x").sees("[ ] 刪除 1 把 SSH 金鑰").press("y").sees(") 已停用")
+	if n := len(l.look(uid).SSHKeys); n != 1 {
+		t.Errorf("沒有勾選，還要有 1 把，得到 %d", n)
+	}
+	u.press("enter").sees("保留 1 把，停用中")
+	u.press("d", "x").sees("[x] 刪除 1 把 SSH 金鑰")
+	u.press("y").sees(") 已恢復")
+	if n := len(l.look(uid).SSHKeys); n != 0 {
+		t.Errorf("勾選了，不能還有 %d 把", n)
+	}
+}
+
 func TestEditPerson(t *testing.T) {
 	l := newLab(t)
 	uid := l.person("hq", "", "gitlab")

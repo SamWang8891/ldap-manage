@@ -37,12 +37,12 @@ func TestAfterDisable(t *testing.T) {
 	l.ok(l.root.Modify(p.DN, directory.Add("sshPublicKey", "ssh-ed25519 AAAA one", "ssh-ed25519 AAAA two")))
 	plan, err := mei.Disable(uid)
 	l.ok(err)
-	for _, want := range []string{"立即生效，無法排程", "可以恢復，但使用者需以新連結重新設定密碼", "SSH 金鑰刪除後無法復原，恢復帳號也不會還原"} {
+	for _, want := range []string{"立即生效，無法排程", "可以恢復，但使用者需以新連結重新設定密碼", "SSH 金鑰會保留，恢復帳號後可再次使用。金鑰若可能外洩，請勾選刪除，刪除後無法復原"} {
 		if !has(plan.Warn, want) {
 			t.Errorf("按之前沒有說「%s」：%q", want, plan.Warn)
 		}
 	}
-	if !slices.Equal(plan.Will[:3], []string{"停用密碼", "停用 Samba", "刪除 2 把 SSH 金鑰"}) {
+	if !slices.Equal(plan.Will[:2], []string{"停用密碼", "停用 Samba"}) || has(plan.Will, "SSH 金鑰") || plan.Option != "刪除 2 把 SSH 金鑰" {
 		t.Errorf("會做的 = %q", plan.Will)
 	}
 	r := l.run(plan, nil)
@@ -66,7 +66,7 @@ func TestAfterDisable(t *testing.T) {
 	}
 
 	// 沒有 SSH key 的不要提
-	if plan, err := mei.Disable(l.person("hq")); err != nil || has(plan.Warn, "SSH 金鑰") {
+	if plan, err := mei.Disable(l.person("hq")); err != nil || has(plan.Warn, "SSH 金鑰") || plan.Option != "" {
 		t.Errorf("他沒有 SSH key：%q %v", plan.Warn, err)
 	}
 }
@@ -118,14 +118,14 @@ func TestDisableAdmin(t *testing.T) {
 	}
 }
 
-// SSH key 不會回來。有幾把記在標記裡，恢復的時候才知道要不要說。
+// 停用的時候勾選刪除的 SSH key 不會回來。有幾把記在標記裡，恢復的時候才知道要不要說。
 func TestRestoreKeys(t *testing.T) {
 	l := newLab(t)
 	mei := l.as("mgr.mei")
 	with, without, old := l.person("hq"), l.person("hq"), l.person("hq")
 	_, p := l.look(with)
 	l.ok(l.root.Modify(p.DN, directory.Add("sshPublicKey", "ssh-ed25519 AAAA one")))
-	l.run(mei.Disable(with))
+	l.run(tick(mei.Disable(with)))
 	l.run(mei.Disable(without))
 	l.run(mei.Disable(old))
 	_, p = l.look(old)

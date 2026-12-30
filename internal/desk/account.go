@@ -26,7 +26,7 @@ import (
 // sambaAcctFlags 的兩種值。空白是格式的一部分，權限規則比的是整個值。
 const (
 	sambaOn  = "[U          ]"
-	sambaOff = "[DU         ]"
+	sambaOff = directory.SambaOff
 )
 
 var (

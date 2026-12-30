@@ -188,7 +188,7 @@ func TestAskByName(t *testing.T) {
 	left := w.leave(w.person("hq", "yt.liu", "劉雅婷")) // 只剩系統管理員能收的，請組織管理員也沒有用
 	w.disable(left)
 	w.listed(left, w.cfg.ServiceGroupDN("harbor-admins"))
-	left.Descriptions = []string{disabledMark(w.board("mgr.mei").d, w.s, left, w.now, false).String()} // 組織管理員能做的都做完了
+	left.Descriptions = []string{disabledMark(w.board("mgr.mei").d, w.s, left, w.now, false, false).String()} // 組織管理員能做的都做完了
 	v = w.view("desk.lee", "yt.liu")
 	if got := v.AskNote(v.Problems[0]); got != "請聯絡系統管理員王小山 (admin.wang)" {
 		t.Errorf("只剩系統管理員能收的：%q", got)
@@ -457,6 +457,11 @@ func TestPageTexts(t *testing.T) {
 	}
 	if v.Unseen != "NAS 登入不經過 LDAP，不會列在這裡，帳號鎖定時仍可使用" {
 		t.Errorf("看不到的：%q", v.Unseen)
+	}
+	off := w.person("hq", "off.chen", "停", w.cfg.ServiceGroupDN("nas"))
+	off.Mark = directory.ParseMark("ldapdesk:disabled at=20261224T060000Z by=off.chen groups=- also=- self=yes")
+	if v := w.view("desk.lee", "off.chen"); v.Unseen != "NAS 登入不經過 LDAP，不會列在這裡" {
+		t.Errorf("停用的人不能說鎖定時還能用：%q", v.Unseen)
 	}
 	if v.Fine != "帳號正常。仍無法登入時，請確認已有該服務的權限，再請使用者重試：多一筆失敗表示密碼錯誤，沒有則是帳號輸入錯誤，或該服務拒絕登入" {
 		t.Errorf("沒有問題：%q", v.Fine)

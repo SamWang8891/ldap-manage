@@ -312,7 +312,7 @@ func TestDisableAndRestore(t *testing.T) {
 	uid := l.person("hq", "gitlab", "harbor-admins")
 	l.set(uid, directory.Add("sshPublicKey", "ssh-ed25519 AAAA x"))
 	b := l.as("mgr.mei").open("/people/" + uid).press("停用帳號")
-	b.want(200, "停用"+called(uid), "停用密碼", "停用 Samba", "刪除 1 把 SSH 金鑰", "從 GitLab 移除", "已登入的網頁和連線不會中斷", "完成後仍需系統管理員移除：Harbor 管理員")
+	b.want(200, "停用"+called(uid), "停用密碼", "停用 Samba", "SSH 金鑰會保留，恢復帳號後可再次使用", "從 GitLab 移除", "已登入的網頁和連線不會中斷", "完成後仍需系統管理員移除：Harbor 管理員")
 	danger := func() {
 		t.Helper()
 		if !b.id("plan").all(func(n *node) bool { return n.tag == "button" })[0].class("danger") {
@@ -320,6 +320,7 @@ func TestDisableAndRestore(t *testing.T) {
 		}
 	}
 	danger()
+	b.tick("刪除 1 把 SSH 金鑰", true)
 	b.press("停用帳號").want(200, full(uid)+" 已停用", "GitLab：開著的網頁、access token、SSH key 最多還能用一小時")
 	if left := b.id("left").up("section").String(); left != "需由系統管理員處理\nHarbor 管理員" {
 		t.Errorf("剩下的寫成 %q", left)
@@ -351,6 +352,29 @@ func TestDisableAndRestore(t *testing.T) {
 	}
 	if want := []string{"mgr.mei 停用", "admin.wang 把停用做完", "admin.wang 恢復"}; !slices.Equal(slices.DeleteFunc(did, func(s string) bool { return strings.Contains(s, "看登入紀錄") }), want) {
 		t.Errorf("操作紀錄是 %q", did)
+	}
+}
+
+// SSH 金鑰的勾選預設不勾，沒勾就留著。看過之後情況變了、要再看一次的時候，勾選還在。
+func TestKeepKeys(t *testing.T) {
+	l := newLab(t)
+	uid := l.person("hq", "gitlab")
+	l.set(uid, directory.Add("sshPublicKey", "ssh-ed25519 AAAA x"))
+	left := func() int { _, p := l.look(uid); return len(p.SSHKeys) }
+	b := l.as("mgr.mei").open("/people/" + uid).press("停用帳號")
+	b.press("停用帳號").want(200, full(uid)+" 已停用")
+	if left() != 1 {
+		t.Error("沒有勾選，不能刪掉金鑰")
+	}
+	b.back().want(200, "保留 1 把，停用中").press("恢復帳號").want(200, "保留的 1 把 SSH 金鑰會恢復使用").tick("刪除 1 把 SSH 金鑰", true)
+	l.set(uid, directory.Add("sshPublicKey", "ssh-ed25519 AAAA y"))
+	b.press("恢復帳號").want(200, "資料已變更，請重新確認", "刪除 2 把 SSH 金鑰")
+	if left() != 2 {
+		t.Error("他答應刪的只有一把")
+	}
+	b.press("恢復帳號").want(200, full(uid)+" 已恢復", "SSH 金鑰已在停用時刪除") // 勾選還在
+	if left() != 0 {
+		t.Errorf("還有 %d 把", left())
 	}
 }
 

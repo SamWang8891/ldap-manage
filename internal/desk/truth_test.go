@@ -250,7 +250,7 @@ func TestRestoreRemembersKeys(t *testing.T) {
 	mei, uid := l.as("mgr.mei"), l.person("hq", "gitlab")
 	_, p := l.look(uid)
 	l.ok(l.root.Modify(p.DN, directory.Add("sshPublicKey", "ssh-ed25519 AAAA one")))
-	l.run(mei.Disable(uid))
+	l.run(tick(mei.Disable(uid)))
 	half := func() {
 		t.Helper()
 		plan, err := mei.Restore(uid)

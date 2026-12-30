@@ -45,7 +45,14 @@ var rules = []struct {
 	{"停用了，還是別的組織的 helpdesk", func(w *world) { w.disable(); w.join(w.p, "ldap-helpdesk-branch") }, []ID{HalfDisabled}},
 	{"停用了，還在系統管理員群組", func(w *world) { w.disable(); w.Snap.Posix[0].Members = []string{"ming.wang"} }, []ID{HalfDisabled}},
 	{"停用了，還在 sudo 規則", func(w *world) { w.disable(); w.Snap.Sudo[0].Users = []string{"ming.wang"} }, []ID{HalfDisabled}},
-	{"停用了，SSH key 還在", func(w *world) { w.disable(); w.p.SSHKeys = []string{"ssh-ed25519 AAAA laptop"} }, []ID{HalfDisabled}},
+	{"停用了，SSH key 留著", func(w *world) { w.disable(); w.p.SSHKeys = []string{"ssh-ed25519 AAAA laptop"} }, []ID{Disabled}},
+	{"別的工具停用的，主機還讀得到 SSH key", func(w *world) {
+		w.disable()
+		w.p.Mark, w.p.SSHKeys = nil, []string{"ssh-ed25519 AAAA laptop"}
+	}, []ID{HalfDisabled}},
+	{"自己鎖定的，服務都還在", func(w *world) { w.selfLock(); w.p.SSHKeys = []string{"ssh-ed25519 AAAA laptop"} }, []ID{SelfLocked}},
+	{"自己鎖定的，登入失敗不用看", func(w *world) { w.selfLock(); w.burst(20) }, []ID{SelfLocked}},
+	{"自己寫了標記，但是 Samba 還能登入", func(w *world) { w.selfLock(); w.p.SambaFlags = "[U          ]" }, []ID{HalfDisabled}},
 	{"停用沒做完，位置也不對", func(w *world) {
 		w.disable()
 		w.move(w.p, base)

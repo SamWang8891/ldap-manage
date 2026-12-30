@@ -16,13 +16,14 @@ import (
 )
 
 // urgent 是現在就要處理的，最急的在前面：大家會登不進去、有人可能在猜密碼、出了事看不到。
-var urgent = []string{"service_denied", "restarted", "admin_denied", "hash_readable", "password_plain", "policy_mismatch", "log_stale"}
+var urgent = []string{"self_locked", "service_denied", "restarted", "admin_denied", "hash_readable", "password_plain", "policy_mismatch", "log_stale"}
 
 // Server 檢查整台 server，現在就要處理的在前面，其他的照 ID、Who 排，沒問題是空的。只有系統管理員看得到，所以可以寫 IP。
 func Server(in ServerInput) []Finding {
 	c := &serverCheck{ServerInput: in}
 	c.Logins = recent(in.Logins, in.LogAt, in.Now)
 	c.leftoverNames()
+	c.selfLocked()
 	c.protectionBroken()
 	c.adminUnprotected()
 	c.duplicateValues()
@@ -164,6 +165,20 @@ func nameAndUID(p *directory.Person) string {
 		return p.UID
 	}
 	return p.Name() + " (" + p.UID + ")"
+}
+
+// selfLocked 是自己在自助網站鎖定帳號的人。他多半是覺得密碼被偷了，正在等人處理。
+func (c *serverCheck) selfLocked() {
+	for _, p := range c.Snap.People {
+		if !p.SelfLocked() {
+			continue
+		}
+		c.add(Finding{
+			ID: "self_locked", Who: p.UID, DN: p.DN, Where: p.Org, Urgent: true,
+			Title: c.t("%s於%s自行鎖定帳號", "%s locked their own account (%s)", nameAndUID(p), c.clock(p.Mark.At)),
+			Fix:   c.t("帳號可能遭盜用。請先向使用者本人確認，再到使用者頁面恢復帳號", "The account may be compromised. Check with the user first, then restore the account on the user's page"),
+		})
+	}
 }
 
 func (c *serverCheck) protectionBroken() {

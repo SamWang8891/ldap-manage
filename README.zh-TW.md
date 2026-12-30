@@ -20,7 +20,7 @@
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/zh-TW/tui-dark.png"><img src="docs/pictures/zh-TW/tui-light.png" alt="終端機介面：同一個人的狀況，下面是按鍵"></picture>
 
-自助頁：變更密碼和 SSH 金鑰是分開的兩頁。
+自助頁：變更密碼和 SSH 金鑰是分開的兩頁。懷疑密碼外洩時，使用者可以立即鎖定自己的帳號，之後由管理員恢復。
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/zh-TW/portal-dark.png"><img src="docs/pictures/zh-TW/portal-light.png" alt="自助頁：變更密碼"></picture>
 

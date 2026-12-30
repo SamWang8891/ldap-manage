@@ -21,10 +21,12 @@ type Plan struct {
 	Warn   []string // 按之前要知道的事
 	Button string   // 按鈕上的字，寫會發生什麼事
 	Type   string   // 要先打一次這個字才能做，例如刪人要打他的帳號。空的是不用。打了什麼交給 Typed
+	Option string   // 可以另外勾選的一件事，例如「刪除 2 把 SSH 金鑰」，預設不勾。空的是沒有。勾了交給 Choose
 	Light  bool     // 做了沒有壞處，也馬上改得回來。沒有 Warn 的話，網頁按一下就做，不用先看一頁
 
 	d       *Desk
 	typed   bool   // Type 打對了
+	chosen  *bool  // Option 勾了沒有。again 會看，所以放在外面
 	action  string // 操作紀錄裡的動作名稱
 	target  string
 	near    []string // 除了 target 和每一步的人，還有誰這時候也不能動
@@ -116,6 +118,26 @@ func (d *Desk) plan(build func() (*Plan, error)) (*Plan, error) {
 	return p, nil
 }
 
+// planOr 是有一件事可以另外勾選的動作。build 的 on 是勾了沒有，沒勾的時候要把那件事寫在 Option。
+func (d *Desk) planOr(build func(on bool) (*Plan, error)) (*Plan, error) {
+	on := new(bool)
+	p, err := d.plan(func() (*Plan, error) { return build(*on) })
+	if err == nil {
+		p.chosen = on
+	}
+	return p, err
+}
+
+// Choose 收他有沒有勾 Option。沒有 Option 的動作不會怎樣。
+func (p *Plan) Choose(on bool) {
+	if p.chosen != nil && p.Option != "" {
+		*p.chosen = on
+	}
+}
+
+// Chosen 說 Option 勾了沒有。
+func (p *Plan) Chosen() bool { return p.chosen != nil && *p.chosen }
+
 // heed 加一句要緊的提醒：看的時候還沒有、按下去的時候才有的話，要再給他看一次。
 // 一般的提醒直接放 Warn。那些會自己變 (時間、登入紀錄)，不能因為這樣就擋著不讓他做。
 func (p *Plan) heed(s string) {
@@ -126,6 +148,9 @@ func (p *Plan) heed(s string) {
 // 變少沒關係：有人先做掉一部分，或是上次停在一半，剩下的照做就好。多了或換了，就不是他答應的那件事。
 func (p *Plan) covers(now *Plan) bool {
 	seen := slices.Concat(p.Will, p.basis, now.aside)
+	if p.Chosen() { // 勾的那一件寫在旁邊，不在 Will 裡
+		seen = append(seen, p.Option)
+	}
 	return !slices.ContainsFunc(slices.Concat(now.Will, now.basis), func(s string) bool { return !slices.Contains(seen, s) })
 }
 

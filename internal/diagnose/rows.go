@@ -78,10 +78,13 @@ func (c *checkup) mailRow() Row {
 
 // keysRow 只寫名字。別人叫他刪掉哪一把的時候，要看得出來還在不在。
 func (c *checkup) keysRow() Row {
-	n, off := len(c.p.SSHKeys), c.p.PasswordOff(c.Now)
+	n, open := len(c.p.SSHKeys), c.leftover().keys && c.p.PasswordOff(c.Now)
 	text := c.t("%d 把", lang.N(n, "%d key", "%d keys"), n)
-	if off {
+	switch {
+	case open:
 		text = c.t("仍有%d 把", lang.N(n, "%d key remaining", "%d keys remaining"), n)
+	case c.p.PasswordOff(c.Now):
+		text = c.t("保留 %d 把，停用中", lang.N(n, "%d key kept, disabled", "%d keys kept, disabled"), n)
 	}
 	var names []string
 	for _, k := range c.p.SSHKeys {
@@ -95,12 +98,12 @@ func (c *checkup) keysRow() Row {
 	if len(names) > 0 {
 		text = c.t("%s：%s", "%s: %s", text, c.Cfg.Lang.Join(names))
 	}
-	return Row{RowKeys, c.t("SSH 金鑰", "SSH keys"), text, !off}
+	return Row{RowKeys, c.t("SSH 金鑰", "SSH keys"), text, !open}
 }
 
 func (c *checkup) groupRow() Row {
 	label := c.t("群組", "Groups")
-	if c.p.PasswordOff(c.Now) {
+	if c.p.PasswordOff(c.Now) && !c.p.SelfLocked() { // 自己鎖定的，群組都還在，和平常一樣列
 		places := c.leftover().places
 		if others := c.Snap.OthersOf(c.p); len(others) > 0 { // 停用不會動這些，所以不算沒做完，但是不能說都移除了
 			places = append(places, c.unmanaged(others))

@@ -322,7 +322,7 @@ func TestDisableAndRestore(t *testing.T) {
 	l.ok(l.root.Modify("cn=admins-all,ou=SUDOers,"+base, directory.Add("sudoUser", uid)))
 
 	manager, admin := l.as("mgr.mei"), l.as("admin.wang")
-	plan, err := manager.Disable(uid)
+	plan, err := tick(manager.Disable(uid))
 	r := l.run(plan, err)
 	if want := []string{"Harbor 管理員", "maintainer", "sudo 規則 admins-all"}; !slices.Equal(r.Left, want) {
 		t.Errorf("還剩下 = %v，要是 %v", r.Left, want)

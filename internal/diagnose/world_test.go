@@ -137,6 +137,12 @@ func (w *world) disable() {
 	w.p.PwdEnd, w.p.SambaFlags, w.p.Mark = ago(time.Hour), "[DU         ]", stopped
 }
 
+// selfLock 是他自己在自助網站鎖定的。群組和 SSH 金鑰都還在。
+func (w *world) selfLock() {
+	w.p.PwdEnd, w.p.SambaFlags = ago(time.Hour), directory.SambaOff
+	w.p.Mark = &directory.Mark{Kind: directory.Disabled, At: ago(time.Hour), By: w.p.UID, Self: true}
+}
+
 // manager 是總部的組織管理員，能重設一般人的密碼。
 func (w *world) manager() { w.join(w.person("mgr.mei", hq), "ldap-managers-hq") }
 

@@ -16,6 +16,7 @@ import (
 type ID string
 
 const (
+	SelfLocked       ID = "self_locked"
 	Disabled         ID = "disabled"
 	LockedElsewhere  ID = "locked_elsewhere"
 	CreateIncomplete ID = "create_incomplete"
@@ -41,7 +42,7 @@ const (
 )
 
 // severity 從嚴重排到不嚴重，和上面宣告的順序一樣。
-var severity = []ID{Disabled, LockedElsewhere, CreateIncomplete, RenameIncomplete, OutsideOrg, WrongName, HalfDisabled, Locked, Retrying, Burst, PasswordPlain, LinkExpired, MustChange, Expired,
+var severity = []ID{SelfLocked, Disabled, LockedElsewhere, CreateIncomplete, RenameIncomplete, OutsideOrg, WrongName, HalfDisabled, Locked, Retrying, Burst, PasswordPlain, LinkExpired, MustChange, Expired,
 	GroupBroken, Unprotected, DeniedService, ServiceBlind, SambaOld, MissingName, MissingClass, NoService}
 
 // Compare 讓嚴重的排前面。

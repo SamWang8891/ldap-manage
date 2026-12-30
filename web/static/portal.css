@@ -96,6 +96,10 @@
 
 .beside .panel > .services + p { padding-top: 12px; border-top: 1px solid var(--line); }
 
+.beside .panel > p { padding-top: 12px; }
+
+.beside .panel > .button { width: fit-content; margin-bottom: 16px; }
+
 .done li p + p { margin-top: 6px; } /* 每一步都可能斷成兩行，要看得出來從哪裡開始是下一步 */
 
 /* SSH 金鑰 */

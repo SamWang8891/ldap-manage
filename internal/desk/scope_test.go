@@ -403,6 +403,26 @@ func TestScopeIsReallyTried(t *testing.T) {
 	}
 }
 
+// 停用的人留著的 SSH 金鑰，勾了也讀不到。那是規則故意擋的，不能說權限和設定不符。
+func TestScopeWithKeptKeys(t *testing.T) {
+	l := newLab(t)
+	d, uid := l.as("admin.wang"), l.person("branch")
+	_, p := l.look(uid)
+	l.ok(l.root.Modify(p.DN, directory.Add("sshPublicKey", "ssh-ed25519 AAAA one")))
+	keys := scope.Scope{Limited: true, Everyone: true, See: []string{"unix", "ssh"}}
+	try := func(when string) {
+		t.Helper()
+		snap, err := l.root.Load()
+		l.ok(err)
+		if err := d.tryScope(snap, keys); err != nil {
+			t.Errorf("%s：%v", when, err)
+		}
+	}
+	try("停用之前")
+	l.run(d.Disable(uid))
+	try("停用之後")
+}
+
 // 上次斷線留下來的臨時帳號會清掉，也不會出現在清單裡。
 func TestOldProbes(t *testing.T) {
 	l := newLabNow(t) // 不能同時跑，不然會清到別的測試正在用的

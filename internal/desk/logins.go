@@ -162,6 +162,8 @@ func (b *Board) text(e loginlog.Event, p *directory.Person) string {
 		return d.t("由%s產生密碼連結", "Password link created by %s", by) // 這個工具幫別人設的，其他都是一次性密碼，寫「變更密碼」會以為是選了一個密碼給他
 	case what == loginlog.PasswordChanged:
 		return d.t("由%s變更密碼", "Password changed by %s", by)
+	case what == loginlog.SelfLocked:
+		return results[what].In(d.cfg.Lang)
 	case what == loginlog.Unlocked:
 		return d.t("由%s解鎖", "Unlocked by %s", by)
 	}
@@ -179,6 +181,7 @@ var results = map[loginlog.What]lang.Text{
 	loginlog.Refused:         {ZH: "未輸入密碼或 LDAP 拒絕", EN: "No password, or rejected by LDAP"},
 	loginlog.PasswordChanged: {ZH: "變更密碼", EN: "Password changed"},
 	loginlog.Unlocked:        {ZH: "解鎖", EN: "Unlocked"},
+	loginlog.SelfLocked:      {ZH: "使用者自行鎖定帳號", EN: "Locked by the user"},
 	loginlog.ServiceDenied:   {ZH: "服務帳號登入失敗", EN: "Service account sign-in failed"},
 	loginlog.Restart:         {ZH: "LDAP 重新啟動", EN: "LDAP restarted"},
 }
@@ -195,7 +198,7 @@ func Results(l lang.Lang) []Result {
 	out := []Result{{Text: l.T("全部", "All")}, {OnlyFailures: true, Text: l.T("失敗", "Failed")}}
 	for _, what := range []loginlog.What{
 		loginlog.OK, loginlog.Denied, loginlog.Locked, loginlog.MustChange, loginlog.NotFound, loginlog.NoAnswer, loginlog.Refused,
-		loginlog.PasswordChanged, loginlog.Unlocked, loginlog.ServiceDenied, loginlog.Restart,
+		loginlog.PasswordChanged, loginlog.Unlocked, loginlog.SelfLocked, loginlog.ServiceDenied, loginlog.Restart,
 	} {
 		text := results[what]
 		if what == loginlog.PasswordChanged {
