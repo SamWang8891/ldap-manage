@@ -82,7 +82,7 @@ var options = []option{
 	{"who", ids, t("可見的使用者：all、組織或服務的代號，以逗號分隔", "Visible users: all, organization IDs, or service codes, separated by commas"), []string{"service scope"}},
 	{"see", ids, t("可見的欄位。不加選項執行 service scope 會列出代號", "Visible fields. Run service scope without options to list the IDs"), []string{"service scope"}},
 	{"change", ids, t("可變更的欄位，password 為重設使用者密碼", "Fields it can change. password means resetting user passwords"), []string{"service scope"}},
-	{"unlimited", noValue, t("不限制，可見密碼以外的所有屬性", "Unrestricted. Every attribute except passwords is visible"), []string{"service scope"}},
+	{"unlimited", noValue, t("不限制，可見密碼和密碼狀態以外的所有屬性", "Unrestricted. Every attribute except passwords and password status is visible"), []string{"service scope"}},
 	{"no-account", noValue, t("只建立群組", "Create the group only"), []string{"service add"}},
 	{"once", noValue, t("讀完現有的 log 即結束", "Exit after reading the current log"), []string{"collect"}},
 	{"theme", t("<主題>", "<theme>"), t("auto（跟隨終端機）、light 或 dark，預設為 LDAPDESK_THEME", "auto (follows the terminal), light, or dark (default: LDAPDESK_THEME)"), []string{"tui"}},

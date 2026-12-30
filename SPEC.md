@@ -254,6 +254,10 @@ LDAPDESK_REAL=1 go test ./internal/real/... -v -timeout 30m
 - 重設密碼直接看角色群組的名單，不靠那個人自己的 `memberOf`，因為 `memberOf` 沒填到的時候（先加進群組、後來才建帳號）保護就沒了。
 - 停用中的人就算還開著舊的連線，也不能改自己的密碼和 SSH 金鑰。
 - 誰都讀不到 `userPassword`、NT hash 和 `userPKCS12`（裡面有私鑰），系統管理員只能寫。
+- `pwdReset`、`pwdChangedTime`、`pwdAccountLockedTime`、`pwdFailureTime`、`sambaPwdLastSet`（下面叫密碼狀態）只有本人、系統管理員，和他的組織的組織管理員、helpdesk 讀得到。每個人都讀得到的話，誰手上有還沒用的密碼連結、哪一秒產生的都查得出來，可以算好時間寄假的連結給他（實測）。
+  - 讀得到 NT hash 的服務也讀得到 `sambaPwdLastSet`。Samba 沒有這個會要求每個人改密碼。
+  - 有範圍的服務帳號照它的範圍。需要密碼狀態的服務（例如 sssd 的 `ldap_access_order = ppolicy`）要設範圍，勾「停用與鎖定」。
+  - 還沒擋住的：`modifiersName`、`modifyTimestamp`、`entryCSN` 每個人都讀得到。用 `(modifiersName=<管理員的 DN>)` 找，就是管理員最近改過的人和時間。人少的組織裡，這幾乎等於剛拿到連結的人（實測）。
 - 不能拿「改密碼」來猜別人的密碼。ppolicy 在看權限之前就先比對舊密碼：對別人送「刪掉這個舊密碼、加上新的」，猜錯回 53，猜對回 50，不算錯誤次數，也不會鎖。`07-one-password.ldif` 加了一條永遠成立的 `set` 之後，slapd 會先在一份複本上改改看，舊密碼存的是 hash，刪不到，兩種都回 19。套用之前這個洞一直都在。
   - 代價是自己改密碼也不能用「刪掉舊的、加上新的」這種寫法，會回 19。要用 PasswordModify，或整個換掉。
   - 不要在那條 `set` 裡寫「誰才可以」。不成立的時候，slapd 2.6 對 PasswordModify 會把已經放掉的記憶體當成錯誤訊息送出去（實測），錯誤碼也從 50 變成 19。
@@ -261,7 +265,7 @@ LDAPDESK_REAL=1 go test ./internal/real/... -v -timeout 30m
 
 ### 服務帳號的範圍
 
-沒有範圍的服務帳號讀得到每個人和每個群組，密碼的 hash 除外，什麼都不能改。有範圍的照它自己身上寫的。`services.scope.attribute` 指定寫在哪個屬性（預設 `description`），一行一個：
+沒有範圍的服務帳號讀得到每個人和每個群組，密碼的 hash 和密碼狀態除外，什麼都不能改。有範圍的照它自己身上寫的。`services.scope.attribute` 指定寫在哪個屬性（預設 `description`），一行一個：
 
 | 值 | 意思 |
 |---|---|
@@ -505,7 +509,7 @@ NT hash 那一邊，畫面上一律叫「Samba」：Samba 密碼、Samba 已停�
 - **刪除**：要打一次它的名字。最近 7 天用過的要說是什麼時候、從哪台。群組會留著。`not_people` 的不能在這裡刪除和重新命名。
 - **說明**：寫在 `description`，和範圍的那幾行放在一起，互不影響。
 
-不限制、而且設定檔寫了 `nt_hash` 的，名單和範圍都要寫「密碼以外的所有屬性，含 NT hash」。只寫「密碼以外的所有屬性」的話，會以為 NT hash 也看不到。
+不限制、而且設定檔寫了 `nt_hash` 的，名單和範圍都要寫「密碼和密碼狀態以外的所有屬性，含 NT hash」。只寫「密碼和密碼狀態以外的所有屬性」的話，會以為 NT hash 也看不到。
 
 密碼只在做完的那一頁顯示一次，和要填進那個服務的設定放在一起，每一格都可以複製。重新整理就沒有了。
 

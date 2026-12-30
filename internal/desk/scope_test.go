@@ -441,7 +441,7 @@ func TestServiceAccountsList(t *testing.T) {
 	if x := find("vpn-reader"); x.Title != "VPN" || x.Code != "vpn" || x.Label() != "VPN (vpn-reader)" {
 		t.Errorf("得到 %+v", x)
 	}
-	if x := find("ssp"); x.Title != "ssp" || x.Code != "" || x.Words != "不限制：密碼以外的所有屬性" {
+	if x := find("ssp"); x.Title != "ssp" || x.Code != "" || x.Words != "不限制：密碼和密碼狀態以外的所有屬性" {
 		t.Errorf("設定檔沒有的：%+v", x)
 	}
 	if x := find("sssd-reader"); !x.Reader || x != list[len(list)-1] {
@@ -449,7 +449,7 @@ func TestServiceAccountsList(t *testing.T) {
 	}
 	if x := find("nas"); !slices.ContainsFunc(x.Fields, func(f ScopeField) bool { return f.ID == scope.NTHash && f.See }) {
 		t.Errorf("NAS 讀得到 NT hash：%+v", x.Fields)
-	} else if x.Words != "不限制：密碼以外的所有屬性，含 NT hash" {
+	} else if x.Words != "不限制：密碼和密碼狀態以外的所有屬性，含 NT hash" {
 		t.Errorf("NAS 寫的是 %s", x.Words)
 	}
 	if x := find("mantis"); slices.ContainsFunc(x.Fields, func(f ScopeField) bool { return f.ID == scope.NTHash }) {

@@ -20,7 +20,7 @@ func TestServiceScope(t *testing.T) {
 
 	r := h.as("admin.wang", "service", "list")
 	r.want(0, "VPN (vpn-reader)", "這台沒有登入紀錄")
-	for _, x := range []string{"cli-scope ", "可登入 cli-scope 的使用者：基本資料", "ssp ", "不限制：密碼以外的所有屬性", "沒有登入紀錄"} {
+	for _, x := range []string{"cli-scope ", "可登入 cli-scope 的使用者：基本資料", "ssp ", "不限制：密碼和密碼狀態以外的所有屬性", "沒有登入紀錄"} {
 		if !strings.Contains(r.out, x) {
 			t.Errorf("清單沒有 %q：\n%s", x, r.out)
 		}
@@ -39,7 +39,7 @@ func TestServiceScope(t *testing.T) {
 	h.as("admin.wang", "service", "scope", "cli-scope").want(0, "可見範圍：分部的使用者：基本資料、群組、UNIX（共 ", "--who")
 	h.as("admin.wang", "service", "scope", "cli-scope", "--who", "cli-scope", "--see", "none", "--change", "none", "--yes").want(0, "", "已變更 cli-scope 的可見範圍")
 	h.as("admin.wang", "service", "scope", "cli-scope").want(0, "可見範圍：可登入 cli-scope 的使用者：基本資料（共 ", "--who")
-	h.as("admin.wang", "service", "scope", "cli-scope", "--unlimited", "--yes").want(0, "", "可讀取密碼以外的所有屬性")
+	h.as("admin.wang", "service", "scope", "cli-scope", "--unlimited", "--yes").want(0, "", "可讀取密碼和密碼狀態以外的所有屬性")
 	e, err := c.Entry(serviceDN("cli-scope"), "description")
 	if err != nil || e.Get("description") != "" {
 		t.Errorf("不限制的不用留著什麼：%v %v", e, err)

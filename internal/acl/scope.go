@@ -120,7 +120,7 @@ func (l *limits) free() {
 		}
 		return out
 	}
-	l.b.say("沒有限制的服務帳號：除了密碼全部都讀得到，什麼都不能改")
+	l.b.say("沒有限制的服務帳號：除了密碼和密碼狀態全部都讀得到，什麼都不能改")
 	l.rule("attrs=userPassword", l.limited("break"), roles, all("none"))
 	l.rule("*", l.limited("break"), roles, all("read"))
 }

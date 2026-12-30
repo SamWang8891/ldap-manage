@@ -54,7 +54,7 @@
 <fieldset>
 <legend>{{t "使用者" "Users"}}</legend>
 <div class="roles">
-<label class="role"><input type="radio" name="who" value="open"{{if eq .Mode "open"}} checked{{end}}><span>{{t "不限制" "Unrestricted"}} <span class="hint">{{if .ReadsNT}}{{t "所有使用者和群組，密碼以外的所有屬性，包含 NT hash" "All users and groups, and every attribute except passwords, including NT hashes"}}{{else}}{{t "所有使用者和群組，密碼以外的所有屬性" "All users and groups, and every attribute except passwords"}}{{end}}</span></span></label>
+<label class="role"><input type="radio" name="who" value="open"{{if eq .Mode "open"}} checked{{end}}><span>{{t "不限制" "Unrestricted"}} <span class="hint">{{if .ReadsNT}}{{t "所有使用者和群組，密碼和密碼狀態以外的所有屬性，包含 NT hash" "All users and groups, and every attribute except passwords and password status, including NT hashes"}}{{else}}{{t "所有使用者和群組，密碼和密碼狀態以外的所有屬性" "All users and groups, and every attribute except passwords and password status"}}{{end}}</span></span></label>
 <label class="role"><input type="radio" name="who" value="all"{{if eq .Mode "all"}} checked{{end}}><span>{{t "所有使用者" "All users"}} <span class="hint">{{t "僅下方勾選的屬性" "Only the attributes checked below"}}</span></span></label>
 <label class="role"><input type="radio" name="who" value="some"{{if eq .Mode "some"}} checked{{end}}><span>{{t "僅勾選的使用者" "Only checked users"}} <span class="hint">{{t "其他使用者對此服務不可見" "All other users are hidden from it"}}</span></span></label>
 </div>

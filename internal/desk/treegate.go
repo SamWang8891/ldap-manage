@@ -309,7 +309,7 @@ func (d *Desk) ownLines(attr string, values []string) (out []string) {
 func unmarked(l lang.Lang, gone []string) string {
 	switch {
 	case hasFold(gone, scope.Mark):
-		return l.T("將移除此服務帳號的可見範圍，之後不受限制，可讀取密碼以外的所有屬性", "Removes this service account's scope. It becomes unrestricted and can read all attributes except passwords")
+		return l.T("將移除此服務帳號的可見範圍，之後不受限制，可讀取密碼和密碼狀態以外的所有屬性", "Removes this service account's scope. It becomes unrestricted and can read all attributes except passwords and password status")
 	case slices.ContainsFunc(gone, func(v string) bool { return directory.ParseMark(v) != nil }):
 		return l.T("將移除 ldapdesk 的標記，日後恢復帳號時無法得知原有的服務與群組", "Removes ldapdesk's marker. When the account is restored later, its previous services and groups will be unknown")
 	}

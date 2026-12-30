@@ -27,6 +27,7 @@ leave(){ mod "$1" "cn=$2,$G" 'delete: uniqueMember' "uniqueMember: $3"; }
 # 建人: 誰 帳號 OU uidNumber [gidNumber] [email] [多加的行]。DN 可以用 RDN= 換掉，家目錄和 shell 用 DIR= 和 RUN=
 newp() { local w=$1 u=$2 ou=$3 num=$4 gid=${5:-10000} mail=${6:-$2@example.org}; { printf 'dn: %s,%s\nobjectClass: inetOrgPerson\nobjectClass: posixAccount\nobjectClass: sambaSamAccount\nobjectClass: ldapPublicKey\ncn: %s\nsn: x\ngivenName: y\ndisplayName: xy\nmail: %s\nuidNumber: %s\ngidNumber: %s\nhomeDirectory: %s\nloginShell: %s\nsambaSID: S-1-5-21-1111111111-2222222222-3333333333-%s\nsambaAcctFlags: [U          ]\n' "${RDN:-uid=$u}" "$ou" "${CN:-$u}" "$mail" "$num" "$gid" "${DIR:-/home/$u}" "${RUN:-/bin/bash}" $((num*2+1000)); [ -n "${RDN:-}" ] || printf 'uid: %s\n' "$u"; [ -z "${7:-}" ] || printf '%s\n' "$7"; } | ldapadd $w; }
 past() { date -u -d '-1 minute' +%Y%m%d%H%M%SZ; }
+uids()  { ldapsearch $1 -LLL -o ldif-wrap=no -b "$B" "$2" uid 2>/dev/null | sed -n 's/^uid: //p' | sort | tr '\n' ' '; }
 TWO=; ldapsearch $ADM -LLL -s base -b "$T" dn >/dev/null 2>&1 && TWO=1
 
 echo "系統管理員"
@@ -246,11 +247,30 @@ eq  "群組跟著搬"                      "$(get branch.amy memberOf)" "cn=app-
 yes "搬回來"                          ldapmodrdn $SYS -s "$T" "uid=branch.amy,$E" uid=branch.amy
 no  "組織管理員搬組織"                      ldapmodrdn $MGR -s "$T" "uid=new.one,$E" uid=new.one
 fi
+echo "誰剛換過密碼、誰有密碼連結、誰被鎖住"
+WHEN='pwdReset pwdChangedTime pwdAccountLockedTime pwdFailureTime sambaPwdLastSet'
+MW=$(as ming.wang Ming-New-Password-1)   # 前面改過密碼
+# 前面是看不看得到這個人，後面是看得到幾行。只看後面的話，登入失敗也會是 0
+sees() { ldapsearch $1 -LLL -o ldif-wrap=no -b "$2" -s base uid $WHEN 2>/dev/null | awk '/^uid: /{u=1} /^(pwd|sambaPwd)/{n++} END{print u+0, n+0}'; }
+RS="uid=rs.wait,$E"; newp "$ADM" rs.wait "$E" 50095 >/dev/null; ldappasswd $ADM -s $PW "$RS"; lock rs.wait; all=$(sees "$ADM" "$RS")
+eq  "測試的人每一欄都有"                "$(for a in $WHEN; do [ -n "$(get rs.wait $a)" ] || echo "$a"; done)" ""
+eq  "一般使用者看不到別人的"            "$(sees "$MW" "$RS")" "1 0"
+eq  "一般使用者用條件也找不到"          "$(for f in '(pwdReset=TRUE)' '(pwdAccountLockedTime=*)' '(pwdFailureTime=*)' '(pwdChangedTime>=20000101000000Z)' '(sambaPwdLastSet>=1)'; do uids "$MW" "(&$f(!(uid=ming.wang)))"; done)" ""
+eq  "沒有限制的服務帳號也看不到"        "$(sees "$(svc mantis)" "$RS")" "1 0"
+eq  "Samba 只看得到上次變更密碼的時間"  "$(ldapsearch $(svc nas) -LLL -b "$RS" -s base $WHEN | sed -n 's/^\([a-zA-Z]*\):.*/\1/p' | grep -v '^dn$')" sambaPwdLastSet
+eq  "沒登入的看不到"                    "$(sees "-x -H $URL" "$RS")" "0 0"
+eq  "系統管理員看得到"                  "$(sees "$SYS" "$RS")" "$all"
+eq  "他的組織的組織管理員看得到"        "$(sees "$MGR" "$RS")" "$all"
+eq  "他的組織的 helpdesk 看得到"        "$(sees "$HD" "$RS")" "$all"
+eq  "helpdesk 也看得到系統管理員的"     "$(sees "$HD" "uid=admin.wang,$E")" "$(sees "$ADM" "uid=admin.wang,$E")"
+eq  "本人看得到自己的"                  "$(sees "$MW" "uid=ming.wang,$E")" "$(sees "$ADM" "uid=ming.wang,$E")"
+no50 "本人不能拿掉要換密碼的記號"       mod "$MW" "uid=ming.wang,$E" 'replace: pwdReset' 'pwdReset: FALSE'
+[ -z "$TWO" ] || eq "別的組織的組織管理員看不到" "$(sees "$(as branch.mgr $PW "$T")" "$RS")" "1 0"
+ldapdelete $ADM "$RS"
 echo "服務帳號的範圍"
 # 範圍寫在服務帳號自己的 description，一行一個 (internal/scope)。每一種都拿 cn=admin 算出來的答案比
 SVC=$(svc gitlab); SID="cn=gitlab,$S"; OWN=cn=app-gitlab,ou=groups,$B; PEOPLE='(objectClass=inetOrgPerson)(!(uid=sssd-reader))'
 scope() { local w=$1 v; shift; { printf 'dn: cn=%s,%s\nchangetype: modify\nreplace: description\n' "$w" "$S"; for v in "$@"; do printf 'description: ldapdesk:%s\n' "$v"; done; } | ldapmodify $ADM >/dev/null; }
-uids()  { ldapsearch $1 -LLL -o ldif-wrap=no -b "$B" "$2" uid 2>/dev/null | sed -n 's/^uid: //p' | sort | tr '\n' ' '; }
 attrs() { ldapsearch $1 -LLL -o ldif-wrap=no -b "$B" "$2" '*' memberOf pwdChangedTime pwdHistory creatorsName 2>/dev/null | sed -nE 's/^([A-Za-z]+):.*/\1/p' | grep -v '^dn$' | sort -u | tr '\n' ' '; }
 join "$ADM" app-gitlab "uid=ming.wang,$E" >/dev/null 2>&1; leave "$ADM" app-gitlab "uid=desk.lee,$E" >/dev/null 2>&1
 mod "$ADM" "cn=maintainer,ou=unix,$B" 'add: memberUid' 'memberUid: ming.wang' 'memberUid: desk.lee' >/dev/null 2>&1

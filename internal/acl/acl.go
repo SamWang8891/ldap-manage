@@ -10,6 +10,7 @@ package acl
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"ldapdesk/internal/config"
@@ -26,6 +27,9 @@ type Rule struct {
 
 // DisabledMark 是停用的人 description 裡標記的開頭，規則和程式要用同一個。
 const DisabledMark = "ldapdesk:disabled"
+
+// state 是看得出誰剛換過密碼、誰手上有還沒用的密碼連結、誰被鎖住的欄位。
+const state = "pwdReset,pwdChangedTime,pwdAccountLockedTime,pwdFailureTime,sambaPwdLastSet"
 
 const (
 	add  = "=arscxd" // 只能加，不能改或刪。單值欄位等於只有建立的時候能寫
@@ -95,6 +99,7 @@ func Rules(c *config.Config) ([]Rule, error) {
 	}
 	b.rule("attrs="+hashes, append(readers, "* none")...)
 	b.rule("attrs=userPKCS12", admin+" "+put, "* none") // 裡面有私鑰
+	b.recent(services)
 
 	if len(c.NotPeople) > 0 {
 		who := fmt.Sprintf(`dn.regex="^uid=%s,%s$"`, either(c.NotPeople), people)
@@ -175,6 +180,29 @@ func (b *builder) adminOnlyGroups(o config.Org) []string {
 		}
 	}
 	return out
+}
+
+// recent 擋住 state：知道誰正在等密碼連結的人，可以算好時間寄假的連結給他。
+// 看得到的人用 break 往下走，能不能改還是看後面的規則。
+func (b *builder) recent(services *limits) {
+	admin := group(b.c.Access.Admins) + " break"
+	if readers := b.c.NTHashReaders(); len(readers) > 0 {
+		b.say("上次變更密碼的時間：Samba 沒有這個會要求每個人改密碼，所以讀得到 NT hash 的服務也讀得到")
+		for i, r := range readers {
+			readers[i] = fmt.Sprintf(`dn.exact="%s" read`, r)
+		}
+		services.rule("attrs=sambaPwdLastSet", services.limited("break"), readers)
+	}
+	b.say("誰剛換過密碼、誰有密碼連結、誰被鎖住：只有本人、", b.c.Labels.Admin, "和他的組織的", b.c.Labels.Manager, "、", b.c.Labels.Helpdesk, "看得到")
+	roles := []string{admin}
+	for _, o := range b.c.Orgs {
+		own := []string{group(o.Managers) + " break", group(o.Helpdesk) + " break"}
+		b.rule(fmt.Sprintf(`dn.onelevel="%s" attrs=%s`, dn.Key(o.OU), state),
+			slices.Concat(services.limited("break"), []string{admin}, own, []string{"self read", "* none"})...)
+		roles = append(roles, own...)
+	}
+	// 上面往下走的人也會走到這裡，所以每個組織的都要放行。別的組織的人在上面就擋掉了
+	b.rule("attrs="+state, slices.Concat(services.limited("break"), roles, []string{"self read", "* none"})...)
 }
 
 func (b *builder) org(o config.Org, ou string) {
