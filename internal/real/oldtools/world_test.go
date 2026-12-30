@@ -239,7 +239,7 @@ func (w *world) selfService(t *testing.T, name, settings string) string {
 	t.Helper()
 	file := filepath.Join(t.TempDir(), "config.inc.local.php")
 	err := os.WriteFile(file, []byte(`<?php $keyphrase = "lab"; $lang = "en"; $ldap_url = "ldap://ldap:3899"; $ldap_base = "`+base+`";
-		$ldap_binddn = "cn=ssp,ou=services,`+base+`"; $ldap_bindpw = "`+labtest.Services.Reveal()+`"; `+settings), 0o644)
+		$ldap_binddn = "cn=pwpage,ou=services,`+base+`"; $ldap_bindpw = "`+labtest.Services.Reveal()+`"; `+settings), 0o644)
 	if err != nil {
 		t.Fatal(err)
 	}

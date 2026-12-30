@@ -15,7 +15,7 @@ import (
 const (
 	base = "dc=example,dc=org"
 	hq   = "ou=hq," + base
-	ip   = "172.19.0.1"
+	ip   = "172.20.0.1"
 )
 
 // now 是台北 12/24 14:31，和 SPEC.md 第 10.1 節那張圖同一刻。
@@ -60,10 +60,10 @@ func newWorld(t testing.TB) *world {
 		w.group(o.Helpdesk, directory.Group{Kind: directory.HelpdeskRole, Org: o.ID})
 	}
 	w.group("cn=old-team,"+c.Services.Base, directory.Group{Kind: directory.OtherGroup})
-	w.Snap.Posix = []*directory.PosixGroup{{CN: "maintainer"}, {CN: "sudo-admins"}}
-	w.Snap.Sudo = []*directory.SudoRule{{CN: "admins-all", Users: []string{"%sudo-admins"}}}
+	w.Snap.Posix = []*directory.PosixGroup{{CN: "linux-team"}, {CN: "sudo-access"}}
+	w.Snap.Sudo = []*directory.SudoRule{{CN: "admins-all", Users: []string{"%sudo-access"}}}
 	w.Snap.Policy = &directory.Policy{MaxFailure: 5, CountInterval: 900, Duration: 900, MinLength: 10}
-	w.Snap.Accounts = []*directory.ServiceAccount{{DN: "cn=vpn-reader,ou=services," + base, CN: "vpn-reader", Policy: c.LDAP.ServicePolicy}}
+	w.Snap.Accounts = []*directory.ServiceAccount{{DN: "cn=vpn-lookup,ou=services," + base, CN: "vpn-lookup", Policy: c.LDAP.ServicePolicy}}
 	w.p = w.person("ming.wang", hq)
 	w.join(w.p, "app-gitlab", "app-mantis")
 	return w

@@ -188,10 +188,10 @@ sambaSID: S-1-5-21-1111111111-2222222222-3333333333-81210
 sambaAcctFlags: [U          ]
 userPassword: Lab-Password-1
 
-dn: uid=sssd-reader,ou=hq,dc=example,dc=org
+dn: uid=unix-reader,ou=hq,dc=example,dc=org
 objectClass: inetOrgPerson
-uid: sssd-reader
-cn: sssd-reader
+uid: unix-reader
+cn: unix-reader
 sn: reader
 userPassword: Lab-Password-1
 
@@ -244,17 +244,17 @@ cn: nas
 userPassword: Lab-Service-1
 pwdPolicySubentry: cn=services,ou=Policies,dc=example,dc=org
 
-dn: cn=vpn-reader,ou=services,dc=example,dc=org
+dn: cn=vpn-lookup,ou=services,dc=example,dc=org
 objectClass: organizationalRole
 objectClass: simpleSecurityObject
-cn: vpn-reader
+cn: vpn-lookup
 userPassword: Lab-Service-1
 pwdPolicySubentry: cn=services,ou=Policies,dc=example,dc=org
 
-dn: cn=ssp,ou=services,dc=example,dc=org
+dn: cn=pwpage,ou=services,dc=example,dc=org
 objectClass: organizationalRole
 objectClass: simpleSecurityObject
-cn: ssp
+cn: pwpage
 userPassword: Lab-Service-1
 pwdPolicySubentry: cn=services,ou=Policies,dc=example,dc=org
 
@@ -317,21 +317,21 @@ objectClass: posixGroup
 cn: users
 gidNumber: 10000
 
-dn: cn=maintainer,ou=unix,dc=example,dc=org
+dn: cn=linux-team,ou=unix,dc=example,dc=org
 objectClass: posixGroup
-cn: maintainer
-gidNumber: 10002
+cn: linux-team
+gidNumber: 20002
 memberUid: admin.wang
 
-dn: cn=sudo-admins,ou=unix,dc=example,dc=org
+dn: cn=sudo-access,ou=unix,dc=example,dc=org
 objectClass: posixGroup
-cn: sudo-admins
-gidNumber: 10003
+cn: sudo-access
+gidNumber: 20003
 memberUid: admin.wang
 
 dn: cn=admins-all,ou=SUDOers,dc=example,dc=org
 objectClass: sudoRole
 cn: admins-all
-sudoUser: %sudo-admins
+sudoUser: %sudo-access
 sudoHost: ALL
 sudoCommand: ALL

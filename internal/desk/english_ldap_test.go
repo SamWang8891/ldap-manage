@@ -165,7 +165,7 @@ func TestEnglishServices(t *testing.T) {
 		"名字已經有了":  func() (*Plan, error) { return d.RenameService("t-en", "t-en-new", servicePass) },
 		"沒有這個帳號":  func() (*Plan, error) { return d.DisableService("t-none") },
 		"沒有停用":    func() (*Plan, error) { return d.EnableService("t-en") },
-		"主機用的":    func() (*Plan, error) { return d.DeleteService("sssd-reader") },
+		"主機用的":    func() (*Plan, error) { return d.DeleteService("unix-reader") },
 		"沒有改":     func() (*Plan, error) { return d.SetScope("t-en", all) },
 		"沒有這個組織": func() (*Plan, error) {
 			return d.SetScope("t-en", scope.Scope{Limited: true, Within: []string{"ou=x," + base}})
@@ -195,7 +195,7 @@ func TestEnglishTree(t *testing.T) {
 	for _, k := range level.Kinds { // 名稱可能是別的測試建的
 		e.read("第一層", k.Name)
 	}
-	for _, x := range []string{entry, l.cfg.LDAP.PeoplePolicy, l.cfg.Access.Admins, "cn=admins-all," + l.cfg.Access.SudoBase, "cn=gitlab," + l.cfg.Services.AccountsBase, "cn=maintainer," + l.cfg.Access.PosixGroupsBase, unit} {
+	for _, x := range []string{entry, l.cfg.LDAP.PeoplePolicy, l.cfg.Access.Admins, "cn=admins-all," + l.cfg.Access.SudoBase, "cn=gitlab," + l.cfg.Services.AccountsBase, "cn=linux-team," + l.cfg.Access.PosixGroupsBase, unit} {
 		look, err := d.Look(x)
 		l.ok(err)
 		e.read("看 "+x, look.Kind.Name)
@@ -219,7 +219,7 @@ func TestEnglishTree(t *testing.T) {
 
 	e.do("改", e.must(d.RawModify(entry, []directory.Mod{directory.Replace("loginShell", "/bin/zsh"), directory.Add("title", "x"), directory.Replace("sn", "New")})))
 	e.plan("沒有改", e.must(d.RawModify(entry, []directory.Mod{directory.Replace("loginShell", "/bin/zsh")})))
-	e.plan("編號一樣", e.must(d.RawCreate("cn=t-en-gid,"+l.cfg.Access.PosixGroupsBase, []directory.Attr{one("objectClass", "posixGroup"), one("cn", "t-en-gid"), one("gidNumber", "10002")})))
+	e.plan("編號一樣", e.must(d.RawCreate("cn=t-en-gid,"+l.cfg.Access.PosixGroupsBase, []directory.Attr{one("objectClass", "posixGroup"), one("cn", "t-en-gid"), one("gidNumber", "20002")})))
 	for where, mod := range map[string]directory.Mod{
 		"沒有這種欄位": directory.Add("nosuchthing", "x"), "不能有": directory.Add("sudoUser", "x"), "只能一個": directory.Add("uidNumber", "7"),
 		"格式": directory.Replace("uidNumber", "abc"), "少了": directory.Delete("cn"), "沒有這種 objectClass": directory.Add("objectClass", "nosuchclass"),

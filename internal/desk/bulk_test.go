@@ -237,7 +237,7 @@ func TestManyServices(t *testing.T) {
 	for what, x := range map[string]Bulk{
 		"只有系統管理員能給的服務": {Group: l.cfg.ServiceGroupDN("harbor-admins")},
 		"角色":           {Group: l.cfg.Orgs[0].Managers},
-		"主機群組":         {Group: "cn=sudo-admins,ou=unix," + base},
+		"主機群組":         {Group: "cn=sudo-access,ou=unix," + base},
 	} {
 		x.Of, x.DNs = fields.APerson, l.hq(a)
 		if _, err := mgr.Many(x); !Is(err, NotNow) {

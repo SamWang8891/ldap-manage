@@ -69,7 +69,7 @@ func TestLogins(t *testing.T) {
 		loginlog.Event{At: at(6), UID: "my.secret.word", App: "gitlab", IP: "10.0.0.1", What: loginlog.NotFound},
 		loginlog.Event{At: at(7), UID: "cn=admin", IP: "127.0.0.1", What: loginlog.Denied, DN: l.cfg.LDAP.AdminDN},
 		loginlog.Event{At: at(8), UID: "cn=harbor", App: "harbor", IP: "10.0.0.2", What: loginlog.ServiceDenied},
-		loginlog.Event{At: at(9), UID: "sssd-reader", App: "sssd-reader", IP: "10.0.0.4", What: loginlog.ServiceDenied},
+		loginlog.Event{At: at(9), UID: "unix-reader", App: "unix-reader", IP: "10.0.0.4", What: loginlog.ServiceDenied},
 		loginlog.Event{At: at(10), What: loginlog.Restart},
 		loginlog.Event{At: at(11), UID: off, DN: l.dn("hq", off), IP: "10.0.0.5", What: loginlog.Denied, Locks: true},
 		loginlog.Event{At: at(12), UID: "jh.lin", DN: l.dn("branch", "jh.lin"), App: "mantis", What: loginlog.Denied, Locks: true},
@@ -93,7 +93,7 @@ func TestLogins(t *testing.T) {
 		{at: 12, name: "林建宏", uid: "jh.lin", where: "Mantis", what: "使用者不在該組織"}, // 選錯組織。他的帳號沒有鎖定，所以不說
 		{at: 11, name: called(off), uid: off, where: "未知服務", what: "帳號已停用", ip: "10.0.0.5"},
 		{at: 10, name: "slapd", what: "LDAP 重新啟動"},
-		{at: 9, name: "sssd-reader", uid: "sssd-reader", where: "主機", what: "服務帳號登入失敗", ip: "10.0.0.4"},
+		{at: 9, name: "unix-reader", uid: "unix-reader", where: "主機", what: "服務帳號登入失敗", ip: "10.0.0.4"},
 		{at: 8, name: "cn=harbor", uid: "cn=harbor", where: "Harbor", what: "服務帳號登入失敗", ip: "10.0.0.2"},
 		{at: 7, name: "cn=admin", uid: "cn=admin", where: "未知服務 (這台電腦)", what: "密碼錯誤", ip: "127.0.0.1"},
 		{at: 6, name: "my.secret.word", uid: "my.secret.word", where: "GitLab", what: "服務找不到使用者", ip: "10.0.0.1", stranger: true},
@@ -153,7 +153,7 @@ func TestLogins(t *testing.T) {
 		{"大小寫和空白不管", "who=+Ming.Wang+", []int{5, 4, 3, 2, 1}},
 		{"email，用帳號登入的也要有", "who=ming.wang@example.org", []int{5, 4, 3, 2, 1}},
 		{"服務", "app=gitlab", []int{6, 2, 1}},
-		{"主機拿來查人的帳號", "app=sssd-reader", []int{9}},
+		{"主機拿來查人的帳號", "app=unix-reader", []int{9}},
 		{"IP", "ip=10.0.0.2", []int{8, 3}},
 		{"結果", "what=locked", []int{3}},
 		{"只看失敗的", "what=failed", []int{12, 11, 7, 6, 5, 3, 2, 1}},
@@ -438,8 +438,8 @@ func TestGroups(t *testing.T) {
 	if g := group("Mantis"); !strings.Contains(g, "half_in_group 總部 已停用") {
 		t.Errorf("Mantis 是 %s", g)
 	}
-	if g := group("sudo-admins"); !strings.Contains(g, "left.long.ago 已刪除") {
-		t.Errorf("sudo-admins 是 %s", g)
+	if g := group("sudo-access"); !strings.Contains(g, "left.long.ago 已刪除") {
+		t.Errorf("sudo-access 是 %s", g)
 	}
 	if g := group("t-gone"); !strings.Contains(g, "left.long.ago 已刪除") {
 		t.Errorf("t-gone 是 %s", g)

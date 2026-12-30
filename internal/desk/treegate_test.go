@@ -59,7 +59,7 @@ func TestEveryWayToDelete(t *testing.T) {
 			l.cfg.ServiceGroupDN("mantis"):  "",
 			l.cfg.Services.AccountsBase:     "",
 			l.cfg.LDAP.PeoplePolicy:         "ldap.people_policy",
-			"uid=sssd-reader,ou=hq," + base: "not_people",
+			"uid=unix-reader,ou=hq," + base: "not_people",
 		} {
 			if _, err := way(entry); err == nil || Is(err, NotFound) || !strings.Contains(why(err), want) {
 				t.Errorf("%s：不能刪 %s，要說「%s」，得到 %v", name, entry, want, err)
@@ -181,7 +181,7 @@ func TestRenameSaysWhatBreaks(t *testing.T) {
 			t.Errorf("%s：有人在用的網域不能改名：%v", name, err)
 		}
 	}
-	for name, way := range renames("uid=sssd-reader,ou=hq,"+base, "uid=reader2") {
+	for name, way := range renames("uid=unix-reader,ou=hq,"+base, "uid=reader2") {
 		if _, err := way(); err == nil || !strings.Contains(why(err), "not_people") {
 			t.Errorf("%s：設定檔寫著的帳號不能改名：%v", name, err)
 		}

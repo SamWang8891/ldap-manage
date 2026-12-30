@@ -54,7 +54,7 @@ func TestExampleIsWhatWeShip(t *testing.T) {
 func TestAnotherServer(t *testing.T) {
 	c := load(t, func(s string) string {
 		return strings.NewReplacer("dc=example,dc=org", "o=acme", "ou=hq,", "ou=staff,", "example.org", "acme.test", "ldap-managers-hq", "acme-managers", "ldap-helpdesk-hq", "acme-desk",
-			"ldap-admins", "acme-root", "ldap-protected", "acme-vip", "sssd-reader", "nslcd", "count_interval: 900", "count_interval: 600",
+			"ldap-admins", "acme-root", "ldap-protected", "acme-vip", "unix-reader", "nslcd", "count_interval: 900", "count_interval: 600",
 			"admin: 系統管理員", "admin: IT", "samba_domain: example", "samba_domain: acme", "[example, password]", "[acme]", "prefix: app-", "prefix: svc-").Replace(s)
 	})
 	files, err := Files(c, &c.Orgs[0], "jo")
@@ -70,7 +70,7 @@ func TestAnotherServer(t *testing.T) {
 			}
 			continue
 		}
-		for _, bad := range []string{"example", "ou=hq", "ldap-managers", "ldap-admins", "sssd-reader", "admin.wang", "系統管理員"} {
+		for _, bad := range []string{"example", "ou=hq", "ldap-managers", "ldap-admins", "unix-reader", "admin.wang", "系統管理員"} {
 			if strings.Contains(text, bad) {
 				t.Errorf("%s 裡還有 %s", name, bad)
 			}

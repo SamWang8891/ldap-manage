@@ -63,7 +63,7 @@ func TestNewPersonDefaults(t *testing.T) {
 func TestDutyNotes(t *testing.T) {
 	l := newLab(t)
 	uid := l.person("hq", "", "gitlab")
-	labRule := l.rule(directory.Attr{Name: "sudoUser", Values: []string{"%maintainer"}}, directory.Attr{Name: "sudoHost", Values: []string{"web1"}},
+	labRule := l.rule(directory.Attr{Name: "sudoUser", Values: []string{"%linux-team"}}, directory.Attr{Name: "sudoHost", Values: []string{"web1"}},
 		directory.Attr{Name: "sudoCommand", Values: []string{"/usr/bin/systemctl"}})
 	u := l.open("admin.wang").pick(uid).press("g")
 	u.sees("受保護", "只有系統管理員能重設密碼或停用帳號", "可新增、停用總部的使用者，變更姓名與服務", "可解鎖分部的使用者，產生密碼連結",
@@ -83,9 +83,9 @@ func TestProtectTogether(t *testing.T) {
 		}
 		u.press("space")
 	}
-	tick("group:sudo-admins")
+	tick("group:sudo-access")
 	u.press("enter").sees("y 變更管理權限", "p 同時設為受保護").misses("加入受保護")
-	u.press("p").sees("受保護", "sudo-admins", "y 變更管理權限").misses("p 同時設為受保護")
+	u.press("p").sees("受保護", "sudo-access", "y 變更管理權限").misses("p 同時設為受保護")
 	u.press("y").sees("的管理權限已更新")
 	l.t.Cleanup(func() { _ = l.root.Modify(l.cfg.Access.Protected, directory.Delete("uniqueMember", l.look(uid).DN)) })
 	s, err := l.root.Load()
@@ -133,8 +133,8 @@ func TestGroupMembers(t *testing.T) {
 
 	// 管理權限一次加一個，打姓名找到好幾個就選。只有一個人的群組裡移出最後一個也可以
 	u.press("esc", "esc")
-	open(u, "maintainer").press("+").typed(name).press("enter").sees("選擇使用者", "1 "+name+"甲 ("+a+")", "2 "+name+"乙")
-	u.press("2").sees("maintainer", "y 變更管理權限", "p 同時設為受保護").press("y").sees("的管理權限已更新").press("enter").sees(b).misses(a)
+	open(u, "linux-team").press("+").typed(name).press("enter").sees("選擇使用者", "1 "+name+"甲 ("+a+")", "2 "+name+"乙")
+	u.press("2").sees("linux-team", "y 變更管理權限", "p 同時設為受保護").press("y").sees("的管理權限已更新").press("enter").sees(b).misses(a)
 	u.press("+").typed("nobody.here").press("enter").sees("✗ 找不到「nobody.here」").press("esc", "2")
 
 	// sudo 規則不能在這裡改

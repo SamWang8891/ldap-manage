@@ -1,4 +1,4 @@
-# 線上現況的複製品: vegardit/openldap 的 overlay 組合和順序，加上 11 月底之後改過的地方
+# 測試的起點：常見的 overlay 組合，還沒套用 slapd/ 的變更，所以留著它們要補的洞
 dn: cn=config
 objectClass: olcGlobal
 cn: config

@@ -470,9 +470,9 @@ services:
 
 ## 關掉舊的工具
 
-以前用 LAM、LTB Self Service Password 或自己寫的腳本管帳號的話，ldapdesk 用順了，再照 `server/README.md` 第 12 步一次關一個：
+以前用別的工具或腳本管帳號的話，ldapdesk 用順了，再照 `server/README.md` 第 12 步一次關一個：
 
 - 舊的自助頁，在 reverse proxy 把網址轉到新的，以前存的書籤才打得開。改密碼的轉到自助頁的 `/`，放 SSH 金鑰的轉到 `/keys`。
 - 先停掉就好：`docker update --restart=no <舊的容器>; docker stop <舊的容器>`。過幾個禮拜沒有人要用，再把容器、設定和網域刪掉。
 - 它們存過的服務帳號密碼用 `service passwd <代號>` 換掉。
-- 還留著的如果能改密碼，要照第 3 步設定，不然登入密碼和 Samba 的密碼會不一樣。也不要再用 LAM 鎖人：重設密碼就會解開，而且 ldapdesk 要等有人用管理帳號 `admin` 登入過才看得出來。
+- 還留著的如果能改密碼，要照第 3 步設定，不然登入密碼和 Samba 的密碼會不一樣。也不要再用它們鎖人：重設密碼可能就會解開，而且 ldapdesk 要等有人用管理帳號 `admin` 登入過才看得出來。

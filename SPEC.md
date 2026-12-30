@@ -125,7 +125,7 @@ sambaAcctFlags: [U          ]
 
 `sn` 是姓、`givenName` 是名。`displayName`：姓和名都是英文就寫「名 姓」，不然「姓名」連在一起。`mail` 是 `<帳號>@<組織的 mail_domain>`。`sambaSID` 最後一段是 `uidNumber * 2 + 1000`。
 
-**誰算一個人**：有 `uid`、是 `inetOrgPerson`、不在 `ou=services` 底下的都算，除了設定檔 `not_people` 列的帳號（例如 `sssd-reader`）。用名單而不是用屬性猜，這樣漏列的帳號會自己跳出來。`not_people` 的帳號不出現在使用者名單，也不做診斷。
+**誰算一個人**：有 `uid`、是 `inetOrgPerson`、不在 `ou=services` 底下的都算，除了設定檔 `not_people` 列的帳號（例如 `unix-reader`）。用名單而不是用屬性猜，這樣漏列的帳號會自己跳出來。`not_people` 的帳號不出現在使用者名單，也不做診斷。
 
 ### 標記
 
@@ -133,8 +133,8 @@ sambaAcctFlags: [U          ]
 
 ```
 ldapdesk:creating at=20261224T063100Z by=mgr.mei groups=openproject,mantis
-ldapdesk:creating at=20261224T063100Z by=mgr.mei groups=gitlab restore=yes also=sudo-admins keys=2
-ldapdesk:disabled at=20261224T063100Z by=mgr.mei groups=gitlab,harbor also=sudo-admins,ldap-managers-hq keys=2
+ldapdesk:creating at=20261224T063100Z by=mgr.mei groups=gitlab restore=yes also=sudo-access keys=2
+ldapdesk:disabled at=20261224T063100Z by=mgr.mei groups=gitlab,harbor also=sudo-access,ldap-managers-hq keys=2
 ldapdesk:disabled at=20261224T063100Z by=ming.wang groups=- also=- self=yes
 ```
 
@@ -142,7 +142,7 @@ ldapdesk:disabled at=20261224T063100Z by=ming.wang groups=- also=- self=yes
 
 ## 3. 開發環境
 
-`lab/up.sh` 會起一台測試用的 slapd，overlay 組合和第 2 節的架構一樣。下面說的「線上」是真的在用的那一台：
+`lab/up.sh` 會起一台測試用的 slapd，overlay 組合和第 2 節的架構一樣：
 
 | 參數 | 內容 |
 |---|---|
@@ -207,7 +207,7 @@ LDAPDESK_REAL=1 go test ./internal/real/... -v -timeout 30m
 | `05-orgs.ldif`、`05-groups.ldif` | 每個組織的 OU、角色群組 |
 | `06-acl.ldif` | 權限。順便修掉一個常見的洞：最後一條寫 `to * by users read` 的話，每個人都讀得到別人的 NT hash |
 | `07-one-password.ldif` | 一個人只能有一個密碼。不然組織管理員和 helpdesk 可以在別人的密碼旁邊偷偷多加一個，兩個都能登入，本人不會發現。它也讓人不能拿「改密碼」來猜別人的密碼（第 5 節） |
-| `08-reader-policy.ldif` | `not_people` 的帳號改用不會鎖的密碼政策。不然任何人對 `sssd-reader` 打錯 5 次，主機就查不到新的人和新的 SSH 金鑰，每個人用密碼登入主機和 `sudo` 也都會失敗 |
+| `08-reader-policy.ldif` | `not_people` 的帳號改用不會鎖的密碼政策。不然任何人對 `unix-reader` 打錯 5 次，主機就查不到新的人和新的 SSH 金鑰，每個人用密碼登入主機和 `sudo` 也都會失敗 |
 | `09-limits.ldif` | 人、群組、服務帳號加起來超過 500 才需要。一般帳號一次最多讀 500 筆，超過的話管人的人連畫面都打不開，也沒有人能加 SSH 金鑰（要比對別人有沒有同一把）。只放寬給組織裡的人，服務帳號照舊 |
 
 ## 5. 權限
@@ -364,7 +364,7 @@ server 對「已鎖定」和「已停用」回的東西一模一樣，登入頁�
 
 ### 6.2 新增使用者
 
-1. 檢查帳號名稱：符合 `uid_pattern`（不符合就寫設定檔的 `uid_rule`，沒寫就寫 `uid_pattern` 本身）；不在 `reserved`；整棵樹沒有人用（`uid`、`cn`、`mail`）；沒有殘留在任何 `memberUid`、`sudoUser`、`uniqueMember`、`member` 裡；不是改名改到一半的人還用到的（6.15 的記號）。有殘留就顯示「此名稱仍列在 sudo-admins 中，請系統管理員先移除」，系統管理員自己看到的是「此名稱仍列在 sudo-admins 中，請先移除」。有人用的話說是誰，但是那個人在別的組織、不歸登入的人管的話，只說「帳號已有人使用，且該使用者不屬於總部」：姓名、組織、那個組織的群組名字都不能說，不然一個一個試就知道別的組織有誰。後面再給一個可以用的，在後面加數字：「可改用 yj.chen2」。把所有群組和 sudo 規則整批讀回來自己比對，不要靠搜尋條件，因為屬性不存在時 LDAP 會默默回 0 筆。
+1. 檢查帳號名稱：符合 `uid_pattern`（不符合就寫設定檔的 `uid_rule`，沒寫就寫 `uid_pattern` 本身）；不在 `reserved`；整棵樹沒有人用（`uid`、`cn`、`mail`）；沒有殘留在任何 `memberUid`、`sudoUser`、`uniqueMember`、`member` 裡；不是改名改到一半的人還用到的（6.15 的記號）。有殘留就顯示「此名稱仍列在 sudo-access 中，請系統管理員先移除」，系統管理員自己看到的是「此名稱仍列在 sudo-access 中，請先移除」。有人用的話說是誰，但是那個人在別的組織、不歸登入的人管的話，只說「帳號已有人使用，且該使用者不屬於總部」：姓名、組織、那個組織的群組名字都不能說，不然一個一個試就知道別的組織有誰。後面再給一個可以用的，在後面加數字：「可改用 yj.chen2」。把所有群組和 sudo 規則整批讀回來自己比對，不要靠搜尋條件，因為屬性不存在時 LDAP 會默默回 0 筆。
 2. `uidNumber` 取「範圍內現有最大值」「刪掉的人用過的最大值」和「這次上一個試過的號碼」裡最大的那個加一。查不到刪掉的人用過哪些（包含這台沒有資料庫，或是打不開），就不建，填之前先說。建立時如果回 19 而且是 `uidNumber` 或 `sambaSID` 重複，隨機等 10 到 50 毫秒再試，最多 20 次。同一個程式裡，取號和建立要排隊做。帳號或 email 是刪掉的人用過的，或帳號、email 是別人改名之前用的，可以再用，但是按之前要提醒：服務可能用它認人，把新的人當成原本那個人。是誰只告訴管得到那個組織的人。變更帳號名稱和 email 也一樣提醒。誰以前叫什麼看操作紀錄，所以很久以前改的、別的工具改的不知道。
 3. 建立，不帶 `userPassword`，帶 `pwdReset: TRUE` 和 `creating` 標記。
 4. 用 PasswordModify 設一個隨機的一次性密碼。
@@ -926,7 +926,7 @@ accesslog 不行，兩個都測過：記 `bind` 會漏掉鎖定前的失敗，�
 - `lockout.duration` 是 0 的話，一直鎖到有人解鎖或改密碼。
 - 時鐘往回調的話，之前的失敗會變成在未來，slapd 還是會算。差超過一小時的當作別人塞的，不算。
 
-和真的 slapd 自己的回答比對過：一個接一個的隨機登入，新的政策 476 次全部一樣，舊的政策 257 次差 1 次；好幾個同時登入的 993 筆差 2 筆，都是剛好在鎖到期的那一秒，從 log 分不出來；六種政策、大約 13000 筆，中間還把 slapd 強制關掉兩次，最後每個帳號有沒有鎖住都和 server 一樣。測試資料在 `testdata/lock-cases.json`，結果後面的 `!` 代表從這次開始鎖。
+和真的 slapd 自己的回答比對過：一個接一個的隨機登入，失敗次數會過期的政策 476 次全部一樣，永遠累計的 257 次差 1 次；好幾個同時登入的 993 筆差 2 筆，都是剛好在鎖到期的那一秒，從 log 分不出來；六種政策、大約 13000 筆，中間還把 slapd 強制關掉兩次，最後每個帳號有沒有鎖住都和 server 一樣。測試資料在 `testdata/lock-cases.json`，結果後面的 `!` 代表從這次開始鎖。
 
 是哪個服務、算不算有人登入，拿真的服務比對過：GitLab、MantisBT、Gitea、Grafana、Apache、HedgeDoc、Wiki.js、OpenProject、Nextcloud 登入測試用的 LDAP，當時真的發生的事寫在 `internal/loginlog/testdata/real` 每個 `.want` 的最上面，讀出來的紀錄要和它一樣。
 
@@ -1496,7 +1496,7 @@ slapd/              server 那邊要的檔案，也用 embed 包進執行檔
 12. LDAP 只在登入那一刻檢查帳號。之後被停用、改密碼，已經開著的連線照樣能用；移出群組則是馬上生效。各服務自己多久才知道不一定：新的登入大多馬上擋住，有 LDAP 快取的要等它過期（常見的是十分鐘）；開著的網頁和他自己建的 token 大多會一直能用，要到那個服務的後台把他登出或停用才會斷；GitLab 最多還能用一小時；主機會記得一個人一陣子，刪掉的 SSH 金鑰還能用一陣子。
 13. 改密碼時舊密碼打錯回 53，不算失敗次數；沒帶舊密碼，server 直接讓他改。
 14. 停用只擋密碼登入。Samba 看 `sambaAcctFlags`，主機的 SSH 看 `sshPublicKey`，其他服務看群組，所以三個都要收。金鑰不一定要刪，讓主機讀不到就好。
-15. LAM 的「鎖定密碼」是在 hash 前面加 `!`，重設密碼就解開了。hash 只有 `cn=admin` 讀得到，所以鎖完要有人用 `cn=admin` 登入過一次，這個工具才看得出來。在那之前可能只會說他還沒換成自己的密碼，照建議產生連結的話他又能登入。`slapd/README.md` 第 10 步做完之後就不要再用 LAM 鎖人。
+15. LAM 的「鎖定密碼」是在 hash 前面加 `!`，重設密碼就解開了。hash 只有 `cn=admin` 讀得到，所以鎖完要有人用 `cn=admin` 登入過一次，這個工具才看得出來。在那之前可能只會說他還沒換成自己的密碼，照建議產生連結的話他又能登入。`slapd/README.md` 第 10 步做完之後，停用和恢復都要用這個工具。
 16. slapd 的 `logs` 資料夾不見的話，整台 LDAP 起不來。
 17. 一般帳號一次搜尋最多拿 500 筆（slapd 的 `olcSizeLimit` 預設值），`cn=admin` 沒有上限。超過的時候 server 給前 500 筆再回 4，要當成錯誤，不能當作只有 500 個人。人多的話套 `09-limits.ldif`。
 18. 帳號可能被盜的人：停用 → 重開 slapd（踢掉還開著的連線）→ 到每個服務的後台把他登出，刪掉他的 access token 和 SSH 金鑰 → 恢復 → 給他新連結。少了中間那一步，或是只在後台停用再打開，小偷開著的網頁和 token 都會一起活過來；會存密碼的服務還會拿小偷的舊密碼一直試，把本人鎖住。

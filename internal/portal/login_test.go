@@ -117,7 +117,7 @@ func TestLoginNotSent(t *testing.T) {
 		{"太長", "hq", strings.Repeat("a", 300), "x", "uid", "帳號只能有英文、數字"},
 		{"cn=admin", "hq", "admin", "adminpw", "uid", "請使用管理網站或 TUI"},
 		{"大寫全形的 admin", "hq", "ＡＤＭＩＮ", "adminpw", "uid", "請使用管理網站或 TUI"},
-		{"主機用的帳號", "hq", "SSSD-Reader", "x", "uid", "這不是使用者帳號"},
+		{"主機用的帳號", "hq", "UNIX-Reader", "x", "uid", "這不是使用者帳號"},
 	} {
 		a := l.browser().post("/login", "org", x.org, "uid", x.uid, "password", x.pw).want(422, x.text)
 		if !strings.Contains(a.body, `aria-invalid="true"`) || !strings.Contains(a.body, `id="`+x.field+`-error"`) || a.title != "失敗 - 登入 - 我的帳號" {

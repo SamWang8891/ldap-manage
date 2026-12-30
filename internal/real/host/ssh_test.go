@@ -88,7 +88,7 @@ func hostService(h *host) {
 
 // 只讓幾個主機群組的人登入的主機。群組搬到別的 OU 不影響登入；停用、移出群組都是下一次登入就算數。
 func hostGroups(h *host) {
-	const few = "access_provider = simple\nsimple_allow_groups = maintainer, t-few"
+	const few = "access_provider = simple\nsimple_allow_groups = linux-team, t-few"
 	old, here := "cn=t-few,"+h.cfg.Services.Base, h.cfg.Access.PosixGroupsBase
 	in, out := h.person(), h.person()
 	labtest.Shell(h, `printf 'dn: `+old+`\nobjectClass: posixGroup\ncn: t-few\ngidNumber: 40995\nmemberUid: `+in+`\n' | ldapadd $ADM`)
@@ -96,7 +96,7 @@ func hostGroups(h *host) {
 		h.addKey(uid, first)
 	}
 	admin := h.as("admin.wang")
-	h.do(admin.SetScope("sssd-reader", scope.Scope{}))
+	h.do(admin.SetScope("unix-reader", scope.Scope{}))
 	h.sssd(few)
 	want(h, "在群組裡，key", h.withKey(in), true)
 	want(h, "在群組裡，密碼", h.withPassword(in, first), true)
@@ -104,7 +104,7 @@ func hostGroups(h *host) {
 	want(h, "不在群組裡，密碼", h.withPassword(out, first), false)
 
 	limited := scope.Scope{Limited: true, Everyone: true, See: []string{"unix", "groups", "hosts", "ssh"}}
-	h.do(admin.SetScope("sssd-reader", limited)) // 主機群組放在哪裡都算
+	h.do(admin.SetScope("unix-reader", limited)) // 主機群組放在哪裡都算
 	h.sssd(few)
 	want(h, "群組不在主機群組的 OU，查人的帳號縮小之後", h.withKey(in), true)
 
@@ -164,7 +164,7 @@ func records(h *host) {
 		if l.IP != h.ip { // ldapdesk 自己做的
 			continue
 		}
-		if l.App != "sssd-reader" { // 主機記得這個人的話不會再查一次，也要認得出來
+		if l.App != "unix-reader" { // 主機記得這個人的話不會再查一次，也要認得出來
 			h.Errorf("「%s」記成 %s 的登入", l.Text, l.App)
 		}
 		text := l.Text
@@ -191,8 +191,8 @@ func records(h *host) {
 func sudo(h *host) {
 	h.sssd("")
 	uid, admin := h.person(), h.as("admin.wang")
-	h.do(admin.SetDuties(uid, []string{"group:sudo-admins"}, nil))
-	want(h, "加進 sudo-admins", h.sudo(uid, first), true)
+	h.do(admin.SetDuties(uid, []string{"group:sudo-access"}, nil))
+	want(h, "加進 sudo-access", h.sudo(uid, first), true)
 	h.do(admin.Move(uid, "branch"))
 	h.sh("sss_cache -E") // 不清的話，主機還會到原本的位置找他
 	want(h, "搬組織之後", h.sudo(uid, first), true)
@@ -224,10 +224,10 @@ func sameName(h *host) {
 // 主機查人用的帳號被鎖住的話，每個人都不能用密碼登入。README 第 9 步的密碼政策不會鎖。
 func reader(h *host) {
 	policy := func(change string) {
-		labtest.Shell(h, `printf "dn: uid=sssd-reader,$E\nchangetype: modify\n`+change+`\n" | ldapmodify $ADM`)
+		labtest.Shell(h, `printf "dn: uid=unix-reader,$E\nchangetype: modify\n`+change+`\n" | ldapmodify $ADM`)
 	}
 	guess := func() {
-		labtest.Shell(h, `for i in 1 2 3 4 5 6; do ldapwhoami -x -H ldap://127.0.0.1:3899 -D "uid=sssd-reader,$E" -w no$i >/dev/null 2>&1 || true; done`)
+		labtest.Shell(h, `for i in 1 2 3 4 5 6; do ldapwhoami -x -H ldap://127.0.0.1:3899 -D "uid=unix-reader,$E" -w no$i >/dev/null 2>&1 || true; done`)
 	}
 	uid := h.person()
 	guess()

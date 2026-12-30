@@ -161,7 +161,7 @@ func TestTwoPeopleAtOnce(t *testing.T) {
 		t.Errorf("還在 %v", s.ServicesOf(p))
 	}
 	admins := l.person("hq", "gitlab")
-	l.ok(l.root.Modify("cn=maintainer,ou=unix,"+base, directory.Add("memberUid", admins)))
+	l.ok(l.root.Modify("cn=linux-team,ou=unix,"+base, directory.Add("memberUid", admins)))
 	plan, err = wang.Disable(admins)
 	l.ok(err)
 	l.run(mei.Disable(admins))

@@ -333,7 +333,7 @@ func (c *Config) NameRule() string {
 
 func (c *Config) IsReserved(uid string) bool { return slices.Contains(c.Account.Reserved, uid) }
 
-// IsNotPerson 說這個帳號是不是設定檔 not_people 裡的 (例如 sssd-reader)。
+// IsNotPerson 說這個帳號是不是設定檔 not_people 裡的 (例如 unix-reader)。
 func (c *Config) IsNotPerson(uid string) bool {
 	return slices.Contains(c.NotPeople, strings.ToLower(uid))
 }

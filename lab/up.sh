@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# 起一台和線上設定一樣的測試 slapd。只用在測試，密碼都是假的
-#   ./up.sh            只有線上現況
-#   ./up.sh --changed  再套用 ../slapd/ 底下的變更，和線上改完之後一樣，只有一個組織
+# 起一台測試用的 slapd，密碼都是假的
+#   ./up.sh            還沒套用 ../slapd/ 的變更
+#   ./up.sh --changed  套用 ../slapd/ 的全部變更，只有一個組織
 #   ./up.sh --orgs     再加第二個組織 ou=branch，權限規則換成 acl-two-orgs.ldif
 #   ./up.sh --roles    再把人放進角色群組，開發和測試 ldapdesk 用這個
 # 需要 slapd、slapd-contrib、ldap-utils (Debian trixie / Ubuntu 24.04，slapd 2.6.10)

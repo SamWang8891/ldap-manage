@@ -49,7 +49,7 @@ func TestSaveAndRead(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "ldapdesk.db")
 	events := []loginlog.Event{
 		{ID: 7, At: noon.Add(123456 * time.Microsecond), UID: "ming.wang", DN: "uid=ming.wang,ou=hq,dc=x",
-			App: "gitlab", IP: "172.19.0.1", What: loginlog.Denied, Locks: true, Conn: "1009"},
+			App: "gitlab", IP: "172.20.0.1", What: loginlog.Denied, Locks: true, Conn: "1009"},
 		{ID: 8, At: noon.Add(time.Second), What: loginlog.Restart},
 		{ID: 9, At: noon.Add(2 * time.Second), UID: "jh.lin", By: loginlog.Self, What: loginlog.PasswordChanged, IP: "local"},
 		// 看不懂的字不能讓整批存不進去
@@ -139,12 +139,12 @@ func TestLoginQuery(t *testing.T) {
 	s := temp(t)
 	at := func(minute int) time.Time { return noon.Add(time.Duration(minute) * time.Minute) }
 	save(t, s, loginlog.Batch{Add: []loginlog.Event{
-		{ID: 1, At: at(0), UID: "ming.wang", App: "gitlab", IP: "172.19.0.1", What: loginlog.OK},
-		{ID: 2, At: at(1), UID: "ming.wang", App: "gitlab", IP: "172.19.0.1", What: loginlog.Denied},
-		{ID: 3, At: at(2), UID: "ming.wang@example.org", App: "openproject", IP: "172.19.0.10", What: loginlog.NotFound},
-		{ID: 4, At: at(3), UID: "jh.lin", App: "gitlab", IP: "172.19.0.10", What: loginlog.Locked},
+		{ID: 1, At: at(0), UID: "ming.wang", App: "gitlab", IP: "172.20.0.1", What: loginlog.OK},
+		{ID: 2, At: at(1), UID: "ming.wang", App: "gitlab", IP: "172.20.0.1", What: loginlog.Denied},
+		{ID: 3, At: at(2), UID: "ming.wang@example.org", App: "openproject", IP: "172.20.0.10", What: loginlog.NotFound},
+		{ID: 4, At: at(3), UID: "jh.lin", App: "gitlab", IP: "172.20.0.10", What: loginlog.Locked},
 		{ID: 5, At: at(4), What: loginlog.Restart},
-		{ID: 6, At: at(4), UID: "jh.lin", App: "harbor", IP: "172.19.0.1", What: loginlog.NoAnswer},
+		{ID: 6, At: at(4), UID: "jh.lin", App: "harbor", IP: "172.20.0.1", What: loginlog.NoAnswer},
 	}})
 	for _, x := range []struct {
 		name string
@@ -157,16 +157,16 @@ func TestLoginQuery(t *testing.T) {
 		{"帳號是空的就是沒有，不能變成全部", LoginQuery{UIDs: []string{""}}, nil},
 		{"帳號要完全一樣", LoginQuery{UIDs: []string{"ming", "ming_wang", "%", "' OR 1=1 --"}}, nil},
 		{"服務", LoginQuery{App: "gitlab"}, []int64{4, 2, 1}},
-		{"完整的 IP 要完全一樣", LoginQuery{IP: "172.19.0.1"}, []int64{6, 2, 1}},
-		{"IP 只打前面一段", LoginQuery{IP: "172.19"}, []int64{6, 4, 3, 2, 1}},
-		{"IP 只打前面，最後是點", LoginQuery{IP: "172.19.0."}, []int64{6, 4, 3, 2, 1}},
-		{"IP 的 % 和 _ 就是那個字", LoginQuery{IP: "172_19%"}, nil},
+		{"完整的 IP 要完全一樣", LoginQuery{IP: "172.20.0.1"}, []int64{6, 2, 1}},
+		{"IP 只打前面一段", LoginQuery{IP: "172.20"}, []int64{6, 4, 3, 2, 1}},
+		{"IP 只打前面，最後是點", LoginQuery{IP: "172.20.0."}, []int64{6, 4, 3, 2, 1}},
+		{"IP 的 % 和 _ 就是那個字", LoginQuery{IP: "172_20%"}, nil},
 		{"結果", LoginQuery{What: loginlog.Locked}, []int64{4}},
 		{"從那一刻開始", LoginQuery{Since: at(3)}, []int64{6, 5, 4}},
 		{"到那一刻之前", LoginQuery{Until: at(3)}, []int64{3, 2, 1}},
 		{"用別的時區問也一樣", LoginQuery{Since: at(3).In(time.FixedZone("台北", 8*3600))}, []int64{6, 5, 4}},
 		{"只要最新的幾筆", LoginQuery{Limit: 2}, []int64{6, 5}},
-		{"全部條件一起", LoginQuery{UIDs: []string{"ming.wang", "jh.lin"}, App: "gitlab", IP: "172.19.0.1", What: loginlog.Denied,
+		{"全部條件一起", LoginQuery{UIDs: []string{"ming.wang", "jh.lin"}, App: "gitlab", IP: "172.20.0.1", What: loginlog.Denied,
 			OnlyFailures: true, Since: at(1), Until: at(3), Limit: 9}, []int64{2}},
 	} {
 		t.Run(x.name, func(t *testing.T) {
@@ -228,7 +228,7 @@ func TestUpdateAndDelete(t *testing.T) {
 	save(t, s, loginlog.Batch{Add: []loginlog.Event{{ID: 1, At: noon, UID: "jh.lin", What: loginlog.OK}, e, {ID: 3, At: noon, UID: "jh.lin", What: loginlog.NotFound}}})
 
 	// IP 晚到、結果改成要先改密碼。4 已經因為太舊刪掉了，不能又跑出來
-	changed := loginlog.Event{ID: 2, At: noon.Add(time.Second), UID: "ming", DN: "uid=ming,dc=x", App: "gitlab", IP: "172.19.0.1",
+	changed := loginlog.Event{ID: 2, At: noon.Add(time.Second), UID: "ming", DN: "uid=ming,dc=x", App: "gitlab", IP: "172.20.0.1",
 		What: loginlog.MustChange, By: "admin.wang", Locks: true, Conn: "1001"}
 	save(t, s, loginlog.Batch{
 		Add:    []loginlog.Event{{ID: 5, At: noon.Add(-time.Hour), UID: "jh.lin", What: loginlog.OK}},

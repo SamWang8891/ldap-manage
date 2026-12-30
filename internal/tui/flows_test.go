@@ -277,7 +277,7 @@ func TestMoveAndDuties(t *testing.T) {
 		t.Errorf("搬完之後選到 %+v", h.who)
 	}
 
-	u.press("g").sees("[ ] 系統管理員", "[ ] 分部的 Helpdesk", "[ ] sudo-admins")
+	u.press("g").sees("[ ] 系統管理員", "[ ] 分部的 Helpdesk", "[ ] sudo-access")
 	at := func(label string) { // 移到那一格
 		f := u.m.top().(*form)
 		for f.fields[f.at].label != label {
@@ -286,15 +286,15 @@ func TestMoveAndDuties(t *testing.T) {
 	}
 	at("分部的 Helpdesk")
 	u.press("space")
-	at("maintainer")
-	u.press("space", "enter").sees("分部的 Helpdesk", "maintainer", "y 變更管理權限").press("y").sees("的管理權限已更新")
+	at("linux-team")
+	u.press("space", "enter").sees("分部的 Helpdesk", "linux-team", "y 變更管理權限").press("y").sees("的管理權限已更新")
 	s, err := l.root.Load()
 	l.ok(err)
 	p := s.Person(uid)
 	if !p.InMemberOf("cn=ldap-helpdesk-branch,ou=Groups,"+base) || len(s.PosixOf(p)) != 1 {
 		t.Errorf("LDAP 裡沒有加進去：%v", p.MemberOf)
 	}
-	u.press("enter", "g").sees("[x] maintainer")
+	u.press("enter", "g").sees("[x] linux-team")
 }
 
 // 名稱可以是英文的，和中文之間要空一格。能搬的組織不只一個的時候要先問。

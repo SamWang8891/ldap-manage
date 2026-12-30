@@ -26,7 +26,7 @@ service_blind service_blind
 yiting.chen no_service
 # ldapdesk check --ids
 admin_unprotected ming.wang app-harbor-admins
-leftover_names left.long.ago sudo-admins
+leftover_names left.long.ago sudo-access
 leftover_names left.sudo.rule admins-all
 protection_broken protected_broken ldap-protected
 service_policy old-app services

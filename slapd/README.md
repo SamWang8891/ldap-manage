@@ -9,14 +9,14 @@
 | 步驟 | 做什麼 | 會不會影響正在用的人 | 什麼時候做 |
 |---|---|---|---|
 | 0、1 | 備份、檢查 | 不會 | 最先 |
-| 1 之後 | 先擋住 NT hash | 用 NT hash 登入的服務要試一次 | 第 7 步還要等一陣子的話，今天就做 |
+| 1 之後 | 先擋住 NT hash | 用 NT hash 登入的服務要試一次 | 檢查到誰都讀得到，又不會馬上做第 7 步的話 |
 | 2、5 | 寫 log、打錯的次數會過期 | 不會 | 越早越好，兩個同一天 |
 | 3 | server 自己更新 NT hash | 別的能改密碼的地方要馬上改設定 | 啟動 ldapdesk 之前 |
 | 4、6 | 不能重複的欄位、角色群組 | 不會 | 啟動 ldapdesk 之前。先決定誰是什麼角色 |
 | 7 | 換掉權限規則 | **會**，每個服務都要試一次 | 啟動 ldapdesk 之前，挑人少的時候 |
-| 8 | 一個人只能有一個密碼，也不能拿來猜 | 舊的改密碼網頁可能會壞 | 大家都改用新的自助頁之後，但是不要拖太久 |
+| 8 | 一個人只能有一個密碼，也不能拿來猜 | 別的能改密碼的地方可能會壞 | 確定它們都能用之後 |
 | 9 | 主機 | 查人的帳號不會，改 sssd 會 | 查人的帳號馬上做。主機之後再一台一台改 |
-| 10 | 以前用 LAM 鎖住的人 | 只有那些人 | 有的話不要拖 |
+| 10 | 以前用別的工具鎖住的人 | 只有那些人 | 第 1 步有找到的話 |
 | 11 | 一次讀得到全部的人 | 不會 | 人和群組加起來快到 500 之前 |
 | 12 | 關掉舊的工具 | 會 | ldapdesk 用順了之後 |
 
@@ -58,7 +58,7 @@ ls -l config.ldif data.ldif; grep -c '^olcAccess' acl-before.ldif
 ./find-duplicates.sh         # uidNumber、email 等有沒有重複
 ./find-leftovers.sh          # 人已經不在、名字還留在群組或 sudo 規則裡
 ./find-extra-passwords.sh    # 有兩個以上密碼的帳號
-./list-lam-locked.sh         # 用 LAM 鎖住的人，和密碼存成明文的人
+./list-locked.sh             # 用別的工具鎖住的人，和密碼存成明文的人
 # 密碼是別人設的，自己還沒換過的人
 $RUN ldapsearch -Q -LLL -Y EXTERNAL -H "$LDAPI" -b "$BASE" '(pwdReset=TRUE)' dn
 # 資料庫最大可以放多少，現在用了多少
@@ -72,7 +72,7 @@ $RUN find -L /var/lib/ldap -name data.mdb -exec ls -l {} +
 - **殘留的名字**：請清掉。新的規則會擋住組織管理員用這些名字建人，但是系統管理員自己建人時不會被擋。
 - **兩個密碼**：第 8 步之前請他改一次密碼，改完就只剩一個。
 - **明文密碼**：還在用的請他自己改一次密碼，不用了的在第 10 步處理。
-- **密碼是別人設的**：他們大多照樣在用。ldapdesk 上線之後會寫「還沒換成自己的密碼」，先請他們自己改一次就不會有。不要給他們設密碼連結，現在的密碼會馬上失效。
+- **密碼是別人設的**：他們大多照樣在用。ldapdesk 上線之後會寫「需變更密碼」，先請他們自己改一次就不會有。不要給他們設密碼連結，現在的密碼會馬上失效。
 - **資料庫的大小**：沒有印出 `olcDbMaxSize` 的那個，最多只能放 10 MB。主要的資料庫滿了，每一個寫入都會失敗，包含改密碼；`cn=accesslog` 滿了，就不會再記下誰改了什麼。快滿的話照最後面的「把資料庫放大」做。**不要在 slapd 開著的時候直接改這個值，它會當掉。**
 
 再看四件事，和設定檔對一下：
@@ -88,15 +88,9 @@ $RUN ldapsearch -Q -LLL -Y EXTERNAL -H "$LDAPI" -b "$BASE" '(objectClass=posixGr
 sudo sshd -T | grep -i authorizedkeyscommand; getent -s files passwd | cut -d: -f1 | paste -sd' '
 ```
 
-**別的服務裡有、但 LDAP 沒有的帳號，也要加進 `account.reserved`**：帳號的名字，還有它的 email 在 `@` 前面的那一段。有些服務用 email 認人，不加的話，組織管理員建一個同名的人，那個人登入之後就會拿到那個帳號。GitLab 可以在它的主機上這樣列出來：
+**別的服務裡有、但 LDAP 沒有的帳號，也要加進 `account.reserved`**：帳號的名字，還有它的 email 在 `@` 前面的那一段。有些服務用 email 認人，不加的話，組織管理員建一個同名的人，那個人登入之後就會拿到那個帳號。以前刪掉的人，名字也不要再給新的人用，那些服務會把舊的帳號和資料一起交給他。
 
-```bash
-sudo gitlab-psql -d gitlabhq_production -c "select username, email, admin from users u where user_type = 0 and not exists (select 1 from identities i where i.user_id = u.id and i.provider like 'ldap%')"
-```
-
-以前刪掉的人，名字也不要再給新的人用，那些服務會把舊的帳號和資料一起交給他。
-
-第一個指令有印出 `pwdUseCheckModule: TRUE` 的話，server 還會另外檢查密碼有沒有符號之類的，要看那個模組自己的設定。`vegardit/openldap` 看環境變數裡的 `PQCHECKER`。設定檔的 `password.require` 要一樣嚴，不然使用者會看到程式說可以、server 說不行。
+第一個指令有印出 `pwdUseCheckModule: TRUE` 的話，server 還會另外檢查密碼有沒有符號之類的，要看那個模組自己的設定。用容器跑的話通常是環境變數，例如 `vegardit/openldap` 的 `PQCHECKER`。設定檔的 `password.require` 要一樣嚴，不然使用者會看到程式說可以、server 說不行。
 
 這一步看完有改設定檔的話，再產生一次到另一個新的資料夾，把第 0 步的三個備份和 `settings.sh` 最後兩行帶過去。
 
@@ -123,7 +117,7 @@ awk '/^dn/{p++} /^sambaNTPassword/{h++} END{print "看到 " p+0 " 個人，" h+0
 ./apply.sh 00-hide-nt-hash.ldif
 ```
 
-讀得到的只剩設定檔裡寫 `nt_hash: true` 的服務帳號。本人還是能寫自己的，所以現在的改密碼網頁照樣能用。再跑一次上面的檢查要是 0，然後用 NT hash 登入的服務各登入一次。有問題就退回：
+讀得到的只剩設定檔裡寫 `nt_hash: true` 的服務帳號。本人還是能寫自己的，所以會自己寫 NT hash 的改密碼網頁不會壞。再跑一次上面的檢查要是 0，然後用 NT hash 登入的服務各登入一次。有問題就退回：
 
 ```bash
 ./apply.sh acl-before.ldif
@@ -145,7 +139,7 @@ $RUN tail -3 /var/lib/ldap/logs/slapd.log
 
 最後要看到像 `2026-12-24T02:15:03.123456789Z … conn=1234 op=0 BIND dn=…` 的行。這一步越早做越好，登入紀錄從這時候開始累積。
 
-- slapd 的 log 等級要有 `stats`，不然檔案會是空的。`vegardit/openldap` 是環境變數 `LDAP_LOG_LEVELS`，要有 `Stats`。
+- slapd 的 log 等級要有 `stats`，不然檔案會是空的。用容器跑的話通常是環境變數，例如 `vegardit/openldap` 的 `LDAP_LOG_LEVELS` 要有 `Stats`。
 - **之後不要刪掉 `logs` 這個資料夾**，slapd 找不到它就起不來。整個資料夾搬家或還原備份時，要先把它建回來。
 
 退回：
@@ -165,18 +159,12 @@ $RUN ls /usr/lib/ldap/smbk5pwd.so
 
 **還有別的地方可以改密碼的話，套用之後馬上改它的設定。** 不要反過來先改設定：還沒套用的那段時間，改密碼的人 NT hash 會停在舊的。
 
-它要用標準的改密碼動作（PasswordModify，RFC 3062），而且不要自己寫 NT hash。例如 LTB Self Service Password 是 `config.inc.local.php` 裡的這兩行。版本要 1.8.1 以上，更舊的到第 8 步會壞：
+兩件事都要改，缺一個都不行：
 
-```php
-$samba_mode = false;             // 不要自己寫 NT hash
-$ldap_use_exop_passwd = true;    // 用標準的改密碼動作，server 才會更新 NT hash
-```
+- **不要自己寫 NT hash。** 還在寫的話，第 7 步之後畫面會說密碼被拒絕，但是新密碼其實已經生效。
+- **用標準的改密碼動作**（PasswordModify，RFC 3062），server 才會更新 NT hash。不然改密碼的人 NT hash 會停在舊的。
 
-兩行都要。只有第一行，改密碼的人 NT hash 會停在舊的；只有第二行，第 7 步之後畫面會說密碼被拒絕，但是新密碼其實已經生效。
-
-LAM 是伺服器設定檔裡的「Password hash type」，改成 `LDAP_EXOP`。
-
-用自己的帳號在**那個地方**改一次密碼，再看 NT hash 是誰寫的。server 寫的是小寫，它們自己寫的是大寫：
+用自己的帳號在**那個地方**改一次密碼，再看 NT hash 是誰寫的。server 寫的是小寫，別的工具自己寫的通常是大寫：
 
 ```bash
 $RUN slapcat -n 1 -a '(uid=<你的帳號>)' | grep -c '^sambaNTPassword: [0-9a-f]*$'
@@ -215,7 +203,7 @@ $RUN ldapsearch -Q -LLL -o ldif-wrap=no -Y EXTERNAL -H "$LDAPI" -b cn=config '(o
 ./apply.sh 04-policy.ldif
 ```
 
-最好和第 2 步同一天做。登入紀錄裡「鎖住」是照新的規則推算的，中間差幾天，那幾天就會推錯。
+最好和第 2 步同一天做。登入紀錄裡「已鎖定」是照新的規則推算的，中間差幾天，那幾天就會推錯。
 
 退回：把檔案裡的數字改成第 1 步看到的，再套一次。
 
@@ -253,16 +241,7 @@ grep -nE 'by (anonymous|\*)( [a-z]+)* read' acl-before.ldif
 $RUN cat /var/lib/ldap/logs/slapd.log | awk 'match($0,/conn=[0-9]+/){c=substr($0,RSTART,RLENGTH)} /ACCEPT from IP=/{split($0,a,"from IP=");sub(/:[0-9]+ .*/,"",a[2]);ip[c]=a[2];delete who[c]} /BIND dn="[^"]/{who[c]=1} /SRCH base="[^"]/&&!who[c]&&c in ip{print ip[c]}' | sort | uniq -c
 ```
 
-有的話，先在那個程式的設定裡填一個服務帳號，或告訴它 DN 怎麼組。例如 ldap-ui（`dnknth/ldap-ui`）加上環境變數 `BIND_PATTERN="uid=%s,ou=<人在的 OU>,<base>"`，不加的話每一頁都是 403。
-
-**還要用 ldap-ui 的話**，套用之後再多加一條。它在登入之前會先看最上層那一筆在不在，看不到的話，重開之後連登入畫面都沒有。這一條只讓沒有登入的人看得到最上層的名稱，底下有什麼照樣看不到：
-
-```bash
-printf 'dn: olcDatabase={1}mdb,cn=config\nchangetype: modify\nadd: olcAccess\nolcAccess: {0}to dn.base="%s" attrs=entry,objectClass,dc,o by users break by * read\n' "$BASE" | ./apply.sh -
-```
-
-加完把 ldap-ui 重開。`ldapdesk acl check` 會說線上多了這一條，沒關係。不用 ldap-ui 之後，重新套用一次 `06-acl.ldif` 就會拿掉。
-
+有的話，先在那個程式的設定裡填一個服務帳號，或告訴它 DN 怎麼組。
 現在先套用新的規則：
 
 ```bash
@@ -294,7 +273,7 @@ awk '/^dn/{p++} /^sambaNTPassword/{h++} END{print "看到 " p+0 " 個人，" h+0
 
 **服務帳號看得到什麼不會跟著變**，還是每個人都看得到，密碼除外。之後到管理網頁的「進階」→「服務帳號」一個一個縮小，按了馬上有用，不用再改規則。改了設定檔的 `services.scope`、或哪個服務的 `nt_hash`，才要重新產生再套用這一步。退回舊的規則之後，縮小過的又會全部都看得到。
 
-**從這一步開始，不要用個人帳號登入 LAM 鎖人。** LAM 會說成功，但是什麼都沒有改，那個人還是到處都能登入。ldapdesk 還沒上線、急著停用一個人的話，照第 10 步的格式寫一段來套用。
+**從這一步開始，別的管理工具可能不能用了。** 用個人帳號登入的工具沒有權限，有的還會說成功，其實什麼都沒有改。鎖人之後要拿那個帳號登入一次才算數。ldapdesk 還沒上線、急著停用一個人的話，照第 10 步的格式寫一段來套用。
 
 加完跑一次 `./check-member-of.sh`，要說「保護都有生效」。
 
@@ -305,14 +284,14 @@ awk '/^dn/{p++} /^sambaNTPassword/{h++} END{print "看到 " p+0 " 個人，" h+0
 - 能幫人重設密碼的人，可以在別人的密碼旁邊偷偷多加一個，兩個都能登入，本人不會發現。
 - 登得進來的任何人，都可以拿「改密碼」一直猜別人的密碼，猜幾次都不會鎖。
 
-密碼存成明文，或用 `{MD5}`、`{SHA}` 這種沒有加鹽的方式存的人，第二個洞補不起來。用 `cn=admin` 登入一次管理網頁，「整台檢查」最下面會說每一種存法有幾個，有的話請那些人換密碼。
+密碼存成明文，或用 `{MD5}`、`{SHA}` 這種沒有加鹽的方式存的人，第二個洞補不起來。用 `cn=admin` 登入一次管理網頁，「系統檢查」最下面會說每一種存法有幾個，有的話請那些人換密碼。
 
 ```bash
 $RUN ls /usr/lib/ldap/constraint.so
 ./apply.sh -c 07-one-password.ldif
 ```
 
-再到每一個能改密碼的地方各改一次：畫面要說成功，新密碼也要登得進去。1.8.0 以前的 LTB Self Service Password 在這一步之後會說密碼被拒絕，或是一片空白，但是新密碼其實已經生效；不能升級的話，等第 12 步關掉它再做這一步。自己寫的程式要用 PasswordModify（`ldappasswd` 那一種）或把 `userPassword` 整個換掉；寫成「刪掉舊的、加上新的」的，這一步之後會被拒絕，說 `Constraint violation (19)`。
+再到每一個能改密碼的地方各改一次：畫面要說成功，新密碼也要登得進去。有的會說密碼被拒絕，但是新密碼其實已經生效；改不好的話先退回，等第 12 步關掉它再做這一步。要用 PasswordModify（`ldappasswd` 那一種）或把 `userPassword` 整個換掉；寫成「刪掉舊的、加上新的」的，這一步之後會被拒絕，說 `Constraint violation (19)`。
 
 退回：
 
@@ -347,7 +326,7 @@ printf 'dn: <那個帳號的 dn>\nchangetype: modify\ndelete: pwdPolicySubentry\
 | 免密碼的 `sudo` | 規則直接寫他名字的最久 15 分鐘，用群組給的最久 90 分鐘。剛打過密碼的也還能用，直到 15 分鐘沒用 |
 | 已經開著的連線、cron、他自己放在主機上的 `~/.ssh/authorized_keys` | 一直可以 |
 
-所以每次停用人，都要在每台主機執行 `sss_cache -E; pkill -KILL -u <帳號>`，再刪掉他的 `~/.ssh/authorized_keys` 和 crontab。照下面設定就不用每次這樣做，而且「能不能登入主機」會變成 ldapdesk 裡的一個服務，和 GitLab 一樣勾選就好：
+所以每次停用人，都要在每台主機執行 `sss_cache -E; pkill -KILL -u <帳號>`，再刪掉他的 `~/.ssh/authorized_keys` 和 crontab。照下面設定就不用每次這樣做，而且「能不能登入主機」會變成 ldapdesk 裡的一個服務，勾選就好：
 
 1. 建一個服務：`ldapdesk service add ssh --no-account`。然後把現在能登入主機的人**都加進去**，漏掉的人下一步之後就登不進主機。
 2. 每台的 `/etc/sssd/sssd.conf`，在 `[domain/…]` 底下加這三行，再重啟 sssd。`memberOf=` 後面是上一步印出來的那個群組：
@@ -377,32 +356,32 @@ ldapdesk 停用一個人的時候會把他移出每個主機群組，所以加�
 
 **不要用 sshd 的 `AllowGroups`、`DenyUsers` 擋 LDAP 的人。** 擋的時候 sshd 會拿假的密碼去問 LDAP，他打對密碼也會記成打錯，試 5 次整個帳號就被鎖住。
 
-## 10. 以前用 LAM 鎖住的人，改成新的停用方式
+## 10. 以前用別的工具鎖住的人，改成新的停用方式
 
-第 1 步的 `list-lam-locked.sh` 沒有印出 `LOCKED` 的話，跳過這一步。
+第 1 步的 `list-locked.sh` 沒有印出 `LOCKED` 的話，跳過這一步。
 
-LAM 的「鎖定密碼」是在 hash 前面加 `!`，被重設密碼就解開了，用信件自己重設的也算。鎖的時候沒有另外勾「Samba」的話，NAS 也還開著，SSH key 都還在。所以這一步不要拖。新的方式是設結束時間，重設密碼也登不進去，同時關掉 NT hash 的登入、刪掉 SSH key。
+常見的做法是在密碼 hash 前面加 `!`。重設密碼就解開了，本人自己重設的也算，而且 NT hash 的登入和 SSH key 可能都還開著。新的方式是設結束時間，重設密碼也登不進去，同時關掉 NT hash 的登入、刪掉 SSH key。
 
 ```bash
 # 等一下會刪掉 SSH key，要退回只能從這裡找
 umask 077; $RUN slapcat -n 1 -o ldif-wrap=no > data-before-10.ldif
-./list-lam-locked.sh --ldif > disable.ldif
+./list-locked.sh --ldif > disable.ldif
 less disable.ldif       # 確認名單裡都是真的要停用的人
 ./apply.sh disable.ldif
-./list-lam-locked.sh    # 不會再印出 LOCKED
+./list-locked.sh        # 不會再印出 LOCKED
 ```
 
-- 他們的服務還沒收回來。ldapdesk 上線之後，這些人會出現在「需要處理」，按「把停用做完」就會移出所有群組。
-- 先不做這一步也可以在 ldapdesk 看到誰被 LAM 鎖住：用管理帳號 `admin` 登入一次。密碼和 NAS 都鎖了的寫「已鎖住」，排在名單最後；只鎖了密碼的在「需要處理」。
+- 他們的服務還沒收回來。ldapdesk 上線之後，打開他們的頁面按「完成停用」，就會移出所有群組。
+- 先不做這一步也可以在 ldapdesk 看到誰被鎖住：用管理帳號 `admin` 登入一次。密碼和 Samba 都鎖了的寫「外部鎖定」；只鎖了密碼的寫「Samba 未停用」，在「待處理」。
 - 要停用、密碼又存成明文的人，不會在這個檔案裡。照同樣的格式自己加一段。ldapdesk 上線之後，用它停用也可以。
 
-退回某一個人，SSH key 從 `data-before-10.ldif` 找。LAM 的鎖還在，要再用 LAM 解開：
+退回某一個人，SSH key 從 `data-before-10.ldif` 找。原本的鎖還在，要再用原本的工具解開：
 
 ```bash
 printf 'dn: <他的 dn>\nchangetype: modify\ndelete: pwdEndTime\n-\nreplace: sambaAcctFlags\nsambaAcctFlags: [U          ]\n-\nadd: sshPublicKey\nsshPublicKey: <他的 key>\n' | ./apply.sh -
 ```
 
-**做完這一步之後就不要再用 LAM 鎖人，也不要用它解鎖。** ldapdesk 要等有人用管理帳號 `admin` 登入過才看得出 LAM 的鎖，在那之前給他設密碼連結的話，那個人又能登入了；用 LAM 把停用的人解鎖，會把他的 NAS 打開。偶爾再跑一次 `./list-lam-locked.sh`，又印出 `LOCKED` 就再做一次這一步。
+**做完這一步之後，停用和恢復都用 ldapdesk。** 它要等有人用管理帳號 `admin` 登入過才看得出別的工具上的鎖，在那之前給他設密碼連結的話，那個人又能登入了；用別的工具把停用的人解鎖，可能會打開他的 Samba。偶爾再跑一次 `./list-locked.sh`，又印出 `LOCKED` 就再做一次這一步。
 
 ## 11. 人多的時候，一次讀得到全部的人
 
@@ -416,37 +395,32 @@ sed 's/^add: /delete: /' 09-limits.ldif | ./apply.sh -
 
 ## 12. 關掉舊的工具
 
-ldapdesk 上線、試過都正常之後再做。照這個順序：
+還有別的工具能改 LDAP 的話才要做，等 ldapdesk 上線、試過都正常之後。照這個順序：
 
-1. **關掉 LTB Self Service Password。** 它不知道 `password` 的規則，`aaaaaaaaaa` 這種密碼它會收。用信件自己重設密碼也會跟著不見，要先告訴大家，以後忘記密碼是找人要設密碼連結。
-2. **關掉 LAM 和其他能改 LDAP 的網頁。**
-3. **換掉 `cn=admin` 的密碼。** 舊的可能還留在 Self Service Password 的設定檔，和用過 LAM 的瀏覽器裡。要先關工具再換：Self Service Password 用 `cn=admin` 查人的話，密碼一換，整個網頁就不能用了。
+1. **關掉別的改密碼網頁。** 它不知道設定檔的 `password` 規則，太簡單的密碼可能會收。它有用信件自己重設密碼的話也會跟著不見，要先告訴大家，以後忘記密碼是找人要設密碼連結。
+2. **關掉其他能改 LDAP 的網頁。**
+3. **換掉 `cn=admin` 的密碼。** 舊的可能還留在那些工具的設定檔和瀏覽器裡。要先關工具再換：用 `cn=admin` 查人的工具，密碼一換就不能用了。
 
    ```bash
    IFS= read -rsp '新密碼: ' pw; echo; hash=$(printf %s "$pw" | $RUN slappasswd -T /dev/stdin); unset pw
    printf 'dn: olcDatabase={1}mdb,cn=config\nchangetype: modify\nreplace: olcRootPW\nolcRootPW: %s\n' "$hash" | ./apply.sh -
    ```
 
-4. **刪掉它們的服務帳號**，例如給 Self Service Password 用的那一個，在管理網頁的「服務帳號」刪。ldapdesk 的自助頁用的是本人的身分，不需要它。
+4. **刪掉它們的服務帳號**，在管理網頁的「服務帳號」刪。ldapdesk 的自助頁用的是本人的身分，不需要它。
 5. 隔天看 `ldapdesk check`。有說管理帳號或服務帳號登入失敗，就是還有地方沒關。
 
 ## 接上服務的時候
 
-在管理網頁的「服務帳號」按「建服務」，或執行 `ldapdesk service add <代號>`，會列出那個服務要填的東西。新的服務帳號只看得到能用它的人和基本的欄位，不夠再到它的頁面多勾。另外要注意：
+在管理網頁的「服務帳號」按「新增服務」，或執行 `ldapdesk service add <代號>`，會列出那個服務要填的東西。新的服務帳號只看得到能用它的人和基本的欄位，不夠再到它的頁面多勾。另外要注意：
 
 - **每一個服務**
   - 可以設 LDAP 快取時間的，設一分鐘以內。預設常常是十分鐘，移出、停用、換密碼之後，十分鐘內他用舊的還進得去。
   - 登入之後，它多半就不再問 LDAP 了。開著的網頁和使用者自己建的 access token，在移出和停用之後照樣能用，要到它的後台把他登出或停用。設定檔裡它的 `after_disable` 可以寫要去哪裡按，停用和移出的人會看到。
   - 有的服務每天會自己檢查一次，把停用、移出的人也關掉。恢復或加回來之後它不一定會馬上打開，要到後台打開或同步一次，可以寫在 `after_add`。
-  - 會把密碼存起來的服務（例如 Nextcloud），使用者換了密碼之後，開著的網頁會拿舊密碼一直試，幾分鐘就把他鎖住。請大家換完密碼馬上到那裡重新登入一次。
+  - 會把密碼存起來的服務，使用者換了密碼之後，開著的網頁會拿舊密碼一直試，幾分鐘就把他鎖住。請大家換完密碼馬上到那裡重新登入一次。
   - 用瀏覽器內建的視窗登入的網站（basic auth），網頁上每一個檔案都會驗一次密碼。一定要開快取，不然密碼一換，打開一頁就鎖住。
   - 內建的管理帳號（`admin`、`administrator`）不用的話停用掉，不要讓它和 LDAP 裡的人同名。
-- **GitLab**
-  - `user_filter` 不要放 `(uid=…)`，它會自己加。
-  - `attributes` 的 `name` 設成 `displayName`，裡面才會顯示姓名。要在大家第一次登入之前設，已經有的帳號不會改。
-  - GitLab 的管理員要開兩步驟驗證。它用 email 認人，這樣就算有人拿到一樣的 email，也進不去。
-  - 免費版只在他用的時候才檢查 LDAP。在 GitLab 主機每小時跑一次 `gitlab-rake gitlab:cleanup:block_removed_ldap_users BLOCK=true`，被移出或停用的人就算沒有再用也會被擋住，他設的排程才會停。這樣擋住的人，恢復之後用網頁登入一次就好，不用另外解除。
-- **NAS**（用 NT hash 登入的）
+- **用 NT hash 登入的服務**（例如 NAS）
   - 它不會看服務的群組，要在它的 LDAP 設定裡加過濾條件 `(memberOf=cn=app-nas,…)`，不然沒有這個服務的人也進得去。加完拿一個不在裡面的人試一次。
   - Samba 第一次接上之前，LDAP 裡要先有一筆 `sambaDomain`，SID 和設定檔的 `account.samba_sid` 一樣。它的服務帳號只能讀，自己建不了。
 - **主機**：第 9 步。

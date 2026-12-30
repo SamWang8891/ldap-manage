@@ -77,7 +77,7 @@ func hideNTHash(c *config.Config) string {
 	for _, account := range c.NTHashReaders() {
 		fmt.Fprintf(&readers, " by dn.exact=\"%s\" read", account)
 	}
-	return made + `# 先擋住 NT hash，06-acl.ldif 套用之後就用不到了。本人還能寫自己的，現在的改密碼網頁才不會壞
+	return made + `# 先擋住 NT hash，06-acl.ldif 套用之後就用不到了。本人還能寫自己的，會自己寫 NT hash 的改密碼網頁才不會壞
 dn: olcDatabase={1}mdb,cn=config
 changetype: modify
 add: olcAccess

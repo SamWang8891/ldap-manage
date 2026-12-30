@@ -130,7 +130,7 @@ func TestCreateMistakes(t *testing.T) {
 		{"帳號有人用", "許", "志豪", "ming.wang", "uid", "帳號已有人使用：王小明", 422},
 		{"別的組織的人用了", "許", "志豪", "branch.amy", "uid", "帳號已有人使用，且該使用者不屬於總部", 422},
 		{"保留的名字", "許", "志豪", "ubuntu", "uid", "此名稱為系統保留，請換一個", 422},
-		{"名字還留在群組裡", "許", "志豪", "left.long.ago", "uid", "此名稱仍列在 sudo-admins 中，請系統管理員先移除", 422},
+		{"名字還留在群組裡", "許", "志豪", "left.long.ago", "uid", "此名稱仍列在 sudo-access 中，請系統管理員先移除", 422},
 		{"姓太長", strings.Repeat("長", 61), "志豪", "t.wrong", "sn", "姓最多 60 個字元", 422},
 		{"姓裡有看不見的字", "許\u202e", "志豪", "t.wrong", "sn", "姓含有隱藏字元，請重新輸入", 422},
 	} {
@@ -445,20 +445,20 @@ func TestDuties(t *testing.T) {
 	l := newLab(t)
 	uid := l.person("hq")
 	b := l.as("admin.wang").open("/people/"+uid).press("服務").press("變更管理權限").want(200, called(uid)+" ("+uid+") 的管理權限與主機群組")
-	b.tick("總部的 Helpdesk", true).tick("sudo-admins", true).saveDuties()
-	b.want(200, "變更"+called(uid)+" ("+uid+") 的管理權限", "加入總部的 Helpdesk", "加入 sudo-admins", "以下高權限使用者未受保護，取得此權限的人可重設其密碼或停用其帳號。請先處理：").insist("變更管理權限").done(full(uid) + " 的管理權限已更新")
+	b.tick("總部的 Helpdesk", true).tick("sudo-access", true).saveDuties()
+	b.want(200, "變更"+called(uid)+" ("+uid+") 的管理權限", "加入總部的 Helpdesk", "加入 sudo-access", "以下高權限使用者未受保護，取得此權限的人可重設其密碼或停用其帳號。請先處理：").insist("變更管理權限").done(full(uid) + " 的管理權限已更新")
 	s, p := l.look(uid)
 	if g := s.Group(l.cfg.Org("hq").Helpdesk); !g.Has(p.DN) || len(s.PosixOf(p)) != 1 {
 		t.Error("沒有加進去")
 	}
-	if b.back().want(200, "總部的 Helpdesk", "sudo-admins"); b.where() != "/people/"+uid+"?tab=services" { // 從哪一頁來的就回哪一頁
+	if b.back().want(200, "總部的 Helpdesk", "sudo-access"); b.where() != "/people/"+uid+"?tab=services" { // 從哪一頁來的就回哪一頁
 		t.Errorf("回到 %s", b.where())
 	}
 	if me := l.as(uid).one("登入的人", func(n *node) bool { return n.class("me") }); me.String() != uid+" 總部 Helpdesk" { // 現在進得來了
 		t.Errorf("他的角色寫成 %s", me)
 	}
 
-	b.press("變更管理權限").tick("總部的 Helpdesk", false).saveDuties().want(200, "從總部的 Helpdesk 移除").not("從 sudo-admins 移除", "加入 sudo-admins").press("變更管理權限").done(full(uid) + " 的管理權限已更新")
+	b.press("變更管理權限").tick("總部的 Helpdesk", false).saveDuties().want(200, "從總部的 Helpdesk 移除").not("從 sudo-access 移除", "加入 sudo-access").press("變更管理權限").done(full(uid) + " 的管理權限已更新")
 	if s, p := l.look(uid); s.Group(l.cfg.Org("hq").Helpdesk).Has(p.DN) || len(s.PosixOf(p)) != 1 {
 		t.Error("沒有拿掉，或拿掉太多")
 	}

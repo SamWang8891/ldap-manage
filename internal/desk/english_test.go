@@ -274,7 +274,7 @@ func TestEnglishNames(t *testing.T) {
 	r := l.reader()
 	b, err := l.asVia("admin.wang", c).Load()
 	l.ok(err)
-	for _, typed := range []string{uid, "測試", "nobody.here", "mantis", "vpn-reader", "admins-all", "admin"} {
+	for _, typed := range []string{uid, "測試", "nobody.here", "mantis", "vpn-lookup", "admins-all", "admin"} {
 		r.read("找 "+typed, b.Who(typed).Note)
 	}
 	p := b.Snap.Person(uid)

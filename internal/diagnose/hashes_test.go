@@ -242,8 +242,8 @@ func TestPasswordPlainOnServer(t *testing.T) {
 		t.Errorf("一個人：%+v", f)
 	}
 	kinds(w.p.DN, w.Snap.Accounts[0].DN, r.DN)
-	if f := one(); f.Who != "ming.wang,sssd-reader,vpn-reader" || f.DN != "" || !strings.Contains(f.Fix, "到使用者頁面產生密碼連結") ||
-		!strings.Contains(f.Fix, "服務帳號 vpn-reader：執行 ldapdesk service passwd") || !strings.Contains(f.Fix, "主機使用的帳號 sssd-reader：以 ldappasswd 變更") {
+	if f := one(); f.Who != "ming.wang,unix-reader,vpn-lookup" || f.DN != "" || !strings.Contains(f.Fix, "到使用者頁面產生密碼連結") ||
+		!strings.Contains(f.Fix, "服務帳號 vpn-lookup：執行 ldapdesk service passwd") || !strings.Contains(f.Fix, "主機使用的帳號 unix-reader：以 ldappasswd 變更") {
 		t.Errorf("人、服務帳號、主機用的帳號在同一條：%+v", f)
 	}
 	var many []string

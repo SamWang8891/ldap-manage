@@ -23,7 +23,7 @@ orgs:                       # 一個組織對一個 OU。要多一個就加一�
     helpdesk: cn=ldap-helpdesk-hq,ou=Groups,dc=example,dc=org   # 誰能幫這個組織的人解鎖
     contact: 分機 1234                          # 自助頁叫他找人的時候會寫出來。可以不寫
 
-not_people: [sssd-reader]   # 放在組織的 OU 裡、但不是人的帳號。只有系統管理員能動
+not_people: [unix-reader]   # 放在組織的 OU 裡、但不是人的帳號。只有系統管理員能動
 
 account:                    # 新帳號的固定屬性
   object_classes: [inetOrgPerson, posixAccount, sambaSamAccount, ldapPublicKey]
@@ -84,7 +84,7 @@ services:                   # 可以用的服務。LDAP 裡多一個 app-xxx 群
       name: Wiki.js
     - code: vpn
       name: VPN
-      account: vpn-reader   # 服務帳號的名字和代號不一樣時才寫，用來從 log 認出是哪個服務
+      account: vpn-lookup   # 服務帳號的名字和代號不一樣時才寫，用來從 log 認出是哪個服務
       steps: 打開 VPN 的連線設定，把裡面存的密碼換成現在的密碼
     - code: nas
       name: NAS

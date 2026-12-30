@@ -231,11 +231,11 @@ func TestLoad(t *testing.T) {
 		if got := s.ServicesOf(p); !slices.Equal(got, []string{"gitlab", "harbor", "openproject", "mantis", "vpn", "nas", "wikijs", "hedgedoc", "harbor-admins"}) {
 			t.Errorf("服務 = %v", got)
 		}
-		if g := s.PosixOf(p); len(g) != 2 || g[0].CN != "maintainer" || g[1].CN != "sudo-admins" {
+		if g := s.PosixOf(p); len(g) != 2 || g[0].CN != "linux-team" || g[1].CN != "sudo-access" {
 			t.Errorf("系統管理員群組 = %v", g)
 		}
-		if s.Person("sssd-reader") != nil || len(s.Readers) != 1 {
-			t.Error("sssd-reader 不是人")
+		if s.Person("unix-reader") != nil || len(s.Readers) != 1 {
+			t.Error("unix-reader 不是人")
 		}
 		if a := s.Person("branch.amy"); a == nil || a.Org != "branch" {
 			t.Errorf("branch.amy = %+v", a)

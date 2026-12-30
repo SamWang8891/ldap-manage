@@ -65,7 +65,7 @@ func TestRaw(t *testing.T) {
 	if _, err := d.RawDelete(l.cfg.Services.Base, "Groups"); !Is(err, NotNow) {
 		t.Errorf("底下還有東西不能刪：%v", err)
 	}
-	if _, err := d.RawDelete(l.cfg.PersonDN(l.cfg.Org("hq"), "sssd-reader"), "sssd-reader"); !Is(err, NotNow) || !strings.Contains(err.Error(), "not_people") {
+	if _, err := d.RawDelete(l.cfg.PersonDN(l.cfg.Org("hq"), "unix-reader"), "unix-reader"); !Is(err, NotNow) || !strings.Contains(err.Error(), "not_people") {
 		t.Errorf("主機在用的帳號，設定檔寫著，不能刪：%v", err)
 	}
 

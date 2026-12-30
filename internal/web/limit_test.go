@@ -305,7 +305,7 @@ func TestLimitFromConfig(t *testing.T) {
 		tries  int
 		window time.Duration
 	}{
-		{"線上的設定", lockout, 3, 20 * time.Minute},
+		{"範例的設定", lockout, 3, 20 * time.Minute},
 		{"比較寬", config.Lockout{MaxFailure: 10, CountInterval: 600, Duration: 900}, 8, 15 * time.Minute},
 		{"最少的 3 次也要留一次", config.Lockout{MaxFailure: 3, CountInterval: 900, Duration: 900}, 1, 20 * time.Minute},
 		{"不會自己解開的，一樣看多久不算", config.Lockout{MaxFailure: 5, CountInterval: 1800, Duration: 0}, 3, 35 * time.Minute},

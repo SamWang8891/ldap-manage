@@ -68,7 +68,7 @@ func TestServiceFromStartToEnd(t *testing.T) {
 	l.ok(l.root.Modify(l.cfg.ServiceGroupDN("t-web"), directory.Add("uniqueMember", l.dn("hq", in))))
 
 	// 清單上有，一行就看得出範圍
-	b.open("/services").want(200, "t-web", "可登入 t-web 的使用者：基本資料", "ssp", "sssd-reader")
+	b.open("/services").want(200, "t-web", "可登入 t-web 的使用者：基本資料", "pwpage", "unix-reader")
 	b.press("t-web").want(200, "個使用者中的 1 個")
 
 	// 多勾一個組織和 UNIX：先說差在哪裡，回去改的時候勾的都還在

@@ -117,7 +117,7 @@ func TestScopeOfNewService(t *testing.T) {
 	}
 	// 不限制就和以前一樣
 	l.run(d.SetScope("t-scope", scope.Scope{}))
-	if got := l.sees(account); !slices.Contains(got, "ming.wang") || !slices.Contains(got, "sssd-reader") {
+	if got := l.sees(account); !slices.Contains(got, "ming.wang") || !slices.Contains(got, "unix-reader") {
 		t.Errorf("不限制的看得到 %q", got)
 	}
 }
@@ -163,7 +163,7 @@ func TestScopeRefuses(t *testing.T) {
 			t.Errorf("組織管理員不能做，得到 %v", err)
 		}
 	}
-	if _, err := d.DeleteService("sssd-reader"); !Is(err, NotNow) {
+	if _, err := d.DeleteService("unix-reader"); !Is(err, NotNow) {
 		t.Errorf("主機靠它查人，得到 %v", err)
 	}
 }
@@ -368,7 +368,7 @@ func TestServiceWithoutGroup(t *testing.T) {
 	if x.Words != "所有使用者：基本資料" || x.Sees != x.People || x.Group != "" || x.Note != "報表" {
 		t.Errorf("得到 %+v", x)
 	}
-	if got := l.sees(account); !slices.Contains(got, "ming.wang") || slices.Contains(got, "sssd-reader") {
+	if got := l.sees(account); !slices.Contains(got, "ming.wang") || slices.Contains(got, "unix-reader") {
 		t.Errorf("看得到 %q", got)
 	}
 	if _, err := d.CreateService(NewService{Code: "t-alone", NoGroup: true, Password: servicePass}); !Is(err, NotNow) {
@@ -458,13 +458,13 @@ func TestServiceAccountsList(t *testing.T) {
 		}
 		return list[i]
 	}
-	if x := find("vpn-reader"); x.Title != "VPN" || x.Code != "vpn" || x.Label() != "VPN (vpn-reader)" {
+	if x := find("vpn-lookup"); x.Title != "VPN" || x.Code != "vpn" || x.Label() != "VPN (vpn-lookup)" {
 		t.Errorf("得到 %+v", x)
 	}
-	if x := find("ssp"); x.Title != "ssp" || x.Code != "" || x.Words != "不限制：密碼和密碼狀態以外的所有屬性" {
+	if x := find("pwpage"); x.Title != "pwpage" || x.Code != "" || x.Words != "不限制：密碼和密碼狀態以外的所有屬性" {
 		t.Errorf("設定檔沒有的：%+v", x)
 	}
-	if x := find("sssd-reader"); !x.Reader || x != list[len(list)-1] {
+	if x := find("unix-reader"); !x.Reader || x != list[len(list)-1] {
 		t.Errorf("主機用的放最後：%+v", x)
 	}
 	if x := find("nas"); !slices.ContainsFunc(x.Fields, func(f ScopeField) bool { return f.ID == scope.NTHash && f.See }) {

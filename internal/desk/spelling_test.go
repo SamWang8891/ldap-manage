@@ -17,7 +17,7 @@ func TestSpelling(t *testing.T) {
 	t.Cleanup(func() { l.wipe(uid) })
 	l.personNamed("hq", spelled, 61900, "mantis")
 	admin := l.as("admin.wang")
-	maintainer, sudo := "cn=maintainer,"+l.cfg.Access.PosixGroupsBase, "cn=t-mixed,"+l.cfg.Access.SudoBase
+	team, sudo := "cn=linux-team,"+l.cfg.Access.PosixGroupsBase, "cn=t-mixed,"+l.cfg.Access.SudoBase
 	one := func(name string, v ...string) directory.Attr { return directory.Attr{Name: name, Values: v} }
 	l.ok(l.root.Create(sudo, one("objectClass", "sudoRole"), one("cn", "t-mixed"), one("sudoUser", "t.mixed", "T.MIXED", "ming.wang"), one("sudoHost", "ALL"), one("sudoCommand", "ALL")))
 	t.Cleanup(func() { _ = l.root.Remove(sudo) })
@@ -27,11 +27,11 @@ func TestSpelling(t *testing.T) {
 		return directory.ListedAs(e.All(attr), uid)
 	}
 
-	l.run(admin.SetDuties(uid, []string{"group:maintainer"}, nil))
-	if got := names(maintainer, "memberUid"); !slices.Equal(got, []string{spelled}) {
+	l.run(admin.SetDuties(uid, []string{"group:linux-team"}, nil))
+	if got := names(team, "memberUid"); !slices.Equal(got, []string{spelled}) {
 		t.Errorf("主機分大小寫，要寫成 %s，得到 %q", spelled, got)
 	}
-	if _, err := admin.SetDuties(uid, []string{"group:maintainer"}, nil); !Is(err, NotNow) {
+	if _, err := admin.SetDuties(uid, []string{"group:linux-team"}, nil); !Is(err, NotNow) {
 		t.Errorf("已經在裡面了，得到 %v", err)
 	}
 	l.run(admin.Move(uid, "branch"))
@@ -39,7 +39,7 @@ func TestSpelling(t *testing.T) {
 		t.Errorf("搬完之後 = %+v", p)
 	}
 	l.run(admin.Disable(uid))
-	if a, b := names(maintainer, "memberUid"), names(sudo, "sudoUser"); len(a)+len(b) != 0 {
+	if a, b := names(team, "memberUid"), names(sudo, "sudoUser"); len(a)+len(b) != 0 {
 		t.Errorf("停用之後還在：%q %q", a, b)
 	}
 	if e, err := l.root.Entry(sudo, "sudoUser"); err != nil || !slices.Equal(e.All("sudoUser"), []string{"ming.wang"}) {

@@ -16,7 +16,7 @@ import (
 
 // ServiceAccount 是一個服務帳號現在的樣子，給「服務帳號」那一頁和指令用。
 type ServiceAccount struct {
-	DN, Name string // Name 是帳號的名字，例如 vpn-reader
+	DN, Name string // Name 是帳號的名字，例如 vpn-lookup
 	Code     string // 是哪個服務用的，不知道就是空的
 	Title    string // 服務的名稱，不知道就是帳號的名字
 	Group    string // 誰能用這個服務的群組，沒有就是空的

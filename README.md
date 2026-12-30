@@ -30,7 +30,8 @@ The self-service site keeps passwords and SSH keys on separate pages. Users who 
 |---|---|
 | An OpenLDAP 2.6 server whose configuration you can change | Send email |
 | One OU per organization, directly under the base | Single sign-on |
-| One group per service, with the members listed in the group | Manage several LDAP servers at once |
+| The Samba schema in LDAP. Every new user gets `sambaSamAccount` | Manage several LDAP servers at once |
+| One group per service, with the members listed in the group | |
 | A reverse proxy in front that handles HTTPS | |
 
 Organizations, roles, and services are all named in the config file. To use another LDAP server, use another config file. The details are in section 2 of [`SPEC.md`](SPEC.md).

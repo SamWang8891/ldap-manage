@@ -534,7 +534,7 @@ func TestExposed(t *testing.T) {
 		{"Harbor 管理員", func(w *world) { w.join(w.p, "app-harbor-admins") }, "Harbor 管理員"},
 		{"在主機群組，也直接寫在 sudo 規則", func(w *world) {
 			w.Snap.Posix[1].Members, w.Snap.Sudo[0].Users = []string{"ming.wang"}, []string{"ming.wang"}
-		}, "sudo-admins、sudo 規則 admins-all"},
+		}, "sudo-access、sudo 規則 admins-all"},
 		{"已經受保護", func(w *world) { w.join(w.p, "app-harbor-admins", "ldap-protected") }, ""},
 		{"是系統管理員", func(w *world) { w.join(w.p, "app-harbor-admins", "ldap-admins") }, ""},
 		{"停用了，要收的是權限", func(w *world) { w.disable(); w.join(w.p, "app-harbor-admins") }, ""},

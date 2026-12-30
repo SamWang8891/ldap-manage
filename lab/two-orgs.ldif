@@ -1,4 +1,4 @@
-# 第二個組織「分部」，用來測一個 LDAP 有好幾個組織的情況。線上現在沒有
+# 第二個組織「分部」，用來測一個 LDAP 有好幾個組織的情況
 dn: ou=branch,dc=example,dc=org
 changetype: add
 objectClass: organizationalUnit

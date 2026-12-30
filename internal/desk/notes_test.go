@@ -35,8 +35,8 @@ func TestLoginTexts(t *testing.T) {
 		wrong,
 		event(start.Add(time.Second), loginlog.Denied, "", "10.0.0.9", elsewhere),
 		loginlog.Event{At: start.Add(2 * time.Second), UID: "nobody.here", DN: "uid=nobody.here,ou=hq," + base, What: loginlog.Denied, Locks: true},
-		event(start.Add(3*time.Second), loginlog.OK, "sssd-reader", "10.0.0.8", mine),
-		event(reset.Add(time.Second), loginlog.OK, "sssd-reader", "10.0.0.8", mine),
+		event(start.Add(3*time.Second), loginlog.OK, "unix-reader", "10.0.0.8", mine),
+		event(reset.Add(time.Second), loginlog.OK, "unix-reader", "10.0.0.8", mine),
 		event(reset.Add(2*time.Second), loginlog.OK, "gitlab", "10.0.0.9", mine),
 	)
 	list := func(user string) (out []string) {
@@ -182,7 +182,7 @@ func TestHostNotes(t *testing.T) {
 		}
 	}
 
-	r := l.run(admin.SetDuties(keyed, []string{"group:maintainer", "protected"}, nil))
+	r := l.run(admin.SetDuties(keyed, []string{"group:linux-team", "protected"}, nil))
 	if notes := strings.Join(r.Notes, "\n"); !strings.Contains(notes, l.cfg.Access.AfterChange) {
 		t.Errorf("改主機的權限：%v", r.Notes)
 	}

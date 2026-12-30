@@ -38,11 +38,11 @@ func TestWho(t *testing.T) {
 		{same[3:], one + " " + two, "「" + same[3:] + "」符合 2 個使用者，已全部列出：" + one + "、" + two},
 		{"admin", "cn=admin", "admin 是管理帳號，不是使用者"},
 		{"cn=admin", "cn=admin", "cn=admin 是管理帳號，不是使用者"},
-		{"VPN", "cn=vpn-reader", "VPN 是服務，不是使用者"},
-		{"vpn-reader", "cn=vpn-reader vpn", "vpn-reader 是服務，不是使用者"},
+		{"VPN", "cn=vpn-lookup", "VPN 是服務，不是使用者"},
+		{"vpn-lookup", "cn=vpn-lookup vpn", "vpn-lookup 是服務，不是使用者"},
 		{"app-mantis", "mantis cn=mantis " + l.cfg.ServiceGroupDN("mantis"), "app-mantis 是服務，不是使用者"},
-		{"sssd-reader", "sssd-reader", "sssd-reader 是設定檔 not_people 中的帳號，不是使用者"},
-		{"maintainer", "cn=maintainer,ou=unix," + base, "maintainer 是群組，不是使用者"},
+		{"unix-reader", "unix-reader", "unix-reader 是設定檔 not_people 中的帳號，不是使用者"},
+		{"linux-team", "cn=linux-team,ou=unix," + base, "linux-team 是群組，不是使用者"},
 		{"admins-all", "cn=admins-all,ou=SUDOers," + base, "admins-all 是 sudo 規則，不是使用者"},
 		{"Left.Long.Ago", "left.long.ago", "找不到使用者「Left.Long.Ago」"},
 		{"  ", "", ""},
@@ -91,7 +91,7 @@ func TestLoginsByName(t *testing.T) {
 		event(7, uid, dn(uid), "gitlab", "10.0.0.6", loginlog.Denied),
 		event(6, uid+"@example.org", dn(uid), "vpn", "10.0.0.5", loginlog.OK),
 		event(5, other, dn(other), "mantis", "10.0.1.5", loginlog.OK),
-		event(4, "cn=vpn-reader", "cn=vpn-reader,ou=services,"+base, "vpn", "10.0.2.1", loginlog.ServiceDenied),
+		event(4, "cn=vpn-lookup", "cn=vpn-lookup,ou=services,"+base, "vpn", "10.0.2.1", loginlog.ServiceDenied),
 		event(3, "", "", "", "", loginlog.Restart),
 	)
 	d := l.as("admin.wang")
@@ -127,7 +127,7 @@ func TestLoginsByName(t *testing.T) {
 	}
 	at := func(ago int) time.Time { return now.Add(-time.Duration(ago) * time.Minute).UTC() }
 	for i, want := range []Visitor{
-		{UID: "cn=vpn-reader", Apps: []string{"VPN"}, Times: 1, Failed: 1, Last: at(4)},
+		{UID: "cn=vpn-lookup", Apps: []string{"VPN"}, Times: 1, Failed: 1, Last: at(4)},
 		{UID: other, Name: "測試" + other, Apps: []string{"Mantis"}, Times: 1, Last: at(5)},
 		{UID: uid, Name: "測試" + uid, Apps: []string{"VPN", "GitLab"}, Times: 3, Failed: 1, Last: at(6)},
 		{UID: "nobody.here", Apps: []string{"GitLab"}, Times: 1, Failed: 1, Last: at(9)},
@@ -156,7 +156,7 @@ func TestLoginsByName(t *testing.T) {
 	}
 
 	// 連不到 LDAP 的時候沒有名單，服務和管理帳號還是要找得到
-	if got, err := LoginsOnly(l.cfg, l.store, LoginFilter{Who: "vpn-reader"}); err != nil || len(got) != 1 {
+	if got, err := LoginsOnly(l.cfg, l.store, LoginFilter{Who: "vpn-lookup"}); err != nil || len(got) != 1 {
 		t.Errorf("得到 %+v %v", got, err)
 	}
 }
@@ -209,7 +209,7 @@ func TestAuditsByKind(t *testing.T) {
 		{AuditFilter{Action: "停用"}, "停用"},
 		{AuditFilter{Action: "沒有這種"}, ""},
 		{AuditFilter{Target: "測試" + uid}, "改原始資料 產生設密碼連結 解鎖"}, // 以前改原始資料記的是 DN
-		{AuditFilter{Target: "vpn-reader"}, "建服務"},
+		{AuditFilter{Target: "vpn-lookup"}, "建服務"},
 		{AuditFilter{Actor: "許美", Target: uid}, "產生設密碼連結 解鎖"},
 	} {
 		list, err := b.Audits(x.f)

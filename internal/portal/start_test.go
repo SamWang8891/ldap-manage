@@ -99,7 +99,7 @@ func TestFirstTime(t *testing.T) {
 	if p.get("pwdReset") != "" || p.can(c.Password) {
 		t.Error("一次性密碼要失效，也不用再換一次")
 	}
-	vpn := l.dial("cn=vpn-reader,ou=services,"+base, labtest.Services)
+	vpn := l.dial("cn=vpn-lookup,ou=services,"+base, labtest.Services)
 	found, err := vpn.Search(base, directory.Sub, "(&(objectClass=inetOrgPerson)(memberOf="+l.cfg.ServiceGroupDN("vpn")+")(uid="+uid+"))", "uid")
 	if err != nil || len(found) != 1 || found[0].DN != p.dn {
 		t.Errorf("VPN 找不到他：%v %v", found, err)
