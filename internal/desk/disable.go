@@ -446,8 +446,8 @@ func (d *Desk) Restore(uid string) (*Plan, error) {
 			plan.Warn = append(plan.Warn, d.t("此帳號不是由 ldapdesk 停用，無法得知原有服務。恢復後需自行選擇", "This account wasn't disabled in ldapdesk, so its previous services are unknown. Select them after restoring"))
 		}
 		d.addKeys(plan, mark.Keys, p)
-		plan.Warn = append(plan.Warn, d.t("帳號若因遭盜用而停用，請先由各服務的管理員登出此使用者，並刪除 access token 和 SSH 金鑰。這些不會因停用而失效，恢復後可再次使用",
-			"If the account was compromised, first have each service's administrator sign the user out and delete their access tokens and SSH keys. Disabling doesn't revoke those, and they work again after you restore the account"))
+		plan.Warn = append(plan.Warn, d.t("帳號若因遭盜用而停用，請先由各服務的管理員登出此使用者，並刪除 access token 和 SSH 金鑰。這些不會因停用而失效，恢復後可再次使用。另需重新啟動 slapd，中斷已開啟的 LDAP 連線",
+			"If the account was compromised, first have each service's administrator sign the user out and delete their access tokens and SSH keys. Disabling doesn't revoke those, and they work again after you restore the account. Also restart slapd to close LDAP connections that are already open"))
 		plan.notes = append(plan.notes, d.t("設定密碼後仍無法登入某個服務時，可能是該服務也停用了帳號，請聯絡該服務的管理員",
 			"If the user still can't sign in to a service after setting a password, that service may have disabled the account too. Contact its administrator"))
 		if len(left) > 0 {

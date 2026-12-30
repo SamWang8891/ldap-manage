@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"maps"
 	"slices"
 	"strings"
@@ -124,6 +125,23 @@ func (l *Limiter) Refused(in lang.Lang, err error, account, ip string, pw secret
 		text = in.T("%s。再錯一次需等待%s", "%s. After one more failure, you'll have to wait %s", text, AtLeast(in, wait))
 	}
 	return text
+}
+
+// RefusalStep 比 LDAP 比對一次密碼的時間長得多。
+const RefusalStep = 300 * time.Millisecond
+
+// Even 等到離 began 剛好幾個 step 才回來。帳號不存在的話 LDAP 不用比對密碼，回答快很多，
+// 登入失敗的都要先叫這個再回答，外人才不能從快慢看出有沒有這個帳號。
+func Even(ctx context.Context, began time.Time, step time.Duration) {
+	if step <= 0 {
+		return
+	}
+	t := time.NewTimer(step - time.Since(began)%step)
+	defer t.Stop()
+	select {
+	case <-t.C:
+	case <-ctx.Done(): // 他已經走了
+	}
 }
 
 // Blocked 是錯太多次、先擋住的時候說的話。wait 是 Try 說還要等多久。

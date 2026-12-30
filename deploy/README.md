@@ -92,6 +92,8 @@ docker exec <slapd 的容器> id -g openldap
 docker inspect <slapd 的容器> -f '{{range .Mounts}}{{.Destination}} 在 {{.Source}}{{println}}{{end}}'
 ```
 
+`trusted_proxies` 填整個網段，是因為容器的 IP 重開會變。同一個網路上的其他容器也就能假冒來源 IP，躲過「每個 IP 20 次」的登入限制；每個帳號 3 次的不受影響。那個網路上有別的東西的話，在 reverse proxy 的 compose 給它固定的 IP（`ipv4_address`），這裡只寫那一個加 `/32`。
+
 reverse proxy 直接裝在這台、不是容器的話，沒有網路可以填。先照〈reverse proxy 要做的事〉最後那一段開一個，再回來。
 
 看設定檔有沒有寫錯。有錯會一次全部列出來，改到它說「設定檔正確」再往下做：

@@ -29,7 +29,10 @@ import (
 	"ldapdesk/internal/secret"
 )
 
-func TestMain(m *testing.M) { labtest.Main(m, "--roles", false) }
+func TestMain(m *testing.M) {
+	refusalStep = 0
+	labtest.Main(m, "--roles", false)
+}
 
 const base = "dc=example,dc=org"
 

@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math/rand/v2"
@@ -425,5 +426,25 @@ func TestRefused(t *testing.T) {
 	}
 	if got := miss("one.more", "office", good); got != "不對。再錯一次需等待 15 分鐘" {
 		t.Errorf("這個 IP 只剩一次，得到「%s」", got)
+	}
+}
+
+// 快的、慢的都落在同一格，看不出差別。他走了就不用等。
+func TestEven(t *testing.T) {
+	const step = 60 * time.Millisecond
+	for _, spent := range []time.Duration{0, 10 * time.Millisecond, 40 * time.Millisecond} {
+		began := time.Now()
+		time.Sleep(spent)
+		Even(t.Context(), began, step)
+		if d := time.Since(began); d < step || d >= 2*step {
+			t.Errorf("花了 %s 的，在 %s 回答", spent, d)
+		}
+	}
+	gone, cancel := context.WithCancel(t.Context())
+	cancel()
+	if began := time.Now(); true {
+		if Even(gone, began, time.Hour); time.Since(began) > time.Second {
+			t.Error("他已經走了還在等")
+		}
 	}
 }

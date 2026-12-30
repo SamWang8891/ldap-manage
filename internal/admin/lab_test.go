@@ -29,7 +29,10 @@ import (
 	"ldapdesk/internal/web"
 )
 
-func TestMain(m *testing.M) { labtest.Main(m, "--roles", true) }
+func TestMain(m *testing.M) {
+	refusalStep = 0
+	labtest.Main(m, "--roles", true)
+}
 
 // lab 是一個測試要用的東西：自己的網站和資料庫、可以往前調的時鐘，和一條 cn=admin 的連線，拿來準備和檢查資料。
 type lab struct {

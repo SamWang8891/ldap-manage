@@ -60,6 +60,8 @@ func loginURL(tab, why string) string {
 // wanted 是他登入之後要去的那一頁。沒多久就會自動登出，所以存成書籤的 SSH key 那一頁，打開的時候大多要先登入。
 func wanted(r *http.Request) string { return tabOf(r.FormValue("to")) }
 
+var refusalStep = web.RefusalStep // 測試的時候不等
+
 type loginPage struct {
 	page
 	To      string // 表單要送去的網址
@@ -184,7 +186,11 @@ func (s *Site) login(w http.ResponseWriter, r *http.Request) {
 		}}, nil)
 		return
 	}
+	began := time.Now()
 	p, err := s.open(org, uid, ip, pw)
+	if directory.Is(err, directory.BadLogin) || directory.Is(err, directory.AccountLocked) {
+		web.Even(r.Context(), began, refusalStep)
+	}
 	if err == nil {
 		s.people.End(w, r) // 這個瀏覽器本來登入的、剛剛用連結設好密碼的，可能是別人
 		s.ready.End(w, r)

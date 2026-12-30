@@ -272,6 +272,26 @@ func TestLoginLockedOrOff(t *testing.T) {
 	l.browser().login(p, labtest.People).wantTo("/")
 }
 
+// 有沒有這個帳號，從回答的快慢看不出來。不和別的測試同時跑，才能改 refusalStep。
+func TestRefusalTime(t *testing.T) {
+	refusalStep = 200 * time.Millisecond
+	defer func() { refusalStep = 0 }()
+	l := newLabIn(t)
+	off := l.person("hq")
+	off.set(directory.Replace("pwdEndTime", directory.FormatTime(time.Now().Add(-time.Hour))))
+	for name, p := range map[string]someone{"有這個人": l.person("hq"), "沒有這個人": {l, "hq", "no.body", ""}, "停用的人": off} {
+		began := time.Now()
+		l.browser().login(p, l.pw()).want(403)
+		if d := time.Since(began); d < refusalStep || d >= 2*refusalStep {
+			t.Errorf("%s：%s 就回答了", name, d)
+		}
+	}
+	began := time.Now()
+	if l.browser().login(l.person("hq"), labtest.People).wantTo("/"); time.Since(began) >= refusalStep {
+		t.Error("密碼對了不用等")
+	}
+}
+
 // 連不到 LDAP 的時候密碼沒有送出去，不能算他打錯。
 func TestLoginUnreachable(t *testing.T) {
 	l := newLab(t)
