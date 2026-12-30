@@ -7,7 +7,7 @@
 {{template "doors" .Services}}{{else}}<p>{{.Ask}}</p>{{end}}
 </div>
 {{template "whose" .}}
-{{with .Places}}<section class="warning">
+{{with .Places}}<section class="done">
 <h2>{{t "請更新以下位置儲存的舊密碼" "Update your old password in these places"}}</h2>
 {{template "stale" .}}
 </section>{{end}}

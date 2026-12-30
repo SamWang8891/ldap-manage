@@ -159,6 +159,29 @@ func TestDescribe(t *testing.T) {
 	}
 }
 
+// 一條一行的清單，說的要和 Describe 一樣多。
+func TestRules(t *testing.T) {
+	full := config.Password{MinLength: 12, Require: []string{"symbol", "digit", "lower", "upper"}, ForbidUsername: true, ForbiddenWords: []string{"example", "", "password"}}
+	for _, x := range []struct {
+		lang  lang.Lang
+		rules config.Password
+		want  string
+	}{
+		{lang.ZH, config.Password{}, "min 1 字元以上"}, // 空的密碼一定不能用
+		{lang.ZH, config.Password{MinLength: 8, Require: []string{"digit"}, ForbiddenWords: []string{"密碼"}}, "min 8 字元以上 | digit 數字 | words 不含「密碼」"},
+		{lang.ZH, full, "min 12 字元以上 | upper 大寫字母 | lower 小寫字母 | digit 數字 | symbol 符號 | username 不含帳號名稱 | words 不含「example」或「password」"},
+		{lang.EN, full, `min 12+ characters | upper Uppercase letter | lower Lowercase letter | digit Number | symbol Symbol | username Doesn't contain the username | words Doesn't contain "example" or "password"`},
+	} {
+		var got []string
+		for _, r := range Rules(x.lang, x.rules) {
+			got = append(got, r.ID+" "+r.Text)
+		}
+		if s := strings.Join(got, " | "); s != x.want {
+			t.Errorf("清單是 %s\n應該是 %s", s, x.want)
+		}
+	}
+}
+
 func TestOneTime(t *testing.T) {
 	// 只有這些字放進 JSON、網址和指令都不用跳脫
 	safe := regexp.MustCompile(`^[A-Za-z0-9_-]{24}$`)

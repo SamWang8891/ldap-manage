@@ -10,6 +10,7 @@ import (
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/lang"
+	"ldapdesk/internal/password"
 	"ldapdesk/internal/web"
 	"ldapdesk/internal/words"
 )
@@ -36,6 +37,7 @@ type field struct {
 	Type, Complete string // input 的 type 和 autocomplete
 	Value          string // 只有帳號會留著，密碼不會送回去
 	Hint, Error    string
+	Rules          []password.Rule // 新密碼的規則，寫在輸入框上面。有的話也可以產生隨機密碼
 	Focus          bool
 }
 

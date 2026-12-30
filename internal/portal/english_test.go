@@ -81,7 +81,7 @@ func TestEnglish(t *testing.T) {
 		p, given := l.person("hq", "vpn", "mantis"), l.pw()
 		b := l.english()
 		b.login(p, labtest.People).wantTo("/")
-		b.get("/").want(200, "Current password", "New password 10+ characters", "Confirm new password", "Need another service? Contact your Organization manager").inEnglish()
+		b.get("/").want(200, "Current password", "10+ characters Uppercase letter Lowercase letter Number Doesn't contain the username", "Confirm new password", "Need another service? Contact your Organization manager").inEnglish()
 		b.change("", "short", "").want(422, "Password not changed. Enter your current password. "+short+"all three fields again").inEnglish()
 		new := l.pw()
 		b.follow(b.change(labtest.People.Reveal(), new.Reveal(), new.Reveal()).wantTo("/")).want(200, "Password changed You're still signed in here").inEnglish()

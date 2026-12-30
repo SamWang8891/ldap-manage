@@ -23,12 +23,13 @@ import (
 var kinds = []struct {
 	id    string
 	name  lang.Text
+	rule  lang.Text // 單獨一行的時候
 	chars string
 }{
-	{"upper", lang.Text{ZH: "大寫", EN: "uppercase"}, "ABCDEFGHIJKLMNOPQRSTUVWXYZ"},
-	{"lower", lang.Text{ZH: "小寫", EN: "lowercase"}, "abcdefghijklmnopqrstuvwxyz"},
-	{"digit", lang.Text{ZH: "數字", EN: "a number"}, "0123456789"},
-	{"symbol", lang.Text{ZH: "符號", EN: "a symbol"}, "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"},
+	{"upper", lang.Text{ZH: "大寫", EN: "uppercase"}, lang.Text{ZH: "大寫字母", EN: "Uppercase letter"}, "ABCDEFGHIJKLMNOPQRSTUVWXYZ"},
+	{"lower", lang.Text{ZH: "小寫", EN: "lowercase"}, lang.Text{ZH: "小寫字母", EN: "Lowercase letter"}, "abcdefghijklmnopqrstuvwxyz"},
+	{"digit", lang.Text{ZH: "數字", EN: "a number"}, lang.Text{ZH: "數字", EN: "Number"}, "0123456789"},
+	{"symbol", lang.Text{ZH: "符號", EN: "a symbol"}, lang.Text{ZH: "符號", EN: "Symbol"}, "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"},
 }
 
 // maxLength 是 server 算 NT hash 時會看的字數，後面的它不看。再長的話別的服務都能登入，只有 Samba 不行。
@@ -62,8 +63,9 @@ func Check(r config.Password, uid string, pw secret.String) error {
 // plain 讓大小寫、全形半形都算一樣，全形的 ａｄｍｉｎ 也算 admin。
 func plain(s string) string { return strings.ToLower(norm.NFKC.String(s)) }
 
-// word 是密碼裡不能有的字，和畫面上怎麼說它。
+// word 是密碼裡不能有的字，和畫面上怎麼說它。rule 是 Rules 的哪一條。
 type word struct {
+	rule  string
 	plain string
 	name  lang.Text
 }
@@ -71,11 +73,11 @@ type word struct {
 func forbidden(r config.Password, uid string) []word {
 	var out []word
 	if r.ForbidUsername && uid != "" {
-		out = append(out, word{plain(uid), lang.Text{ZH: "帳號名稱", EN: "the username"}})
+		out = append(out, word{"username", plain(uid), lang.Text{ZH: "帳號名稱", EN: "the username"}})
 	}
 	for _, w := range r.ForbiddenWords {
 		if w != "" {
-			out = append(out, word{plain(w), lang.Text{ZH: "「" + w + "」", EN: `"` + w + `"`}})
+			out = append(out, word{"words", plain(w), lang.Text{ZH: "「" + w + "」", EN: `"` + w + `"`}})
 		}
 	}
 	return out
@@ -106,11 +108,34 @@ func Describe(l lang.Lang, r config.Password) string {
 	return s
 }
 
+// Rule 是清單裡的一條規則。portal.js 用 ID 找到它，邊打邊標符不符合。
+type Rule struct{ ID, Text string }
+
+// Rules 是輸入框上面的清單，和 Describe 說的一樣，只是一條一行。
+func Rules(l lang.Lang, r config.Password) []Rule {
+	out := []Rule{{"min", l.T("%d 字元以上", "%d+ characters", max(r.MinLength, 1))}}
+	for _, k := range kinds {
+		if slices.Contains(r.Require, k.id) {
+			out = append(out, Rule{k.id, k.rule.In(l)})
+		}
+	}
+	not := map[string][]string{}
+	for _, w := range forbidden(r, "x") { // 是誰都沒關係，只要說明的字
+		not[w.rule] = append(not[w.rule], w.name.In(l))
+	}
+	for _, id := range []string{"username", "words"} {
+		if len(not[id]) > 0 {
+			out = append(out, Rule{id, l.T("不含%s", "Doesn't contain %s", words.Or(l, not[id]...))})
+		}
+	}
+	return out
+}
+
 // ForPage 是給 portal.js 的規則，讓它在送出之前先檢查，不用等 server 退回來再全部重打。
 // 規則只有設定檔和這裡這一份，網頁只照著做。
 func ForPage(l lang.Lang, r config.Password, uid string) string {
-	type kind struct{ Name, Chars string }
-	type not struct{ Plain, Name string }
+	type kind struct{ ID, Name, Chars string }
+	type not struct{ ID, Plain, Name string }
 	rules := struct {
 		Min, Max int
 		Need     []kind
@@ -118,11 +143,11 @@ func ForPage(l lang.Lang, r config.Password, uid string) string {
 	}{Min: max(r.MinLength, 1), Max: maxLength, Need: []kind{}, Not: []not{}}
 	for _, k := range kinds {
 		if slices.Contains(r.Require, k.id) {
-			rules.Need = append(rules.Need, kind{k.name.In(l), k.chars})
+			rules.Need = append(rules.Need, kind{k.id, k.name.In(l), k.chars})
 		}
 	}
 	for _, w := range forbidden(r, uid) {
-		rules.Not = append(rules.Not, not{w.plain, w.name.In(l)})
+		rules.Not = append(rules.Not, not{w.rule, w.plain, w.name.In(l)})
 	}
 	b, _ := json.Marshal(rules) // 只有字和數字，不會失敗
 	return string(b)

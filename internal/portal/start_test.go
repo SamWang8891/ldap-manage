@@ -78,7 +78,7 @@ func TestFirstTime(t *testing.T) {
 
 	b := l.browser()
 	b.get("/start").want(200, "請開啟收到的密碼連結", "手動貼上時需包含完整網址，包括 # 之後的內容", "沒有連結或忘記密碼，請向組織管理員或 Helpdesk 索取密碼連結")
-	a := b.open(token).want(200, "許志豪，請設定密碼", "這是總部提供的帳號，設定密碼後即可登入 GitLab 和 VPN", "帳號 "+uid+" 組織 總部", "10 字元以上，需有大寫、小寫、數字", "連結只能使用一次，")
+	a := b.open(token).want(200, "許志豪，請設定密碼", "這是總部提供的帳號，設定密碼後即可登入 GitLab 和 VPN", "帳號 "+uid+" 組織 總部", "10 字元以上 大寫字母 小寫字母 數字 不含帳號名稱 不含「example」或「password」", "連結只能使用一次，")
 	if a.title != "設定密碼" || !strings.Contains(a.body, `name="username" value="`+uid+`" autocomplete="username" hidden`) {
 		t.Errorf("標題是 %q。密碼管理員要知道是哪個帳號", a.title)
 	}
