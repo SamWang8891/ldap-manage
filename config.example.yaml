@@ -145,11 +145,11 @@ roles:                      # 新增使用者時的「角色」，只是一組�
   - name: 開發
     services: [gitlab, harbor, wikijs, vpn]
 
-password:                   # 不能比 server 鬆。server 要求符號的話，require 要加 symbol
+password:                   # 自助頁的規則清單照這裡寫。不能比 server 鬆，要放寬就兩邊一起改
   min_length: 10            # 不能比 people_policy 的 pwdMinLength 小
-  require: [upper, lower, digit]
-  forbid_username: true
-  forbidden_words: [example, password]
+  require: [upper, lower, digit]                # 還可以加 symbol。server 要求什麼就要寫什麼，[] 是都不要求
+  forbid_username: true     # 密碼裡不能有帳號名稱
+  forbidden_words: []       # 密碼裡不能有的字，例如組織的名稱，不分大小寫。[] 是不檢查
 
 password_link:
   url: https://password.example.org/start       # 自助頁的網址加上 /start
