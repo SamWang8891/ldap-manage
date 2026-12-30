@@ -1,52 +1,54 @@
 # ldapdesk
 
-管一台 OpenLDAP 上的帳號：新增、停用、解鎖、產生連結讓使用者自己設密碼、決定他能用哪些服務。有人登不進去的時候，它會說原因和怎麼修。
+English | [繁體中文](README.zh-TW.md)
 
-同一個程式，三種用法：
+Manage the accounts on an OpenLDAP server: create, disable, and unlock them, choose which services each user can use, and create links that let users set their own password. When someone can't sign in, ldapdesk tells you why and how to fix it.
 
-| | 誰用 | 可以取代 |
+One program, three ways to use it:
+
+| | Who uses it | What it can replace |
 |---|---|---|
-| 終端機介面 | 管整台 LDAP 的人 | 自己打 `ldapsearch`、`ldapmodify` |
-| 管理網頁 | 管整台的人、管一個組織的人、幫忙解鎖的人 | LAM、ldap-ui |
-| 自助頁 | 每個使用者，改密碼、放 SSH 金鑰 | LTB Self Service Password、自己寫的 SSH 金鑰頁 |
+| Terminal interface | Whoever runs the LDAP server | Typing `ldapsearch` and `ldapmodify` by hand |
+| Admin console (web) | Administrators, managers of one organization, helpdesk | LAM, ldap-ui |
+| Self-service site (web) | Every user, to change a password or add SSH keys | LTB Self Service Password, homemade SSH key pages |
 
-管理網頁：選單、名單和一個人的內容，三個面板的寬度都可以拖，也可以收合；名單越寬，欄位越多。
+The admin console has a menu, a list, and the details of one user. You can resize or collapse the menu and the list. A wider list shows more columns.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/web-dark.png"><img src="docs/pictures/web-light.png" alt="管理網頁：左邊是選單和名單，右邊是一個人的狀況和最近 2 小時的登入"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/en/web-dark.png"><img src="docs/pictures/en/web-light.png" alt="Admin console: menu and user list on the left, one user's problem and their sign-ins over the last 2 hours on the right"></picture>
 
-終端機介面：
+The terminal interface:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/tui-dark.png"><img src="docs/pictures/tui-light.png" alt="終端機介面：同一個人的狀況，下面是按鍵"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/en/tui-dark.png"><img src="docs/pictures/en/tui-light.png" alt="Terminal interface: the same user, with the available keys at the bottom"></picture>
 
-自助頁：變更密碼和 SSH 金鑰是分開的兩頁。
+The self-service site keeps passwords and SSH keys on separate pages:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/portal-dark.png"><img src="docs/pictures/portal-light.png" alt="自助頁：變更密碼"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/en/portal-dark.png"><img src="docs/pictures/en/portal-light.png" alt="Self-service site: change password"></picture>
 
-## 適合你嗎
+## Is it for you?
 
-| 要有 | 不做 |
+| You need | It doesn't do |
 |---|---|
-| 一台 OpenLDAP 2.6，可以改它的設定 | 寄信 |
-| 一個組織一個 OU，直接在 base 底下 | 單一登入 |
-| 一個服務一個群組，成員在群組裡 | 同時管好幾台 LDAP |
-| 前面有一台處理 HTTPS 的 reverse proxy | |
+| An OpenLDAP 2.6 server whose configuration you can change | Send email |
+| One OU per organization, directly under the base | Single sign-on |
+| One group per service, with the members listed in the group | Manage several LDAP servers at once |
+| A reverse proxy in front that handles HTTPS | |
 
-畫面有繁體中文和英文：網頁照瀏覽器的語言，終端機介面照系統的語言，都可以自己切換。文件目前只有中文。
+Organizations, roles, and services are all named in the config file. To use another LDAP server, use another config file. The details are in section 2 of [`SPEC.md`](SPEC.md).
 
-細節在 [`SPEC.md`](SPEC.md) 第 2 節。組織、角色、服務叫什麼都寫在設定檔，換一台 LDAP 只要換設定檔。
+**Languages:** the interface is in English and Traditional Chinese. The web pages follow the browser and the terminal interface follows the system. You can switch in both. This README is the only document in English so far. The installation guides, the spec, and the comments in the example config file are in Chinese.
 
-## 想法
+## How it works
 
-- **誰能做什麼由 LDAP 決定。** 程式用登入的那個人的身分連 LDAP，他本來不能做的事，用這個程式也做不到。畫面只是先檢查一次，才說得出為什麼不行。
-- **沒有高權限的帳號。** 程式和設定檔裡都沒有 LDAP 的密碼。
-- **狀態都在 LDAP 裡。** 誰被停用、哪件事做到一半，都寫在那個人的資料裡，從哪裡看都一樣。資料庫只有登入紀錄、操作紀錄和刪掉的人用過的編號，不見了也不影響任何人登入。
-- **做之前先說會發生什麼事**，做完列出每一步。中間斷掉的話，再做一次就會接著做完。
+- **LDAP decides who can do what.** ldapdesk connects to LDAP as the person who signed in, so nobody can do anything here that LDAP doesn't already allow. The interface checks first only so that it can explain why something isn't allowed.
+- **There is no privileged account.** Neither the program nor its config file contains an LDAP password.
+- **State lives in LDAP.** Whether an account is disabled, or a task was left half done, is stored on the user's own entry, so every interface shows the same thing. The database only holds sign-ins, the audit log, and the ID numbers of deleted users. Losing it doesn't stop anyone from signing in.
+- **It tells you what will happen before it does it,** then lists every step it took. If it gets interrupted, run it again and it picks up where it stopped.
 
-## 五分鐘試試看
+## Try it in five minutes
 
-要有 Docker 和 Go 1.26。這裡用的是測試用的 LDAP，只在這台電腦上，裡面的人都是編出來的。
+You need Docker and Go 1.26. This uses a test LDAP server that runs only on your computer, and everyone in it is made up.
 
-先把它開起來：
+Start the test server from the project folder:
 
 ```bash
 mkdir -p .lab/logs .lab/data
@@ -56,7 +58,7 @@ docker run -d --name ldapdesk-lab -p 127.0.0.1:3899:3899 -e URL=ldap://0.0.0.0:3
   -c './up.sh --roles && ./problems.sh && chmod a+r /logs/slapd.log && sleep infinity'
 ```
 
-大約 20 秒，`docker logs ldapdesk-lab` 最後一行是「好了」就可以用了。再來是 ldapdesk：
+It takes about 20 seconds. It's ready when the last line of `docker logs ldapdesk-lab` is `好了` ("done"). Then start ldapdesk:
 
 ```bash
 go build -o ldapdesk ./cmd/ldapdesk
@@ -67,9 +69,9 @@ export LDAPDESK_CONFIG=lab/config.yaml
 ./ldapdesk tui
 ```
 
-最後一行打開終端機介面。管理網頁在 <http://localhost:8080>，自助頁在 <http://localhost:8081>。用新一點的 Chrome 或 Firefox 開；Safari 和舊的 Chrome（例如 134）在 `http://` 登不進去。
+The last line opens the terminal interface. The admin console is at <http://localhost:8080> and the self-service site is at <http://localhost:8081>. Use a recent Chrome or Firefox. Safari and older versions of Chrome, such as 134, can't sign in over `http://`.
 
-打不開，或出來的是別的程式，就是 port 被用掉了。離開終端機介面，換兩個 port，再從 `./ldapdesk collect` 那一行做一次。網址也跟著變成 48080 和 48081：
+If a page doesn't open, or you see a different program, the port is already in use. Quit the terminal interface, switch to two other ports, and start again from the `./ldapdesk collect` line. The addresses then use 48080 and 48081:
 
 ```bash
 kill %1 %2 %3
@@ -77,18 +79,18 @@ sed 's/:8080/:48080/; s/:8081/:48081/' lab/config.yaml > .lab/config.yaml
 export LDAPDESK_CONFIG=.lab/config.yaml
 ```
 
-組織都選「總部」，密碼都是 `Lab-Password-1`：
+The names in the test data are in Chinese. When you sign in, choose the organization `總部` (head office). Every password is `Lab-Password-1`:
 
-| 帳號 | 他是誰 |
+| Username | Who they are |
 |---|---|
-| `admin.wang` | 系統管理員，什麼都能做 |
-| `mgr.mei` | 總部的組織管理員，管總部的人 |
-| `desk.lee` | 總部的 helpdesk，只能解鎖和給連結 |
-| `ming.wang` | 一般使用者，只能用自助頁 |
+| `admin.wang` | Administrator, can do everything |
+| `mgr.mei` | Organization manager, manages the users in the head office |
+| `desk.lee` | Helpdesk for the head office, can only unlock accounts and create password links |
+| `ming.wang` | Regular user, can only use the self-service site |
 
-名單裡有十幾個帳號各有一種問題，名字就是它的問題，可以一個一個修修看。也可以幫 `must_change` 產生密碼連結，再自己打開來設。
+More than ten accounts in the list each have a different problem, and are named after it. Try fixing them one by one. You can also create a password link for `must_change`, then open it and set the password yourself.
 
-玩完一直按 `q` 到離開，再在同一個視窗收起來：
+When you're done, press `q` until the terminal interface closes, then clean up in the same window:
 
 ```bash
 kill %1 %2 %3
@@ -96,94 +98,96 @@ docker rm -f -v ldapdesk-lab
 rm -rf .lab ldapdesk
 ```
 
-## 裝到 server 上
+## Install on a server
 
-到 [Releases](https://github.com/SamWang8891/ldapdesk/releases/latest) 下載 **`ldapdesk-<版本>.zip`**，要用的檔案都在裡面，不用抓整個專案，也不用編譯：
+Download **`ldapdesk-<version>.zip`** from [Releases](https://github.com/SamWang8891/ldapdesk/releases/latest). It has every file you need, so you don't have to clone or build the project:
 
-| zip 裡的檔案 | |
+| File in the zip | |
 |---|---|
-| `compose.yaml` | 要開哪些容器，不用改 |
-| `.env.example` | 這台的路徑和名稱，複製成 `.env` 再填。檔名開頭有點，Finder 和 `ls` 平常看不到 |
-| `config.example.yaml` | 設定檔的例子，複製成 `config.yaml` 再改 |
-| `nginx.example.conf`、`apisix.example.yaml` | reverse proxy 的例子，看你用哪一種 |
+| `compose.yaml` | Defines the containers. No changes needed |
+| `.env.example` | Paths and names on this server. Copy it to `.env` and fill it in. The name starts with a dot, so Finder and `ls` hide it by default |
+| `config.example.yaml` | Example config file. Copy it to `config.yaml` and edit it |
+| `nginx.example.conf`, `apisix.example.yaml` | Reverse proxy examples. Use the one that matches yours |
 
-`compose.yaml` 會從 `ghcr.io` 下載同一版的兩個 image，amd64 和 arm64 都有：
+`compose.yaml` pulls two images of the same version from `ghcr.io`, for amd64 and arm64:
 
-| image | 給哪個容器用 |
+| Image | Containers that use it |
 |---|---|
-| `ghcr.io/samwang8891/ldapdesk` | `ldapdesk-admin` 管理網頁、`ldapdesk-collect` 讀 log、`tui` 終端機介面 |
-| `ghcr.io/samwang8891/ldapdesk-portal` | `ldapdesk-portal` 自助頁。裡面沒有管理用的程式 |
+| `ghcr.io/samwang8891/ldapdesk` | `ldapdesk-admin` (admin console), `ldapdesk-collect` (reads the slapd log), `tui` (terminal interface) |
+| `ghcr.io/samwang8891/ldapdesk-portal` | `ldapdesk-portal` (self-service site). It contains no admin code |
 
-`.env` 要填的：
+What to fill in:
 
-| `.env` | 填什麼 |
+| `.env` | Value |
 |---|---|
-| `LDAPDESK_VERSION` | 要跑哪一版，例如 `v0.1.0`。兩個 image 一起換 |
-| `LDAPDESK_CONFIG_FILE`、`LDAPDESK_LINK_KEY_FILE`、`LDAPDESK_DATA_DIR` | 設定檔、產生連結用的金鑰、放資料庫的資料夾。已經填好，就在 `compose.yaml` 旁邊 |
-| `LDAPDESK_LOG_DIR`、`LDAPDESK_LOG_GID` | 這台上放 `slapd.log` 的資料夾，和那個檔案的群組編號 |
-| `LDAPDESK_PROXY_NETWORK` | reverse proxy 在的 Docker 網路。兩個網站只開在這個網路裡，不會在這台開 port |
-| `LDAPDESK_IMAGE` | 用自己建的 image 才要寫 |
+| `LDAPDESK_VERSION` | The version to run, such as `v0.1.0`. Applies to both images |
+| `LDAPDESK_CONFIG_FILE`, `LDAPDESK_LINK_KEY_FILE`, `LDAPDESK_DATA_DIR` | The config file, the key for password links, and the database folder. Already set to files next to `compose.yaml` |
+| `LDAPDESK_LOG_DIR`, `LDAPDESK_LOG_GID` | The folder on this server that contains `slapd.log`, and the group ID of that file |
+| `LDAPDESK_PROXY_NETWORK` | The Docker network of your reverse proxy. Both sites are only reachable on this network. No ports are opened on the server |
+| `LDAPDESK_IMAGE` | Only needed if you build your own image |
 
-LDAP 在哪裡、有哪些組織和服務，寫在下面說的設定檔。都填好之後：
+The address of the LDAP server, the organizations, and the services go in the [config file](#config-file). When everything is filled in:
 
 ```bash
 cd /srv/ldapdesk
-docker compose run --rm tui config check   # 設定檔有沒有寫錯
-docker compose run --rm tui check          # LDAP 連不連得到，還有什麼要改
+docker compose run --rm tui config check   # is the config file valid?
+docker compose run --rm tui check          # can it reach LDAP, and what still needs to change?
 docker compose up -d
 ```
 
-**第一次裝不能只做這三行，** LDAP 要先改過才能啟動。照 [`deploy/README.md`](deploy/README.md) 從頭做到尾，備份、升級、出問題的時候怎麼辦也在裡面。
+**These three commands aren't enough for a first installation.** LDAP needs a few changes before ldapdesk can start. Follow [`deploy/README.md`](deploy/README.md) (in Chinese) from start to finish. It also covers backups, upgrades, and troubleshooting.
 
-LDAP 那邊要先改幾個地方，為什麼要改、怎麼退回去寫在 [`slapd/README.md`](slapd/README.md)。不用自己抄，`ldapdesk setup` 會照你的設定檔產生一份填好的，上面那份說明會帶你做到那一步。
+[`slapd/README.md`](slapd/README.md) (in Chinese) explains what has to change in LDAP, why, and how to undo it. You don't need to copy anything from it: `ldapdesk setup` generates a version filled in from your config file, and the installation guide tells you when to run it.
 
-## 只要終端機介面
+## Terminal interface only
 
-它就是一個檔案，不用 Docker，也不用裝別的東西。到 [Releases](https://github.com/SamWang8891/ldapdesk/releases/latest) 下載自己電腦的那一個：
+It's a single file. You don't need Docker or anything else. Download the one for your computer from [Releases](https://github.com/SamWang8891/ldapdesk/releases/latest):
 
-| 檔案 | 電腦 |
+| File | Computer |
 |---|---|
-| `ldapdesk-macos-arm64` | Mac，M1 之後的 |
-| `ldapdesk-macos-amd64` | Mac，Intel 的 |
-| `ldapdesk-linux-amd64`、`ldapdesk-linux-arm64` | Linux |
+| `ldapdesk-macos-arm64` | Mac with Apple silicon (M1 or later) |
+| `ldapdesk-macos-amd64` | Mac with an Intel processor |
+| `ldapdesk-linux-amd64`, `ldapdesk-linux-arm64` | Linux |
 
 ```bash
 curl -fsSL -o ldapdesk https://github.com/SamWang8891/ldapdesk/releases/latest/download/ldapdesk-macos-arm64
 chmod +x ldapdesk
 ```
 
-還要有設定檔。server 上已經有的話，把那一份複製過來，裡面沒有密碼。還沒有的話產生一份，照裡面的註解改成你的：
+You also need a config file. If your server already has one, copy it. It contains no passwords. If not, generate one and edit it for your LDAP server:
 
 ```bash
 ./ldapdesk config example > config.yaml
 ```
 
-改好就可以開了。這台電腦要連得到 `ldap.url` 寫的 LDAP：
+Then start it. Your computer must be able to reach the LDAP server set in `ldap.url`:
 
 ```bash
 ./ldapdesk config check --config config.yaml
-./ldapdesk tui --config config.yaml --user <你的帳號>
+./ldapdesk tui --config config.yaml --user <your username>
 ```
 
-自己的電腦上沒有金鑰，`config check` 會說讀不到 `secrets.link_key_file`，只開終端機介面的話不用管它。
+Your computer doesn't have the key for password links, so `config check` reports that it can't read `secrets.link_key_file`. You can ignore that if you only use the terminal interface.
 
-用瀏覽器下載的話，macOS 會說不能打開，先做一次 `xattr -d com.apple.quarantine <下載的檔案>`。
+If you download the file with a browser, macOS refuses to open it. Run `xattr -d com.apple.quarantine <downloaded file>` once.
 
-**登入紀錄和密碼連結只有 server 上有，** 因為資料庫和金鑰都在那裡；在自己的電腦上做的事，也不會記進 ldapdesk 的操作紀錄。同樣的原因，也不能新增和刪除使用者。要查他為什麼一直被鎖住，用 server 上的 `docker compose run --rm tui`。Windows 也是用 server 上的，沒有單獨的檔案。
+**Sign-ins and password links only work on the server,** because that's where the database and the key are. For the same reason, you can't create or delete users from your own computer, and what you do there isn't added to the ldapdesk audit log. To find out why an account keeps locking, use `docker compose run --rm tui` on the server. There's no separate file for Windows. Use the one on the server.
 
-## 設定檔
+## Config file
 
-用 `ldapdesk config example > config.yaml` 產生一份來改，每一項都有註解。內容和 [`config.example.yaml`](config.example.yaml) 一樣，直接複製那個檔案也可以。裡面沒有密碼，也不要放進這個專案。位置用 `--config` 或環境變數 `LDAPDESK_CONFIG` 指定，都沒有就是 `/config.yaml`。`ldapdesk config check` 會一次列出全部寫錯的地方，改好才會啟動。
+Run `ldapdesk config example > config.yaml` and edit the result. Every setting has a comment, in Chinese for now. The output is the same as [`config.example.yaml`](config.example.yaml), so you can also copy that file. It contains no passwords. Don't add your own config file to this repository.
 
-## 開發和測試
+Set its location with `--config` or the `LDAPDESK_CONFIG` environment variable. The default is `/config.yaml`. `ldapdesk config check` lists every mistake at once, and ldapdesk won't start until they're fixed.
 
-先看 [`CONTRIBUTING.md`](CONTRIBUTING.md)（要守的規則）和 [`SPEC.md`](SPEC.md)（每個畫面、每句話、每種情況）。**開發和測試都不能連真的在用的 LDAP。**
+## Development and testing
+
+Start with [`CONTRIBUTING.md`](CONTRIBUTING.md) (the rules) and [`SPEC.md`](SPEC.md) (every screen, message, and case). **Never develop or test against an LDAP server that people use.**
 
 ```bash
-go test ./...    # 會自己用 Docker 開測試用的 LDAP，用完就丟。沒有 Docker 就跳過那些
+go test ./...    # starts its own LDAP servers in Docker and removes them. Without Docker, those tests are skipped
 ```
 
-改了權限規則（`internal/acl`）的話，還要在 LDAP 上實際跑一遍誰能做什麼，兩種都要全過：
+If you change the ACL rules (`internal/acl`), also check on a real LDAP server who can do what. Both runs must pass:
 
 ```bash
 for m in --changed --orgs; do
@@ -191,34 +195,39 @@ for m in --changed --orgs; do
 done
 ```
 
-## 分支和發版
+## Branches and releases
 
-平常改在 `dev`，要發的時候開 PR 合進 `main`。`.github/workflows/ci.yml` 會做這些：
-
-| | |
-|---|---|
-| 推到 `dev`，或對 `dev`、`main` 開 PR | 跑全部的測試。不會發任何東西 |
-| 合進 `main`（直接推也一樣） | 測試都過了，就照 `VERSION` 寫的版本把 `ldapdesk` 和 `ldapdesk-portal` 兩個 image 放到 `ghcr.io`，再加上 `v1.2.3` 這樣的 tag 和 release。release 裡有 `ldapdesk-v1.2.3.zip` 和終端機介面的執行檔 |
-
-**要發新的版本，就在同一個 PR 裡改 `VERSION`，和 `deploy/.env.example` 的 `LDAPDESK_VERSION`。** 兩個不一樣測試不會過。那個版本已經發過的話，合進 `main` 只會測試，PR 上也會提醒。修錯誤加第三個數字，多了功能加第二個；升級的人要改設定檔、或要重新套用權限規則的，加第一個。
-
-## 資料夾
+Work happens on `dev`. To release, open a PR into `main`. `.github/workflows/ci.yml` does the rest:
 
 | | |
 |---|---|
-| `cmd/ldapdesk` | 每個指令，`ldapdesk help` 看得到的那些 |
-| `cmd/ldapdesk-portal` | 只有自助頁，給所有人都連得到的容器用 |
-| `internal/tui`、`internal/admin`、`internal/portal` | 三種介面 |
-| `internal/desk` | 每個動作：先檢查什麼、分幾步、斷掉怎麼接。三種介面共用 |
-| `internal/fields` | 每個 LDAP 屬性叫什麼、怎麼填 |
-| `internal/lang` | 中文和英文。它的測試會找出只寫一種語言的字 |
-| `internal/diagnose` | 帳號有什麼問題、怎麼修 |
-| `internal/collect`、`internal/loginlog`、`internal/store` | 把 slapd 的 log 變成登入紀錄 |
-| `internal/acl`、`internal/setup` | 照設定檔產生 LDAP 的權限規則和要改的地方 |
-| `internal/` 裡其他的 | 一個資料夾一件小事，檔案最上面有說明 |
-| `web` | 網頁的模板、樣式、字型，會包進執行檔 |
-| `docs/wording.md` | 介面文字怎麼寫、每個詞的中文和英文 |
-| `slapd` | LDAP server 要改的地方 |
-| `deploy` | image、compose、安裝說明、看要發哪一版的 `version.sh` |
-| `lab`、`testdata` | 測試用的 LDAP、測試資料和預期的結果 |
-| `ui` | 畫面的樣子，做網頁時照著看的，程式不會用到 |
+| Push to `dev`, or open a PR into `dev` or `main` | Runs all tests. Publishes nothing |
+| Merge into `main` (or push to it directly) | If the tests pass, publishes the `ldapdesk` and `ldapdesk-portal` images to `ghcr.io` with the version in `VERSION`, then creates the tag (such as `v1.2.3`) and the release. The release contains `ldapdesk-v1.2.3.zip` and the terminal interface files |
+
+**To publish a new version, change `VERSION` and `LDAPDESK_VERSION` in `deploy/.env.example` in the same PR.** The tests fail if they differ. If that version was already released, merging into `main` only runs the tests, and the PR shows a warning.
+
+Raise the third number for fixes and the second for new features. Raise the first when people who upgrade have to change their config file or apply the ACL rules again.
+
+## Folders
+
+| | |
+|---|---|
+| `cmd/ldapdesk` | Every command listed by `ldapdesk help` |
+| `cmd/ldapdesk-portal` | Only the self-service site, for the container that everyone can reach |
+| `internal/tui`, `internal/admin`, `internal/portal` | The three interfaces |
+| `internal/desk` | Every action: what it checks first, its steps, and how it resumes. Shared by all three interfaces |
+| `internal/fields` | The name of each LDAP attribute and how to fill it in |
+| `internal/lang` | English and Chinese. Its tests find text that exists in only one language |
+| `internal/diagnose` | What can be wrong with an account and how to fix it |
+| `internal/collect`, `internal/loginlog`, `internal/store` | Turn the slapd log into sign-ins |
+| `internal/acl`, `internal/setup` | Generate the ACL rules and the LDAP changes from the config file |
+| Everything else in `internal/` | One small job per folder, explained at the top of its files |
+| `web` | Page templates, styles, and fonts, built into the program |
+| `docs/wording.md` | How to write interface text, with the Chinese and English term for each concept |
+| `slapd` | What to change on the LDAP server |
+| `deploy` | Images, compose file, installation guide, and `version.sh`, which decides what to release |
+| `lab`, `testdata` | The test LDAP server, test data, and expected results |
+
+## License
+
+[Apache License 2.0](LICENSE)

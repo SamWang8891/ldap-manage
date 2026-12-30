@@ -207,7 +207,7 @@ alias ldapdesk='ssh -t <這台> sudo docker compose --project-directory /srv/lda
 
 `ldapdesk` 打開畫面，`ldapdesk doctor zh.xu` 檢查一個人，`ldapdesk help` 看有哪些指令。已經在這台上的話，把 `ssh -t <這台>` 拿掉就好。
 
-不想連進這台的話，也可以下載單一個執行檔在自己的電腦上開，但是看不到登入紀錄，也不能產生密碼連結，看 [`../README.md`](../README.md)〈只要終端機介面〉。
+不想連進這台的話，也可以下載單一個執行檔在自己的電腦上開，但是看不到登入紀錄，也不能產生密碼連結，看 [`../README.zh-TW.md`](../README.zh-TW.md)〈只要終端機介面〉。
 
 放在腳本裡的話，密碼存在 `/root/ldapdesk.pw`，`chown 65532:65532` 和 `chmod 600`。結束碼 0 是沒有問題，1 是有找到，2 是沒有查成。一行一個問題：帳號、問題的代號、服務的代號：
 

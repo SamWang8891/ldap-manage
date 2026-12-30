@@ -42,13 +42,13 @@ func needBash(t *testing.T) {
 	}
 }
 
-// toFill 是說明裡要讀的人自己換掉的地方。
-var toFill = regexp.MustCompile(`<[^<>\n]*\p{Han}[^<>\n]*>`)
+// toFill 是說明裡要讀的人自己換掉的地方，例如 <你的帳號>、<your username>。
+var toFill = regexp.MustCompile(`<([^<>\n]*\p{Han}[^<>\n]*|[a-z][a-z ]*)>`)
 
 // 有人會直接跳到某一段，也有人做到一半隔天再來，所以每一塊指令都要能單獨貼上去跑。
 func TestEveryBlock(t *testing.T) {
 	needBash(t)
-	for _, file := range []string{"README.md", "../README.md"} {
+	for _, file := range []string{"README.md", "../README.md", "../README.zh-TW.md"} {
 		for _, b := range blocks(t, file, "", "bash") {
 			c := exec.Command("bash", "-n")
 			c.Stdin = strings.NewReader(toFill.ReplaceAllString(b, "x"))
@@ -61,6 +61,57 @@ func TestEveryBlock(t *testing.T) {
 			}
 			if at := strings.Index(b, "$VERSION"); at >= 0 && !strings.Contains(b[:at], "VERSION=") && !strings.Contains(b, "docker save") {
 				t.Errorf("換一個終端機 $VERSION 就是空的：\n%s", b)
+			}
+		}
+	}
+}
+
+// 英文和中文的 README 要說同樣的事：一樣多段、一樣多列表格，指令一字不差，只有註解和要換掉的地方不一樣。
+func TestBothReadmes(t *testing.T) {
+	const en, zh = "../README.md", "../README.zh-TW.md"
+	note := regexp.MustCompile(`(?m) +# .*$`)
+	commands := func(file string) (list []string) {
+		for _, b := range blocks(t, file, "", "bash") {
+			list = append(list, note.ReplaceAllString(toFill.ReplaceAllString(b, "x"), ""))
+		}
+		return list
+	}
+	one, two := commands(en), commands(zh)
+	if len(one) != len(two) {
+		t.Fatalf("英文有 %d 塊指令，中文有 %d 塊", len(one), len(two))
+	}
+	for i := range one {
+		if one[i] != two[i] {
+			t.Errorf("第 %d 塊指令不一樣：\n%s\n%s", i+1, one[i], two[i])
+		}
+	}
+	for _, what := range []string{`(?m)^## `, `(?m)^\|`, `<picture>`} {
+		count := func(file string) int {
+			b, err := os.ReadFile(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return len(regexp.MustCompile(what).FindAll(b, -1))
+		}
+		if a, b := count(en), count(zh); a != b {
+			t.Errorf("%s：英文有 %d 個，中文有 %d 個", what, a, b)
+		}
+	}
+}
+
+// 說明裡的連結和圖要真的有那個檔案。
+func TestLinkedFiles(t *testing.T) {
+	for _, file := range []string{"README.md", "../README.md", "../README.zh-TW.md"} {
+		b, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range regexp.MustCompile(`(?:\]\(|srcset="|src=")([^)"#]+)`).FindAllStringSubmatch(string(b), -1) {
+			if strings.Contains(m[1], "://") {
+				continue
+			}
+			if _, err := os.Stat(filepath.Join(filepath.Dir(file), m[1])); err != nil {
+				t.Errorf("%s 連到的 %s 不存在", file, m[1])
 			}
 		}
 	}
