@@ -55,9 +55,9 @@ func TestLevel(t *testing.T) {
 		t.Errorf("找不到王小明，或寫的不對：%+v", people.Nodes)
 	}
 	for entry, want := range map[string]string{
-		"cn=app-gitlab," + l.cfg.Services.Base: "群組", "cn=maintainer," + l.cfg.Access.PosixGroupsBase: "主機群組",
+		"cn=app-gitlab," + l.cfg.Services.Base: "群組", "cn=linux-team," + l.cfg.Access.PosixGroupsBase: "主機群組",
 		"cn=admins-all," + l.cfg.Access.SudoBase: "sudo 規則", l.cfg.LDAP.PeoplePolicy: "密碼政策",
-		"cn=gitlab," + l.cfg.Services.AccountsBase: "服務帳號", "uid=sssd-reader,ou=hq," + base: "服務帳號", base: "單位",
+		"cn=gitlab," + l.cfg.Services.AccountsBase: "服務帳號", "uid=unix-reader,ou=hq," + base: "服務帳號", base: "單位",
 	} {
 		if x, err := d.Look(entry); err != nil || x.Kind.Name != want {
 			t.Errorf("%s 應該是%s，得到 %+v %v", entry, want, x, err)

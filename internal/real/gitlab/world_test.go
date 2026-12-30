@@ -33,7 +33,7 @@ const (
 	rootPass = "xq7-Vb2k-Zm9p-Rt4w" // 太好猜的 GitLab 不收，會起不來
 )
 
-// settings 的 LDAP 那一段和真的環境一樣：用服務帳號查人，只有服務的群組裡的人查得到。其他用不到的都關掉。
+// settings 的 LDAP 那一段照一般的裝法：用服務帳號查人，只有服務的群組裡的人查得到。其他用不到的都關掉。
 const settings = `external_url '` + site + `'
 gitlab_rails['initial_root_password'] = '` + rootPass + `'
 gitlab_rails['ldap_enabled'] = true

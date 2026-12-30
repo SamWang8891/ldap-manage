@@ -170,6 +170,7 @@ func (s *Site) login(w http.ResponseWriter, r *http.Request) {
 	log = log.With("who", uid)
 	if uid == desk.AdminUID && !s.o.Config.Web.Admin.LDAPAdmin { // 和密碼不對說一樣的話，不讓外人知道
 		log.Warn(denied, "why", lang.Default.T("設定檔的 web.admin.ldap_admin 是 false", "web.admin.ldap_admin is false in the config file"))
+		web.Even(r.Context(), time.Now(), refusalStep)
 		refuse(http.StatusUnauthorized, "", s.o.Config.Err(&directory.Error{Kind: directory.BadLogin}))
 		return
 	}
@@ -179,12 +180,16 @@ func (s *Site) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	began := time.Now()
 	d, err := desk.Open(s.o.Config, desk.Options{App: "ldapdesk-admin", Via: "web", Store: s.o.Store, Key: s.o.Key, Now: s.o.Now}, org, uid, pw)
 	if e, ok := errors.AsType[*directory.Error](err); ok && (e.Kind == directory.Unreachable && e.NotSent || e.Kind == directory.AccountLocked) {
 		s.limiter.Undo(uid, ip)
 	}
 	if _, ok := errors.AsType[*desk.Error](err); ok || err == nil || directory.Is(err, directory.TooMany) {
 		s.limiter.Succeed(uid, ip) // desk 自己的錯誤 (沒有角色、要先改密碼) 和名單太長，都是密碼對了之後才會有的
+	}
+	if directory.Is(err, directory.BadLogin) || directory.Is(err, directory.AccountLocked) {
+		web.Even(r.Context(), began, refusalStep)
 	}
 	if err != nil {
 		log.Warn(denied, "why", err, "cause", cause(err))
@@ -209,6 +214,8 @@ func (s *Site) login(w http.ResponseWriter, r *http.Request) {
 	// 先繞回登入頁，確定瀏覽器有收下 cookie，那裡再帶他過去
 	http.Redirect(w, r, withQuery("/login", url.Values{"in": {""}, "next": {next}}), http.StatusSeeOther)
 }
+
+var refusalStep = web.RefusalStep // 測試的時候不等
 
 // isLDAPAdmin 說打的是不是 LDAP 管理帳號的 DN，或它的第一段 cn=admin。大小寫、空白怎麼寫都可以，和 LDAP 一樣。
 func isLDAPAdmin(cfg *config.Config, typed string) bool {

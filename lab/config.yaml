@@ -22,7 +22,7 @@ orgs:
     managers: cn=ldap-managers-branch,ou=Groups,dc=example,dc=org
     helpdesk: cn=ldap-helpdesk-branch,ou=Groups,dc=example,dc=org
 
-not_people: [sssd-reader]
+not_people: [unix-reader]
 
 account:
   object_classes: [inetOrgPerson, posixAccount, sambaSamAccount, ldapPublicKey]
@@ -73,7 +73,7 @@ services:
       name: Mantis
     - code: vpn
       name: VPN
-      account: vpn-reader
+      account: vpn-lookup
       steps: 打開 VPN 的連線設定，把裡面存的密碼換成現在的密碼
     - code: nas
       name: NAS

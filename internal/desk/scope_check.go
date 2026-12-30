@@ -9,6 +9,7 @@ import (
 
 	"github.com/go-ldap/ldap/v3"
 
+	"ldapdesk/internal/acl"
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
@@ -181,8 +182,9 @@ func (c *comparison) result() error {
 }
 
 func (d *Desk) compareAttrs(groups []string, sc scope.Scope, nt bool, attrs []string, real, mine *directory.Entry, more, less map[string]bool) {
+	off := slices.ContainsFunc(real.All("description"), func(s string) bool { return strings.HasPrefix(s, acl.DisabledMark) })
 	for _, a := range attrs {
-		allowed := d.canRead(sc, a, nt)
+		allowed := d.canRead(sc, a, nt) && !(off && strings.EqualFold(a, "sshPublicKey")) // 停用的人留著的金鑰，勾了也讀不到
 		if strings.EqualFold(a, "memberOf") && sc.Limited && !slices.ContainsFunc(d.cfg.Services.Scope.Fields, func(f config.ScopeField) bool { return (sc.CanSee(f.ID) || sc.CanChange(f.ID)) && holds(f.See, a) }) {
 			allowed = slices.ContainsFunc(groups, func(g string) bool { return slices.Contains(sc.Own, g) || slices.Contains(sc.Within, g) })
 		}

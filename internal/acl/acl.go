@@ -10,6 +10,7 @@ package acl
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"ldapdesk/internal/config"
@@ -26,6 +27,13 @@ type Rule struct {
 
 // DisabledMark 是停用的人 description 裡標記的開頭，規則和程式要用同一個。
 const DisabledMark = "ldapdesk:disabled"
+
+// state 是看得出誰剛換過密碼、誰手上有還沒用的密碼連結、誰被鎖住的欄位。
+// 管理員剛改過誰也算：剛產生連結的人，modifiersName 就是那個管理員。
+const state = "pwdReset,pwdChangedTime,pwdAccountLockedTime,pwdFailureTime,sambaPwdLastSet,modifiersName"
+
+// changed 是什麼時候改過。sssd 要看這個才知道哪些人有變，所以服務帳號還讀得到。
+const changed = "modifyTimestamp,entryCSN"
 
 const (
 	add  = "=arscxd" // 只能加，不能改或刪。單值欄位等於只有建立的時候能寫
@@ -95,6 +103,7 @@ func Rules(c *config.Config) ([]Rule, error) {
 	}
 	b.rule("attrs="+hashes, append(readers, "* none")...)
 	b.rule("attrs=userPKCS12", admin+" "+put, "* none") // 裡面有私鑰
+	b.recent(services)
 
 	if len(c.NotPeople) > 0 {
 		who := fmt.Sprintf(`dn.regex="^uid=%s,%s$"`, either(c.NotPeople), people)
@@ -107,9 +116,10 @@ func Rules(c *config.Config) ([]Rule, error) {
 	services.free()
 	services.rules()
 
-	b.say("停用的人就算還開著舊的連線，也不能改自己的密碼和 SSH key")
-	b.rule(fmt.Sprintf(`dn.regex="^uid=[^,+]+,%s$" filter="(|(sambaAcctFlags=[DU         ])(description=%s*))" attrs=userPassword,sshPublicKey,objectClass`, people, DisabledMark),
+	b.say("停用的人就算還開著舊的連線，也不能改自己的密碼和 SSH key，也不能把自己打開")
+	b.rule(fmt.Sprintf(`dn.regex="^uid=[^,+]+,%s$" filter="(|(sambaAcctFlags=[DU         ])(description=%s*))" attrs=userPassword,sshPublicKey,objectClass,description,sambaAcctFlags,pwdEndTime`, people, DisabledMark),
 		"self none", "* break")
+	b.lockSelf(people)
 
 	if len(c.Account.Reserved) > 0 {
 		b.say("保留的名字 (設定檔 account.reserved)：只有", l.Admin, "能建")
@@ -175,6 +185,48 @@ func (b *builder) adminOnlyGroups(o config.Org) []string {
 		}
 	}
 	return out
+}
+
+// recent 擋住 state：知道誰正在等密碼連結的人，可以算好時間寄假的連結給他。
+// 看得到的人用 break 往下走，能不能改還是看後面的規則。
+func (b *builder) recent(services *limits) {
+	admin := group(b.c.Access.Admins) + " break"
+	if readers := b.c.NTHashReaders(); len(readers) > 0 {
+		b.say("上次變更密碼的時間：Samba 沒有這個會要求每個人改密碼，所以讀得到 NT hash 的服務也讀得到")
+		for i, r := range readers {
+			readers[i] = fmt.Sprintf(`dn.exact="%s" read`, r)
+		}
+		services.rule("attrs=sambaPwdLastSet", services.limited("break"), readers)
+	}
+	b.say("誰剛換過密碼、誰有密碼連結、誰被鎖住、是誰改的：只有本人、", b.c.Labels.Admin, "和他的組織的", b.c.Labels.Manager, "、", b.c.Labels.Helpdesk, "看得到")
+	end := []string{"self read", "* none"}
+	roles := []string{admin}
+	for _, o := range b.c.Orgs {
+		people := fmt.Sprintf(`dn.onelevel="%s" attrs=`, dn.Key(o.OU))
+		own := []string{admin, group(o.Managers) + " break", group(o.Helpdesk) + " break"}
+		b.rule(people+state, slices.Concat(services.limited("break"), own, end)...)
+		b.rule(people+changed, slices.Concat(services.all("break"), own, end)...)
+		roles = append(roles, own[1:]...)
+	}
+	// 上面往下走的人也會走到這裡，所以每個組織的都要放行。別的組織的人在上面就擋掉了
+	b.rule("attrs="+state, slices.Concat(services.limited("break"), roles, end)...)
+
+	b.say("停用的人的 SSH key：還留著，但是主機和服務讀不到，恢復之後才能再用")
+	b.rule(fmt.Sprintf(`filter="(description=%s*)" attrs=sshPublicKey`, DisabledMark), append(roles, "* none")...)
+}
+
+// lockSelf 讓本人在自助網站鎖定自己的帳號。只能加，不能拿掉，所以偷了密碼的人也解不開。
+//
+// 標記要一個字一個字比：恢復的時候會照標記把人加回群組，讓他自己寫 groups= 的話，他寫什麼就會拿到什麼。
+// 已經鎖住的人在前一條就擋掉了，所以這幾條要放在它的後面。
+func (b *builder) lockSelf(people string) {
+	one := fmt.Sprintf(`dn.regex="^uid=([^],+]+),%s$"`, people)
+	b.say("本人可以鎖定自己的帳號，但是不能解開：只能加停用的標記、停用 Samba、讓密碼到期")
+	b.rule(one+` attrs=description val.regex="^`+DisabledMark+` at=[0-9]{8}T[0-9]{6}Z by=([^] ]+) groups=- also=-( keys=[0-9]+)? self=yes$"`,
+		`self set.expand="[${d1}] & [${v1}]" `+add, "* break")
+	b.rule(one+` attrs=sambaAcctFlags val="[DU         ]"`, "self "+add, "* break")
+	b.rule(one+` attrs=sambaAcctFlags val.regex="^[[][^]D]*[]]$"`, "self "+drop, "* break")
+	b.rule(one+` attrs=pwdEndTime val.regex="^[0-9]{14}Z$"`, "self "+add, "* break")
 }
 
 func (b *builder) org(o config.Org, ou string) {

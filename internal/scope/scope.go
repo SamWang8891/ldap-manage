@@ -41,7 +41,7 @@ var System = []string{"entryDN", "entryUUID", "objectClass", "structuralObjectCl
 
 // Scope 是一個服務帳號的範圍。欄位群用代號記，名稱在設定檔裡。
 type Scope struct {
-	Limited     bool     // false 是不限制：除了密碼全部都讀得到，什麼都不能改
+	Limited     bool     // false 是不限制：除了密碼和密碼狀態全部都讀得到，什麼都不能改
 	Everyone    bool     // 看得到每個組織的人
 	Within      []string // 看得到這些組織 (OU) 和這些群組裡的人，整理過的 DN
 	Own         []string // 自己的服務的群組，整理過的 DN

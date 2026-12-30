@@ -13,12 +13,13 @@ import (
 	"ldapdesk/internal/words"
 )
 
-// Disable 停用，也用來把停用做到一半的人做完。
+// Disable 停用，也用來把停用做到一半的人做完。SSH 金鑰會留著，要刪的話勾 Option。
 func (d *Desk) Disable(uid string) (*Plan, error) {
-	return d.plan(func() (*Plan, error) { return d.disabling(uid) })
+	return d.planOr(func(drop bool) (*Plan, error) { return d.disabling(uid, drop) })
 }
 
-func (d *Desk) disabling(uid string) (*Plan, error) {
+// disabling 的 drop 是要不要一起刪掉他的 SSH 金鑰。
+func (d *Desk) disabling(uid string, drop bool) (*Plan, error) {
 	s, p, err := d.person(uid, Manager)
 	if err != nil {
 		return nil, err
@@ -28,7 +29,7 @@ func (d *Desk) disabling(uid string) (*Plan, error) {
 	}
 	now, admin, he := d.o.Now(), d.rights.In(p.Org) == Admin, who(p)
 	take, left := d.closing(s, p, admin)
-	mods, will := d.shut(s, p, now, admin)
+	mods, will := d.shut(s, p, now, admin, drop)
 	if len(mods) == 0 && len(take) == 0 {
 		if len(left) > 0 {
 			return nil, refuse(NotNow, "%s已停用，仍需%s移除：%s", "%s is already disabled. Your %s still needs to remove: %s", he, d.admin(), d.cfg.Lang.Join(left))
@@ -42,21 +43,26 @@ func (d *Desk) disabling(uid string) (*Plan, error) {
 		done: d.t("%s已停用", "%s disabled", he), notDone: d.t("%s停用未完成", "%s partly disabled", he), goOn: d.goOn(finishDisable),
 		Warn: b.notHim(p), aside: []string{noteDown.In(d.cfg.Lang)},
 	}
-	if off(p, now) {
+	switch {
+	case p.SelfLocked():
+		plan.Warn = append(plan.Warn,
+			d.t("使用者已自行鎖定帳號。停用會再移除服務和群組，若只是要讓使用者重新登入，請改按「%s」", `The user locked this account. Disabling also removes services and groups. To let the user sign in again, select "%s" instead`, d.act(actRestore)))
+	case off(p, now):
 		plan.Title, plan.Button, plan.action = d.t("完成停用%s", "Finish disabling %s", he), d.act(finishDisable), finishDisable
-	} else {
+	default:
 		plan.Warn = append(plan.Warn,
 			d.t("立即生效，無法排程。已登入的網頁和連線不會中斷，完成後會列出後續處理", "Takes effect immediately and can't be scheduled. Open sessions stay connected, and you'll get a list of what to do next"),
 			d.t("可以恢復，但使用者需以新連結重新設定密碼", "You can restore the account, but the user will need a new link to set a password"))
 	}
-	if len(p.SSHKeys) > 0 {
-		plan.Warn = append(plan.Warn, d.t("SSH 金鑰刪除後無法復原，恢復帳號也不會還原", "Deleted SSH keys can't be recovered, even if you restore the account"))
+	if plan.Option = d.dropKeys(p); plan.Option != "" && !drop {
+		plan.Warn = append(plan.Warn, d.t("SSH 金鑰會保留，恢復帳號後可再次使用。金鑰若可能外洩，請勾選刪除，刪除後無法復原",
+			"SSH keys are kept and work again if you restore the account. If they may have leaked, select the option to delete them. This can't be undone"))
 	}
 	if len(mods) > 0 { // 一件一行，按下去的時候才比得出來多了哪一件
 		text := d.cfg.Lang.Join(will)
 		plan.Will = append(plan.Will, will...)
 		plan.steps = append(plan.steps, step{text: text, run: func() (State, string, error) {
-			return Done, "", write(func() error { return d.conn.Modify(p.DN, mods...) }, func() (bool, error) { return d.isShut(p) })
+			return Done, "", write(func() error { return d.conn.Modify(p.DN, mods...) }, func() (bool, error) { return d.isShut(p, drop) })
 		}})
 	}
 	for _, t := range take {
@@ -92,7 +98,7 @@ func (d *Desk) disabling(uid string) (*Plan, error) {
 var noteDown = lang.Text{ZH: "記錄原有權限", EN: "Record previous access"}
 
 // shut 是停用時對這個人自己的資料要做的改動，全部放在同一次，不會只做一半。已經都做過的回傳空的。
-func (d *Desk) shut(s *directory.Snapshot, p *directory.Person, now time.Time, admin bool) ([]directory.Mod, []string) {
+func (d *Desk) shut(s *directory.Snapshot, p *directory.Person, now time.Time, admin, drop bool) ([]directory.Mod, []string) {
 	var mods []directory.Mod
 	var will []string
 	if !p.PasswordOff(now) {
@@ -106,11 +112,11 @@ func (d *Desk) shut(s *directory.Snapshot, p *directory.Person, now time.Time, a
 			will = append(will, d.t("停用 Samba", "Disable Samba"))
 		}
 	}
-	if n := len(p.SSHKeys); n > 0 {
+	if drop = drop && len(p.SSHKeys) > 0; drop {
 		mods = append(mods, directory.Delete("sshPublicKey"))
-		will = append(will, d.t("刪除 %d 把 SSH 金鑰", lang.N(n, "Delete %d SSH key", "Delete %d SSH keys"), n))
+		will = append(will, d.dropKeys(p))
 	}
-	mark := disabledMark(d, s, p, now, admin).String()
+	mark := disabledMark(d, s, p, now, admin, drop).String()
 	old := marks(p)
 	if len(old) != 1 || old[0].Raw != mark {
 		for _, m := range old {
@@ -122,6 +128,15 @@ func (d *Desk) shut(s *directory.Snapshot, p *directory.Person, now time.Time, a
 		}
 	}
 	return mods, will
+}
+
+// dropKeys 是停用和恢復的時候可以勾的那一件。沒有金鑰的話是空的。
+func (d *Desk) dropKeys(p *directory.Person) string {
+	n := len(p.SSHKeys)
+	if n == 0 {
+		return ""
+	}
+	return d.t("刪除 %d 把 SSH 金鑰", lang.N(n, "Delete %d SSH key", "Delete %d SSH keys"), n)
 }
 
 // closing 是停用要收回的群組和 sudo 規則，分成現在能收的，和要留給系統管理員的。
@@ -158,18 +173,19 @@ func (d *Desk) closing(s *directory.Snapshot, p *directory.Person, admin bool) (
 func (d *Desk) canClose(s *directory.Snapshot, p *directory.Person) bool {
 	admin := d.rights.In(p.Org) == Admin
 	take, _ := d.closing(s, p, admin)
-	mods, _ := d.shut(s, p, d.o.Now(), admin)
+	mods, _ := d.shut(s, p, d.o.Now(), admin, false)
 	return len(take) > 0 || len(mods) > 0
 }
 
 // disabledMark 是停用後要留下的標記。已經有的話把新的群組併進去，不蓋掉舊的，不然第二次停用會把原本的服務忘掉。
-func disabledMark(d *Desk, s *directory.Snapshot, p *directory.Person, now time.Time, admin bool) directory.Mark {
-	m := directory.Mark{Kind: directory.Disabled, At: now, By: d.uid, Keys: len(p.SSHKeys)}
+func disabledMark(d *Desk, s *directory.Snapshot, p *directory.Person, now time.Time, admin, drop bool) directory.Mark {
+	m := directory.Mark{Kind: directory.Disabled, At: now, By: d.uid}
+	if drop {
+		m.Keys = len(p.SSHKeys)
+	}
 	for _, old := range marks(p) {
-		if old.Kind == directory.Disabled {
-			if !old.At.IsZero() {
-				m.At, m.By = old.At, old.By
-			}
+		if old.Kind == directory.Disabled && !old.Self && !old.At.IsZero() { // 他自己鎖定的不算停用，現在才是
+			m.At, m.By = old.At, old.By
 		}
 		if old.Kind == directory.Disabled || old.Restore { // 恢復到一半又停用的，之前刪掉的也要記得
 			if old.Keys > 0 {
@@ -332,6 +348,9 @@ func afterDisable(b *Board, p *directory.Person) After {
 		return After{}
 	}
 	_, left := d.closing(b.Snap, p, false)
+	if p.SelfLocked() { // 群組本來就要留著
+		left = nil
+	}
 	return b.stillOpen(p, d.hadOf(b.Snap, p), left, p.Mark.At)
 }
 
@@ -355,15 +374,16 @@ func marks(p *directory.Person) []*directory.Mark {
 	return out
 }
 
-func (d *Desk) isShut(p *directory.Person) (bool, error) {
+// isShut 的 drop 是 SSH 金鑰也要刪掉了才算。
+func (d *Desk) isShut(p *directory.Person, drop bool) (bool, error) {
 	e, err := d.conn.Entry(p.DN, "pwdEndTime", "sambaAcctFlags", "sshPublicKey", "description")
 	if err != nil {
 		return false, err
 	}
-	return e.Get("pwdEndTime") != "" && (!p.HasSamba() || e.Get("sambaAcctFlags") == sambaOff) && len(e.All("sshPublicKey")) == 0 &&
+	return e.Get("pwdEndTime") != "" && (!p.HasSamba() || e.Get("sambaAcctFlags") == sambaOff) && (!drop || len(e.All("sshPublicKey")) == 0) &&
 		slices.ContainsFunc(e.All("description"), func(v string) bool {
 			m := directory.ParseMark(v)
-			return m != nil && m.Kind == directory.Disabled
+			return m != nil && m.Kind == directory.Disabled && !m.Self
 		}), nil
 }
 
@@ -398,7 +418,7 @@ func (d *Desk) addKeys(plan *Plan, lost int, p *directory.Person) {
 // 先換密碼再啟用帳號，不然中間那一下舊密碼可以登入。啟用的時候把停用的標記換成「建立未完成」的，
 // 記著要加回去的服務，所以中斷了也能按「完成恢復」做完。
 func (d *Desk) Restore(uid string) (*Plan, error) {
-	return d.plan(func() (*Plan, error) {
+	return d.planOr(func(drop bool) (*Plan, error) {
 		s, p, err := d.person(uid, Manager)
 		if err != nil {
 			return nil, err
@@ -420,7 +440,14 @@ func (d *Desk) Restore(uid string) (*Plan, error) {
 		for _, m := range old {
 			mark.Groups, mark.Also = union(mark.Groups, m.Groups), union(mark.Also, m.Also)
 		}
+		keys := d.dropKeys(p)
+		if drop = drop && keys != ""; drop {
+			mark.Keys = max(mark.Keys, 0) + len(p.SSHKeys)
+		}
 		mods := []directory.Mod{directory.Replace("pwdEndTime")}
+		if drop {
+			mods = append(mods, directory.Delete("sshPublicKey"))
+		}
 		if p.HasSamba() {
 			mods = append(mods, directory.Replace("sambaAcctFlags", sambaOn))
 		}
@@ -432,7 +459,7 @@ func (d *Desk) Restore(uid string) (*Plan, error) {
 		f := finish{desk: d, person: p.DN, uid: p.UID, name: p.Name(), mark: mark.String(), services: back, has: s.ServicesOf(p)}
 		plan := &Plan{
 			Title: d.t("恢復%s", "Restore %s", he), Button: d.act(actRestore), action: actRestore, target: p.UID,
-			Will: []string{d.t("重新加入服務：%s", "Add back to services: %s", d.serviceNames(back)), d.linkToSend()},
+			Will: []string{d.t("重新加入服務：%s", "Add back to services: %s", d.serviceNames(back)), d.linkToSend()}, Option: keys,
 			done: d.t("%s已恢復", "%s restored", he), notDone: d.t("%s恢復未完成", "%s partly restored", he),
 			// 停在「啟用帳號」之前的話，他還是停用的，頁面上是「恢復帳號」
 			goOn: d.t("到使用者頁面按「%s」或「%s」繼續，已完成的步驟會略過", `Select "%s" or "%s" on the user's page to continue. Finished steps are skipped`,
@@ -445,9 +472,20 @@ func (d *Desk) Restore(uid string) (*Plan, error) {
 		if !slices.ContainsFunc(old, func(m *directory.Mark) bool { return m.Kind == directory.Disabled }) {
 			plan.Warn = append(plan.Warn, d.t("此帳號不是由 ldapdesk 停用，無法得知原有服務。恢復後需自行選擇", "This account wasn't disabled in ldapdesk, so its previous services are unknown. Select them after restoring"))
 		}
+		if p.SelfLocked() { // 群組沒有動過
+			plan.Will[0] = d.t("解除使用者的自行鎖定，服務和群組不變", "Remove the user's own lock. Services and groups stay the same")
+			plan.Warn = append(plan.Warn, d.t("請先向使用者本人確認，再恢復帳號", "Check with the user in person or by phone before restoring the account"))
+		}
+		if drop {
+			plan.Will = append(plan.Will, keys)
+		} else if keys != "" {
+			plan.Warn = append(plan.Warn, d.t("保留的 %d 把 SSH 金鑰會恢復使用。金鑰若可能外洩，請勾選刪除，刪除後無法復原",
+				lang.N(len(p.SSHKeys), "The %d SSH key that was kept works again. If it may have leaked, select the option to delete it. This can't be undone",
+					"The %d SSH keys that were kept work again. If they may have leaked, select the option to delete them. This can't be undone"), len(p.SSHKeys)))
+		}
 		d.addKeys(plan, mark.Keys, p)
-		plan.Warn = append(plan.Warn, d.t("帳號若因遭盜用而停用，請先由各服務的管理員登出此使用者，並刪除 access token 和 SSH 金鑰。這些不會因停用而失效，恢復後可再次使用",
-			"If the account was compromised, first have each service's administrator sign the user out and delete their access tokens and SSH keys. Disabling doesn't revoke those, and they work again after you restore the account"))
+		plan.Warn = append(plan.Warn, d.t("帳號若因遭盜用而停用，請先由各服務的管理員登出此使用者，並刪除 access token 和 SSH 金鑰。這些不會因停用而失效，恢復後可再次使用。另需重新啟動 slapd，中斷已開啟的 LDAP 連線",
+			"If the account was compromised, first have each service's administrator sign the user out and delete their access tokens and SSH keys. Disabling doesn't revoke those, and they work again after you restore the account. Also restart slapd to close LDAP connections that are already open"))
 		plan.notes = append(plan.notes, d.t("設定密碼後仍無法登入某個服務時，可能是該服務也停用了帳號，請聯絡該服務的管理員",
 			"If the user still can't sign in to a service after setting a password, that service may have disabled the account too. Contact its administrator"))
 		if len(left) > 0 {

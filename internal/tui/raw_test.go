@@ -373,7 +373,7 @@ func TestRawKeysActOnChild(t *testing.T) {
 // 主機群組照抄的話號碼會一樣，在主機上變成同一個群組。號碼換成沒有人用的，自己打成一樣的要警告。
 func TestRawCopyGroup(t *testing.T) {
 	l := newLab(t)
-	from := "cn=maintainer," + l.cfg.Access.PosixGroupsBase
+	from := "cn=linux-team," + l.cfg.Access.PosixGroupsBase
 	u := l.open("admin.wang")
 	if _, err := l.root.Entry(from, "cn"); err != nil {
 		t.Fatal(err)
@@ -385,7 +385,7 @@ func TestRawCopyGroup(t *testing.T) {
 	if r.values[i].now == old {
 		t.Errorf("號碼還是 %s", old)
 	}
-	u.value("gidNumber", r.values[i].now).press("enter", "ctrl+u").typed(old).press("enter", "w").sees("! gidNumber "+old+" 與 cn=maintainer 重複").press("n", "q", "2")
+	u.value("gidNumber", r.values[i].now).press("enter", "ctrl+u").typed(old).press("enter", "w").sees("! gidNumber "+old+" 與 cn=linux-team 重複").press("n", "q", "2")
 }
 
 // 改過的值按 x 是變回原本的，不是刪掉。
@@ -416,7 +416,7 @@ func TestRawFindFromHere(t *testing.T) {
 	u.press("tab", "ctrl+u").typed("ou=nowhere," + base).press("enter").sees("✗ 找不到這筆資料")
 	u.press("ctrl+u").typed(base).press("enter").sees("：1 筆")
 	depth := len(u.m.stack)
-	u.press("/").sees("[description="+mark, "["+base).typed("cn=maintainer").press("enter").sees("cn=maintainer：")
+	u.press("/").sees("[description="+mark, "["+base).typed("cn=linux-team").press("enter").sees("cn=linux-team：")
 	if len(u.m.stack) != depth {
 		t.Errorf("從 %d 層變成 %d 層", depth, len(u.m.stack))
 	}

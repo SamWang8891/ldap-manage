@@ -545,7 +545,7 @@ func (b *Board) start(p *directory.Person, problems []diagnose.Problem) *View {
 	v := &View{lang: d.cfg.Lang, Person: p, Problems: problems, May: b.may(p), samba: d.cfg.SambaName(), next: b.whom(b.above(p), p), admin: b.whom(Admin, p)}
 	if off(p, d.o.Now()) {
 		take, _ := d.closing(b.Snap, p, false)
-		mods, _ := d.shut(b.Snap, p, d.o.Now(), false)
+		mods, _ := d.shut(b.Snap, p, d.o.Now(), false, false)
 		v.shutAdmin = len(take)+len(mods) == 0
 	} else {
 		mine, left := d.brokenGroups(b.Snap, p, false)
@@ -627,6 +627,9 @@ func (b *Board) unseen(p *directory.Person) string {
 	}
 	if len(names) == 0 {
 		return ""
+	}
+	if p.Mark != nil && p.Mark.Kind == directory.Disabled { // 停用的時候這些也停了，下面那句只說密碼錯誤的鎖定
+		return b.d.t("%s登入不經過 LDAP，不會列在這裡", "%s sign-ins don't go through LDAP and aren't listed here", words.List(b.d.cfg.Lang, names))
 	}
 	return b.d.t("%s登入不經過 LDAP，不會列在這裡，帳號鎖定時仍可使用", "%s sign-ins don't go through LDAP. They aren't listed here and still work while the account is locked", words.List(b.d.cfg.Lang, names))
 }
@@ -727,7 +730,7 @@ func (b *Board) lockedSpans(p *directory.Person, events []loginlog.Event) []Span
 			}
 			out = append(out, Span{e.At, to})
 			open = true
-		case e.What == loginlog.Unlocked || e.What == loginlog.PasswordChanged || e.What == loginlog.OK:
+		case e.What == loginlog.Unlocked || e.What == loginlog.PasswordChanged || e.What == loginlog.SelfLocked || e.What == loginlog.OK:
 			end(e.At)
 		}
 	}

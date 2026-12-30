@@ -26,7 +26,7 @@ import (
 // sambaAcctFlags 的兩種值。空白是格式的一部分，權限規則比的是整個值。
 const (
 	sambaOn  = "[U          ]"
-	sambaOff = "[DU         ]"
+	sambaOff = directory.SambaOff
 )
 
 var (
@@ -292,10 +292,10 @@ func (b *Board) beforeLink(p *directory.Person) []string {
 	case locked != nil: // 他現在的密碼本來就不能用
 	case p.PwdChanged.IsZero(): // 沒有密碼，也沒給過連結
 	case g == nil:
-		out = append(out, d.t("目前密碼會立即失效", "The current password stops working immediately"))
+		out = append(out, d.t("目前密碼會立即失效", "The current password stops working immediately"), b.stolen())
 	case g.dead:
 	case g.by == "": // 不知道他手上的是連結還是密碼
-		out = append(out, d.t("目前密碼和先前的連結會立即失效", "The current password and any earlier link stop working immediately"))
+		out = append(out, d.t("目前密碼和先前的連結會立即失效", "The current password and any earlier link stop working immediately"), b.stolen())
 	default:
 		by, at := b.gave(g)
 		out = append(out, d.t("%s於%s產生的連結尚未使用，有效至%s。產生新連結後，該連結會失效", "%s created a link (%s) that hasn't been used and works until %s. A new link replaces it",
@@ -306,6 +306,13 @@ func (b *Board) beforeLink(p *directory.Person) []string {
 			"Repeated sign-ins to %s with an old password can still lock the account after this change. Have the user clear the saved password first, and create a link only if they forgot their password", r.names))
 	}
 	return out
+}
+
+// stolen 是只換密碼趕不走的人：LDAP 只在登入那一刻檢查，用舊密碼開著的連線還能再改一次密碼。
+// 停用中的人改不了自己的密碼，重新啟動 slapd 連線才會斷。
+func (b *Board) stolen() string {
+	return b.d.t("懷疑帳號遭盜用時，請先停用帳號並重新啟動 slapd，再恢復帳號。只換密碼無法中斷已開啟的 LDAP 連線",
+		"If the account may be compromised, disable it and restart slapd first, then restore it. A new password doesn't close LDAP connections that are already open")
 }
 
 // finish 是新增、恢復、接著做完、產生連結共同的後半段：設一次性密碼、加服務、拿掉標記、產生連結。

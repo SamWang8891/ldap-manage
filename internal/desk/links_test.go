@@ -194,17 +194,18 @@ func TestBeforeLink(t *testing.T) {
 	by := func(app, who string) func(*directory.Person) loginlog.Event {
 		return func(p *directory.Person) loginlog.Event { return changed(p, app, who) }
 	}
+	const stolen = "|懷疑帳號遭盜用時，請先停用帳號並重新啟動 slapd，再恢復帳號。只換密碼無法中斷已開啟的 LDAP 連線"
 	for _, x := range []struct {
 		name, uid string
 		later     time.Duration
 		event     func(*directory.Person) loginlog.Event
 		want      string
 	}{
-		{"自己的密碼", own, 0, nil, "目前密碼會立即失效"},
+		{"自己的密碼", own, 0, nil, "目前密碼會立即失效" + stolen},
 		{"連結過期了", linked, 4 * day, by("ldapdesk-admin", "admin.wang"), ""},
-		{"別的工具設的", other, 0, by("", "cn=admin"), "目前密碼會立即失效"},
-		{"他自己改過，之後又被標成要改", other, 0, by("ldapdesk-portal", loginlog.Self), "目前密碼會立即失效"},
-		{"查不到", other, 0, nil, "目前密碼和先前的連結會立即失效"},
+		{"別的工具設的", other, 0, by("", "cn=admin"), "目前密碼會立即失效" + stolen},
+		{"他自己改過，之後又被標成要改", other, 0, by("ldapdesk-portal", loginlog.Self), "目前密碼會立即失效" + stolen},
+		{"查不到", other, 0, nil, "目前密碼和先前的連結會立即失效" + stolen},
 	} {
 		if got := warn(x.uid, x.later, x.event); got != x.want {
 			t.Errorf("%s：%q，應該是 %q", x.name, got, x.want)

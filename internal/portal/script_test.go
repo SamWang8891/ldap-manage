@@ -18,8 +18,8 @@ import (
 	assets "ldapdesk/web"
 )
 
-// inPage 用 node 跑 portal.js 裡的一個函式，每一組參數跑一次，回傳每一次的結果。l 是頁面的語言。
-func inPage(t *testing.T, l lang.Lang, name string, calls [][]any) []string {
+// inPage 用 node 跑 portal.js 裡的一個函式，每一組參數跑一次，回傳每一次的結果。l 是頁面的語言，with 是它要用到的別的函式。
+func inPage(t *testing.T, l lang.Lang, name string, calls [][]any, with ...string) []string {
 	t.Helper()
 	if _, err := exec.LookPath("node"); err != nil {
 		t.Skip("沒有 node，不檢查 JavaScript")
@@ -45,9 +45,9 @@ func inPage(t *testing.T, l lang.Lang, name string, calls [][]any) []string {
 		t.Fatal(err)
 	}
 	run := exec.Command("node", "-e", `const document = {documentElement: {lang: "`+l.Tag()+`"}};
-`+string(say)+"\n"+string(f)+`
+`+string(say)+"\n"+strings.Join(with, "\n")+"\n"+string(f)+`
 let text = "";
-process.stdin.on("data", (b) => (text += b)).on("end", () => console.log(JSON.stringify(JSON.parse(text).map((args) => `+name+`(...args)))));
+process.stdin.on("data", (b) => (text += b)).on("end", () => console.log(JSON.stringify(JSON.parse(text).map((args) => String(`+name+`(...args))))));
 process.stdin.setEncoding("utf8");`)
 	run.Stdin = strings.NewReader(string(in))
 	b, err := run.CombinedOutput()
@@ -107,6 +107,89 @@ func TestPasswordRulesInPage(t *testing.T) {
 			for j, got := range inPage(t, l, "badPassword", calls) {
 				if want := l.Err(password.Check(r, "ming.wang", secret.New(typed[j]))); got != want {
 					t.Errorf("第 %d 種規則，%q：網頁說 %q，程式說 %q", i+1, typed[j], got, want)
+				}
+			}
+		}
+	}
+}
+
+// 清單上的勾叉要和規則說的一樣：該有的都在清單上，而且能用的密碼一定全部打勾。
+func TestRulesListInPage(t *testing.T) {
+	r := config.Password{MinLength: 10, Require: []string{"symbol", "upper", "digit", "lower"}, ForbidUsername: true, ForbiddenWords: []string{"example", "Password"}}
+	var rules any
+	if err := json.Unmarshal([]byte(password.ForPage(lang.ZH, r, "ming.wang")), &rules); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"":                      "min,upper,lower,digit,symbol",
+		"Fine-Pass-777":         "",
+		"fine-pass":             "min,upper,digit",
+		"密碼要有大寫小寫數字":            "upper,lower,digit,symbol",
+		"xx-Ming.Wang-1":        "username",
+		"My-ＥＸＡＭＰＬＥ-password-1": "words,words",
+		"MING．WANG":             "min,lower,digit,symbol,username",
+	}
+	var calls [][]any
+	var typed []string
+	for s := range want {
+		calls, typed = append(calls, []any{rules, s}), append(typed, s)
+	}
+	listed := map[string]bool{}
+	for _, x := range password.Rules(lang.ZH, r) {
+		listed[x.ID] = true
+	}
+	for i, got := range inPage(t, lang.ZH, "lacking", calls) {
+		if got != want[typed[i]] {
+			t.Errorf("%q：缺 %q，應該是 %q", typed[i], got, want[typed[i]])
+		}
+		for id := range strings.SplitSeq(got, ",") {
+			if id != "" && !listed[id] {
+				t.Errorf("清單上沒有 %s", id)
+			}
+		}
+	}
+}
+
+// 產生的密碼一定要能用，不管設定檔怎麼寫，也不能每次都一樣。
+func TestRandomPasswordInPage(t *testing.T) {
+	js, err := fs.ReadFile(assets.FS, "static/portal.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bad := regexp.MustCompile(`(?ms)^function badPassword\(.*?^}`).Find(js)
+	for _, r := range []config.Password{
+		{MinLength: 10, Require: []string{"upper", "lower", "digit"}, ForbidUsername: true, ForbiddenWords: []string{"example", "a", "7"}},
+		{MinLength: 0},
+		{MinLength: 40, Require: []string{"symbol"}, ForbiddenWords: []string{"-", "_"}},
+	} {
+		var rules any
+		if err := json.Unmarshal([]byte(password.ForPage(lang.ZH, r, "ming.wang")), &rules); err != nil {
+			t.Fatal(err)
+		}
+		calls := make([][]any, 500)
+		for i := range calls {
+			calls[i] = []any{rules}
+		}
+		seen, count := map[string]bool{}, map[rune]int{}
+		for _, got := range inPage(t, lang.ZH, "randomPassword", calls, string(bad)) {
+			if err := password.Check(r, "ming.wang", secret.New(got)); err != nil || len(got) != max(16, r.MinLength) {
+				t.Errorf("%+v：產生了 %q，%v", r, got, err)
+			}
+			seen[got] = true
+			for _, c := range got {
+				count[c]++
+			}
+		}
+		if len(seen) != 500 {
+			t.Errorf("500 次只有 %d 種", len(seen))
+		}
+		if r.MinLength == 0 {
+			if len(count) != 64 {
+				t.Errorf("用到 %d 種字，應該是 64 種", len(count))
+			}
+			for c, n := range count { // 平均 125 次。符號和數字一定要有，所以稍微多一點
+				if n < 60 || n > 220 || strings.ContainsRune("0O1lI", c) {
+					t.Errorf("%q 出現 %d 次", c, n)
 				}
 			}
 		}

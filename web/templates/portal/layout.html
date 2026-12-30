@@ -42,16 +42,28 @@
 
 {{/* 一個輸入框。傳進來的是 field */}}
 {{define "field"}}<div class="field">
+{{- if .Rules}}
+<div class="title"><label for="{{.Name}}">{{.Label}}</label><button class="button link generate" type="button" hidden>{{t "產生隨機密碼" "Generate password"}}</button></div>
+<ul class="rules" id="{{.Name}}-hint">
+{{- range .Rules}}
+<li data-rule="{{.ID}}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle class="yet" cx="12" cy="12" r="3.5"/><path class="yes" d="M4.5 12.5l5 5 10-11"/><path class="no" d="M6 6l12 12M18 6L6 18"/></svg><span>{{.Text}}<span class="visually-hidden"></span></span></li>
+{{- end}}
+</ul>
+{{- else}}
 <label for="{{.Name}}">{{.Label}}</label>
+{{- end}}
 <input id="{{.Name}}" name="{{.Name}}" type="{{.Type}}" autocomplete="{{.Complete}}" required
 {{- if eq .Type "text"}} class="mono" value="{{.Value}}" autocapitalize="none" autocorrect="off" spellcheck="false"{{end}}
-{{- if or .Hint .Error}} aria-describedby="{{if .Error}}{{.Name}}-error{{end}}{{if .Hint}} {{.Name}}-hint{{end}}"{{end}}
+{{- if or .Hint .Rules .Error}} aria-describedby="{{if .Error}}{{.Name}}-error{{end}}{{if or .Hint .Rules}} {{.Name}}-hint{{end}}"{{end}}
 {{- if .Error}} aria-invalid="true"{{end}}{{if .Focus}} autofocus{{end}}>
 {{- with .Error}}
 <span class="error" id="{{$.Name}}-error">{{.}}</span>
 {{- end}}
 {{- with .Hint}}
 <span class="hint" id="{{$.Name}}-hint">{{.}}</span>
+{{- end}}
+{{- if .Rules}}
+<div class="made" hidden><span class="mono" translate="no"></span><button class="button" type="button">{{t "複製" "Copy"}}</button></div>
 {{- end}}
 </div>{{end}}
 

@@ -50,7 +50,7 @@ func TestRightsTable(t *testing.T) {
 					{"減服務", Manager, func() (*Plan, error) { return d.SetServices(uid, nil, []string{"mantis"}) }},
 					{"加管理員", Admin, func() (*Plan, error) { return d.SetServices(uid, []string{"harbor-admins"}, nil) }},
 					{"改 email", Admin, func() (*Plan, error) { return d.EditPerson(uid, Edit{Mail: uid + ".new@example.org"}) }},
-					{"改管理權限", Admin, func() (*Plan, error) { return d.SetDuties(uid, []string{"group:maintainer"}, nil) }},
+					{"改管理權限", Admin, func() (*Plan, error) { return d.SetDuties(uid, []string{"group:linux-team"}, nil) }},
 					{"停用", Manager, func() (*Plan, error) { return d.Disable(uid) }},
 					{"恢復", Manager, func() (*Plan, error) {
 						if level < Manager { // 他自己停用不了，先幫他停用，才看得出能不能恢復

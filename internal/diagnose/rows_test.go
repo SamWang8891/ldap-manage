@@ -129,7 +129,11 @@ func TestRows(t *testing.T) {
 		{"有很多把 SSH key", func(w *world) {
 			w.p.SSHKeys = []string{edKey + " a", edKey, edKey + " b", edKey + " c", edKey + " d"}
 		}, []Row{mail, groups, password, {RowKeys, "SSH 金鑰", "5 把：a、b、c…", true}}},
-		{"停用了，SSH key 還在", func(w *world) { w.disable(); w.p.SSHKeys = []string{edKey + " home"} },
+		{"停用了，SSH key 留著", func(w *world) { w.disable(); w.p.SSHKeys = []string{edKey + " home"} },
+			[]Row{mail, {RowGroups, "群組", "已全部移除", true}, {RowPassword, "密碼", "已停用", true}, {RowSamba, "Samba 密碼", "已停用", true}, {RowKeys, "SSH 金鑰", "保留 1 把，停用中：home", true}}},
+		{"自己鎖定的，服務照平常的樣子列", func(w *world) { w.selfLock(); w.p.SSHKeys = []string{edKey + " home"} },
+			[]Row{mail, groups, {RowPassword, "密碼", "已停用", true}, {RowSamba, "Samba 密碼", "已停用", true}, {RowKeys, "SSH 金鑰", "保留 1 把，停用中：home", true}}},
+		{"別的工具停用的，主機還讀得到 SSH key", func(w *world) { w.disable(); w.p.Mark, w.p.SSHKeys = nil, []string{edKey + " home"} },
 			[]Row{mail, {RowGroups, "群組", "已全部移除", true}, {RowPassword, "密碼", "已停用", true}, {RowSamba, "Samba 密碼", "已停用", true}, {RowKeys, "SSH 金鑰", "仍有 1 把：home", false}}},
 
 		{"剛剛才鎖住，但是那之後的紀錄還沒進來", func(w *world) { w.LogAt, w.p.Locked = ago(5*time.Minute), ago(3*time.Minute) },

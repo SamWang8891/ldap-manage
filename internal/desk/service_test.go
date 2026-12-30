@@ -31,7 +31,7 @@ func TestCheckNewService(t *testing.T) {
 		want string
 	}{
 		{"app-t-new", BadInput, "代號不需加前綴「app-」，請改用 t-new"},
-		{"vpn", NotNow, "vpn 已存在，服務帳號為 vpn-reader。變更密碼請執行 ldapdesk service passwd vpn"},
+		{"vpn", NotNow, "vpn 已存在，服務帳號為 vpn-lookup。變更密碼請執行 ldapdesk service passwd vpn"},
 		{"mantis", NotNow, "mantis 已存在。變更密碼請執行 ldapdesk service passwd mantis"},
 		{"ldapdesk-probe-x", BadInput, "代號不可用「ldapdesk-probe-」開頭，此前綴保留給檢查可見範圍的臨時帳號，會自動刪除"},
 		{"t-taken", BadInput, "名稱 app-t-taken 已由其他資料使用：" + other + taken},
@@ -56,7 +56,7 @@ func TestCheckNewService(t *testing.T) {
 		t.Errorf("得到 %v", err)
 	}
 	if ok, err := d.ServiceExists("vpn"); !ok || err != nil {
-		t.Errorf("vpn 的帳號是 vpn-reader：%v %v", ok, err)
+		t.Errorf("vpn 的帳號是 vpn-lookup：%v %v", ok, err)
 	}
 }
 

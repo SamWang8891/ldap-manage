@@ -87,7 +87,7 @@ func TestServices(t *testing.T) {
 	if !c.AdminOnly("harbor-admins") || c.AdminOnly("harbor") {
 		t.Error("AdminOnly 不對")
 	}
-	if c.ServiceOfAccount("VPN-reader") != "vpn" || c.ServiceOfAccount("gitlab") != "gitlab" {
+	if c.ServiceOfAccount("VPN-lookup") != "vpn" || c.ServiceOfAccount("gitlab") != "gitlab" {
 		t.Error("服務帳號對應的服務不對")
 	}
 	codes := []string{"zzz", "vpn", "aaa", "gitlab", "harbor-admins", "wikijs"}
@@ -158,7 +158,7 @@ func TestMistakes(t *testing.T) {
 		{"家目錄沒有帳號", "home: /home/{uid}", "home: /home/all", "account.home"},
 		{"家目錄有奇怪的字", "home: /home/{uid}", "home: '/home/{uid}] & [x'", "account.home"},
 		{"shell 不是路徑", "shell: /bin/bash", "shell: bash", "account.shell"},
-		{"服務帳號和別的服務的代號一樣", "account: vpn-reader", "account: gitlab", "services.list 第 4 項 (vpn) 的 account：需為小寫的服務帳號"},
+		{"服務帳號和別的服務的代號一樣", "account: vpn-lookup", "account: gitlab", "services.list 第 4 項 (vpn) 的 account：需為小寫的服務帳號"},
 		{"OU 不在最上層", "ou: ou=hq,dc", "ou: ou=hq,ou=people,dc", "orgs 第 1 項 (hq) 的 ou：需直接位於 dc=example,dc=org 底下"},
 		{"兩個角色共用群組", "cn=ldap-helpdesk-hq", "cn=ldap-managers-hq", "不能與 orgs 第 1 項 (hq) 的 managers 是同一個群組"},
 		{"名稱規則有括號", `'^[a-z][a-z0-9._-]{1,30}$'`, `'^([a-z])[a-z0-9._-]{1,30}$'`, "不能有 ( )"},
@@ -170,7 +170,7 @@ func TestMistakes(t *testing.T) {
 		{"服務沒有名稱", "      name: Harbor\n", "", "services.list 第 2 項 (harbor) 的 name：必填"},
 		{"服務的網址不完整", "url: https://git.example.org", "url: git.example.org", "services.list 第 1 項 (gitlab) 的 url：需為完整的網址"},
 		{"服務的網址裡有密碼", "url: https://git.example.org", "url: https://bot:pw@git.example.org", "services.list 第 1 項 (gitlab) 的 url：需為完整的網址"},
-		{"服務帳號打錯", "account: vpn-reader", "account: VPN Reader", "services.list 第 4 項 (vpn) 的 account：需為小寫的服務帳號"},
+		{"服務帳號打錯", "account: vpn-lookup", "account: VPN Lookup", "services.list 第 4 項 (vpn) 的 account：需為小寫的服務帳號"},
 		{"不認得的時區", "Asia/Taipei", "Asia/Taibei", "web.timezone"},
 		{"網段打錯", "172.23.0.0/16", "172.23.0.0.0/16", "不是有效的 IP 或網段"},
 		{"密碼長度比一次性密碼還長", "min_length: 10", "min_length: 25", "password.min_length"},
@@ -218,7 +218,7 @@ func TestYAMLMistakes(t *testing.T) {
 		{"用了 Tab", "  base: dc=example", "\tbase: dc=example", " 行：縮排不能用 Tab，請改用空格"},
 		{"少一個空格", "    mail_domain: example.org", "   mail_domain: example.org", " 行：縮排與前後幾行不一致"},
 		{"多一個空格", "    mail_domain: example.org", "     mail_domain: example.org", " 行：縮排與前後幾行不一致"},
-		{"少了右邊的括號", "not_people: [sssd-reader]", "not_people: [sssd-reader", " 行附近格式錯誤，通常是缺少引號、括號或空格"},
+		{"少了右邊的括號", "not_people: [unix-reader]", "not_people: [unix-reader", " 行附近格式錯誤，通常是缺少引號、括號或空格"},
 	} {
 		at := strings.Index(good, x.old)
 		if at < 0 {
@@ -317,7 +317,7 @@ func TestOnlyChecksWhatIsNeeded(t *testing.T) {
 		{"ldap.admin_dn", func(c *Config) { c.LDAP.AdminDN = "cn=admin" }},
 		{"services.base", func(c *Config) { c.Services.Base = "ou=Groups" }},
 		{"services.list 第 2 項 (harbor) 的 account", func(c *Config) { c.Services.List[1].Account = c.Services.List[0].Code }},
-		{"not_people", func(c *Config) { c.NotPeople = []string{"SSSD-Reader"} }},
+		{"not_people", func(c *Config) { c.NotPeople = []string{"UNIX-Reader"} }},
 	} {
 		c := load(t)
 		x.change(c)

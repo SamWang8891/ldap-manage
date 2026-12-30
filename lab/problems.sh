@@ -33,7 +33,7 @@ mod "uid=half_disabled,$E" "$END"
 mod "uid=half_in_group,$E" "$END\n-\n$NAS"
 mod "uid=half_samba_only,$E" "$NAS"
 # 下面是整台 server 的問題，ldapdesk check 要抓到
-mod "cn=sudo-admins,ou=unix,$B" "add: memberUid\nmemberUid: left.long.ago"
+mod "cn=sudo-access,ou=unix,$B" "add: memberUid\nmemberUid: left.long.ago"
 mod "cn=admins-all,ou=SUDOers,$B" "add: sudoUser\nsudoUser: left.sudo.rule"
 join ldap-protected protected_broken; person protected_broken; pw protected_broken; join app-mantis protected_broken
 join app-harbor-admins ming.wang

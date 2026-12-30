@@ -288,6 +288,8 @@ func (c *conn) modify(n uint64, names string) {
 			o.What = PasswordChanged
 		} else if strings.EqualFold(name, "pwdAccountLockedTime") && o.What == "" {
 			o.What = Unlocked
+		} else if strings.EqualFold(name, "pwdEndTime") && o.Who.DN == c.Me.DN && o.What == "" { // 別人改的是停用或恢復，操作紀錄裡有
+			o.What = SelfLocked
 		}
 	}
 }
@@ -415,7 +417,7 @@ func (p *Parser) mustChange(c *conn, at time.Time) {
 	}
 }
 
-// change 是改密碼或解鎖成功了，兩種都會把鎖和之前的失敗清掉。
+// change 是改密碼、解鎖或本人鎖定帳號成功了。之前的鎖都不用再算：前兩種會清掉，最後一種是整個帳號都停用了。
 func (p *Parser) change(c *conn, o op, at time.Time) {
 	by := c.Me.UID
 	if c.Me.DN == o.Who.DN {

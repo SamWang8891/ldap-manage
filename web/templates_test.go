@@ -194,7 +194,8 @@ func TestPagesInEnglish(t *testing.T) {
 		{"portal", "setpassword", some{"Person": "Amy"}},
 		{"portal", "delete", some{"Twin": true, "Key": some{"Name": "a"}, "Admin": "administrator"}},
 		{"portal", "password", some{"MustChange": true, "Note": some{"Password": true}, "Places": links}},
-		{"portal", "password", some{"MustChange": false, "Note": some{}, "Places": links, "Services": links}},
+		{"portal", "password", some{"MustChange": false, "Note": some{}, "Places": links, "Services": links, "Unlocker": "manager"}},
+		{"portal", "lock", some{"Problem": "x", "Text": links, "Field": some{}, "Keys": 2}},
 	} {
 		for _, l := range lang.All {
 			page := pagesIn(t, l, x.site)[x.page]

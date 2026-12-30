@@ -24,7 +24,7 @@ func TestChart(t *testing.T) {
 	now := time.Date(2026, 12, 24, 6, 31, 0, 0, time.UTC) // 14:31
 	ago := func(d time.Duration) time.Time { return now.Add(-d) }
 	login := func(at time.Duration, app, name string, what loginlog.What) desk.Login {
-		return desk.Login{At: ago(at), App: app, Where: name, What: what, Bad: what.Failed() || what == loginlog.NotFound || what == loginlog.Refused}
+		return desk.Login{At: ago(at), App: app, Where: name, What: what, Text: "結果", Bad: what.Failed() || what == loginlog.NotFound || what == loginlog.Refused}
 	}
 	const denied, locked, ok = loginlog.Denied, loginlog.Locked, loginlog.OK
 	// 圖寫成一行：每一列是「名字[多久一次] x失敗的位置 o成功的位置」
@@ -95,8 +95,11 @@ func TestChart(t *testing.T) {
 		burst = append(burst, login(time.Duration(i)*20*time.Millisecond, "gitlab", "GitLab", denied))
 	}
 	c := newChart(cfg, &desk.View{Logins: burst}, now)
-	if n := len(c.Rows[0].Fails); n != 2 || c.Rows[0].Fails[0].Tip != "14:30 失敗 2999 次" || c.Rows[0].Fails[1].Tip != "14:31 失敗" {
-		t.Errorf("畫了 %d 個：%+v", n, c.Rows[0].Fails[0])
+	if n := len(c.Rows[0].Fails); n != 2 {
+		t.Fatalf("畫了 %d 個：%+v", n, c.Rows[0].Fails[0])
+	}
+	if x := c.Rows[0].Fails[0]; x.Title != "失敗 2999 次" || len(x.Facts) != 1+maxInTip+1 || x.Facts[len(x.Facts)-1] != (fact{"更早", "2993 筆"}) {
+		t.Errorf("說明是 %+v", x.tip)
 	}
 
 	// 刻度是每半小時，靠邊的字不能超出去，也不能和最右邊的「現在」疊在一起
@@ -129,6 +132,60 @@ func TestChart(t *testing.T) {
 	}
 }
 
+// 滑鼠移到一格上，要說是什麼時候、從哪裡、結果怎樣。
+func TestChartTips(t *testing.T) {
+	cfg, err := config.Load(filepath.Join(labtest.Root(), "lab", "config.yaml"), config.ForAdmin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 24, 6, 31, 0, 0, time.UTC) // 14:31
+	login := func(second int, ip string, change ...func(*desk.Login)) desk.Login {
+		l := desk.Login{At: now.Add(-time.Hour + time.Duration(second)*time.Second), UID: "ming.wang", App: "gitlab", Where: "GitLab", IP: ip, What: loginlog.Denied, Text: "密碼錯誤", Bad: true}
+		for _, f := range change {
+			f(&l)
+		}
+		return l
+	}
+	locks := func(l *desk.Login) { l.Locks = true }
+	mail := func(l *desk.Login) { l.UID = "ming.wang@example.org" }
+	good := func(l *desk.Login) { l.What, l.Text, l.Bad = loginlog.OK, "登入成功", false }
+	unknown := func(l *desk.Login) { l.App, l.Where = "", "這台電腦" }
+	for _, x := range []struct {
+		name   string
+		logins []desk.Login // 新的在前
+		want   string
+	}{
+		{"一次", []desk.Login{login(7, "10.0.0.1")}, "!密碼錯誤 | 時間 13:31:07 | 服務 GitLab | 來源 IP 10.0.0.1 (服務主機)"},
+		{"成功", []desk.Login{login(7, "10.0.0.1", good)}, "登入成功 | 時間 13:31:07 | 服務 GitLab | 來源 IP 10.0.0.1 (服務主機)"},
+		{"這次開始鎖", []desk.Login{login(7, "10.0.0.1", locks)}, "!密碼錯誤，觸發鎖定 | 時間 13:31:07 | 服務 GitLab | 來源 IP 10.0.0.1 (服務主機)"},
+		{"用 email 登入", []desk.Login{login(7, "10.0.0.1", mail)}, "!密碼錯誤 | 時間 13:31:07 | 服務 GitLab | 來源 IP 10.0.0.1 (服務主機) | 帳號 ming.wang@example.org"},
+		{"不知道是哪個服務，就不能說那是服務的主機", []desk.Login{login(7, "10.0.0.9", unknown)}, "!密碼錯誤 | 時間 13:31:07 | 服務 未知服務 (這台電腦) | 來源 IP 10.0.0.9"},
+		{"不知道 IP", []desk.Login{login(7, "")}, "!密碼錯誤 | 時間 13:31:07 | 服務 GitLab"},
+		{"同一分鐘好幾次，一樣的只寫一次", []desk.Login{login(9, "10.0.0.1", locks), login(8, "10.0.0.1"), login(7, "10.0.0.1")},
+			"!失敗 3 次 | 服務 GitLab | 來源 IP 10.0.0.1 (服務主機) | 13:31:09 密碼錯誤，觸發鎖定 | 13:31:08 密碼錯誤 | 13:31:07 密碼錯誤"},
+		{"同一分鐘從不同的地方", []desk.Login{login(8, "10.0.0.2", mail), login(7, "10.0.0.1")},
+			"!失敗 2 次 | 服務 GitLab | 13:31:08 密碼錯誤，10.0.0.2，ming.wang@example.org | 13:31:07 密碼錯誤，10.0.0.1"},
+	} {
+		c := newChart(cfg, &desk.View{Person: &directory.Person{UID: "ming.wang"}, Logins: x.logins}, now)
+		m := append(slices.Clone(c.Rows[0].Fails), c.Rows[0].OKs...)[0]
+		got := m.Title
+		if m.Bad {
+			got = "!" + got
+		}
+		for _, f := range m.Facts {
+			got += " | " + f.Name + " " + f.Text
+		}
+		if got != x.want {
+			t.Errorf("%s：\n%s\n應該是\n%s", x.name, got, x.want)
+		}
+	}
+
+	c := newChart(cfg, &desk.View{Logins: []desk.Login{login(0, "")}, Locked: []desk.Span{{From: now.Add(-12 * time.Minute), To: now.Add(3 * time.Minute)}}}, now)
+	if x := c.Locked[0]; x.Title != "帳號已鎖定" || !slices.Equal(x.Facts, []fact{{"時間", "14:19 到 14:34"}}) {
+		t.Errorf("鎖定的那一段是 %+v", x)
+	}
+}
+
 // 圖不能只有顏色和形狀：頁面上要有文字，滑鼠停在上面也要有時間。
 func TestChartOnPage(t *testing.T) {
 	l := newLab(t)
@@ -147,6 +204,11 @@ func TestChartOnPage(t *testing.T) {
 	for _, n := range c.all(func(n *node) bool { return (n.tag == "rect" || n.tag == "circle") && !n.class("edge") }) {
 		if n.all(func(n *node) bool { return n.tag == "title" }) == nil {
 			t.Error("有沒有時間的記號")
+		}
+	}
+	for _, s := range []string{"\n時間：", "\n服務：GitLab\n來源 IP：10.0.0.1 (服務主機)</title>"} { // admin.js 照這個樣子拆
+		if strings.Count(b.body, s) < 6 {
+			t.Errorf("說明裡少了 %q", s)
 		}
 	}
 }

@@ -138,7 +138,7 @@ func TestEnglishWords(t *testing.T) {
 	w.p.SSHKeys = []string{edKey + " home"}
 	w.english()
 	p := find(t, w.check(), Locked)
-	const facts = "Cause=Repeated sign-ins with an old password|Source=GitLab, 172.19.0.1 (service host)|Frequency=Every 2 minutes|" +
+	const facts = "Cause=Repeated sign-ins with an old password|Source=GitLab, 172.20.0.1 (service host)|Frequency=Every 2 minutes|" +
 		"Since=1:52 PM|Saved on=The user's computer|Unlocks automatically=2:39 PM"
 	var got []string
 	for _, f := range p.Facts {

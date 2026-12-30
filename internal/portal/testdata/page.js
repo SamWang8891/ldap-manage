@@ -30,7 +30,7 @@ class Node {
 // open 打開一頁。forms 是上面的表單，lang 是頁面的語言。回傳這一頁和它做過的事。
 function open(path, { dataset = {}, forms = [], lang = "zh-Hant-TW" } = {}) {
   const url = new URL(path, "https://password.example.org");
-  const page = new Node("body", { dataset, addresses: [], timers: [], now: 0, ids: {}, forms });
+  const page = new Node("body", { dataset, addresses: [], timers: [], now: 0, random: 1, ids: {}, forms });
   const make = (tag, props) => new Node(tag, { page, ...props });
   const id = (name, node) => (page.ids[name] = Object.assign(node, { id: name, page }));
   id("sending", make("p"));
@@ -43,8 +43,10 @@ function open(path, { dataset = {}, forms = [], lang = "zh-Hant-TW" } = {}) {
       input.parentElement = make("div");
     }
     if (form.show) Object.assign(form.show, { page, closest: () => form, querySelector: () => form.show.box });
-    form.querySelectorAll = () => Object.values(form.inputs);
+    form.querySelectorAll = (what) => (what === "[data-rule]" ? form.rules : Object.values(form.inputs));
+    form.querySelector = (what) => ({ ".made": form.made, ".generate": form.generate })[what];
   }
+  page.copied = [];
   const location = { pathname: url.pathname, hash: url.hash, replace: (to) => (page.wentTo = to), reload: () => (page.reloaded = true) };
   const document = {
     body: page, forms, documentElement: { lang },
@@ -61,6 +63,9 @@ function open(path, { dataset = {}, forms = [], lang = "zh-Hant-TW" } = {}) {
   };
   vm.runInNewContext(source, {
     document, location,
+    crypto: { getRandomValues: (list) => list.map(() => (page.random = (page.random * 5 + 7) % 256)) },
+    navigator: { clipboard: { writeText: async (text) => { if (page.noCopy) throw new Error("no"); page.copied.push(text); } } },
+    getSelection: () => ({ selectAllChildren: (node) => (page.selected = node) }),
     history: { replaceState: (a, b, to) => page.addresses.push(to) },
     Date: { now: () => page.now },
     addEventListener: (name, f) => page.addEventListener(name, f),
@@ -99,21 +104,28 @@ for (const [typed, on] of [["ming.wang@Branch.example.org ", 1], ["ming.wang", -
 }
 
 // 改密碼的表單
+const rules = { Min: 10, Max: 256, Need: [{ ID: "digit", Name: "數字", Chars: "0123456789" }], Not: [{ ID: "username", Plain: "ming", Name: "帳號名稱" }] };
 const password = (old, fresh, again) => new Node("form", {
-  dataset: { rules: JSON.stringify({ Min: 10, Max: 256, Need: [], Not: [] }) },
+  dataset: { rules: JSON.stringify(rules) },
   inputs: { old: new Node("input", { value: old }), new: new Node("input", { value: fresh }), again: new Node("input", { value: again }) },
+  rules: ["min", "digit", "username", "old"].map((rule) => {
+    const said = new Node("span");
+    return new Node("li", { dataset: { rule }, said, querySelector: () => said });
+  }),
+  generate: new Node("button", { hidden: true }),
+  made: new Node("div", { hidden: true, children: [new Node("span"), new Node("button")] }),
   button: new Node("button", { textContent: "變更密碼" }),
   show: new Node("label", { hidden: true, box: new Node("input", { checked: false }) }),
 });
 for (const [fresh, again, at, text, lang] of [
   ["short", "short", "new", "密碼至少需要 10 個字元"],
-  ["the-old-one", "the-old-one", "new", "新密碼不能與目前密碼相同"],
-  ["the-new-one", "the-new-on", "again", "兩次輸入的密碼不一致"],
+  ["the-old-one-1", "the-old-one-1", "new", "新密碼不能與目前密碼相同"],
+  ["the-new-one-1", "the-new-one", "again", "兩次輸入的密碼不一致"],
   ["short", "short", "new", "Password must be at least 10 characters", "en-US"],
-  ["the-old-one", "the-old-one", "new", "New password can't be the same as the current one", "en-US"],
-  ["the-new-one", "the-new-on", "again", "Passwords don't match", "en-US"],
+  ["the-old-one-1", "the-old-one-1", "new", "New password can't be the same as the current one", "en-US"],
+  ["the-new-one-1", "the-new-one", "again", "Passwords don't match", "en-US"],
 ]) {
-  const form = password("the-old-one", fresh, again);
+  const form = password("the-old-one-1", fresh, again);
   const page = open("/", { forms: [form], lang });
   assert.ok(form.fire("submit").defaultPrevented, text + "：不能送出去");
   assert.equal(page.focused, form.inputs[at], text + "：游標要在那一格");
@@ -125,7 +137,7 @@ for (const [fresh, again, at, text, lang] of [
 }
 
 {
-  const form = password("the-old-one", "the-new-one", "the-new-one");
+  const form = password("the-old-one-1", "the-new-one-1", "the-new-one-1");
   const page = open("/", { forms: [form], dataset: { left: "600", over: "/login?why=idle" } });
   form.inputs.new.fire("input");
   assert.equal(form.inputs.new.parentElement.children[0].textContent, "符合密碼規則");
@@ -153,3 +165,50 @@ for (const [fresh, again, at, text, lang] of [
   assert.ok(form.wasReset, "打到一半的密碼不能留在畫面上");
   assert.equal(page.wentTo, "/login?why=idle");
 }
+
+// 邊打邊標：清單上每一條是勾、叉，還是還不知道
+for (const [old, typed, marks, seen] of [
+  ["the-old-one-1", "", ["", "", "", ""], ""],
+  ["the-old-one-1", "short", ["no", "no", "yes", "yes"], ""], // 清單上看得到的，不用再寫一次
+  ["the-old-one-1", "the-old-one-1", ["yes", "yes", "yes", "no"], ""],
+  ["", "the-new-one-1", ["yes", "yes", "yes", ""], ""], // 還沒打目前的密碼，不能說不一樣
+  ["the-old-one-1", "xx-MING-xx-1", ["yes", "yes", "no", "yes"], "密碼不能包含帳號名稱"],
+  ["the-old-one-1", "the-new-one-1 ", ["yes", "yes", "yes", "yes"], "密碼前後不能有空白"], // 清單上沒有的，要寫出來
+]) {
+  const form = password(old, typed, "");
+  open("/", { forms: [form] });
+  const state = form.inputs.new.parentElement.children[0];
+  form.inputs[old && typed === "the-old-one-1" ? "old" : "new"].fire("input"); // 改目前的密碼，也要重新比
+  assert.deepEqual(form.rules.map((rule) => rule.className), marks, typed);
+  assert.deepEqual(form.rules.map((rule) => rule.said.textContent), marks.map((x) => ({ yes: "，符合", no: "，不符合" })[x] ?? ""), "用聽的也要知道");
+  assert.equal(state.className === "hint" ? state.textContent : "", seen, typed);
+}
+
+// 產生隨機密碼：兩格都填好，看得到也可以複製。自己改過就不是那一個了
+(async () => {
+  const form = password("the-old-one-1", "short", "x");
+  const page = open("/", { forms: [form] });
+  const [secret, copy] = form.made.children, state = form.inputs.new.parentElement.children[0];
+  assert.ok(!form.generate.hidden && form.made.hidden, "有 JavaScript 才有產生的按鈕");
+  form.generate.fire("click");
+  const first = secret.textContent;
+  assert.match(first, /^[A-HJ-NP-Za-km-z2-9_.+=!?-]{16}$/);
+  assert.deepEqual([form.inputs.new.value, form.inputs.again.value, form.made.hidden], [first, first, false]);
+  assert.deepEqual(form.rules.map((rule) => rule.className), ["yes", "yes", "yes", "yes"]);
+  assert.match(state.textContent, /^已填入兩個欄位/);
+  form.generate.fire("click");
+  assert.notEqual(secret.textContent, first, "再按一次要換一個");
+
+  await Promise.all(copy.on.click.map((f) => f()));
+  assert.deepEqual([page.copied, state.textContent], [[secret.textContent], "已複製，請存到密碼管理員"]);
+  page.noCopy = true;
+  await Promise.all(copy.on.click.map((f) => f()));
+  assert.equal(page.selected, secret, "不能複製的瀏覽器，幫他選好");
+  assert.match(state.textContent, /請手動複製$/);
+
+  form.inputs.new.fire("input");
+  assert.deepEqual([form.made.hidden, secret.textContent], [true, ""], "自己改過了，下面那個就要收起來");
+  form.generate.fire("click");
+  form.fire("reset");
+  assert.equal(secret.textContent, "", "自動登出的時候不能留在畫面上");
+})();

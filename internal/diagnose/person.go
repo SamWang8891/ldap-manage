@@ -134,6 +134,15 @@ func (c *checkup) ask(do string) string {
 // disabled 是停用的人：收乾淨了沒有。還剩下哪些，檢查表的「群組」那一列有全部的。
 func (c *checkup) disabled() {
 	l := c.leftover()
+	if c.p.SelfLocked() && !l.samba { // 群組本來就要留著，恢復之後才不用重新加
+		c.add(Problem{
+			ID: SelfLocked, Title: c.t("使用者自行鎖定帳號", "Locked by the user"), Short: c.t("自行鎖定", "Locked by user"),
+			Facts:  []Fact{{c.t("鎖定時間", "Locked at"), c.clock(c.p.Mark.At)}},
+			Detail: c.t("帳號可能遭盜用。請先向使用者本人確認，再恢復帳號，恢復時會產生新的密碼連結", "The account may be compromised. Check with the user first, then restore the account. That creates a new password link"),
+			Fixes:  []Fix{Restore},
+		})
+		return
+	}
 	if l.none() {
 		c.add(Problem{
 			ID: Disabled, Title: c.t("已停用", "Disabled"), Short: c.t("已停用", "Disabled"),
@@ -176,7 +185,7 @@ func (c *checkup) stopped() Fact {
 // leftover 是停用之後還沒收回來的東西。
 type leftover struct {
 	samba  bool     // Samba 還能登入
-	keys   bool     // SSH 金鑰還在
+	keys   bool     // SSH 金鑰還在，而且主機還讀得到
 	places []string // 還在哪些服務、角色、群組、sudo 規則裡。只有系統管理員能收的在後面
 }
 
@@ -202,7 +211,8 @@ func (l leftover) text(in lang.Lang) string {
 // leftover 不算受保護的群組：停用的人留在裡面，才會維持只有系統管理員能動他。
 func (c *checkup) leftover() leftover {
 	p := c.p
-	l := leftover{keys: len(p.SSHKeys) > 0, samba: p.HasSamba() && !p.SambaOff()}
+	// 有停用標記的，權限規則就不給主機讀金鑰了，所以留著沒關係。別的工具停用的沒有標記
+	l := leftover{keys: len(p.SSHKeys) > 0 && (p.Mark == nil || p.Mark.Kind != directory.Disabled), samba: p.HasSamba() && !p.SambaOff()}
 	var codes, others []string
 	for _, g := range c.Snap.Groups {
 		// 服務看的是他自己的資料，不是群組的名單，所以只剩其中一邊也算還在

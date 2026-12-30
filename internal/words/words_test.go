@@ -110,14 +110,14 @@ func TestApp(t *testing.T) {
 	for code, want := range map[string]string{
 		"gitlab": "GitLab", "grafana": "grafana", "": "",
 		"ldapdesk-portal": "自助網站", "ldapdesk-admin": "管理網站", "ldapdesk-tui": "TUI", "ldapdesk-cli": "CLI",
-		"sssd-reader": "主機",
+		"unix-reader": "主機",
 	} {
 		if got := App(c, code); got != want {
 			t.Errorf("%q 得到「%s」，應該是「%s」", code, got, want)
 		}
 	}
-	c.Services.List = append(c.Services.List, config.Service{Code: "sssd-reader", Name: "跳板機"})
-	if got := App(c, "sssd-reader"); got != "跳板機" {
+	c.Services.List = append(c.Services.List, config.Service{Code: "unix-reader", Name: "跳板機"})
+	if got := App(c, "unix-reader"); got != "跳板機" {
 		t.Errorf("設定檔有寫名稱就要用設定檔的，得到「%s」", got)
 	}
 	c.NotPeople = append(c.NotPeople, "scanner") // 不只一個就不知道哪個是主機的
@@ -158,7 +158,7 @@ func TestEnglish(t *testing.T) {
 			t.Errorf("得到 %q，應該是 %q", x.got, x.want)
 		}
 	}
-	for _, code := range []string{"ldapdesk-portal", "ldapdesk-admin", "ldapdesk-tui", "ldapdesk-cli", "sssd-reader"} {
+	for _, code := range []string{"ldapdesk-portal", "ldapdesk-admin", "ldapdesk-tui", "ldapdesk-cli", "unix-reader"} {
 		if got := App(c, code); got == "" || got == code || strings.ContainsFunc(got, func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
 			t.Errorf("%s 得到 %q", code, got)
 		}

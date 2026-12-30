@@ -79,6 +79,7 @@ CSP 不准 style="…"，要改樣子只能加 class。
   --warn-back: #FFF1D6;
   --good: #1B6E3C;
   --good-back: #E3F3E8;
+  --good-line: #B4DCC1;
   --off-back: #EBEEF3; /* 已停用 */
 
   --sans: "Source Sans 3", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
@@ -297,7 +298,7 @@ main[aria-busy="true"] { opacity: .5; transition: opacity 0s .3s; } /* 換 tab �
 
 .panel:not([open]) > summary { border-bottom: 0; }
 
-.warning {
+.warning, .done { /* done 是做好了，接下來還有什麼要做 */
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -308,17 +309,23 @@ main[aria-busy="true"] { opacity: .5; transition: opacity 0s .3s; } /* 換 tab �
   background: var(--bad-back);
 }
 
-.warning h2 { color: var(--bad); font-weight: 700; text-wrap: balance; }
+.done { border-color: var(--good-line); background: var(--good-back); }
 
-.warning p { max-width: 46em; }
+:is(.warning, .done) h2 { color: var(--bad); font-weight: 700; text-wrap: balance; }
+
+.done h2 { color: var(--good); }
+
+:is(.warning, .done) p { max-width: 46em; }
 
 .warning .actions { padding-top: 4px; }
 
-.warning ul { padding: 0; list-style: none; }
+:is(.warning, .done) ul { padding: 0; list-style: none; }
 
-.warning li { padding: 10px 0; border-top: 1px solid var(--bad-line); }
+:is(.warning, .done) li { padding: 10px 0; border-top: 1px solid var(--bad-line); }
 
-.warning li:last-child { padding-bottom: 0; }
+.done li { border-color: var(--good-line); }
+
+:is(.warning, .done) li:last-child { padding-bottom: 0; }
 
 .info { min-width: 0; padding: 12px 18px; border-radius: var(--radius); background: var(--info-back); }
 

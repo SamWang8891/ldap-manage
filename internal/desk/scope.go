@@ -154,7 +154,7 @@ func (d *Desk) withinWords(entry string) string {
 // scopeSee 和 scopeChange 是看得到、改得了哪些，用設定檔取的名稱。
 func (d *Desk) scopeSee(s scope.Scope) string {
 	if !s.Limited {
-		return d.t("密碼以外的所有屬性", "All attributes except passwords")
+		return d.t("密碼和密碼狀態以外的所有屬性", "All attributes except passwords and password status")
 	}
 	return d.cfg.Lang.Join(append([]string{d.t("基本資料", "Basic info")}, d.fieldNames(s.See)...))
 }
@@ -229,7 +229,7 @@ func (d *Desk) scopeChanges(snap *directory.Snapshot, old, now scope.Scope) (out
 		out = append(out, d.t("新增可讀取：%s", "Newly readable: %s", names(more)))
 	}
 	if old.Limited && !now.Limited {
-		out = append(out, d.t("可讀取密碼以外的所有屬性", "All attributes except passwords become readable"))
+		out = append(out, d.t("可讀取密碼和密碼狀態以外的所有屬性", "All attributes except passwords and password status become readable"))
 	}
 	a, b = change(old), change(now)
 	if lost := without(a, b); len(lost) > 0 {

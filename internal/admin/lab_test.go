@@ -29,7 +29,10 @@ import (
 	"ldapdesk/internal/web"
 )
 
-func TestMain(m *testing.M) { labtest.Main(m, "--roles", true) }
+func TestMain(m *testing.M) {
+	refusalStep = 0
+	labtest.Main(m, "--roles", true)
+}
 
 // lab 是一個測試要用的東西：自己的網站和資料庫、可以往前調的時鐘，和一條 cn=admin 的連線，拿來準備和檢查資料。
 type lab struct {
@@ -113,6 +116,9 @@ func (l *lab) hide(s ...string) {
 
 // clean 說 log 和操作紀錄裡沒有密碼、連結，也沒有沒想到的錯誤。
 func (l *lab) clean() {
+	if l.t.Failed() { // 連不到 LDAP 之類的，真正的原因只寫在 log 裡
+		l.t.Logf("網站的 log：\n%s", l.logged())
+	}
 	audits, err := l.store.Audits(store.AuditQuery{})
 	if err != nil {
 		l.t.Error(err)

@@ -109,11 +109,11 @@ func TestKnown(t *testing.T) {
 		search(1, 1, 1, member("gitlab", "ming.wang"), 1), search(2, 1, 2, "(mail=Admin.Wang@example.org)", 1),
 		search(3, 1, 3, member("gitlab", "passw0rd"), 0), search(4, 1, 4, "(uid=nobody)", 0),
 		login(5, 2, "10.0.0.6", "typo", 49), login(6, 3, "10.0.0.6", "jh.lin", 0), login(7, 4, "10.0.0.6", "ming.wang", 0),
-		login(8, 5, "10.0.0.6", "sssd-reader", 0), accept(9, 6, "10.0.0.6"), bind(9, 6, 0, "cn=admin,{B}", 0),
+		login(8, 5, "10.0.0.6", "unix-reader", 0), accept(9, 6, "10.0.0.6"), bind(9, 6, 0, "cn=admin,{B}", 0),
 		search(10, 3, 1, "(uid=not.a.service)", 1), bind(11, 3, 2, "", 0),
 	))
 	want := map[string]float64{"cn=gitlab": .03, "ming.wang": 7.03, "admin.wang@example.org": 2.001,
-		"jh.lin": 6.03, "sssd-reader": 8.03, "cn=admin": 9.03}
+		"jh.lin": 6.03, "unix-reader": 8.03, "cn=admin": 9.03}
 	got := map[string]float64{}
 	for k, at := range d.known {
 		got[k] = at.Sub(day).Seconds()

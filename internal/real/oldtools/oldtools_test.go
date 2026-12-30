@@ -1,5 +1,5 @@
 // Package oldtools 拿真的 LTB Self Service Password 和 LDAP Account Manager 照 slapd/README.md 一步一步做。
-// 改 server 的那幾個星期這兩個舊工具還有人在用：不能有人突然改不了密碼，也不能以為鎖住了人，其實他還進得來。
+// 改 server 的期間，舊工具可能還有人在用：不能有人突然改不了密碼，也不能以為鎖住了人，其實他還進得來。
 //
 //	LDAPDESK_REAL=1 go test ./internal/real/oldtools/ -v
 //
@@ -78,7 +78,7 @@ func (w *world) records(t *testing.T) {
 	w.change(t, site, &person{"desk.lee", "Wrong-Password-1"})
 	w.change(t, site, &person{"desk.lee", labtest.People.Reveal()})
 
-	list, err := w.board(t).LoginsOf("desk.lee", desk.LoginFilter{App: "ssp", Since: since})
+	list, err := w.board(t).LoginsOf("desk.lee", desk.LoginFilter{App: "pwpage", Since: since})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,10 +137,10 @@ func (w *world) lamLock(t *testing.T) {
 	}
 	samba("[U          ]")
 
-	if got := w.readme(t, "./list-lam-locked.sh"); got != "LOCKED\tuid="+uid+"\n" {
+	if got := w.readme(t, "./list-locked.sh"); got != "LOCKED\tuid="+uid+"\n" {
 		t.Errorf("名單是 %q", got)
 	}
-	w.readme(t, "./list-lam-locked.sh --ldif > /tmp/disable.ldif; ./apply.sh /tmp/disable.ldif")
+	w.readme(t, "./list-locked.sh --ldif > /tmp/disable.ldif; ./apply.sh /tmp/disable.ldif")
 	lam.setPassword(uid, "Given-Password-2")
 	if e := w.entry(t, uid); e.GetAttributeValue("sambaAcctFlags") != "[DU         ]" || e.GetAttributeValue("sshPublicKey") != "" {
 		t.Errorf("停用沒有做完：%s", e.GetAttributeValue("sambaAcctFlags"))

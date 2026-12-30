@@ -49,7 +49,7 @@ func TestWhoChangedHim(t *testing.T) {
 func TestServerPage(t *testing.T) {
 	l := newLab(t)
 	uid := l.person("hq", "", "gitlab")
-	l.ok(l.root.Modify("cn=maintainer,"+l.cfg.Access.PosixGroupsBase, directory.Add("memberUid", uid)))
+	l.ok(l.root.Modify("cn=linux-team,"+l.cfg.Access.PosixGroupsBase, directory.Add("memberUid", uid)))
 	u := l.open("admin.wang").sees("警告", "按 ! 檢視").press("!").sees("系統檢查（", "警告")
 	s := u.m.top().(*server)
 	for s.on.ID != "admin_unprotected" || s.on.Who != uid {

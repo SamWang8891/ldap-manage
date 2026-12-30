@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math/rand/v2"
@@ -304,7 +305,7 @@ func TestLimitFromConfig(t *testing.T) {
 		tries  int
 		window time.Duration
 	}{
-		{"線上的設定", lockout, 3, 20 * time.Minute},
+		{"範例的設定", lockout, 3, 20 * time.Minute},
 		{"比較寬", config.Lockout{MaxFailure: 10, CountInterval: 600, Duration: 900}, 8, 15 * time.Minute},
 		{"最少的 3 次也要留一次", config.Lockout{MaxFailure: 3, CountInterval: 900, Duration: 900}, 1, 20 * time.Minute},
 		{"不會自己解開的，一樣看多久不算", config.Lockout{MaxFailure: 5, CountInterval: 1800, Duration: 0}, 3, 35 * time.Minute},
@@ -425,5 +426,25 @@ func TestRefused(t *testing.T) {
 	}
 	if got := miss("one.more", "office", good); got != "不對。再錯一次需等待 15 分鐘" {
 		t.Errorf("這個 IP 只剩一次，得到「%s」", got)
+	}
+}
+
+// 快的、慢的都落在同一格，看不出差別。他走了就不用等。
+func TestEven(t *testing.T) {
+	const step = 60 * time.Millisecond
+	for _, spent := range []time.Duration{0, 10 * time.Millisecond, 40 * time.Millisecond} {
+		began := time.Now()
+		time.Sleep(spent)
+		Even(t.Context(), began, step)
+		if d := time.Since(began); d < step || d >= 2*step {
+			t.Errorf("花了 %s 的，在 %s 回答", spent, d)
+		}
+	}
+	gone, cancel := context.WithCancel(t.Context())
+	cancel()
+	if began := time.Now(); true {
+		if Even(gone, began, time.Hour); time.Since(began) > time.Second {
+			t.Error("他已經走了還在等")
+		}
 	}
 }

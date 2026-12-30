@@ -1,0 +1,26 @@
+{{define "title"}}{{t "鎖定我的帳號 - 我的帳號" "Lock my account - My account"}}{{end}}
+
+{{define "main"}}
+<section class="stack">
+<h1>{{t "鎖定我的帳號？" "Lock your account?"}}</h1>
+{{with .Problem}}<div class="warning" role="alert"><p>{{.}}</p>
+{{template "contact" $.Contact}}</div>{{end}}
+<ul>
+{{- range .Text}}
+<li>{{.}}</li>
+{{- end}}
+</ul>
+<form class="card stack" method="post" action="/lock">
+<input type="hidden" name="for" value="{{.UID}}">
+<input name="username" value="{{.UID}}" autocomplete="username" hidden>
+{{template "field" .Field}}
+{{template "show"}}
+{{with .Keys}}<label class="check wide"><input type="checkbox" name="keys" value="1"{{if $.Drop}} checked{{end}}>{{t "刪除 %d 把 SSH 金鑰，刪除後無法復原" "Delete my SSH keys (%d). This can't be undone" .}}</label>
+<p class="hint">{{t "金鑰可能外洩時請勾選。未勾選時，鎖定期間無法使用，恢復帳號後可再次使用" "Select this if a key may have leaked. Otherwise, the keys stop working while the account is locked and work again once it's restored"}}</p>{{end}}
+<div class="actions">
+<button class="button danger">{{t "鎖定我的帳號" "Lock my account"}}</button>
+<a class="button link" href="/">{{t "取消" "Cancel"}}</a>
+</div>
+</form>
+</section>
+{{end}}

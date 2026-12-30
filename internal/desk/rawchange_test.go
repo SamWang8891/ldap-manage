@@ -220,8 +220,8 @@ func TestSameGroupNumber(t *testing.T) {
 	group := func(number string) []directory.Attr {
 		return []directory.Attr{attr("objectClass", "posixGroup"), attr("cn", "t-raw-gid"), attr("gidNumber", number)}
 	}
-	want := []string{"gidNumber 10002 與 cn=maintainer 重複，主機會視為同一群組"}
-	if plan, err := d.RawCreate(entry, group("10002")); err != nil || !slices.Equal(plan.Warn, want) {
+	want := []string{"gidNumber 20002 與 cn=linux-team 重複，主機會視為同一群組"}
+	if plan, err := d.RawCreate(entry, group("20002")); err != nil || !slices.Equal(plan.Warn, want) {
 		t.Errorf("得到 %+v %v", plan, err)
 	}
 	plan, err := d.RawCreate(entry, group("61804"))
@@ -230,12 +230,12 @@ func TestSameGroupNumber(t *testing.T) {
 		t.Errorf("沒有人用的號碼不用提醒：%q", plan.Warn)
 	}
 	l.run(plan, nil)
-	if plan, err := d.RawModify(entry, []directory.Mod{directory.Replace("gidNumber", "10002")}); err != nil || !slices.Equal(plan.Warn, want) {
+	if plan, err := d.RawModify(entry, []directory.Mod{directory.Replace("gidNumber", "20002")}); err != nil || !slices.Equal(plan.Warn, want) {
 		t.Errorf("得到 %+v %v", plan, err)
 	}
 	// 人的 gidNumber 本來就都一樣
 	uid := l.person("hq")
-	if plan, err := d.RawModify(l.cfg.PersonDN(l.cfg.Org("hq"), uid), []directory.Mod{directory.Replace("gidNumber", "10002")}); err != nil || len(plan.Warn) != 0 {
+	if plan, err := d.RawModify(l.cfg.PersonDN(l.cfg.Org("hq"), uid), []directory.Mod{directory.Replace("gidNumber", "20002")}); err != nil || len(plan.Warn) != 0 {
 		t.Errorf("得到 %+v %v", plan, err)
 	}
 }
@@ -268,10 +268,10 @@ func TestRawCopy(t *testing.T) {
 		"\nsshPublicKey=" + fill + "\nhomeDirectory=/home/copy.test\ndescription=到年底"; got != want {
 		t.Errorf("得到\n%s\n應該是\n%s", got, want)
 	}
-	// 10002 和 10003 都有人用了
+	// 20002 和 20003 都有人用了
 	unix := l.cfg.Access.PosixGroupsBase
-	got = show(d.RawCopy("cn=maintainer,"+unix, "cn=ci-runners,"+unix, []directory.Attr{attr("objectClass", "posixGroup"), attr("gidNumber", "10002"), attr("memberUid", "jh.lin")}))
-	got = regexp.MustCompile(`gidNumber=100(0[4-9]|[1-9]\d) `).ReplaceAllString(got, "gidNumber=沒有人用的 ") // 別的測試也在建群組，下一個不一定是 10004
+	got = show(d.RawCopy("cn=linux-team,"+unix, "cn=ci-runners,"+unix, []directory.Attr{attr("objectClass", "posixGroup"), attr("gidNumber", "20002"), attr("memberUid", "jh.lin")}))
+	got = regexp.MustCompile(`gidNumber=200(0[4-9]|[1-9]\d) `).ReplaceAllString(got, "gidNumber=沒有人用的 ") // 別的測試也在建群組，下一個不一定是 20004
 	if want := "objectClass=posixGroup\ngidNumber=沒有人用的 (已改為未使用的編號)\nmemberUid=jh.lin\ncn=ci-runners"; got != want {
 		t.Errorf("得到\n%s\n應該是\n%s", got, want)
 	}

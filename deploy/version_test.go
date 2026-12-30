@@ -87,7 +87,7 @@ func TestZip(t *testing.T) {
 		got = append(got, f.Name)
 	}
 	slices.Sort(got)
-	for name, title := range map[string]string{"README.md": "1. 下載", "../README.md": "裝到 server 上"} {
+	for name, title := range map[string]string{"README.md": "1. 下載", "../README.md": "Install on a server", "../README.zh-TW.md": "裝到 server 上"} {
 		b, err := os.ReadFile(name)
 		if err != nil {
 			t.Fatal(err)

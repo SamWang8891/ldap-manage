@@ -1,4 +1,4 @@
-// 自助網站的 JavaScript：打開密碼連結、送出之前先檢查新密碼、按兩下只送一次、太久沒動就登出。
+// 自助網站的 JavaScript：打開密碼連結、邊打邊檢查新密碼、產生隨機密碼、按兩下只送一次、太久沒動就登出。
 // 除了打開連結，沒有它每一頁也都能用。
 "use strict";
 
@@ -61,6 +61,28 @@ function badPassword(rules, typed) {
   return word ? t(`密碼不能包含${word.Name}`, `Password can't contain ${word.Name}`) : "";
 }
 
+// lacking 是還沒符合的規則，用 ID 說是清單裡的哪幾條。
+function lacking(rules, typed) {
+  const all = [...typed], plain = typed.normalize("NFKC").toLowerCase();
+  return [
+    ...(all.length < rules.Min ? ["min"] : []),
+    ...rules.Need.filter((kind) => !all.some((c) => kind.Chars.includes(c))).map((kind) => kind.ID),
+    ...rules.Not.filter((word) => plain.includes(word.Plain)).map((word) => word.ID),
+  ];
+}
+
+// randomPassword 產生一個符合規則的密碼。剛好 64 種字，一個字是 6 個隨機的位元，所以每種字的機會一樣。
+// 沒有 0、O、1、l、I，照著打的時候才不會看錯。
+function randomPassword(rules) {
+  const kinds = ["ABCDEFGHJKLMNPQRSTUVWXYZ", "abcdefghijkmnopqrstuvwxyz", "23456789", "-_.+=!?"], chars = kinds.join("");
+  let made = "";
+  for (let i = 0; i < 1000; i++) { // 少了哪一種、剛好有不能用的字，就整個重抽
+    made = Array.from(crypto.getRandomValues(new Uint8Array(Math.max(16, rules.Min))), (b) => chars[b & 63]).join("");
+    if (!badPassword(rules, made) && kinds.every((kind) => [...made].some((c) => kind.includes(c)))) break;
+  }
+  return made;
+}
+
 // complain 把哪裡不對寫在那一格下面，和 server 寫的在同一個地方。text 是空的就拿掉。
 function complain(input, text) {
   const id = input.id + "-error";
@@ -85,20 +107,75 @@ function checks(form) {
   const old = form.elements.namedItem("old");
   const fresh = form.elements.namedItem("new");
   const again = form.elements.namedItem("again");
+  const list = form.querySelectorAll("[data-rule]");
+  const made = form.querySelector(".made");
+  const [secret, copy] = made.children;
   const state = document.createElement("span");
-  state.className = "hint";
   state.setAttribute("role", "status");
   fresh.parentElement.append(state);
-  if (old) old.addEventListener("input", () => complain(old, ""));
+  const say = (text, seen) => {
+    state.className = seen ? "hint" : "visually-hidden";
+    state.textContent = text;
+  };
+
+  // 清單上每一條符不符合。還沒打、還不能比的，先不說
+  const check = () => {
+    const typed = fresh.value, missing = lacking(rules, typed);
+    for (const rule of list) {
+      const id = rule.dataset.rule;
+      const yes = id === "old" ? old.value !== typed : !missing.includes(id);
+      const known = typed && (id !== "old" || old.value);
+      rule.className = known ? (yes ? "yes" : "no") : "";
+      rule.querySelector(".visually-hidden").textContent = known ? (yes ? t("，符合", ", met") : t("，不符合", ", not met")) : "";
+    }
+    // 清單看不出來的才寫出來，例如前後有空白、是哪一個字不能用。其他的只給用聽的人
+    const bad = typed && badPassword(rules, typed);
+    const listed = missing.some((id) => id === "min" || rules.Need.some((kind) => kind.ID === id));
+    say(bad || (typed && t("符合密碼規則", "Meets the requirements")), bad && !listed);
+  };
+  const forget = () => {
+    made.hidden = true;
+    secret.textContent = "";
+  };
+
+  if (old) {
+    old.addEventListener("input", () => {
+      complain(old, "");
+      check();
+    });
+  }
   again.addEventListener("input", () => complain(again, ""));
   fresh.addEventListener("input", () => {
     complain(fresh, "");
-    state.textContent = fresh.value && (badPassword(rules, fresh.value) || t("符合密碼規則", "Meets the requirements"));
+    forget(); // 自己改過的，就不是下面那一個了
+    check();
   });
+  form.addEventListener("reset", forget);
+
+  const generate = form.querySelector(".generate");
+  generate.hidden = false;
+  generate.addEventListener("click", () => {
+    secret.textContent = fresh.value = again.value = randomPassword(rules);
+    made.hidden = false;
+    complain(fresh, "");
+    complain(again, "");
+    check();
+    say(t("已填入兩個欄位。請先複製並存到密碼管理員，送出後不再顯示", "Filled in both fields. Copy it to your password manager first. It won't be shown again"), true);
+  });
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(secret.textContent);
+      say(t("已複製，請存到密碼管理員", "Copied. Save it in your password manager"), true);
+    } catch {
+      getSelection().selectAllChildren(secret);
+      say(t("瀏覽器不允許複製，文字已選取，請手動複製", "The browser blocked copying. The text is selected, copy it yourself"), true);
+    }
+  });
+
   form.addEventListener("submit", (event) => {
     const refuse = (input, text) => {
       event.preventDefault();
-      state.textContent = "";
+      say("");
       complain(input, text);
       input.focus();
     };
@@ -175,7 +252,7 @@ if (document.body.dataset.left) {
 function wake(root) {
   for (const form of root.querySelectorAll("form[data-rules]")) checks(form);
   for (const label of root.querySelectorAll(".show")) shows(label);
-  for (const button of root.querySelectorAll('form[method="post"]:not(.theme) button')) once(button);
+  for (const button of root.querySelectorAll('form[method="post"]:not(.theme) button:not([type="button"])')) once(button);
   end = Date.now() + Number(document.body.dataset.left) * 1000;
 }
 

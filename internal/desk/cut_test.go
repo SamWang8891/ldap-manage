@@ -91,6 +91,29 @@ func TestCutAnywhere(t *testing.T) {
 			},
 			check: func(l *lab, uid string) {
 				s, p := l.look(uid)
+				if !p.PasswordOff(time.Now()) || !p.SambaOff() || len(p.SSHKeys) != 1 || len(s.ServicesOf(p)) != 0 || p.Mark == nil || !slices.Equal(p.Mark.Groups, services) {
+					l.t.Errorf("沒有停用乾淨，或忘了原本的服務：%+v %v", p, p.Mark)
+				}
+			},
+		},
+		{
+			name: "停用，一起刪掉 SSH 金鑰",
+			setup: func(l *lab) string {
+				uid := l.person("hq", services...)
+				_, p := l.look(uid)
+				l.ok(l.root.Modify(p.DN, directory.Add("sshPublicKey", "ssh-ed25519 AAAA x")))
+				return uid
+			},
+			start: func(d *Desk, uid string) (*Plan, error) { return tick(d.Disable(uid)) },
+			resume: func(l *lab, d *Desk, uid string) {
+				plan, err := tick(d.Disable(uid))
+				if Is(err, NotNow) { // 其實都做完了，只是回應沒回來
+					return
+				}
+				l.run(plan, err)
+			},
+			check: func(l *lab, uid string) {
+				s, p := l.look(uid)
 				if !p.PasswordOff(time.Now()) || !p.SambaOff() || len(p.SSHKeys) != 0 || len(s.ServicesOf(p)) != 0 || p.Mark == nil || !slices.Equal(p.Mark.Groups, services) {
 					l.t.Errorf("沒有停用乾淨，或忘了原本的服務：%+v %v", p, p.Mark)
 				}

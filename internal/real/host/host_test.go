@@ -60,7 +60,7 @@ sudo_provider = ldap
 ldap_uri = ldap://ldap:3899
 ldap_search_base = dc=example,dc=org
 ldap_sudo_search_base = ou=SUDOers,dc=example,dc=org
-ldap_default_bind_dn = uid=sssd-reader,ou=hq,dc=example,dc=org
+ldap_default_bind_dn = uid=unix-reader,ou=hq,dc=example,dc=org
 ldap_default_authtok = Lab-Password-1
 ldap_id_use_start_tls = false
 ldap_auth_disable_tls_never_use_in_production = true
@@ -124,7 +124,7 @@ func TestHost(t *testing.T) {
 	// 兩個服務帳號都縮到剛好夠用。不限制的看得到的只會更多
 	admin := h.as("admin.wang")
 	h.do(admin.SetScope("nas", scope.Scope{Limited: true, Everyone: true, See: []string{"samba", scope.NTHash}}))
-	h.do(admin.SetScope("sssd-reader", scope.Scope{Limited: true, Everyone: true, See: []string{"unix", "groups", "hosts", "ssh"}}))
+	h.do(admin.SetScope("unix-reader", scope.Scope{Limited: true, Everyone: true, See: []string{"unix", "groups", "hosts", "ssh"}}))
 
 	h.c = labtest.Beside(t, "--init", "--name", fmt.Sprintf("ldapdesk-real-host-%d", os.Getpid()), "--memory", "768m", image)
 	h.c.Wait(time.Minute, "test -f /ready")

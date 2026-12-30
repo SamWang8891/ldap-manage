@@ -40,9 +40,42 @@
 
 .tabs a[aria-current] { border-color: var(--main); color: var(--ink); font-weight: 700; }
 
-/* 邊打邊說這個密碼能不能用。還沒打的時候不要多空一行 */
+/* 新密碼的規則，邊打邊標勾或叉。沒有 JavaScript 就是一般的清單 */
 
-.field .hint:empty { margin-top: -8px; }
+.title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; }
+
+.title label { font-weight: var(--label); }
+
+.title .generate { margin-right: -12px; }
+
+.rules {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(140px, 30%), 1fr)); /* 手機兩欄，最多三欄 */
+  gap: 3px 16px;
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--ink-soft);
+  font-size: 15px;
+  list-style: none;
+}
+
+.rules li { display: flex; align-items: flex-start; gap: 7px; min-width: 0; }
+
+.rules .icon { flex: none; width: 17px; height: 17px; margin-top: 3px; stroke-width: 3; }
+
+.rules .yet { fill: var(--ink-weak); stroke: none; }
+
+.rules .yes .icon { color: var(--good); }
+
+.rules .no { color: var(--bad); }
+
+.rules li:not(.yes) path.yes, .rules li:not(.no) path.no, .rules li:is(.yes, .no) .yet { display: none; }
+
+/* 產生的密碼，選一下就是整個 */
+
+.made { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 8px 8px 8px 12px; border-radius: var(--radius); background: var(--info-back); }
+
+.made .mono { min-width: 0; overflow-wrap: anywhere; user-select: all; }
 
 /* 顯示密碼 */
 
@@ -63,7 +96,11 @@
 
 .beside .panel > .services + p { padding-top: 12px; border-top: 1px solid var(--line); }
 
-.warning li p + p { margin-top: 6px; } /* 每一步都可能斷成兩行，要看得出來從哪裡開始是下一步 */
+.beside .panel > p { padding-top: 12px; }
+
+.beside .panel > .button { width: fit-content; margin-bottom: 16px; }
+
+.done li p + p { margin-top: 6px; } /* 每一步都可能斷成兩行，要看得出來從哪裡開始是下一步 */
 
 /* SSH 金鑰 */
 
@@ -122,6 +159,8 @@
   body.start { --h1: 26px; --top: 22px; --gap: 16px; }
 
   .start .stack { gap: 14px; }
+
+  .start .rules { row-gap: 0; margin-bottom: 0; font-size: 14px; }
 }
 
 /* 手機：標題列排成兩排，上面是標題、亮暗和語言，下面是名字和登出 */

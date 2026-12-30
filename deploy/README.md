@@ -92,6 +92,8 @@ docker exec <slapd 的容器> id -g openldap
 docker inspect <slapd 的容器> -f '{{range .Mounts}}{{.Destination}} 在 {{.Source}}{{println}}{{end}}'
 ```
 
+`trusted_proxies` 填整個網段，是因為容器的 IP 重開會變。同一個網路上的其他容器也就能假冒來源 IP，躲過「每個 IP 20 次」的登入限制；每個帳號 3 次的不受影響。那個網路上有別的東西的話，在 reverse proxy 的 compose 給它固定的 IP（`ipv4_address`），這裡只寫那一個加 `/32`。
+
 reverse proxy 直接裝在這台、不是容器的話，沒有網路可以填。先照〈reverse proxy 要做的事〉最後那一段開一個，再回來。
 
 看設定檔有沒有寫錯。有錯會一次全部列出來，改到它說「設定檔正確」再往下做：
@@ -207,7 +209,7 @@ alias ldapdesk='ssh -t <這台> sudo docker compose --project-directory /srv/lda
 
 `ldapdesk` 打開畫面，`ldapdesk doctor zh.xu` 檢查一個人，`ldapdesk help` 看有哪些指令。已經在這台上的話，把 `ssh -t <這台>` 拿掉就好。
 
-不想連進這台的話，也可以下載單一個執行檔在自己的電腦上開，但是看不到登入紀錄，也不能產生密碼連結，看 [`../README.md`](../README.md)〈只要終端機介面〉。
+不想連進這台的話，也可以下載單一個執行檔在自己的電腦上開，但是看不到登入紀錄，也不能產生密碼連結，看 [`../README.zh-TW.md`](../README.zh-TW.md)〈只要終端機介面〉。
 
 放在腳本裡的話，密碼存在 `/root/ldapdesk.pw`，`chown 65532:65532` 和 `chmod 600`。結束碼 0 是沒有問題，1 是有找到，2 是沒有查成。一行一個問題：帳號、問題的代號、服務的代號：
 
@@ -355,7 +357,10 @@ docker compose up -d
 server/acl-backup.sh | docker compose run --rm -T tui acl check
 ```
 
-最後那個說有差別的話，是新的版本改了權限規則，照〈改設定〉換掉。
+最後那個說有差別的話，是新的版本改了權限規則，照〈改設定〉換掉。換掉之前：
+
+- 停用使用者時要勾選「刪除 SSH 金鑰」。新的版本預設保留金鑰，靠新的規則讓主機讀不到；還是舊的規則的話，留著的金鑰照樣能登入主機。
+- 自助頁的「鎖定我的帳號」會說「LDAP 尚未開放此功能」。
 
 要退回去：
 
@@ -465,9 +470,9 @@ services:
 
 ## 關掉舊的工具
 
-以前用 LAM、LTB Self Service Password 或自己寫的腳本管帳號的話，ldapdesk 用順了，再照 `server/README.md` 第 12 步一次關一個：
+以前用別的工具或腳本管帳號的話，ldapdesk 用順了，再照 `server/README.md` 第 12 步一次關一個：
 
 - 舊的自助頁，在 reverse proxy 把網址轉到新的，以前存的書籤才打得開。改密碼的轉到自助頁的 `/`，放 SSH 金鑰的轉到 `/keys`。
 - 先停掉就好：`docker update --restart=no <舊的容器>; docker stop <舊的容器>`。過幾個禮拜沒有人要用，再把容器、設定和網域刪掉。
 - 它們存過的服務帳號密碼用 `service passwd <代號>` 換掉。
-- 還留著的如果能改密碼，要照第 3 步設定，不然登入密碼和 Samba 的密碼會不一樣。也不要再用 LAM 鎖人：重設密碼就會解開，而且 ldapdesk 要等有人用管理帳號 `admin` 登入過才看得出來。
+- 還留著的如果能改密碼，要照第 3 步設定，不然登入密碼和 Samba 的密碼會不一樣。也不要再用它們鎖人：重設密碼可能就會解開，而且 ldapdesk 要等有人用管理帳號 `admin` 登入過才看得出來。

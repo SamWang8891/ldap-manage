@@ -72,14 +72,14 @@ func TestProblems(t *testing.T) {
 
 	// 沒有 --ids 的是給人看的：每一個問題寫什麼事、怎麼修
 	r := h.as("admin.wang", "check")
-	r.want(1, "✗ left.long.ago 已不存在，但仍列在 sudo-admins\n  移除此名稱", "密碼雜湊尚未檢查")
+	r.want(1, "✗ left.long.ago 已不存在，但仍列在 sudo-access\n  移除此名稱", "密碼雜湊尚未檢查")
 	if n := strings.Count(r.out, "✗ "); n != len(server) {
 		t.Errorf("列了 %d 個問題，要 %d 個", n, len(server))
 	}
 	h.as("admin", "check").want(1, "✗ ", "NT hash 的讀取權限需以個人帳號登入才能檢查")
 
 	labtest.Shell(t, `ldapmodify $ADM >/dev/null <<X
-dn: cn=sudo-admins,ou=unix,$B
+dn: cn=sudo-access,ou=unix,$B
 changetype: modify
 delete: memberUid
 memberUid: left.long.ago

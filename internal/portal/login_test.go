@@ -117,7 +117,7 @@ func TestLoginNotSent(t *testing.T) {
 		{"太長", "hq", strings.Repeat("a", 300), "x", "uid", "帳號只能有英文、數字"},
 		{"cn=admin", "hq", "admin", "adminpw", "uid", "請使用管理網站或 TUI"},
 		{"大寫全形的 admin", "hq", "ＡＤＭＩＮ", "adminpw", "uid", "請使用管理網站或 TUI"},
-		{"主機用的帳號", "hq", "SSSD-Reader", "x", "uid", "這不是使用者帳號"},
+		{"主機用的帳號", "hq", "UNIX-Reader", "x", "uid", "這不是使用者帳號"},
 	} {
 		a := l.browser().post("/login", "org", x.org, "uid", x.uid, "password", x.pw).want(422, x.text)
 		if !strings.Contains(a.body, `aria-invalid="true"`) || !strings.Contains(a.body, `id="`+x.field+`-error"`) || a.title != "失敗 - 登入 - 我的帳號" {
@@ -270,6 +270,26 @@ func TestLoginLockedOrOff(t *testing.T) {
 	p.set(directory.Replace("pwdEndTime", directory.FormatTime(time.Now().Add(time.Hour))),
 		directory.Add("description", "ldapdesk:creating at=20261224T063100Z by=mgr.mei groups=-", "ldapdesk:看不懂的", "一般的說明"))
 	l.browser().login(p, labtest.People).wantTo("/")
+}
+
+// 有沒有這個帳號，從回答的快慢看不出來。不和別的測試同時跑，才能改 refusalStep。
+func TestRefusalTime(t *testing.T) {
+	refusalStep = 200 * time.Millisecond
+	defer func() { refusalStep = 0 }()
+	l := newLabIn(t)
+	off := l.person("hq")
+	off.set(directory.Replace("pwdEndTime", directory.FormatTime(time.Now().Add(-time.Hour))))
+	for name, p := range map[string]someone{"有這個人": l.person("hq"), "沒有這個人": {l, "hq", "no.body", ""}, "停用的人": off} {
+		began := time.Now()
+		l.browser().login(p, l.pw()).want(403)
+		if d := time.Since(began); d < refusalStep || d >= 2*refusalStep {
+			t.Errorf("%s：%s 就回答了", name, d)
+		}
+	}
+	began := time.Now()
+	if l.browser().login(l.person("hq"), labtest.People).wantTo("/"); time.Since(began) >= refusalStep {
+		t.Error("密碼對了不用等")
+	}
 }
 
 // 連不到 LDAP 的時候密碼沒有送出去，不能算他打錯。

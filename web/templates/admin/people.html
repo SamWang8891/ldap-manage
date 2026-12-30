@@ -252,19 +252,23 @@
 {{- end}}
 </details>{{end}}{{end}}
 
+{{/* 滑鼠停在上面會看到的，第一行是標題，下面一行一項。admin.js 會拿去排成一塊 */}}
+{{define "tip"}}<title{{if .Bad}} class="bad"{{end}}>{{.Title}}{{range .Facts}}
+{{.Name}}{{t "：" ": "}}{{.Text}}{{end}}</title>{{end}}
+
 {{define "chart"}}<div class="chart" role="img" aria-label="{{.Text}}">
 {{- range .Rows}}
 <div class="service"><span>{{.Name}}</span>{{with .Often}}<span class="often">{{.}}</span>{{end}}</div>
 <div class="marks"><svg>
 {{- range $.Locked}}
-<rect class="locked" x="{{.X}}" width="{{.Width}}" height="100%"><title>{{.Tip}}</title></rect>
+<rect class="locked" x="{{.X}}" width="{{.Width}}" height="100%">{{template "tip" .}}</rect>
 <rect class="edge" x="{{.X}}" width="{{.Width}}" height="2"></rect>
 {{- end}}
 {{- range .Fails}}
-<rect class="fail" x="{{.X}}" y="50%" width="5" height="22"><title>{{.Tip}}</title></rect>
+<rect class="fail" x="{{.X}}" y="50%" width="5" height="22">{{template "tip" .}}</rect>
 {{- end}}
 {{- range .OKs}}
-<rect class="ok" x="{{.X}}" y="50%" width="5" height="10"><title>{{.Tip}}</title></rect>
+<rect class="ok" x="{{.X}}" y="50%" width="5" height="10">{{template "tip" .}}</rect>
 {{- end}}
 </svg></div>
 {{- end}}

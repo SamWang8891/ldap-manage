@@ -31,5 +31,6 @@ base.css 裡的每一個顏色這裡都要再寫一次，一樣的也要，漏�
   --warn-back: #382A10;
   --good: #86D3A0;
   --good-back: #17321F;
+  --good-line: #2F5F3E;
   --off-back: #28303D;
 }

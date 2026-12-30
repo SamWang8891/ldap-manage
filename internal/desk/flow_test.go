@@ -81,10 +81,10 @@ func TestCreate(t *testing.T) {
 
 func TestCreateRefuses(t *testing.T) {
 	l := newLab(t)
-	labtest.Shell(t, `printf "dn: cn=sudo-admins,ou=unix,$B\nchangetype: modify\nadd: memberUid\nmemberUid: Left.Group\n\ndn: cn=admins-all,ou=SUDOers,$B\nchangetype: modify\nadd: sudoUser\nsudoUser: left.sudo\n" | ldapmodify $ADM
+	labtest.Shell(t, `printf "dn: cn=sudo-access,ou=unix,$B\nchangetype: modify\nadd: memberUid\nmemberUid: Left.Group\n\ndn: cn=admins-all,ou=SUDOers,$B\nchangetype: modify\nadd: sudoUser\nsudoUser: left.sudo\n" | ldapmodify $ADM
 printf "dn: cn=app-vpn,$G\nchangetype: modify\nadd: uniqueMember\nuniqueMember: uid=left.app,ou=elsewhere,$B\n" | ldapmodify $ADM`)
 	t.Cleanup(func() {
-		labtest.Shell(t, `printf "dn: cn=sudo-admins,ou=unix,$B\nchangetype: modify\ndelete: memberUid\nmemberUid: Left.Group\n\ndn: cn=admins-all,ou=SUDOers,$B\nchangetype: modify\ndelete: sudoUser\nsudoUser: left.sudo\n" | ldapmodify $ADM
+		labtest.Shell(t, `printf "dn: cn=sudo-access,ou=unix,$B\nchangetype: modify\ndelete: memberUid\nmemberUid: Left.Group\n\ndn: cn=admins-all,ou=SUDOers,$B\nchangetype: modify\ndelete: sudoUser\nsudoUser: left.sudo\n" | ldapmodify $ADM
 printf "dn: cn=app-vpn,$G\nchangetype: modify\ndelete: uniqueMember\nuniqueMember: uid=left.app,ou=elsewhere,$B\n" | ldapmodify $ADM`)
 	})
 	manager := l.as("mgr.mei")
@@ -100,8 +100,8 @@ printf "dn: cn=app-vpn,$G\nchangetype: modify\ndelete: uniqueMember\nuniqueMembe
 		{"別的組織有人用了", func(n *NewPerson) { n.UID = "branch.amy" }, BadInput, "uid", "帳號已有人使用，且該使用者不屬於總部。可改用 branch.amy2"},
 		{"和服務帳號同名", func(n *NewPerson) { n.UID = "gitlab" }, BadInput, "uid", "已有人使用"},
 		{"保留的", func(n *NewPerson) { n.UID = "ubuntu" }, BadInput, "uid", "保留"},
-		{"主機用的", func(n *NewPerson) { n.UID = "sssd-reader" }, BadInput, "uid", "保留"},
-		{"還留在系統管理員群組", func(n *NewPerson) { n.UID = "left.group" }, BadInput, "uid", "sudo-admins"},
+		{"主機用的", func(n *NewPerson) { n.UID = "unix-reader" }, BadInput, "uid", "保留"},
+		{"還留在系統管理員群組", func(n *NewPerson) { n.UID = "left.group" }, BadInput, "uid", "sudo-access"},
 		{"還留在 sudo 規則", func(n *NewPerson) { n.UID = "left.sudo" }, BadInput, "uid", "admins-all"},
 		{"還留在服務群組", func(n *NewPerson) { n.UID = "left.app" }, BadInput, "uid", "仍列在 VPN 中"},
 		{"格式不對", func(n *NewPerson) { n.UID = "1abc" }, BadInput, "uid", "小寫英文開頭"},
@@ -318,19 +318,19 @@ func TestDisableAndRestore(t *testing.T) {
 	uid := l.person("hq", "mantis", "gitlab", "harbor-admins")
 	_, p := l.look(uid)
 	l.ok(l.root.Modify(p.DN, directory.Add("sshPublicKey", "ssh-ed25519 AAAA one", "ssh-ed25519 AAAA two"), directory.Add("description", "別人寫的")))
-	l.ok(l.root.Modify("cn=maintainer,ou=unix,"+base, directory.Add("memberUid", uid)))
+	l.ok(l.root.Modify("cn=linux-team,ou=unix,"+base, directory.Add("memberUid", uid)))
 	l.ok(l.root.Modify("cn=admins-all,ou=SUDOers,"+base, directory.Add("sudoUser", uid)))
 
 	manager, admin := l.as("mgr.mei"), l.as("admin.wang")
-	plan, err := manager.Disable(uid)
+	plan, err := tick(manager.Disable(uid))
 	r := l.run(plan, err)
-	if want := []string{"Harbor 管理員", "maintainer", "sudo 規則 admins-all"}; !slices.Equal(r.Left, want) {
+	if want := []string{"Harbor 管理員", "linux-team", "sudo 規則 admins-all"}; !slices.Equal(r.Left, want) {
 		t.Errorf("還剩下 = %v，要是 %v", r.Left, want)
 	}
 	if notes := strings.Join(r.Notes, "\n"); !strings.Contains(notes, "GitLab、Mantis") || strings.Contains(notes, "pkill") || strings.Contains(notes, "一小時") || !strings.Contains(notes, "請系統管理員到每台主機登出此使用者") {
 		t.Errorf("他自己做不了的指令不要給他看：%v", r.Notes)
 	}
-	for _, want := range []string{uid + ") 於 ", "GitLab、Mantis", "一小時", "pkill -KILL -u " + uid, "Harbor 管理員、maintainer、sudo 規則 admins-all"} {
+	for _, want := range []string{uid + ") 於 ", "GitLab、Mantis", "一小時", "pkill -KILL -u " + uid, "Harbor 管理員、linux-team、sudo 規則 admins-all"} {
 		if r.Copy.Button != "複製給系統管理員" || !strings.Contains(r.Copy.Text, want) {
 			t.Errorf("要給系統管理員的那一份要有全部，少了 %q：%+v", want, r.Copy)
 		}
@@ -377,7 +377,7 @@ func TestDisableAndRestore(t *testing.T) {
 	if len(s.ServicesOf(p))+len(s.PosixOf(p))+len(s.SudoOf(p)) != 0 {
 		t.Error("還有權限沒收")
 	}
-	if !slices.Equal(p.Mark.Groups, []string{"gitlab", "mantis", "harbor-admins"}) || !slices.Equal(p.Mark.Also, []string{"maintainer", "admins-all"}) || p.Mark.By != "mgr.mei" || len(p.Descriptions) != 2 {
+	if !slices.Equal(p.Mark.Groups, []string{"gitlab", "mantis", "harbor-admins"}) || !slices.Equal(p.Mark.Also, []string{"linux-team", "admins-all"}) || p.Mark.By != "mgr.mei" || len(p.Descriptions) != 2 {
 		t.Errorf("標記要併在一起：%+v %v", p.Mark, p.Descriptions)
 	}
 	if _, err := admin.Disable(uid); !Is(err, NotNow) {
@@ -395,10 +395,10 @@ func TestDisableAndRestore(t *testing.T) {
 
 	plan, err = manager.Restore(uid)
 	l.ok(err)
-	if !strings.Contains(plan.Will[0], "GitLab、Mantis") || !strings.Contains(strings.Join(plan.Warn, ""), "需要時請系統管理員加入：Harbor 管理員、maintainer、admins-all") {
+	if !strings.Contains(plan.Will[0], "GitLab、Mantis") || !strings.Contains(strings.Join(plan.Warn, ""), "需要時請系統管理員加入：Harbor 管理員、linux-team、admins-all") {
 		t.Errorf("要先說會加回什麼：%+v", plan)
 	}
-	if again, err := admin.Restore(uid); err != nil || !strings.Contains(strings.Join(again.Warn, ""), "需要時請自行加入：Harbor 管理員、maintainer、admins-all") {
+	if again, err := admin.Restore(uid); err != nil || !strings.Contains(strings.Join(again.Warn, ""), "需要時請自行加入：Harbor 管理員、linux-team、admins-all") {
 		t.Errorf("系統管理員自己看到的，不要叫他去找系統管理員：%+v %v", again, err)
 	}
 	r = l.run(plan, nil)
@@ -416,7 +416,7 @@ func TestDisableAndRestore(t *testing.T) {
 	if p.Mark != nil || p.SambaOff() || !p.PwdEnd.IsZero() || !slices.Equal(p.Descriptions, []string{"別人寫的"}) || !slices.Equal(s.ServicesOf(p), []string{"gitlab", "mantis"}) || len(s.PosixOf(p)) != 0 {
 		t.Errorf("恢復的不對：%+v %v", p, s.ServicesOf(p))
 	}
-	if !slices.Equal(r.Left, []string{"Harbor 管理員", "maintainer", "admins-all"}) || !slices.Equal(c.Services, []string{"gitlab", "mantis"}) {
+	if !slices.Equal(r.Left, []string{"Harbor 管理員", "linux-team", "admins-all"}) || !slices.Equal(c.Services, []string{"gitlab", "mantis"}) {
 		t.Errorf("Left = %v，連結裡的服務 = %v", r.Left, c.Services)
 	}
 	if _, err := manager.Restore(uid); !Is(err, NotNow) {
@@ -619,12 +619,12 @@ func TestDuties(t *testing.T) {
 	if _, err := admin.SetDuties(uid, []string{"nope"}, nil); !Is(err, NotNow) {
 		t.Errorf("沒有的權限：得到 %v", err)
 	}
-	plan, err := admin.SetDuties(uid, []string{"group:maintainer"}, nil)
+	plan, err := admin.SetDuties(uid, []string{"group:linux-team"}, nil)
 	l.ok(err)
-	if !strings.Contains(strings.Join(plan.Warn, ""), "maintainer") {
+	if !strings.Contains(strings.Join(plan.Warn, ""), "linux-team") {
 		t.Errorf("進系統管理員群組但沒有保護，要提醒：%v", plan.Warn)
 	}
-	if plan, err = admin.SetDuties(uid, []string{"group:maintainer", "protected", "helpdesk:branch"}, nil); err != nil || strings.Contains(strings.Join(plan.Warn, ""), "maintainer") {
+	if plan, err = admin.SetDuties(uid, []string{"group:linux-team", "protected", "helpdesk:branch"}, nil); err != nil || strings.Contains(strings.Join(plan.Warn, ""), "linux-team") {
 		t.Errorf("一起保護起來就不用提醒：%+v %v", plan, err)
 	}
 	l.run(plan, nil)
@@ -635,7 +635,7 @@ func TestDuties(t *testing.T) {
 	if _, err := l.as("mgr.mei").NewLink(uid); !Is(err, NoRight) {
 		t.Errorf("保護起來之後組織管理員不能動，得到 %v", err)
 	}
-	l.run(admin.SetDuties(uid, nil, []string{"group:maintainer", "protected", "helpdesk:branch"}))
+	l.run(admin.SetDuties(uid, nil, []string{"group:linux-team", "protected", "helpdesk:branch"}))
 	s, p = l.look(uid)
 	if len(s.PosixOf(p)) != 0 || p.InMemberOf(l.cfg.Access.Protected) || p.InMemberOf(l.cfg.Orgs[1].Helpdesk) {
 		t.Errorf("沒有拿掉：%+v", p.MemberOf)

@@ -302,7 +302,7 @@ func (s *Site) showStart(w http.ResponseWriter, r *http.Request, code int, c lin
 	p.Until = s.t("連結只能使用一次，有效至%s。過期後請向提供連結的人索取新連結", "This link works once and is valid until %s. After that, ask the person who sent it for a new one", words.Clock(s.cfg, c.Expires, s.now()))
 	p.Rules = password.ForPage(s.cfg.Lang, s.cfg.Password, c.UID)
 	p.Fields = mark(wrong,
-		field{Name: "new", Label: s.t("新密碼", "New password"), Type: "password", Complete: "new-password", Hint: password.Describe(s.cfg.Lang, s.cfg.Password)},
+		field{Name: "new", Label: s.t("新密碼", "New password"), Type: "password", Complete: "new-password", Rules: password.Rules(s.cfg.Lang, s.cfg.Password)},
 		field{Name: "again", Label: s.t("確認新密碼", "Confirm new password"), Type: "password", Complete: "new-password"})
 	s.show(w, r, code, "setpassword", p)
 }

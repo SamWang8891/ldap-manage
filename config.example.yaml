@@ -23,7 +23,7 @@ orgs:                       # 一個組織對一個 OU。要多一個就加一�
     helpdesk: cn=ldap-helpdesk-hq,ou=Groups,dc=example,dc=org   # 誰能幫這個組織的人解鎖
     contact: 分機 1234                          # 自助頁叫他找人的時候會寫出來。可以不寫
 
-not_people: [sssd-reader]   # 放在組織的 OU 裡、但不是人的帳號。只有系統管理員能動
+not_people: [unix-reader]   # 放在組織的 OU 裡、但不是人的帳號。只有系統管理員能動
 
 account:                    # 新帳號的固定屬性
   object_classes: [inetOrgPerson, posixAccount, sambaSamAccount, ldapPublicKey]
@@ -84,7 +84,7 @@ services:                   # 可以用的服務。LDAP 裡多一個 app-xxx 群
       name: Wiki.js
     - code: vpn
       name: VPN
-      account: vpn-reader   # 服務帳號的名字和代號不一樣時才寫，用來從 log 認出是哪個服務
+      account: vpn-lookup   # 服務帳號的名字和代號不一樣時才寫，用來從 log 認出是哪個服務
       steps: 打開 VPN 的連線設定，把裡面存的密碼換成現在的密碼
     - code: nas
       name: NAS
@@ -145,11 +145,11 @@ roles:                      # 新增使用者時的「角色」，只是一組�
   - name: 開發
     services: [gitlab, harbor, wikijs, vpn]
 
-password:                   # 不能比 server 鬆。server 要求符號的話，require 要加 symbol
+password:                   # 自助頁的規則清單照這裡寫。不能比 server 鬆，要放寬就兩邊一起改
   min_length: 10            # 不能比 people_policy 的 pwdMinLength 小
-  require: [upper, lower, digit]
-  forbid_username: true
-  forbidden_words: [example, password]
+  require: [upper, lower, digit]                # 還可以加 symbol。server 要求什麼就要寫什麼，[] 是都不要求
+  forbid_username: true     # 密碼裡不能有帳號名稱
+  forbidden_words: []       # 密碼裡不能有的字，例如組織的名稱，不分大小寫。[] 是不檢查
 
 password_link:
   url: https://password.example.org/start       # 自助頁的網址加上 /start

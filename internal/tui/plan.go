@@ -24,6 +24,7 @@ func (m *model) propose(build func(d *desk.Desk) (*desk.Plan, error), c confirm)
 				return cmd
 			}
 			c.plan, c.scroll = plan, scroll{}
+			plan.Choose(c.chosen)
 			m.push(&c)
 			return nil
 		}
@@ -39,6 +40,8 @@ type confirm struct {
 	from  *form                                  // 哪一張表單送出來的。錯誤寫回去，有做到東西才把它關掉，打的字才不會不見
 	done  func(*desk.Report) tea.Cmd             // 做完的時候叫，不管有沒有做成
 	ldif  bool                                   // Will 是要送出去的 LDIF，# 開頭的才是給人看的
+
+	chosen bool // 勾了 plan 的 Option。再問一次的時候要還在
 
 	refused func() tea.Cmd // 還沒問就說不能做的時候叫
 
@@ -56,6 +59,10 @@ func (c *confirm) press(m *model, k tea.KeyPressMsg) (tea.Cmd, bool) {
 	case k.String() == "p" && c.also != "":
 		m.close(c)
 		return m.propose(c.alsoBuild, confirm{from: c.from, done: c.done}), true
+	case k.String() == "x" && c.plan.Option != "":
+		c.chosen = !c.chosen
+		c.plan.Choose(c.chosen)
+		return nil, true
 	case k.String() != "y":
 		m.close(c)
 		m.say(m.t("已取消，未變更", "Canceled. Nothing was changed"))
@@ -93,6 +100,13 @@ func (c *confirm) keys(m *model) []key {
 	if c.also != "" {
 		out = append(out, key{on: "p", text: c.also})
 	}
+	if c.plan.Option != "" {
+		text := m.t("勾選", "Select option")
+		if c.chosen {
+			text = m.t("取消勾選", "Clear option")
+		}
+		out = append(out, key{on: "x", text: text})
+	}
 	if c.more() {
 		out = append(out, key{on: "up down", show: "↑ ↓", text: m.scrollText()})
 	}
@@ -117,6 +131,13 @@ func (c *confirm) draw(m *model, w, h int) []string {
 			kind = Dim
 		}
 		list = append(list, text(kind, "  ", s, w)...)
+	}
+	if c.plan.Option != "" {
+		box := "[ ] "
+		if c.chosen {
+			box = "[x] "
+		}
+		list = append(append(list, Line{}), text(Plain, box, m.t("%s（按 x 切換）", "%s (press x to change)", c.plan.Option), w)...)
 	}
 	if len(c.plan.Warn) > 0 {
 		list = append(list, Line{})

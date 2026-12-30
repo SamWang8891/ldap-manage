@@ -19,6 +19,7 @@ const (
 	NotFound        What = "not_found"        // 服務找不到他
 	PasswordChanged What = "password_changed" // 改密碼
 	Unlocked        What = "unlocked"         // 解鎖
+	SelfLocked      What = "self_locked"      // 本人鎖定自己的帳號
 	ServiceDenied   What = "service_denied"   // 服務帳號自己登不進去
 	Restart         What = "restart"          // slapd 啟動
 )

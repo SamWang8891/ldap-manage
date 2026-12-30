@@ -130,7 +130,7 @@ func TestCreateMistakes(t *testing.T) {
 		{"帳號有人用", "許", "志豪", "ming.wang", "uid", "帳號已有人使用：王小明", 422},
 		{"別的組織的人用了", "許", "志豪", "branch.amy", "uid", "帳號已有人使用，且該使用者不屬於總部", 422},
 		{"保留的名字", "許", "志豪", "ubuntu", "uid", "此名稱為系統保留，請換一個", 422},
-		{"名字還留在群組裡", "許", "志豪", "left.long.ago", "uid", "此名稱仍列在 sudo-admins 中，請系統管理員先移除", 422},
+		{"名字還留在群組裡", "許", "志豪", "left.long.ago", "uid", "此名稱仍列在 sudo-access 中，請系統管理員先移除", 422},
 		{"姓太長", strings.Repeat("長", 61), "志豪", "t.wrong", "sn", "姓最多 60 個字元", 422},
 		{"姓裡有看不見的字", "許\u202e", "志豪", "t.wrong", "sn", "姓含有隱藏字元，請重新輸入", 422},
 	} {
@@ -312,7 +312,7 @@ func TestDisableAndRestore(t *testing.T) {
 	uid := l.person("hq", "gitlab", "harbor-admins")
 	l.set(uid, directory.Add("sshPublicKey", "ssh-ed25519 AAAA x"))
 	b := l.as("mgr.mei").open("/people/" + uid).press("停用帳號")
-	b.want(200, "停用"+called(uid), "停用密碼", "停用 Samba", "刪除 1 把 SSH 金鑰", "從 GitLab 移除", "已登入的網頁和連線不會中斷", "完成後仍需系統管理員移除：Harbor 管理員")
+	b.want(200, "停用"+called(uid), "停用密碼", "停用 Samba", "SSH 金鑰會保留，恢復帳號後可再次使用", "從 GitLab 移除", "已登入的網頁和連線不會中斷", "完成後仍需系統管理員移除：Harbor 管理員")
 	danger := func() {
 		t.Helper()
 		if !b.id("plan").all(func(n *node) bool { return n.tag == "button" })[0].class("danger") {
@@ -320,6 +320,7 @@ func TestDisableAndRestore(t *testing.T) {
 		}
 	}
 	danger()
+	b.tick("刪除 1 把 SSH 金鑰", true)
 	b.press("停用帳號").want(200, full(uid)+" 已停用", "GitLab：開著的網頁、access token、SSH key 最多還能用一小時")
 	if left := b.id("left").up("section").String(); left != "需由系統管理員處理\nHarbor 管理員" {
 		t.Errorf("剩下的寫成 %q", left)
@@ -351,6 +352,29 @@ func TestDisableAndRestore(t *testing.T) {
 	}
 	if want := []string{"mgr.mei 停用", "admin.wang 把停用做完", "admin.wang 恢復"}; !slices.Equal(slices.DeleteFunc(did, func(s string) bool { return strings.Contains(s, "看登入紀錄") }), want) {
 		t.Errorf("操作紀錄是 %q", did)
+	}
+}
+
+// SSH 金鑰的勾選預設不勾，沒勾就留著。看過之後情況變了、要再看一次的時候，勾選還在。
+func TestKeepKeys(t *testing.T) {
+	l := newLab(t)
+	uid := l.person("hq", "gitlab")
+	l.set(uid, directory.Add("sshPublicKey", "ssh-ed25519 AAAA x"))
+	left := func() int { _, p := l.look(uid); return len(p.SSHKeys) }
+	b := l.as("mgr.mei").open("/people/" + uid).press("停用帳號")
+	b.press("停用帳號").want(200, full(uid)+" 已停用")
+	if left() != 1 {
+		t.Error("沒有勾選，不能刪掉金鑰")
+	}
+	b.back().want(200, "保留 1 把，停用中").press("恢復帳號").want(200, "保留的 1 把 SSH 金鑰會恢復使用").tick("刪除 1 把 SSH 金鑰", true)
+	l.set(uid, directory.Add("sshPublicKey", "ssh-ed25519 AAAA y"))
+	b.press("恢復帳號").want(200, "資料已變更，請重新確認", "刪除 2 把 SSH 金鑰")
+	if left() != 2 {
+		t.Error("他答應刪的只有一把")
+	}
+	b.press("恢復帳號").want(200, full(uid)+" 已恢復", "SSH 金鑰已在停用時刪除") // 勾選還在
+	if left() != 0 {
+		t.Errorf("還有 %d 把", left())
 	}
 }
 
@@ -421,20 +445,20 @@ func TestDuties(t *testing.T) {
 	l := newLab(t)
 	uid := l.person("hq")
 	b := l.as("admin.wang").open("/people/"+uid).press("服務").press("變更管理權限").want(200, called(uid)+" ("+uid+") 的管理權限與主機群組")
-	b.tick("總部的 Helpdesk", true).tick("sudo-admins", true).saveDuties()
-	b.want(200, "變更"+called(uid)+" ("+uid+") 的管理權限", "加入總部的 Helpdesk", "加入 sudo-admins", "以下高權限使用者未受保護，取得此權限的人可重設其密碼或停用其帳號。請先處理：").insist("變更管理權限").done(full(uid) + " 的管理權限已更新")
+	b.tick("總部的 Helpdesk", true).tick("sudo-access", true).saveDuties()
+	b.want(200, "變更"+called(uid)+" ("+uid+") 的管理權限", "加入總部的 Helpdesk", "加入 sudo-access", "以下高權限使用者未受保護，取得此權限的人可重設其密碼或停用其帳號。請先處理：").insist("變更管理權限").done(full(uid) + " 的管理權限已更新")
 	s, p := l.look(uid)
 	if g := s.Group(l.cfg.Org("hq").Helpdesk); !g.Has(p.DN) || len(s.PosixOf(p)) != 1 {
 		t.Error("沒有加進去")
 	}
-	if b.back().want(200, "總部的 Helpdesk", "sudo-admins"); b.where() != "/people/"+uid+"?tab=services" { // 從哪一頁來的就回哪一頁
+	if b.back().want(200, "總部的 Helpdesk", "sudo-access"); b.where() != "/people/"+uid+"?tab=services" { // 從哪一頁來的就回哪一頁
 		t.Errorf("回到 %s", b.where())
 	}
 	if me := l.as(uid).one("登入的人", func(n *node) bool { return n.class("me") }); me.String() != uid+" 總部 Helpdesk" { // 現在進得來了
 		t.Errorf("他的角色寫成 %s", me)
 	}
 
-	b.press("變更管理權限").tick("總部的 Helpdesk", false).saveDuties().want(200, "從總部的 Helpdesk 移除").not("從 sudo-admins 移除", "加入 sudo-admins").press("變更管理權限").done(full(uid) + " 的管理權限已更新")
+	b.press("變更管理權限").tick("總部的 Helpdesk", false).saveDuties().want(200, "從總部的 Helpdesk 移除").not("從 sudo-access 移除", "加入 sudo-access").press("變更管理權限").done(full(uid) + " 的管理權限已更新")
 	if s, p := l.look(uid); s.Group(l.cfg.Org("hq").Helpdesk).Has(p.DN) || len(s.PosixOf(p)) != 1 {
 		t.Error("沒有拿掉，或拿掉太多")
 	}

@@ -88,7 +88,11 @@ func (u *ui) chinese() []string {
 			text = strings.ReplaceAll(text, string(r)+"…", "")
 		}
 	}
-	return han.FindAllString(text, -1)
+	host, found := squeeze(Clean(c.Access.AfterDisable)), han.FindAllString(text, -1)
+	if strings.Contains(text, "sss_cache") { // 別的測試剛停用一個有金鑰的人。這一段接在英文後面，中間還有帳號，不能整段拿掉
+		found = slices.DeleteFunc(found, func(s string) bool { return strings.Contains(host, s) })
+	}
+	return found
 }
 
 // 按 T 換成英文之後，每一種畫面都沒有中文。開著的畫面也要跟著換。

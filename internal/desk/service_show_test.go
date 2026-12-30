@@ -35,7 +35,7 @@ func TestServiceSettings(t *testing.T) {
 	}
 
 	// 服務帳號的名字和代號不一樣的，照設定檔的
-	if got, err := admin.ServiceSettings("vpn"); err != nil || !strings.Contains(strings.Join(got, "\n"), "vpn-reader") {
+	if got, err := admin.ServiceSettings("vpn"); err != nil || !strings.Contains(strings.Join(got, "\n"), "vpn-lookup") {
 		t.Errorf("得到 %q，%v", got, err)
 	}
 	l.run(admin.AddServiceGroup("show-host"))

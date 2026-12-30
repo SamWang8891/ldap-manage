@@ -179,6 +179,17 @@ func TestRules(t *testing.T) {
 			4.03 ming.wang refused ip=10.0.0.5
 			5.03 ming.wang denied ip=10.0.0.5`},
 
+		{"本人鎖定自己的帳號，別人停用他的不算", join(
+			login(0, 1, "10.0.0.5", "jh.lin", 0), `
+			1 conn=1 op=1 MOD dn="uid=jh.lin,{E}"
+			1 conn=1 op=1 MOD attr=sambaAcctFlags sambaAcctFlags description pwdEndTime
+			1 conn=1 op=1 RESULT tag=103 err=0 qtime=0.000006 etime=0.003932 text=
+			2 conn=1 op=2 MOD dn="uid=ming.wang,{E}"
+			2 conn=1 op=2 MOD attr=pwdEndTime sambaAcctFlags description
+			2 conn=1 op=2 RESULT tag=103 err=0 qtime=0.000006 etime=0.003932 text=`,
+		), `0.03 jh.lin ok ip=10.0.0.5
+			1 jh.lin self_locked ip=10.0.0.5 by=self`},
+
 		{"直接改 userPassword 也是改密碼，沒成功的不算", join(
 			accept(0, 1, "10.0.0.5"), bind(0, 1, 0, "cn=admin,{B}", 0), `
 			1 conn=1 op=1 MOD dn="uid=jh.lin,{E}"
@@ -215,20 +226,20 @@ func TestRules(t *testing.T) {
 		), "0.03 ming.wang ok ip=10.0.0.5\n1.1 ming.wang password_changed ip=10.0.0.5 by=ming.wang"},
 
 		{"改密碼：沒寫是誰就是自己，舊密碼打錯的不算", join(
-			accept(0, 1, "10.0.0.5"), bind(0, 1, 0, "cn=ssp,{S}", 0), bind(1, 1, 1, "uid=jh.lin,{E}", 0), `
+			accept(0, 1, "10.0.0.5"), bind(0, 1, 0, "cn=pwpage,{S}", 0), bind(1, 1, 1, "uid=jh.lin,{E}", 0), `
 			2 conn=1 op=2 EXT oid=1.3.6.1.4.1.4203.1.11.1
 			2 conn=1 op=2 PASSMOD id="uid=jh.lin,{E}" old new
 			2.1 conn=1 op=2 RESULT oid= err=53 qtime=0.000005 etime=0.010545 text=unwilling to verify old password
 			3 conn=1 op=3 EXT oid=1.3.6.1.4.1.4203.1.11.1
 			3 conn=1 op=3 PASSMOD old new
 			3.1 conn=1 op=3 RESULT oid= err=0 qtime=0.000004 etime=0.025122 text=`,
-			bind(4, 1, 4, "cn=ssp,{S}", 0), `
+			bind(4, 1, 4, "cn=pwpage,{S}", 0), `
 			5 conn=1 op=5 EXT oid=1.3.6.1.4.1.4203.1.11.1
 			5 conn=1 op=5 PASSMOD id="UID=JH.Lin, OU=hq,dc=example, dc=org" new
 			5.1 conn=1 op=5 RESULT oid= err=0 qtime=0.000004 etime=0.025122 text=`,
-		), `1.03 jh.lin ok app=ssp ip=10.0.0.5
-			3.1 jh.lin password_changed app=ssp ip=10.0.0.5 by=self
-			5.1 jh.lin password_changed app=ssp ip=10.0.0.5 by=cn=ssp`},
+		), `1.03 jh.lin ok app=pwpage ip=10.0.0.5
+			3.1 jh.lin password_changed app=pwpage ip=10.0.0.5 by=self
+			5.1 jh.lin password_changed app=pwpage ip=10.0.0.5 by=cn=pwpage`},
 
 		{"解鎖之後重新算", join(
 			login(0, 1, "10.0.0.5", "ming.wang", 49), login(1, 2, "10.0.0.5", "ming.wang", 49), login(2, 3, "10.0.0.5", "ming.wang", 49),
@@ -260,24 +271,24 @@ func TestRules(t *testing.T) {
 			7.03 cn=admin ok ip=10.0.0.5`},
 
 		{"not_people 的帳號當作服務，只記失敗，也不會鎖", join(
-			login(0, 1, "10.0.0.5", "sssd-reader", 0),
-			login(1, 2, "10.0.0.5", "sssd-reader", 49), login(2, 3, "10.0.0.5", "sssd-reader", 49), login(3, 4, "10.0.0.5", "sssd-reader", 49),
-			login(4, 5, "10.0.0.5", "sssd-reader", 49), login(5, 6, "10.0.0.5", "sssd-reader", 49), login(6, 7, "10.0.0.5", "sssd-reader", 49),
+			login(0, 1, "10.0.0.5", "unix-reader", 0),
+			login(1, 2, "10.0.0.5", "unix-reader", 49), login(2, 3, "10.0.0.5", "unix-reader", 49), login(3, 4, "10.0.0.5", "unix-reader", 49),
+			login(4, 5, "10.0.0.5", "unix-reader", 49), login(5, 6, "10.0.0.5", "unix-reader", 49), login(6, 7, "10.0.0.5", "unix-reader", 49),
 			search(7, 1, 1, "(&(uid=ming.wang)(objectClass=posixAccount)(uid=*)(&(uidNumber=*)(!(uidNumber=0))))", 1),
 			login(7.1, 8, "10.0.0.5", "ming.wang", 0),
-		), `1.03 sssd-reader service_denied app=sssd-reader ip=10.0.0.5
-			2.03 sssd-reader service_denied app=sssd-reader ip=10.0.0.5
-			3.03 sssd-reader service_denied app=sssd-reader ip=10.0.0.5
-			4.03 sssd-reader service_denied app=sssd-reader ip=10.0.0.5
-			5.03 sssd-reader service_denied app=sssd-reader ip=10.0.0.5
-			6.03 sssd-reader service_denied app=sssd-reader ip=10.0.0.5
-			7.13 ming.wang ok app=sssd-reader ip=10.0.0.5`},
+		), `1.03 unix-reader service_denied app=unix-reader ip=10.0.0.5
+			2.03 unix-reader service_denied app=unix-reader ip=10.0.0.5
+			3.03 unix-reader service_denied app=unix-reader ip=10.0.0.5
+			4.03 unix-reader service_denied app=unix-reader ip=10.0.0.5
+			5.03 unix-reader service_denied app=unix-reader ip=10.0.0.5
+			6.03 unix-reader service_denied app=unix-reader ip=10.0.0.5
+			7.13 ming.wang ok app=unix-reader ip=10.0.0.5`},
 
 		{"服務帳號登不進去", join(
-			accept(0, 1, "10.0.0.5"), bind(0, 1, 0, "cn=harbor,{S}", 49), bind(1, 1, 1, "cn=VPN-Reader,{S}", 13),
+			accept(0, 1, "10.0.0.5"), bind(0, 1, 0, "cn=harbor,{S}", 49), bind(1, 1, 1, "cn=VPN-Lookup,{S}", 13),
 			bind(2, 1, 2, "cn=harbor,{S}", 50), bind(3, 1, 3, "cn=harbor,{S}", 53),
 		), `0.03 cn=harbor service_denied app=harbor ip=10.0.0.5
-			1.03 cn=vpn-reader service_denied app=vpn ip=10.0.0.5
+			1.03 cn=vpn-lookup service_denied app=vpn ip=10.0.0.5
 			2.03 cn=harbor service_denied app=harbor ip=10.0.0.5`},
 
 		{"服務帳號登入成功，但是要先改密碼，等於不能用，每次登入記一筆", join(
@@ -296,7 +307,7 @@ func TestRules(t *testing.T) {
 		), "0.13 ming.wang ok app=ldapdesk-portal ip=10.0.0.5\n3.03 ming.wang denied app=ldapdesk-portal ip=10.0.0.5"},
 
 		{"留了記號再用服務帳號登入，還是算我們自己的程式。別的查詢不是記號", join(
-			accept(0, 1, "10.0.0.5"), search(0, 1, 0, "(cn=ldapdesk-portal)", 0), bind(.1, 1, 1, "cn=ssp,{S}", 0), bind(1, 1, 2, "uid=ming.wang,{E}", 0),
+			accept(0, 1, "10.0.0.5"), search(0, 1, 0, "(cn=ldapdesk-portal)", 0), bind(.1, 1, 1, "cn=pwpage,{S}", 0), bind(1, 1, 2, "uid=ming.wang,{E}", 0),
 			accept(2, 2, "10.0.0.6"), search(2, 2, 0, "(cn=printer)", 0), bind(2.1, 2, 1, "uid=ming.wang,{E}", 0),
 			accept(3, 3, "10.0.0.7"), bind(3, 3, 0, "cn=admin,{B}", 0), search(4, 3, 1, "(cn=ldapdesk-portal)", 1), `
 			5 conn=3 op=2 MOD dn="uid=jh.lin,{E}"
@@ -400,7 +411,7 @@ func TestRules(t *testing.T) {
 			401.17 ming.wang denied app=wikijs ip=10.0.0.5
 			500.03 ming.wang ok ip=10.0.0.5
 			700.03 ming.wang ok app=wikijs ip=10.0.0.5
-			701.13 ming.wang ok app=sssd-reader ip=10.0.0.5
+			701.13 ming.wang ok app=unix-reader ip=10.0.0.5
 			1007.03 ming.wang ok ip=10.0.0.5`},
 
 		{"在同一條連線上登入的，查詢也用掉了", join(
@@ -484,7 +495,7 @@ func TestRules(t *testing.T) {
 		), "1.03 admin.wang ok ip=10.0.0.5"},
 
 		{"查詢的條件：看群組認服務，排除的、模糊的、一次找好幾個人的都不是他打的帳號", join(
-			service(0, 1, "10.0.0.5", "vpn-reader"),
+			service(0, 1, "10.0.0.5", "vpn-lookup"),
 			search(1, 1, 1, "(&(!(uid=bot))(!(|(uid=x)(uid=y)))(UID=Jh.Lin)(memberof=CN=App-VPN, {G}))", 0),
 			search(2, 1, 2, "(&(memberOf=cn=app-vpn,{G})(uid=*jh*))", 0), search(3, 1, 3, "(&(memberOf=cn=app-vpn,{G})(uid=*))", 0),
 			search(4, 1, 4, "(&(memberOf=cn=app-vpn,{G})(|(uid=a1)(uid=a2)))", 0),
@@ -513,10 +524,10 @@ func TestRules(t *testing.T) {
 			accept(20, 3, "10.0.0.8"), sssd(20.001, 3), bind(20.002, 3, 1, "uid=ming.wang,{E}", 0),
 			`21 conn=3 op=2 PASSMOD old new
 			21.01 conn=3 op=2 RESULT oid= err=0 qtime=0.000010 etime=0.010000 text=`, closed(22, 3),
-		), `0.032 ming.wang denied app=sssd-reader ip=10.0.0.8
+		), `0.032 ming.wang denied app=unix-reader ip=10.0.0.8
 			9.032 ming.wang denied ip=10.0.0.8
-			20.032 ming.wang ok app=sssd-reader ip=10.0.0.8
-			21.01 ming.wang password_changed app=sssd-reader ip=10.0.0.8 by=self`},
+			20.032 ming.wang ok app=unix-reader ip=10.0.0.8
+			21.01 ming.wang password_changed app=unix-reader ip=10.0.0.8 by=self`},
 
 		{"服務用 DN 查不到人、接著用 email 找，是它自己在檢查，不是有人想登入", join(
 			service(0, 1, "10.0.0.5", "gitlab"), `

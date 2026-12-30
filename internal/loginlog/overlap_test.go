@@ -223,7 +223,7 @@ func late(sec float64, conn, op int, uid string) string {
 		strconv.FormatFloat(sec+.003, 'f', -1, 64)+" "+result)
 }
 
-// 舊的政策是失敗永遠都算，所以鎖過期很久之後也一樣：同時的好幾個只會清掉舊的鎖，再錯一次就又鎖起來。
+// 失敗設成永遠都算的時候，鎖過期很久之後也一樣：同時的好幾個只會清掉舊的鎖，再錯一次就又鎖起來。
 // 照著在真的 slapd 上試的順序，它每一次的回答都是這樣。
 func TestOverlapForever(t *testing.T) {
 	c := load(t)

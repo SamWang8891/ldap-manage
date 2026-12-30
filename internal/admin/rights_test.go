@@ -337,7 +337,7 @@ func TestDirectPost(t *testing.T) {
 		{"mgr.mei", "/entry/file?field=jpegPhoto&dn=uid%3Djh.lin%2Cou%3Dhq%2Cdc%3Dexample%2Cdc%3Dorg", url.Values{"remove": {"x"}}, 403},
 		{"mgr.mei", "/people/jh.lin/rename", url.Values{"uid": {"t.direct"}}, 403},
 		{"mgr.mei", "/groups/new", url.Values{"cn": {"t.direct"}}, 403},
-		{"mgr.mei", "/groups/delete?dn=cn%3Dmaintainer", nil, 403},
+		{"mgr.mei", "/groups/delete?dn=cn%3Dlinux-team", nil, 403},
 		{"desk.lee", "/people/jh.lin/fields", field, 403},
 
 		{"admin.wang", "/people/admin.wang/rename", url.Values{"uid": {"t.direct"}}, 200},

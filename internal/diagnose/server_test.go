@@ -56,11 +56,11 @@ var serverRules = []struct {
 		w.cn("app-gitlab").Members = []string{dn.Key("uid=amy.lin," + hq)}
 	}, []string{"leftover_names amy.lin app-gitlab"}},
 	{"系統管理員群組裡有已經不在的人", func(w *world) {
-		w.Snap.Posix[1].Members = []string{"left.long.ago", "deploy", "sssd-reader"}
+		w.Snap.Posix[1].Members = []string{"left.long.ago", "deploy", "unix-reader"}
 		w.reader()
-	}, []string{"leftover_names left.long.ago sudo-admins"}},
+	}, []string{"leftover_names left.long.ago sudo-access"}},
 	{"sudo 規則裡有已經不在的人", func(w *world) {
-		w.Snap.Sudo[0].Users = []string{"%sudo-admins", "ALL", "all", "#1000", "+hosts", "!someone", "root", "", "left.sudo.rule"}
+		w.Snap.Sudo[0].Users = []string{"%sudo-access", "ALL", "all", "#1000", "+hosts", "!someone", "root", "", "left.sudo.rule"}
 	}, []string{"leftover_names left.sudo.rule admins-all"}},
 	{"sudo 規則裡的人大小寫不同，還是他，不是殘留的名字", func(w *world) {
 		w.manager()
@@ -81,7 +81,7 @@ var serverRules = []struct {
 		w.cn("app-gitlab").Members = []string{dn.Key("uid=left.long.ago," + hq), dn.Key("uid=left.long.ago,ou=branch," + base)}
 		w.Snap.Posix[1].Members = []string{"Left.Long.Ago"}
 		w.Snap.Sudo[0].Users = []string{"left.long.ago"}
-	}, []string{"leftover_names left.long.ago app-gitlab,sudo-admins,admins-all"}},
+	}, []string{"leftover_names left.long.ago app-gitlab,sudo-access,admins-all"}},
 
 	{"服務的管理員沒有受保護", func(w *world) { w.manager(); w.join(w.p, "app-harbor-admins") },
 		[]string{"admin_unprotected ming.wang app-harbor-admins"}},
@@ -94,7 +94,7 @@ var serverRules = []struct {
 		w.manager()
 		w.Snap.Posix[0].Members = []string{"ming.wang"}
 		w.Snap.Sudo[0].Users = []string{"ming.wang"}
-	}, []string{"admin_unprotected ming.wang maintainer,admins-all"}},
+	}, []string{"admin_unprotected ming.wang linux-team,admins-all"}},
 	{"放在別的地方的主機群組，不知道能做什麼就不說", func(w *world) {
 		w.manager()
 		w.Snap.Posix[0].Members, w.Snap.Posix[0].Elsewhere = []string{"ming.wang"}, true
@@ -102,15 +102,15 @@ var serverRules = []struct {
 	{"放在別的地方，但是 sudo 規則寫到它", func(w *world) {
 		w.manager()
 		w.Snap.Posix[0].Members, w.Snap.Posix[0].Elsewhere = []string{"ming.wang"}, true
-		w.Snap.Sudo[0].Users = []string{"%maintainer"}
-	}, []string{"admin_unprotected ming.wang maintainer"}},
+		w.Snap.Sudo[0].Users = []string{"%linux-team"}
+	}, []string{"admin_unprotected ming.wang linux-team"}},
 
 	{"編號一樣", func(w *world) { w.person("yiting.chen", hq).UIDNumber = w.p.UIDNumber },
 		[]string{"duplicate_values ming.wang,yiting.chen 50001"}},
 	{"和主機用來查人的帳號編號一樣", func(w *world) { w.reader().UIDNumber = w.p.UIDNumber },
-		[]string{"duplicate_values ming.wang,sssd-reader 50001"}},
-	{"兩個主機群組的編號一樣", func(w *world) { w.Snap.Posix[0].GIDNumber, w.Snap.Posix[1].GIDNumber = 10002, 10002 },
-		[]string{"duplicate_values maintainer,sudo-admins 10002"}},
+		[]string{"duplicate_values ming.wang,unix-reader 50001"}},
+	{"兩個主機群組的編號一樣", func(w *world) { w.Snap.Posix[0].GIDNumber, w.Snap.Posix[1].GIDNumber = 20002, 20002 },
+		[]string{"duplicate_values linux-team,sudo-access 20002"}},
 	{"都沒有編號，不算一樣", func(w *world) { w.person("yiting.chen", hq).UIDNumber, w.p.UIDNumber = 0, 0 }, nil},
 	{"email 一樣，只差大小寫", func(w *world) {
 		w.person("a.one", hq).Mail = "Ming.Wang@example.org"
@@ -145,14 +145,14 @@ var serverRules = []struct {
 		w.Snap.Accounts = append(w.Snap.Accounts, &directory.ServiceAccount{DN: "cn=gitlab,ou=services," + base, CN: "gitlab", Policy: w.Cfg.LDAP.ServicePolicy, PwdReset: true})
 	}, []string{"service_policy gitlab services"}},
 	{"主機用來查人的帳號用錯密碼政策", func(w *world) { w.reader().Policy = "" },
-		[]string{"service_policy sssd-reader hq"}},
+		[]string{"service_policy unix-reader hq"}},
 
 	{"設定檔寫的東西不見了", func(w *world) {
 		w.Snap.Missing = []string{"ou=branch," + base, "cn=ldap-managers-branch,ou=Groups," + base, "cn=app-vpn,ou=Groups," + base}
 	}, []string{"missing_entry app-vpn groups", "missing_entry branch -", "missing_entry ldap-managers-branch groups"}},
 
 	{"服務帳號登不進去", func(w *world) { w.serviceDenied("harbor", ago(time.Hour)) },
-		[]string{"service_denied harbor 172.19.0.1"}},
+		[]string{"service_denied harbor 172.20.0.1"}},
 	{"服務帳號登不進去，之後又好了", func(w *world) {
 		w.serviceDenied("harbor", ago(time.Hour))
 		w.saw(loginlog.Denied, "harbor", ago(time.Minute)) // 會去驗密碼，代表服務帳號已經登入了
@@ -161,24 +161,24 @@ var serverRules = []struct {
 		w.serviceDenied("harbor", ago(time.Hour))
 		w.saw(loginlog.OK, "harbor", ago(2*time.Hour))
 		w.saw(loginlog.OK, "gitlab", ago(time.Minute))
-	}, []string{"service_denied harbor 172.19.0.1"}},
+	}, []string{"service_denied harbor 172.20.0.1"}},
 	{"服務帳號一直登不進去", func(w *world) {
 		for i := range 30 {
 			w.serviceDenied("harbor", ago(time.Duration(i)*time.Minute))
 		}
-	}, []string{"service_denied harbor 172.19.0.1"}},
+	}, []string{"service_denied harbor 172.20.0.1"}},
 	{"同一個服務有兩個帳號，兩個都登不進去", func(w *world) {
 		w.serviceDenied("vpn", ago(time.Hour))
 		w.serviceDenied("vpn", ago(time.Minute))
-		w.Logins[0].UID = "cn=vpn-reader"
-	}, []string{"service_denied vpn 172.19.0.1", "service_denied vpn-reader 172.19.0.1"}},
+		w.Logins[0].UID = "cn=vpn-lookup"
+	}, []string{"service_denied vpn 172.20.0.1", "service_denied vpn-lookup 172.20.0.1"}},
 	{"服務帳號昨天登不進去過", func(w *world) { w.serviceDenied("harbor", ago(day+time.Second)) }, nil},
 
 	{"管理帳號登入失敗", func(w *world) {
 		w.admin(loginlog.Denied, ago(day))
 		w.admin(loginlog.Denied, ago(time.Hour))
 		w.admin(loginlog.OK, ago(time.Minute)) // 後來成功也要說，不知道是不是同一個人
-	}, []string{"admin_denied admin 172.19.0.1"}},
+	}, []string{"admin_denied admin 172.20.0.1"}},
 	{"管理帳號登入成功", func(w *world) { w.admin(loginlog.OK, ago(time.Minute)) }, nil},
 	{"管理帳號兩天前失敗過", func(w *world) { w.admin(loginlog.Denied, ago(2*day)) }, nil},
 
@@ -212,20 +212,20 @@ var serverRules = []struct {
 		w.admin(loginlog.Denied, ago(time.Hour))
 		w.serviceDenied("harbor", ago(time.Hour))
 	}, []string{
-		"service_denied harbor 172.19.0.1",
-		"admin_denied admin 172.19.0.1",
+		"service_denied harbor 172.20.0.1",
+		"admin_denied admin 172.20.0.1",
 		"log_stale slapd.log -",
 		"admin_unprotected a.one app-harbor-admins",
 		"admin_unprotected ming.wang app-harbor-admins",
-		"leftover_names left.a maintainer",
-		"leftover_names left.b maintainer",
+		"leftover_names left.a linux-team",
+		"leftover_names left.b linux-team",
 		"missing_entry branch -",
 	}},
 }
 
 // reader 是主機用來查人的帳號，和人放在一起。
 func (w *world) reader() *directory.Person {
-	p := &directory.Person{DN: "uid=sssd-reader," + hq, UID: "sssd-reader", Policy: w.Cfg.LDAP.ServicePolicy}
+	p := &directory.Person{DN: "uid=unix-reader," + hq, UID: "unix-reader", Policy: w.Cfg.LDAP.ServicePolicy}
 	w.Snap.Readers = append(w.Snap.Readers, p)
 	return p
 }
@@ -294,7 +294,7 @@ func TestFindingActions(t *testing.T) {
 		button string
 		logins string
 	}{
-		{"已經不在的人", func(w *world) { w.Snap.Posix[1].Members = []string{"left.long.ago"} }, false, "從 sudo-admins 移除", ""},
+		{"已經不在的人", func(w *world) { w.Snap.Posix[1].Members = []string{"left.long.ago"} }, false, "從 sudo-access 移除", ""},
 		{"已經不在的人，留在好幾個地方", func(w *world) {
 			w.Snap.Posix[0].Members, w.Snap.Posix[1].Members = []string{"left.long.ago"}, []string{"left.long.ago"}
 		}, false, "全部移除", ""},
@@ -308,6 +308,7 @@ func TestFindingActions(t *testing.T) {
 		}, true, "", ""},
 		{"登入紀錄停住了", func(w *world) { w.LogAt = ago(time.Hour) }, true, "", ""},
 		{"server 沒有打開鎖定", func(w *world) { w.Snap.Policy.MaxFailure = 0 }, true, "", ""},
+		{"自己鎖定帳號的人", (*world).selfLock, true, "", ""},
 		{"只是和設定檔不一樣", func(w *world) { w.Snap.Policy.Duration = 90 }, false, "", ""},
 		{"編號一樣", func(w *world) { w.person("yiting.chen", hq).UIDNumber = w.p.UIDNumber }, false, "", ""},
 	} {
@@ -374,13 +375,13 @@ func TestServerWords(t *testing.T) {
 		title, fix string
 	}{
 		{"已經不在的人", func(w *world) { w.Snap.Posix[1].Members = []string{"left.long.ago"} },
-			"left.long.ago 已不存在，但仍列在 sudo-admins",
+			"left.long.ago 已不存在，但仍列在 sudo-access",
 			"移除此名稱，否則日後同名的使用者會直接取得這些權限"},
 		{"已經不在的人，留在好幾個地方", func(w *world) {
 			w.cn("app-gitlab").Members = []string{dn.Key("uid=left.long.ago," + hq)}
 			w.Snap.Posix[1].Members, w.Snap.Sudo[0].Users = []string{"left.long.ago"}, []string{"left.long.ago"}
 		},
-			"left.long.ago 已不存在，但仍列在 GitLab、sudo-admins、sudo 規則 admins-all",
+			"left.long.ago 已不存在，但仍列在 GitLab、sudo-access、sudo 規則 admins-all",
 			"移除此名稱，否則日後同名的使用者會直接取得這些權限"},
 		{"搬過組織的人", func(w *world) { w.leaveAll(); w.join(w.p, "app-vpn"); w.move(w.p, "ou=branch,"+base) },
 			"ming.wang 的 DN 和 VPN 的紀錄不符，可能移動過組織",
@@ -416,8 +417,8 @@ func TestServerWords(t *testing.T) {
 		{"保護沒生效", func(w *world) { w.joinBroken(w.p, "ldap-protected") },
 			"王小明 (ming.wang) 在「受保護」中，但保護未完全生效",
 			"組織管理員可能仍能停用此帳號或刪除 SSH 金鑰。從「受保護」移除後重新加入"},
-		{"兩個主機群組的編號一樣", func(w *world) { w.Snap.Posix[0].GIDNumber, w.Snap.Posix[1].GIDNumber = 10002, 10002 },
-			"gidNumber 重複：maintainer 和 sudo-admins 都是 10002",
+		{"兩個主機群組的編號一樣", func(w *world) { w.Snap.Posix[0].GIDNumber, w.Snap.Posix[1].GIDNumber = 20002, 20002 },
+			"gidNumber 重複：linux-team 和 sudo-access 都是 20002",
 			"變更其中一個。主機會將相同 gidNumber 視為同一個群組"},
 		{"服務帳號兩樣都不對", func(w *world) {
 			w.Snap.Accounts = append(w.Snap.Accounts, &directory.ServiceAccount{DN: "cn=old-app,ou=services," + base, CN: "old-app", PwdReset: true})
@@ -426,7 +427,7 @@ func TestServerWords(t *testing.T) {
 			"將密碼政策改為 services。否則密碼錯誤數次後就會鎖定，使用此帳號的服務或主機將全部無法登入。移除 pwdReset"},
 		{"管理帳號登入失敗", func(w *world) { w.admin(loginlog.Denied, ago(day)); w.admin(loginlog.Denied, ago(29*time.Minute)) },
 			"admin 登入失敗 2 次，最近一次：14:02",
-			"先詢問其他系統管理員是否為本人操作。若都不是，檢查來源主機：172.19.0.1（放服務的主機）"},
+			"先詢問其他系統管理員是否為本人操作。若都不是，檢查來源主機：172.20.0.1（放服務的主機）"},
 		{"管理帳號從好幾台登入失敗，有的不知道是哪一台", func(w *world) {
 			w.admin(loginlog.Denied, ago(4*time.Hour)).IP = ""
 			w.admin(loginlog.Denied, ago(3*time.Hour)).IP = "192.0.2.7"
@@ -434,7 +435,7 @@ func TestServerWords(t *testing.T) {
 			w.admin(loginlog.Denied, ago(29*time.Minute)).IP = "192.0.2.7"
 		},
 			"admin 登入失敗 4 次，最近一次：14:02",
-			"先詢問其他系統管理員是否為本人操作。若都不是，檢查來源主機：192.0.2.7、172.19.0.1（放服務的主機）"},
+			"先詢問其他系統管理員是否為本人操作。若都不是，檢查來源主機：192.0.2.7、172.20.0.1（放服務的主機）"},
 		{"登入紀錄停住了", func(w *world) { w.LogAt = ago(29 * time.Minute) },
 			"登入紀錄停在 14:02",
 			"確認 ldapdesk collect 正在執行，且 slapd 持續寫入 log。若 log 的資料夾曾整個更換，例如還原備份，需重新啟動 collect"},

@@ -16,6 +16,7 @@ type Mark struct {
 	Also    []string // 停用時移出的其他群組和 sudo 規則的名字
 	Keys    int      // 停用時刪掉幾把 SSH key。-1 是不知道，以前的標記沒有記
 	Restore bool     // Kind 是 Creating 的時候，是恢復到一半，不是新帳號建到一半
+	Self    bool     // Kind 是 Disabled 的時候，是他自己在自助網站鎖定的，群組都還在
 	Raw     string   // LDAP 裡的原文，刪掉的時候要用一模一樣的值
 }
 
@@ -25,6 +26,9 @@ const (
 	Creating MarkKind = "creating" // 帳號還沒建完
 	Disabled MarkKind = "disabled" // 停用了
 )
+
+// SambaOff 是停用的 sambaAcctFlags。權限規則比的是一模一樣的值，所以大家都用這個。
+const SambaOff = "[DU         ]"
 
 const (
 	markPrefix = "ldapdesk:"
@@ -48,6 +52,9 @@ func (m Mark) String() string {
 	}
 	if (m.Kind == Disabled || m.Restore) && m.Keys >= 0 {
 		s += " keys=" + strconv.Itoa(m.Keys)
+	}
+	if m.Self { // 權限規則認的就是這個順序，見 internal/acl 的 lockSelf
+		s += " self=yes"
 	}
 	return s
 }
@@ -84,10 +91,15 @@ func ParseMark(raw string) *Mark {
 			}
 		case "restore":
 			m.Restore = v == "yes"
+		case "self":
+			m.Self = v == "yes"
 		}
 	}
 	return m
 }
+
+// SelfLocked 說他是不是自己在自助網站鎖定的。群組都還在，只有密碼和 Samba 停用了。
+func (p *Person) SelfLocked() bool { return p.Mark != nil && p.Mark.Kind == Disabled && p.Mark.Self }
 
 // findMark 找出標記。正常只會有一個，有兩個的話停用的優先。
 func findMark(descriptions []string) *Mark {

@@ -119,7 +119,7 @@ func TestEnglish(t *testing.T) {
 	if want := "GitLab: 6 failed, every 6 minutes, last at 2:31 PM; 1 succeeded, last at 1:31 PM. Account locked: 2:19 PM to 2:31 PM"; chart.Text != want {
 		t.Errorf("圖的文字是 %q", chart.Text)
 	}
-	if row := chart.Rows[0]; row.Fails[0].Tip != "2:01 PM, failed" || chart.Ticks[0].Text != "1:00 PM" || chart.Ticks[len(chart.Ticks)-1].Text != "Now" {
+	if row := chart.Rows[0]; row.Fails[0].Facts[0] != (fact{"Time", "2:01:00 PM"}) || chart.Ticks[0].Text != "1:00 PM" || chart.Ticks[len(chart.Ticks)-1].Text != "Now" {
 		t.Errorf("圖是 %+v %+v", row.Fails[0], chart.Ticks)
 	}
 

@@ -2,7 +2,7 @@
 # 權限和流程的驗收測試。先跑 ./up.sh --changed 或 ./up.sh --orgs，再跑這支。全部通過時結束碼是 0
 # 有第二個組織 (--orgs) 的時候會多測「各管各的」那一段
 # 每一條都直接對 LDAP 做，不經過 ldapdesk，所以測到的是 server 自己擋不擋得住
-# 只用到 bash、ldap-utils 和基本指令，可以在線上那個 image 裡跑，見 SPEC.md 第 3 節
+# 只用到 bash、ldap-utils 和基本指令，可以在 vegardit/openldap 的 image 裡跑，見 SPEC.md 第 3 節
 set -uo pipefail
 URL=${URL:-ldap://127.0.0.1:3899}; B=dc=example,dc=org
 case $URL in ldap://127.0.0.1:*|ldap://localhost:*|ldap://0.0.0.0:*) ;; *) echo "這支會新增和刪除帳號，只能對測試用的 slapd 跑"; exit 2;; esac
@@ -27,6 +27,7 @@ leave(){ mod "$1" "cn=$2,$G" 'delete: uniqueMember' "uniqueMember: $3"; }
 # 建人: 誰 帳號 OU uidNumber [gidNumber] [email] [多加的行]。DN 可以用 RDN= 換掉，家目錄和 shell 用 DIR= 和 RUN=
 newp() { local w=$1 u=$2 ou=$3 num=$4 gid=${5:-10000} mail=${6:-$2@example.org}; { printf 'dn: %s,%s\nobjectClass: inetOrgPerson\nobjectClass: posixAccount\nobjectClass: sambaSamAccount\nobjectClass: ldapPublicKey\ncn: %s\nsn: x\ngivenName: y\ndisplayName: xy\nmail: %s\nuidNumber: %s\ngidNumber: %s\nhomeDirectory: %s\nloginShell: %s\nsambaSID: S-1-5-21-1111111111-2222222222-3333333333-%s\nsambaAcctFlags: [U          ]\n' "${RDN:-uid=$u}" "$ou" "${CN:-$u}" "$mail" "$num" "$gid" "${DIR:-/home/$u}" "${RUN:-/bin/bash}" $((num*2+1000)); [ -n "${RDN:-}" ] || printf 'uid: %s\n' "$u"; [ -z "${7:-}" ] || printf '%s\n' "$7"; } | ldapadd $w; }
 past() { date -u -d '-1 minute' +%Y%m%d%H%M%SZ; }
+uids()  { ldapsearch $1 -LLL -o ldif-wrap=no -b "$B" "$2" uid 2>/dev/null | sed -n 's/^uid: //p' | sort | tr '\n' ' '; }
 TWO=; ldapsearch $ADM -LLL -s base -b "$T" dn >/dev/null 2>&1 && TWO=1
 
 echo "系統管理員"
@@ -35,7 +36,7 @@ yes "把使用者加進 ldap-helpdesk-hq"  join "$SYS" ldap-helpdesk-hq "uid=des
 yes "把另一個系統管理員加進 ldap-admins"   join "$SYS" ldap-admins "uid=admin.two,$E"
 yes "把別人放進受保護的名單"        join "$SYS" ldap-protected "uid=yiting.chen,$E"
 yes "改 app-harbor-admins"          join "$SYS" app-harbor-admins "uid=ming.wang,$E"
-yes "改 SSH 用的群組"               mod "$SYS" "cn=maintainer,ou=unix,$B" 'add: memberUid' 'memberUid: admin.two'
+yes "改 SSH 用的群組"               mod "$SYS" "cn=linux-team,ou=unix,$B" 'add: memberUid' 'memberUid: admin.two'
 yes "建新的管理員類群組"            bash -c "printf 'dn: cn=app-gitlab-admins,$G\nobjectClass: groupOfUniqueNames\ncn: app-gitlab-admins\nuniqueMember: uid=admin.wang,$E\n' | ldapadd $SYS"
 yes "建保留的名字"                  newp "$SYS" deploy "$E" 50090
 yes "刪掉它"                        ldapdelete $SYS "uid=deploy,$E"
@@ -60,13 +61,13 @@ yes "停用時刪掉 SSH key" mod "$MGR" "uid=ming.wang,$E" 'delete: sshPublicKe
 yes "最後一個成員換成佔位的" bash -c "printf 'dn: cn=app-vpn2,$G\nobjectClass: groupOfUniqueNames\ncn: app-vpn2\nuniqueMember: uid=ming.wang,$E\n' | ldapadd $SYS && printf 'dn: cn=app-vpn2,$G\nchangetype: modify\nadd: uniqueMember\nuniqueMember: cn=admin,$B\n-\ndelete: uniqueMember\nuniqueMember: uid=ming.wang,$E\n' | ldapmodify $MGR"
 echo "組織管理員不能做的"
 no "替別人加 SSH key"              mod "$MGR" "uid=ming.wang,$E" 'add: sshPublicKey' 'sshPublicKey: ssh-ed25519 AAAA9 evil'
-no "建人時主要群組設成 sudo-admins" newp "$MGR" evil.one "$E" 50003 10003
-no "把現有的人改成 sudo-admins"     mod "$MGR" "uid=ming.wang,$E" 'replace: gidNumber' 'gidNumber: 10003'
+no "建人時主要群組設成 sudo-access" newp "$MGR" evil.one "$E" 50003 20003
+no "把現有的人改成 sudo-access"     mod "$MGR" "uid=ming.wang,$E" 'replace: gidNumber' 'gidNumber: 20003'
 no "用別人的 uidNumber 建人"        newp "$MGR" evil.two "$E" 50001
 no "把 email 改成別人的"            mod "$MGR" "uid=ming.wang,$E" 'replace: mail' 'mail: admin.wang@example.org'
 no "加進 app-harbor-admins"         join "$MGR" app-harbor-admins "uid=new.one,$E"
 no "把自己加進 ldap-admins"         join "$MGR" ldap-admins "uid=mgr.mei,$E"
-no "改 SSH 用的群組"                mod "$MGR" "cn=maintainer,ou=unix,$B" 'add: memberUid' 'memberUid: mgr.mei'
+no "改 SSH 用的群組"                mod "$MGR" "cn=linux-team,ou=unix,$B" 'add: memberUid' 'memberUid: mgr.mei'
 no "重設系統管理員的密碼"                ldappasswd $MGR -s Hack-Password-1 "uid=admin.wang,$E"
 no "重設受保護的人的密碼"           ldappasswd $MGR -s Hack-Password-1 "uid=yiting.chen,$E"
 no "停用受保護的人"                 mod "$MGR" "uid=yiting.chen,$E" 'replace: pwdEndTime' 'pwdEndTime: 20200101000000Z'
@@ -84,7 +85,7 @@ no "把人改用服務帳號的密碼政策"     mod "$MGR" "uid=new.one,$E" 're
 no "改之後新增的 -admins 群組"      join "$MGR" app-gitlab-admins "uid=new.one,$E"
 eq "讀不到任何人的 userPassword" "$(ldapsearch $MGR -LLL -b "$B" '(objectClass=*)' userPassword | grep -c '^userPassword')" 0
 echo "組織管理員不能用建人來拿到別的權限"
-mod "$ADM" "cn=sudo-admins,ou=unix,$B" 'add: memberUid' 'memberUid: left.group' >/dev/null
+mod "$ADM" "cn=sudo-access,ou=unix,$B" 'add: memberUid' 'memberUid: left.group' >/dev/null
 mod "$ADM" "cn=admins-all,ou=SUDOers,$B" 'add: sudoUser' 'sudoUser: left.sudo' >/dev/null
 join "$ADM" app-harbor-admins "uid=left.app,$E" >/dev/null
 no50 "建名字還留在系統管理員群組的人"      newp "$MGR" left.group "$E" 50011
@@ -120,7 +121,7 @@ for x in "vip.lost ldap-protected" "mgr.lost ldap-managers-hq"; do read -r u g <
 echo "組織管理員不能動只有系統管理員能動的人的服務"
 no50 "把系統管理員移出服務"                leave "$MGR" app-gitlab "uid=admin.wang,$E"
 no50 "把受保護的人加進服務"           join "$MGR" app-gitlab "uid=yiting.chen,$E"
-no50 "把 sssd-reader 加進服務"        join "$MGR" app-gitlab "uid=sssd-reader,$E"
+no50 "把 unix-reader 加進服務"        join "$MGR" app-gitlab "uid=unix-reader,$E"
 no50 "把服務帳號加進服務"             join "$MGR" app-gitlab "cn=mantis,$S"
 no50 "整份換掉服務的名單"             mod "$MGR" "cn=app-gitlab,$G" 'replace: uniqueMember' "uniqueMember: uid=new.one,$E"
 no50 "清空服務的名單"                 mod "$MGR" "cn=app-gitlab,$G" 'delete: uniqueMember'
@@ -177,16 +178,16 @@ mod "$ADM" "uid=yiting.chen,$E" 'delete: sshPublicKey' - 'delete: objectClass' '
 yes "少了 SSH 的欄位時自己補" mod "$YT" "uid=yiting.chen,$E" 'add: objectClass' 'objectClass: ldapPublicKey' - 'add: sshPublicKey' 'sshPublicKey: ssh-ed25519 AAAA5 laptop'
 no  "沒有系統管理員的權限"      join "$YT" app-vpn "uid=yiting.chen,$E"
 no  "不能把自己移出名單"   leave "$YT" ldap-protected "uid=yiting.chen,$E"
-echo "sssd-reader"
-SR=$(as sssd-reader)
+echo "unix-reader"
+SR=$(as unix-reader)
 eq  "讀得到 SSH key"          "$(cnt "$SR" '(uid=ming.wang)' sshPublicKey)" 1
-lock sssd-reader; lock sssd-reader
+lock unix-reader; lock unix-reader
 yes "打錯十次也不會鎖"        ldapwhoami $SR
 no  "不能改自己的密碼"        ldappasswd $SR -s Hack-Password-1
-no50 "不能加自己的 SSH key"   mod "$SR" "uid=sssd-reader,$E" 'add: objectClass' 'objectClass: ldapPublicKey' - 'add: sshPublicKey' 'sshPublicKey: ssh-ed25519 AAAA6 x'
-no  "組織管理員不能重設它的密碼"    ldappasswd $MGR -s Hack-Password-1 "uid=sssd-reader,$E"
-no  "helpdesk 不能重設它的密碼" ldappasswd $HD -s Hack-Password-1 "uid=sssd-reader,$E"
-no50 "組織管理員不能停用它"         mod "$MGR" "uid=sssd-reader,$E" 'replace: pwdEndTime' 'pwdEndTime: 20200101000000Z'
+no50 "不能加自己的 SSH key"   mod "$SR" "uid=unix-reader,$E" 'add: objectClass' 'objectClass: ldapPublicKey' - 'add: sshPublicKey' 'sshPublicKey: ssh-ed25519 AAAA6 x'
+no  "組織管理員不能重設它的密碼"    ldappasswd $MGR -s Hack-Password-1 "uid=unix-reader,$E"
+no  "helpdesk 不能重設它的密碼" ldappasswd $HD -s Hack-Password-1 "uid=unix-reader,$E"
+no50 "組織管理員不能停用它"         mod "$MGR" "uid=unix-reader,$E" 'replace: pwdEndTime' 'pwdEndTime: 20200101000000Z'
 echo "服務帳號和匿名"
 eq "沒有登入的，看不出有沒有這個帳號" "$(for u in desk.lee no.such; do ldapsearch -x -H "$URL" -LLL -s base -b "uid=$u,$E" 2>&1; done | sort -u | wc -l | tr -d ' ')" 1
 eq "mantis 用群組 filter 找得到人" "$(cnt "$(svc mantis)" "(&(uid=ming.wang)(memberOf=cn=app-mantis,$G))" uid)" 1
@@ -214,6 +215,47 @@ ldappasswd $HD -s Reset-By-Helpdesk "uid=zh.xu,$E" >/dev/null 2>&1
 no  "停用中被重設密碼，還是登不進去" ldapwhoami $(as zh.xu Reset-By-Helpdesk)
 yes "恢復"                 mod "$MGR" "$ZH" 'delete: pwdEndTime' - 'replace: sambaAcctFlags' 'sambaAcctFlags: [U          ]' - 'delete: description' "description: $MARK"
 yes "恢復後登得進去"       ldapwhoami $(as zh.xu Reset-By-Helpdesk)
+echo "流程: 本人鎖定自己的帳號"
+KEYS() { cnt "$1" '(uid=lock.me)' sshPublicKey; }
+LM="uid=lock.me,$E"; LP=Lock-Me-Password-1; newp "$ADM" lock.me "$E" 50096 >/dev/null; ldappasswd $ADM -s $LP "$LM"
+mod "$ADM" "$LM" 'replace: pwdReset' - 'replace: sshPublicKey' 'sshPublicKey: ssh-ed25519 AAAA8 mine' >/dev/null; LW=$(as lock.me $LP)
+NOW=$(date -u +%Y%m%dT%H%M%SZ); SELF="ldapdesk:disabled at=$NOW by=lock.me groups=- also=- keys=0 self=yes"
+no50 "寫別人鎖的"                 mod "$LW" "$LM" 'add: description' "description: ${SELF/by=lock.me/by=mgr.mei}"
+no50 "在標記裡寫群組，恢復時就會加入" mod "$LW" "$LM" 'add: description' "description: ${SELF/groups=-/groups=gitlab}"
+no50 "在標記裡寫管理權限"         mod "$LW" "$LM" 'add: description' "description: ${SELF/also=-/also=ldap-admins}"
+no50 "在標記後面多寫"             mod "$LW" "$LM" 'add: description' "description: $SELF groups=gitlab"
+no50 "寫別種標記"                 mod "$LW" "$LM" 'add: description' "description: ldapdesk:creating at=$NOW by=lock.me groups=gitlab restore=yes also=-"
+no50 "寫一般的說明"               mod "$LW" "$LM" 'add: description' 'description: x'
+no50 "整個換掉說明"               mod "$LW" "$LM" 'replace: description' "description: $SELF"
+no50 "把 Samba 改成別的"          mod "$LW" "$LM" 'delete: sambaAcctFlags' 'sambaAcctFlags: [U          ]' - 'add: sambaAcctFlags' 'sambaAcctFlags: [NU         ]'
+no50 "鎖別人"                     mod "$LW" "uid=jh.lin,$E" 'add: pwdEndTime' "pwdEndTime: $(past)"
+no50 "替別人寫標記"               mod "$LW" "uid=jh.lin,$E" 'add: description' "description: ${SELF/by=lock.me/by=jh.lin}"
+eq  "鎖定之前 sssd 讀得到 SSH key" "$(KEYS "$SR")" 1
+# 鎖定之前先開好幾條他自己的連線，當作小偷的，鎖定之後才送出修改
+later() { ( sleep 4; printf 'dn: %s\nchangetype: modify\n' "$LM"; printf '%s\n' "${@:2}" ) | ldapmodify $LW >"$O.$1" 2>&1 & }
+later 1 'replace: userPassword' 'userPassword: Thief-Password-1'
+later 2 'add: sshPublicKey' 'sshPublicKey: ssh-ed25519 AAAA9 thief'
+later 3 'delete: description' "description: $SELF"
+later 4 'delete: sambaAcctFlags' 'sambaAcctFlags: [DU         ]'
+later 5 'delete: pwdEndTime'
+later 6 'delete: sshPublicKey'
+sleep 1
+yes "本人鎖定自己的帳號"          mod "$LW" "$LM" 'add: description' "description: $SELF" - 'delete: sambaAcctFlags' 'sambaAcctFlags: [U          ]' - 'add: sambaAcctFlags' 'sambaAcctFlags: [DU         ]' - 'add: pwdEndTime' "pwdEndTime: $(past)"
+no  "鎖定後登不進去"              ldapwhoami $LW
+wait
+i=0; for t in "改密碼" "加 SSH key" "拿掉標記" "打開 Samba" "拿掉到期" "刪 SSH key"; do i=$((i+1)); cp "$O.$i" "$O"; if grep -q '(50)' "$O"; then ok "擋住: 鎖定前就開著的連線，不能$t"; else fail "擋住: 鎖定前就開著的連線，不能$t"; fi; done
+eq  "SSH key 還留著，組織管理員看得到" "$(KEYS "$MGR")" 1
+eq  "sssd 讀不到了"               "$(KEYS "$SR")" 0
+eq  "一般使用者和服務也讀不到"    "$(KEYS "$(as jh.lin)")$(KEYS "$(svc mantis)")" 00
+no50 "helpdesk 解開"              mod "$HD" "$LM" 'delete: pwdEndTime'
+no50 "helpdesk 拿掉標記"          mod "$HD" "$LM" 'delete: description' "description: $SELF"
+ldappasswd $HD -s Reset-By-Helpdesk "$LM" >/dev/null 2>&1
+no  "helpdesk 重設密碼，還是登不進去" ldapwhoami $(as lock.me Reset-By-Helpdesk)
+yes "組織管理員恢復"              mod "$MGR" "$LM" 'delete: pwdEndTime' - 'replace: sambaAcctFlags' 'sambaAcctFlags: [U          ]' - 'delete: description' "description: $SELF"
+yes "恢復後登得進去"              ldapwhoami $(as lock.me Reset-By-Helpdesk)
+eq  "sssd 又讀得到 SSH key"       "$(KEYS "$SR")" 1
+no50 "unix-reader 鎖定自己"       mod "$SR" "uid=unix-reader,$E" 'add: pwdEndTime' "pwdEndTime: $(past)"
+ldapdelete $ADM "$LM"
 if [ -n "$TWO" ]; then
 echo "兩個組織: 各管各的"
 BMGR=$(as branch.mgr "$PW" "$T"); AMY="uid=branch.amy,$T"
@@ -246,23 +288,44 @@ eq  "群組跟著搬"                      "$(get branch.amy memberOf)" "cn=app-
 yes "搬回來"                          ldapmodrdn $SYS -s "$T" "uid=branch.amy,$E" uid=branch.amy
 no  "組織管理員搬組織"                      ldapmodrdn $MGR -s "$T" "uid=new.one,$E" uid=new.one
 fi
+echo "誰剛換過密碼、誰有密碼連結、誰被鎖住"
+WHEN='pwdReset pwdChangedTime pwdAccountLockedTime pwdFailureTime sambaPwdLastSet modifiersName'
+MW=$(as ming.wang Ming-New-Password-1)   # 前面改過密碼
+# 前面是看不看得到這個人，後面是看得到幾行。只看後面的話，登入失敗也會是 0
+sees() { ldapsearch $1 -LLL -o ldif-wrap=no -b "$2" -s base uid $WHEN 2>/dev/null | awk '/^uid: /{u=1} /^(pwd|sambaPwd|modifiersName)/{n++} END{print u+0, n+0}'; }
+RS="uid=rs.wait,$E"; newp "$ADM" rs.wait "$E" 50095 >/dev/null; ldappasswd $ADM -s $PW "$RS"; lock rs.wait; all=$(sees "$ADM" "$RS")
+eq  "測試的人每一欄都有"                "$(for a in $WHEN; do [ -n "$(get rs.wait $a)" ] || echo "$a"; done)" ""
+eq  "一般使用者看不到別人的"            "$(sees "$MW" "$RS")" "1 0"
+eq  "一般使用者用條件也找不到"          "$(for f in '(pwdReset=TRUE)' '(pwdAccountLockedTime=*)' '(pwdFailureTime=*)' '(pwdChangedTime>=20000101000000Z)' '(sambaPwdLastSet>=1)' "(modifiersName=cn=admin,$B)" '(modifyTimestamp>=20000101000000Z)'; do uids "$MW" "(&$f(!(uid=ming.wang)))"; done)" ""
+eq  "沒有限制的服務帳號也看不到"        "$(sees "$(svc mantis)" "$RS")" "1 0"
+eq  "Samba 只看得到上次變更密碼的時間"  "$(ldapsearch $(svc nas) -LLL -b "$RS" -s base $WHEN | sed -n 's/^\([a-zA-Z]*\):.*/\1/p' | grep -v '^dn$')" sambaPwdLastSet
+eq  "沒登入的看不到"                    "$(sees "-x -H $URL" "$RS")" "0 0"
+eq  "系統管理員看得到"                  "$(sees "$SYS" "$RS")" "$all"
+eq  "他的組織的組織管理員看得到"        "$(sees "$MGR" "$RS")" "$all"
+eq  "他的組織的 helpdesk 看得到"        "$(sees "$HD" "$RS")" "$all"
+eq  "helpdesk 也看得到系統管理員的"     "$(sees "$HD" "uid=admin.wang,$E")" "$(sees "$ADM" "uid=admin.wang,$E")"
+eq  "本人看得到自己的"                  "$(sees "$MW" "uid=ming.wang,$E")" "$(sees "$ADM" "uid=ming.wang,$E")"
+eq  "一般使用者看不到什麼時候改過"      "$(ldapsearch $MW -LLL -b "$RS" -s base modifyTimestamp entryCSN | grep -c '^modify\|^entryCSN')" 0
+eq  "sssd 看得到什麼時候改過"           "$(ldapsearch $(as unix-reader) -LLL -b "$RS" -s base modifyTimestamp modifiersName | grep -c '^modify')" 1
+no50 "本人不能拿掉要換密碼的記號"       mod "$MW" "uid=ming.wang,$E" 'replace: pwdReset' 'pwdReset: FALSE'
+[ -z "$TWO" ] || eq "別的組織的組織管理員看不到" "$(sees "$(as branch.mgr $PW "$T")" "$RS")" "1 0"
+ldapdelete $ADM "$RS"
 echo "服務帳號的範圍"
 # 範圍寫在服務帳號自己的 description，一行一個 (internal/scope)。每一種都拿 cn=admin 算出來的答案比
-SVC=$(svc gitlab); SID="cn=gitlab,$S"; OWN=cn=app-gitlab,ou=groups,$B; PEOPLE='(objectClass=inetOrgPerson)(!(uid=sssd-reader))'
+SVC=$(svc gitlab); SID="cn=gitlab,$S"; OWN=cn=app-gitlab,ou=groups,$B; PEOPLE='(objectClass=inetOrgPerson)(!(uid=unix-reader))'
 scope() { local w=$1 v; shift; { printf 'dn: cn=%s,%s\nchangetype: modify\nreplace: description\n' "$w" "$S"; for v in "$@"; do printf 'description: ldapdesk:%s\n' "$v"; done; } | ldapmodify $ADM >/dev/null; }
-uids()  { ldapsearch $1 -LLL -o ldif-wrap=no -b "$B" "$2" uid 2>/dev/null | sed -n 's/^uid: //p' | sort | tr '\n' ' '; }
 attrs() { ldapsearch $1 -LLL -o ldif-wrap=no -b "$B" "$2" '*' memberOf pwdChangedTime pwdHistory creatorsName 2>/dev/null | sed -nE 's/^([A-Za-z]+):.*/\1/p' | grep -v '^dn$' | sort -u | tr '\n' ' '; }
 join "$ADM" app-gitlab "uid=ming.wang,$E" >/dev/null 2>&1; leave "$ADM" app-gitlab "uid=desk.lee,$E" >/dev/null 2>&1
-mod "$ADM" "cn=maintainer,ou=unix,$B" 'add: memberUid' 'memberUid: ming.wang' 'memberUid: desk.lee' >/dev/null 2>&1
+mod "$ADM" "cn=linux-team,ou=unix,$B" 'add: memberUid' 'memberUid: ming.wang' 'memberUid: desk.lee' >/dev/null 2>&1
 mod "$ADM" "cn=admins-all,ou=SUDOers,$B" 'add: sudoUser' 'sudoUser: ming.wang' 'sudoUser: desk.lee' >/dev/null 2>&1
 mod "$ADM" "uid=ming.wang,$E" 'replace: title' 'title: x' - 'replace: manager' "manager: uid=desk.lee,$E" >/dev/null
 all=$(uids "$ADM" "(&$PEOPLE)"); hq=$(ldapsearch $ADM -LLL -b "$E" "(&$PEOPLE)" uid | sed -n 's/^uid: //p' | sort | tr '\n' ' '); mine=$(uids "$ADM" "(&$PEOPLE(memberOf=cn=app-gitlab,$G))")
 free=$(ldapsearch $SVC -LLL -o ldif-wrap=no -b "$B" '*' + 2>/dev/null | grep -vc 'pwdFailureTime')
-eq "沒有範圍的讀得到每一個人，包括 sssd-reader" "$(uids "$SVC" '(objectClass=inetOrgPerson)')" "$(uids "$ADM" '(objectClass=inetOrgPerson)')"
+eq "沒有範圍的讀得到每一個人，包括 unix-reader" "$(uids "$SVC" '(objectClass=inetOrgPerson)')" "$(uids "$ADM" '(objectClass=inetOrgPerson)')"
 none=
 while IFS='|' read -r t want who; do scope gitlab scope $who; eq "看得到誰: $t" "$(uids "$SVC" '(uid=*)')" "${!want}"; done <<X2
 什麼都沒選就誰都看不到|none|
-全部的人，但是沒有 sssd-reader|all|who=all
+全部的人，但是沒有 unix-reader|all|who=all
 一個組織|hq|who=$E
 自己的服務的人|mine|who=$OWN own=$OWN
 沒有的群組|none|who=cn=app-nothing,ou=groups,$B
@@ -288,7 +351,7 @@ O1=uid=desk.lee,$E; O2=uid=no.such,$E
 for f in '(uid=desk.lee)' '(uid:dn:=desk.lee)' '(:dn:caseIgnoreMatch:=desk.lee)' "(entryDN=$O1)" '(mail=desk.lee*)' "(memberOf=cn=ldap-helpdesk-hq,$G)" "(uniqueMember=$O1)" '(memberUid=desk.lee)' '(sudoUser=desk.lee)' "(manager=$O1)" "(creatorsName=$O1)" '(sambaNTPassword=*)' '(userPassword=*)' '(pwdHistory=*)' '(&(uid=desk.lee)(!(cn=x)))' '(|(uid=desk.lee)(cn=x))'; do
   eq "用條件找: $f" "$(ldapsearch $SVC -LLL -o ldif-wrap=no -b "$B" "$f" dn 2>/dev/null | grep -c '^dn')" 0; done
 eq "整份資料裡都沒有寫到他" "$(ldapsearch $SVC -LLL -o ldif-wrap=no -b "$B" '*' + | grep -ci 'desk\.lee')" 0
-eq "群組裡看得到範圍裡的人" "$(ldapsearch $SVC -LLL -o ldif-wrap=no -b "$B" '(|(cn=app-gitlab)(cn=maintainer)(cn=admins-all))' uniqueMember memberUid sudoUser | grep -c 'ming\.wang')" 3
+eq "群組裡看得到範圍裡的人" "$(ldapsearch $SVC -LLL -o ldif-wrap=no -b "$B" '(|(cn=app-gitlab)(cn=linux-team)(cn=admins-all))' uniqueMember memberUid sudoUser | grep -c 'ming\.wang')" 3
 eq "只有人、群組、主機、sudo 和上層的 OU" "$(ldapsearch $SVC -LLL -o ldif-wrap=no -b "$B" '*' dn | grep '^dn' | grep -vc "uid=.*,$E\|uid=.*,$T\|,$G\|,ou=unix,$B\|,ou=SUDOers,$B\|sambaDomainName=\|^dn: ou=[^,]*,$B\$\|^dn: $B\$")" 0
 # 有這個人和沒有這個人，回的要一個字都不差。最後面是問法，DN 換成那兩個
 same() { local t=$1 a b; shift; a=$("$@" 2>&1 <<<"" | sed "s/desk\.lee/X/g"); b=$("${@//desk.lee/no.such}" 2>&1 <<<"" | sed "s/no\.such/X/g"); eq "分不出有沒有他: $t" "$a" "$b"; }
@@ -302,7 +365,7 @@ same "先要求再比對"  ldapcompare $SVC -e '!assert=(uid=*)' "$O1" uid:x
 same "先要求再讀"    ldapsearch $SVC -LLL -e '!assert=(uid=*)' -s base -b "$O1"
 # 值裡面藏規則：說的是真的還是假的，都要一樣看不到
 IN="a]/uid)) | (%s) | (([zz] & [b"; ask() { ldapcompare $SVC "cn=$1" "$2:$(printf "$IN" "$3")" 2>&1 | tail -1; }
-for x in "maintainer,ou=unix,$B memberUid" "admins-all,ou=SUDOers,$B sudoUser"; do read -r d a <<<"$x"
+for x in "linux-team,ou=unix,$B memberUid" "admins-all,ou=SUDOers,$B sudoUser"; do read -r d a <<<"$x"
   eq "值裡面藏規則，問不出東西: $a" "$(ask "$d" "$a" "[$O1]/mail & [desk.lee@example.org]")" "$(ask "$d" "$a" "[$O1]/mail & [desk.xxx@example.org]")"; done
 who() { ldapsearch $SVC -LLL -s base -b "uid=ming.wang,$E" "(!(memberOf=cn=a]\\29 | \\28[ldap:///$(printf %s "$O1" | sed 's/,/%2c/g; s/=/%3d/g')???\\28uid%3d$1\\29]/cn\\29 | \\28[x] & [y))" uid | grep -c '^uid'; }
 scope gitlab scope who=$OWN own=$OWN   # 勾了群組的話，memberOf 本來就整個看得到
@@ -311,14 +374,14 @@ scope gitlab scope who=$OWN own=$OWN see=groups see=hosts see=unix see=samba see
 same "只要一筆"      ldapsearch $SVC -LLL -z 1 -b "$B" '(|(uid=ming.wang)(uid=desk.lee))' dn
 same "拿他登入"      ldapwhoami -x -H "$URL" -D "$O1" -w not-his-password
 same "比對群組名單"  ldapcompare $SVC "cn=ldap-helpdesk-hq,$G" "uniqueMember:$O1"
-same "比對主機群組"  ldapcompare $SVC "cn=maintainer,ou=unix,$B" memberUid:desk.lee
+same "比對主機群組"  ldapcompare $SVC "cn=linux-team,ou=unix,$B" memberUid:desk.lee
 echo "服務帳號的範圍: 主機群組和 sudo"
 printf 'dn: cn=t-elsewhere,%s\nobjectClass: posixGroup\ncn: t-elsewhere\ngidNumber: 59001\nuserPassword: Group-Password-1\nmemberUid: ming.wang\nmemberUid: desk.lee\n' "$G" | ldapadd $ADM >/dev/null
-printf 'dn: cn=t-not,ou=SUDOers,%s\nobjectClass: sudoRole\ncn: t-not\nsudoHost: ALL\nsudoUser: ALL\nsudoUser: !ming.wang\nsudoUser: !desk.lee\nsudoUser: !%%maintainer\nsudoUser: !#50001\n' "$B" | ldapadd $ADM >/dev/null
+printf 'dn: cn=t-not,ou=SUDOers,%s\nobjectClass: sudoRole\ncn: t-not\nsudoHost: ALL\nsudoUser: ALL\nsudoUser: !ming.wang\nsudoUser: !desk.lee\nsudoUser: !%%linux-team\nsudoUser: !#50001\n' "$B" | ldapadd $ADM >/dev/null
 scope gitlab scope who=$OWN own=$OWN see=hosts see=groups
 eq "主機群組自己的密碼讀不到"                 "$(ldapsearch $SVC -LLL -b "$B" '(cn=t-elsewhere)' userPassword | grep -c '^userPassword')" 0
 eq "主機群組放在別的地方也看得到範圍裡的人"   "$(ldapsearch $SVC -LLL -b "$B" '(cn=t-elsewhere)' memberUid | sed -n 's/^memberUid: //p')" "ming.wang"
-eq "sudo 規則說「他不行」的也要看得到"         "$(ldapsearch $SVC -LLL -b "$B" '(cn=t-not)' sudoUser | sed -n 's/^sudoUser: //p' | sort | tr '\n' ' ')" "$(printf '%s\n' ALL '!ming.wang' '!%maintainer' '!#50001' | sort | tr '\n' ' ')"
+eq "sudo 規則說「他不行」的也要看得到"         "$(ldapsearch $SVC -LLL -b "$B" '(cn=t-not)' sudoUser | sed -n 's/^sudoUser: //p' | sort | tr '\n' ' ')" "$(printf '%s\n' ALL '!ming.wang' '!%linux-team' '!#50001' | sort | tr '\n' ' ')"
 ldapdelete $ADM "cn=t-elsewhere,$G" "cn=t-not,ou=SUDOers,$B"
 echo "服務帳號的範圍: NT hash"
 eq "沒有範圍的 NAS 讀得到每個人的"    "$(scope nas; cnt "$(svc nas)" '(uid=ming.wang)' sambaNTPassword)" 1
@@ -338,10 +401,10 @@ mod "$ADM" "$ONE" 'delete: objectClass' 'objectClass: ldapPublicKey' >/dev/null
 yes "勾了密碼就能設" pw "$ONE"; yes "他用新的密碼登得進去" ldapwhoami $(as svc.one Set-By-Service-1); yes "勾了姓名就能改" name "$ONE"
 yes "勾了 SSH key 就能替他加第一把" mod "$SVC" "$ONE" 'add: objectClass' 'objectClass: ldapPublicKey' - 'add: sshPublicKey' 'sshPublicKey: ssh-ed25519 AAAA8 svc'
 no "設得了也讀不到密碼" ldapcompare $SVC "$ONE" userPassword:Set-By-Service-1
-for a in 'uidNumber: 0' 'gidNumber: 10003' 'mail: x@example.org' 'description: x' 'pwdReset: FALSE' 'pwdEndTime: 20200101000000Z' "pwdPolicySubentry: cn=services,ou=Policies,$B" 'sambaNTPassword: C8229694BE9B20BBFD41491016940C6C' 'uid: x' 'objectClass: pkiUser'; do no "沒有勾的不能改: ${a%%:*}" mod "$SVC" "$ONE" "replace: ${a%%:*}" "$a"; done
+for a in 'uidNumber: 0' 'gidNumber: 20003' 'mail: x@example.org' 'description: x' 'pwdReset: FALSE' 'pwdEndTime: 20200101000000Z' "pwdPolicySubentry: cn=services,ou=Policies,$B" 'sambaNTPassword: C8229694BE9B20BBFD41491016940C6C' 'uid: x' 'objectClass: pkiUser'; do no "沒有勾的不能改: ${a%%:*}" mod "$SVC" "$ONE" "replace: ${a%%:*}" "$a"; done
 no "不能建人" newp "$SVC" svc.two "$E" 50061; no "不能刪人" ldapdelete $SVC "$ONE"; no "不能改名" ldapmodrdn $SVC "$ONE" uid=svc.two
 join "$ADM" ldap-protected "uid=vip.gone,$E" >/dev/null; newp "$ADM" vip.gone "$E" 50062 >/dev/null; ldappasswd $ADM -s $PW "uid=vip.gone,$E"
-for x in "系統管理員|uid=admin.two,$E" "受保護的人|uid=yiting.chen,$E" "組織管理員|uid=mgr.mei,$E" "helpdesk|uid=desk.lee,$E" "名單有他但是沒有 memberOf 的受保護的人|uid=vip.gone,$E" "sssd-reader|uid=sssd-reader,$E" "別的服務帳號|cn=mantis,$S" "自己的服務帳號|$SID" ${TWO:+"別的組織的人|uid=branch.amy,$T"}; do
+for x in "系統管理員|uid=admin.two,$E" "受保護的人|uid=yiting.chen,$E" "組織管理員|uid=mgr.mei,$E" "helpdesk|uid=desk.lee,$E" "名單有他但是沒有 memberOf 的受保護的人|uid=vip.gone,$E" "unix-reader|uid=unix-reader,$E" "別的服務帳號|cn=mantis,$S" "自己的服務帳號|$SID" ${TWO:+"別的組織的人|uid=branch.amy,$T"}; do
   d=${x#*|}; no "全部勾了也不能設密碼: ${x%%|*}" pw "$d"; no50 "全部勾了也不能加 SSH key: ${x%%|*}" key "$d"; no50 "全部勾了也不能改姓名: ${x%%|*}" name "$d"; done
 leave "$ADM" ldap-protected "uid=vip.gone,$E" >/dev/null; ldapdelete $ADM "uid=vip.gone,$E"
 mod "$ADM" "$ONE" 'replace: pwdEndTime' "pwdEndTime: $(past)" - 'replace: sambaAcctFlags' 'sambaAcctFlags: [DU         ]' >/dev/null

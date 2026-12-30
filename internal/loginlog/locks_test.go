@@ -141,7 +141,7 @@ func TestLockUntilUnlocked(t *testing.T) {
 	}
 }
 
-// 舊的政策是失敗次數永遠都算。一直打錯的帳號，記得的失敗不能越來越多。
+// 失敗次數可以設成永遠都算。那樣的話，一直打錯的帳號，記得的失敗不能越來越多。
 func TestLockForever(t *testing.T) {
 	c := load(t)
 	c.Lockout.CountInterval, c.Lockout.Duration = 0, 1

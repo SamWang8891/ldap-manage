@@ -120,7 +120,7 @@ func TestEnglishFields(t *testing.T) {
 	l.ok(l.root.Modify(who[1], directory.Add("telephoneNumber", "1", "2")))
 	r := l.reader()
 
-	for _, entry := range []string{who[0], l.cfg.ServiceGroupDN("mantis"), "cn=sudo-admins,ou=unix," + base} {
+	for _, entry := range []string{who[0], l.cfg.ServiceGroupDN("mantis"), "cn=sudo-access,ou=unix," + base} {
 		s, err := d.Sheet(entry, true, []string{"shadowAccount"})
 		l.ok(err)
 		for _, x := range s.Sections {

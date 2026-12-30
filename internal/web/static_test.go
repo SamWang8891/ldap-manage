@@ -150,7 +150,7 @@ func TestContrast(t *testing.T) {
 		{text, "ink ink-soft ink-weak", "off-back"},
 		{text, "warn good", "page surface info-back"},
 		{text, "warn", "warn-back"},
-		{text, "good", "good-back"},
+		{text, "ink ink-soft main good", "good-back"},
 		{text, "fill-ink", "fill fill-hover danger"},
 		{shape, "edge", "page surface info-back bad-back"},
 		{shape, "fill danger", "page surface info-back bad-back"},

@@ -23,6 +23,7 @@ type passwordPage struct {
 	Services []door
 	More     string // 需要別的服務要找誰
 	Contact  []string
+	Unlocker string // 鎖定帳號之後要請誰恢復
 }
 
 func (s *Site) askPassword(w http.ResponseWriter, r *http.Request, p *person, e *directory.Entry) {
@@ -39,7 +40,8 @@ func (s *Site) showPassword(w http.ResponseWriter, r *http.Request, code int, p 
 	x.Rules = password.ForPage(s.cfg.Lang, s.cfg.Password, p.uid)
 	x.Fields = mark(wrong,
 		field{Name: "old", Label: s.t("目前密碼", "Current password"), Type: "password", Complete: "current-password"},
-		field{Name: "new", Label: s.t("新密碼", "New password"), Type: "password", Complete: "new-password", Hint: password.Describe(s.cfg.Lang, s.cfg.Password)},
+		field{Name: "new", Label: s.t("新密碼", "New password"), Type: "password", Complete: "new-password",
+			Rules: append(password.Rules(s.cfg.Lang, s.cfg.Password), password.Rule{ID: "old", Text: s.t("與目前密碼不同", "Different from current password")})},
 		field{Name: "again", Label: s.t("確認新密碼", "Confirm new password"), Type: "password", Complete: "new-password"})
 	if e != nil {
 		codes := s.services(e)
@@ -48,7 +50,7 @@ func (s *Site) showPassword(w http.ResponseWriter, r *http.Request, code int, p 
 		if x.More = s.noService(); len(x.Services) > 0 {
 			x.More = s.t("需要其他服務時，請聯絡%s", "Need another service? Contact your %s", s.cfg.Labels.Manager)
 		}
-		x.Contact = s.contact(p.org)
+		x.Contact, x.Unlocker = s.contact(p.org), s.unlockers()
 	}
 	s.show(w, r, code, "password", x)
 }

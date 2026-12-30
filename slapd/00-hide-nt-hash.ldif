@@ -1,5 +1,5 @@
 # 用 ldapdesk setup 從設定檔產生的，不要手改。要改就改設定檔再產生一次
-# 先擋住 NT hash，06-acl.ldif 套用之後就用不到了。本人還能寫自己的，現在的改密碼網頁才不會壞
+# 先擋住 NT hash，06-acl.ldif 套用之後就用不到了。本人還能寫自己的，會自己寫 NT hash 的改密碼網頁才不會壞
 dn: olcDatabase={1}mdb,cn=config
 changetype: modify
 add: olcAccess

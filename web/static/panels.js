@@ -10,7 +10,7 @@ const layPanels = (() => {
   const kind = location.pathname.split("/")[1]; // people、groups、logins、audit、tree
   const panels = {
     menu: { usual: 208, least: 160, most: () => 320, keep: "menu", shut: "icons", name: () => t("選單", "Menu") },
-    list: { usual: 300, least: 230, most: () => Math.max(230, document.querySelector(".people").clientWidth - detail), keep: "list-" + kind, shut: "closed", name: () => t("名單", "List") },
+    list: { usual: 300, least: 260, most: () => Math.max(260, document.querySelector(".people").clientWidth - detail), keep: "list-" + kind, shut: "closed", name: () => t("名單", "List") },
   };
 
   let saved = {};
@@ -25,7 +25,7 @@ const layPanels = (() => {
     } catch { /* 這一頁還是有換，只是下次打開不記得 */ }
   }
 
-  const width = (name) => saved[panels[name].keep]?.width ?? panels[name].usual;
+  const width = (name) => Math.max(panels[name].least, saved[panels[name].keep]?.width ?? panels[name].usual);
   const isShut = (name) => saved[panels[name].keep]?.shut ?? false;
 
   function apply(name) {

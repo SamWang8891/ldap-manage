@@ -1,5 +1,5 @@
 #!/bin/sh
-# 找出 LAM 用「鎖定密碼」鎖住的人 (hash 前面有 !)，和密碼是明文的人。只印帳號，不印 hash
+# 找出用別的工具鎖住的人 (密碼 hash 前面有 !)，和密碼是明文的人。只印帳號，不印 hash
 # 已經改成新停用方式的人 (有 pwdEndTime) 不印
 # 加 --ldif 會改印轉成新停用方式的 LDIF，檢查過再用 cn=admin 套用
 . "$(dirname "$0")/settings.sh"; NOW=$(date -u +%Y%m%d%H%M%SZ)
@@ -15,4 +15,4 @@ while IFS= read -r l; do all=$((all+1))
     [ "$key" = 1 ] && printf -- '-\ndelete: sshPublicKey\n'; echo; fi
 done
 [ $all -gt 0 ] || { echo "一個人都沒看到，不算檢查過。看 settings.sh 最後兩行對不對" >&2; exit 1; }
-[ "$bad" ] || echo "看了 $all 個人，沒有用 LAM 鎖住的，也沒有明文密碼" >&2; }
+[ "$bad" ] || echo "看了 $all 個人，沒有用別的工具鎖住的，也沒有明文密碼" >&2; }

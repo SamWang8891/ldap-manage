@@ -37,12 +37,12 @@ func TestAfterDisable(t *testing.T) {
 	l.ok(l.root.Modify(p.DN, directory.Add("sshPublicKey", "ssh-ed25519 AAAA one", "ssh-ed25519 AAAA two")))
 	plan, err := mei.Disable(uid)
 	l.ok(err)
-	for _, want := range []string{"立即生效，無法排程", "可以恢復，但使用者需以新連結重新設定密碼", "SSH 金鑰刪除後無法復原，恢復帳號也不會還原"} {
+	for _, want := range []string{"立即生效，無法排程", "可以恢復，但使用者需以新連結重新設定密碼", "SSH 金鑰會保留，恢復帳號後可再次使用。金鑰若可能外洩，請勾選刪除，刪除後無法復原"} {
 		if !has(plan.Warn, want) {
 			t.Errorf("按之前沒有說「%s」：%q", want, plan.Warn)
 		}
 	}
-	if !slices.Equal(plan.Will[:3], []string{"停用密碼", "停用 Samba", "刪除 2 把 SSH 金鑰"}) {
+	if !slices.Equal(plan.Will[:2], []string{"停用密碼", "停用 Samba"}) || has(plan.Will, "SSH 金鑰") || plan.Option != "刪除 2 把 SSH 金鑰" {
 		t.Errorf("會做的 = %q", plan.Will)
 	}
 	r := l.run(plan, nil)
@@ -66,7 +66,7 @@ func TestAfterDisable(t *testing.T) {
 	}
 
 	// 沒有 SSH key 的不要提
-	if plan, err := mei.Disable(l.person("hq")); err != nil || has(plan.Warn, "SSH 金鑰") {
+	if plan, err := mei.Disable(l.person("hq")); err != nil || has(plan.Warn, "SSH 金鑰") || plan.Option != "" {
 		t.Errorf("他沒有 SSH key：%q %v", plan.Warn, err)
 	}
 }
@@ -118,14 +118,14 @@ func TestDisableAdmin(t *testing.T) {
 	}
 }
 
-// SSH key 不會回來。有幾把記在標記裡，恢復的時候才知道要不要說。
+// 停用的時候勾選刪除的 SSH key 不會回來。有幾把記在標記裡，恢復的時候才知道要不要說。
 func TestRestoreKeys(t *testing.T) {
 	l := newLab(t)
 	mei := l.as("mgr.mei")
 	with, without, old := l.person("hq"), l.person("hq"), l.person("hq")
 	_, p := l.look(with)
 	l.ok(l.root.Modify(p.DN, directory.Add("sshPublicKey", "ssh-ed25519 AAAA one")))
-	l.run(mei.Disable(with))
+	l.run(tick(mei.Disable(with)))
 	l.run(mei.Disable(without))
 	l.run(mei.Disable(old))
 	_, p = l.look(old)
@@ -154,7 +154,7 @@ func TestFinishRestore(t *testing.T) {
 	mei := l.as("mgr.mei")
 	uid := l.person("hq", "gitlab")
 	_, p := l.look(uid)
-	l.ok(l.root.Modify(p.DN, directory.Add("description", "ldapdesk:creating at=20261224T010000Z by=mgr.mei groups=mantis,harbor-admins restore=yes also=sudo-admins")))
+	l.ok(l.root.Modify(p.DN, directory.Add("description", "ldapdesk:creating at=20261224T010000Z by=mgr.mei groups=mantis,harbor-admins restore=yes also=sudo-access")))
 	if _, err := mei.NewLink(uid); !Is(err, NotNow) || !strings.HasSuffix(err.Error(), "「完成恢復」") {
 		t.Errorf("先做別的：%v", err)
 	}
@@ -167,12 +167,12 @@ func TestFinishRestore(t *testing.T) {
 	if s, p := l.look(uid); p.Mark != nil || !slices.Equal(s.ServicesOf(p), []string{"gitlab", "mantis"}) {
 		t.Errorf("標記 %+v，服務 %v", p.Mark, s.ServicesOf(p))
 	}
-	if !slices.Equal(r.Left, []string{"Harbor 管理員", "sudo-admins"}) || !strings.HasSuffix(r.Title, "已恢復") {
+	if !slices.Equal(r.Left, []string{"Harbor 管理員", "sudo-access"}) || !strings.HasSuffix(r.Title, "已恢復") {
 		t.Errorf("%q，還剩下 %q", r.Title, r.Left)
 	}
 	a, err := l.store.Audits(store.AuditQuery{Targets: []string{uid}, Limit: 1})
 	l.ok(err)
-	if a[0].Action != "把恢復做完" || !strings.HasSuffix(a[0].Detail, "；未完成：Harbor 管理員、sudo-admins") {
+	if a[0].Action != "把恢復做完" || !strings.HasSuffix(a[0].Detail, "；未完成：Harbor 管理員、sudo-access") {
 		t.Errorf("操作紀錄 = %+v", a[0])
 	}
 	if _, err := mei.Continue(uid); !Is(err, NotNow) || !strings.Contains(err.Error(), "的帳號已建立完成。你已於 ") {
@@ -263,17 +263,17 @@ func TestTaken(t *testing.T) {
 
 	l.personNamed("hq", "t.free", 61951)
 	l.personNamed("branch", "t.free2", 61952)
-	l.ok(l.root.Modify("cn=maintainer,ou=unix,"+base, directory.Add("memberUid", "t.free3"))) // 帳號刪了，名字還在
+	l.ok(l.root.Modify("cn=linux-team,ou=unix,"+base, directory.Add("memberUid", "t.free3"))) // 帳號刪了，名字還在
 	t.Cleanup(func() { l.wipe("t.free3") })
 	taken(mei, "t.free", "帳號已有人使用：測試t.free (t.free)。可改用 t.free4")
 	taken(mei, "t.free2", "帳號已有人使用，且該使用者不屬於總部。可改用 t.free4")
-	taken(mei, "t.free3", "此名稱仍列在 maintainer 中，請系統管理員先移除。可改用 t.free4")
-	taken(wang, "t.free3", "此名稱仍列在 maintainer 中，請先移除。可改用 t.free4") // 叫系統管理員去請系統管理員，不知道是要找誰
+	taken(mei, "t.free3", "此名稱仍列在 linux-team 中，請系統管理員先移除。可改用 t.free4")
+	taken(wang, "t.free3", "此名稱仍列在 linux-team 中，請先移除。可改用 t.free4") // 叫系統管理員去請系統管理員，不知道是要找誰
 	l.ok(l.root.Modify(l.cfg.ServiceGroupDN("gitlab"), directory.Add("uniqueMember", "uid=t.free3,ou=hq,"+base)))
 	t.Cleanup(func() {
 		_ = l.root.Modify(l.cfg.ServiceGroupDN("gitlab"), directory.Delete("uniqueMember", "uid=t.free3,ou=hq,"+base))
 	})
-	l.ok(l.root.Modify("cn=maintainer,ou=unix,"+base, directory.Delete("memberUid", "t.free3")))
+	l.ok(l.root.Modify("cn=linux-team,ou=unix,"+base, directory.Delete("memberUid", "t.free3")))
 	taken(mei, "t.free3", "此名稱仍列在 GitLab 中，請系統管理員先移除。可改用 t.free4")
 	c := *l.cfg
 	c.Account.Reserved = append(slices.Clone(c.Account.Reserved), "t.free4")

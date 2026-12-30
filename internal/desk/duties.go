@@ -12,8 +12,8 @@ import (
 
 // Duty 是一項管理權限或一個系統管理員群組。
 type Duty struct {
-	ID   string // admin、protected、manager:hq、helpdesk:hq、group:sudo-admins
-	Name string // 系統管理員、受保護、總部的組織管理員、sudo-admins
+	ID   string // admin、protected、manager:hq、helpdesk:hq、group:sudo-access
+	Name string // 系統管理員、受保護、總部的組織管理員、sudo-access
 	Has  bool   // 他現在有沒有
 	Note string // 可以做什麼，寫在名字下面
 

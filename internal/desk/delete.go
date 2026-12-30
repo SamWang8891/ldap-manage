@@ -37,10 +37,15 @@ func (d *Desk) Delete(uid string) (*Plan, error) {
 			return nil, err
 		}
 		// 用別的工具停用的，或停用之後又被別的工具打開的，先照正常的停用做完，才知道他原本有什麼
-		if !p.PasswordOff(d.o.Now()) || p.Mark == nil || p.Mark.Kind != directory.Disabled {
-			plan, err := d.disabling(uid)
+		if !p.PasswordOff(d.o.Now()) || p.Mark == nil || p.Mark.Kind != directory.Disabled || p.Mark.Self {
+			plan, err := d.disabling(uid, false)
 			if err == nil {
-				plan.Warn = append(plan.Warn, d.t("此帳號不是由 ldapdesk 停用，須先完成停用。完成後再按一次「%s」", `This account wasn't disabled by ldapdesk, so finish disabling it first. Then select "%s" again`, deletePerson))
+				plan.Option = "" // 等一下整個帳號都會刪掉
+				warn := d.t("此帳號不是由 ldapdesk 停用，須先完成停用。完成後再按一次「%s」", `This account wasn't disabled by ldapdesk, so finish disabling it first. Then select "%s" again`, deletePerson)
+				if p.SelfLocked() {
+					warn = d.t("此帳號由使用者自行鎖定，須先停用。完成後再按一次「%s」", `The user locked this account, so disable it first. Then select "%s" again`, deletePerson)
+				}
+				plan.Warn = append(plan.Warn, warn)
 				plan.notes = append(plan.notes, d.t("尚未刪除。請到使用者頁面再按一次「%s」", `Not deleted yet. Select "%s" again on the user's page`, deletePerson))
 			}
 			return plan, err
