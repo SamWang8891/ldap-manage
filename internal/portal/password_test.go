@@ -52,7 +52,7 @@ func TestChangePassword(t *testing.T) {
 	p := l.person("hq", "vpn", "mantis", "gitlab")
 	b := p.browser()
 	const stale = "儲存的舊密碼" // 改好之後才說，平常不用
-	b.get("/").want(200, "變更密碼", "10 字元以上 大寫字母 小寫字母 數字 不含帳號名稱 不含「example」或「password」 與目前密碼不同").without(stale)
+	b.get("/").want(200, "變更密碼", "10 字元以上 大寫字母 小寫字母 數字 不含帳號名稱 不含常見字詞 與目前密碼不同").without(stale)
 
 	old := labtest.People
 	for range 2 { // 改完還可以接著用，不用重新登入

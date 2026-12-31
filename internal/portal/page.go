@@ -1,6 +1,7 @@
 package portal
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -79,10 +80,16 @@ func here(r *http.Request) string {
 	return tabOf(r.URL.Path)
 }
 
-// helpers 是可以幫他解鎖、給他連結的人。
-func (s *Site) helpers() string {
-	return words.Or(s.cfg.Lang, s.cfg.Labels.Manager, s.cfg.Labels.Helpdesk)
+// ask 是叫他去找誰。設定檔的 labels.ask 有寫就寫那個，不然就是做得到這件事的角色。
+func (s *Site) ask(roles ...string) string {
+	return cmp.Or(s.cfg.Labels.Ask, words.Or(s.cfg.Lang, roles...))
 }
+
+// helpers 是可以幫他解鎖、給他連結的人。
+func (s *Site) helpers() string { return s.ask(s.cfg.Labels.Manager, s.cfg.Labels.Helpdesk) }
+
+// managers 是可以恢復帳號、加減服務的人。
+func (s *Site) managers() string { return s.ask(s.cfg.Labels.Manager) }
 
 // contact 是怎麼聯絡這些人，一個組織一行。知道他在哪個組織就只寫那一個，設定檔沒寫的跳過。
 func (s *Site) contact(org *config.Org) []string {

@@ -2,8 +2,10 @@ package portal
 
 import (
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -78,7 +80,7 @@ func TestFirstTime(t *testing.T) {
 
 	b := l.browser()
 	b.get("/start").want(200, "請開啟收到的密碼連結", "手動貼上時需包含完整網址，包括 # 之後的內容", "沒有連結或忘記密碼，請向組織管理員或 Helpdesk 索取密碼連結")
-	a := b.open(token).want(200, "許志豪，請設定密碼", "這是總部提供的帳號，設定密碼後即可登入 GitLab 和 VPN", "帳號 "+uid+" 組織 總部", "10 字元以上 大寫字母 小寫字母 數字 不含帳號名稱 不含「example」或「password」", "連結只能使用一次，")
+	a := b.open(token).want(200, "許志豪，請設定密碼", "這是總部提供的帳號，設定密碼後即可登入 GitLab 和 VPN", "帳號 "+uid+" 組織 總部", "10 字元以上 大寫字母 小寫字母 數字 不含帳號名稱 不含常見字詞", "連結只能使用一次，")
 	if a.title != "設定密碼" || !strings.Contains(a.body, `name="username" value="`+uid+`" autocomplete="username" hidden`) {
 		t.Errorf("標題是 %q。密碼管理員要知道是哪個帳號", a.title)
 	}
@@ -117,8 +119,8 @@ func TestFirstTime(t *testing.T) {
 	if a.title != "連結已使用" || !regexp.MustCompile(already+`\d\d:\d\d 用此連結設定密碼，請用當時設定的密碼登入`).MatchString(a.text) {
 		t.Errorf("要說是什麼時候設的，標題是 %q：%s", a.title, a.text)
 	}
-	l.pass(24 * time.Hour) // 之後可能又忘記密碼，打開舊的這個，要看得出來不是新的
-	if a := b.open(token).want(410); !regexp.MustCompile(already + `\d+/\d+ \d\d:\d\d 用此連結`).MatchString(a.text) {
+	l.pass(24 * time.Hour) // 之後可能又忘記密碼，打開舊的這個，要看得出來不是新的。12/31 跑的話會多寫年份
+	if a := b.open(token).want(410); !regexp.MustCompile(already + `(\d+/)?\d+/\d+ \d\d:\d\d 用此連結`).MatchString(a.text) {
 		t.Errorf("不是今天的要寫日期：%s", a.text)
 	}
 	l.browser().set(token, l.pw()).want(410, already)
@@ -571,6 +573,33 @@ func TestLinkWithoutCookie(t *testing.T) {
 	a := b.post("/start", "token", l.person("hq").link()).wantTo("/start/set")
 	delete(b.cookies, linkCookie)
 	b.follow(a).want(410, "此瀏覽器無法開啟連結", "請允許此網站使用 cookie，或用其他瀏覽器開啟同一個連結")
+}
+
+// 設定檔的 labels.ask 有寫要找誰的話，叫他去找人的地方都寫那個，不寫角色。系統出錯還是找系統管理員。
+func TestAsk(t *testing.T) {
+	l := newLab(t, func(c *config.Config) { c.Labels.Ask = "IT 或相關負責人" })
+	roles := []string{"組織管理員", "Helpdesk"}
+	p := l.person("hq")
+	l.browser().get("/login").want(200, "首次使用或忘記密碼，請向 IT 或相關負責人索取密碼連結").without(roles...)
+	l.browser().get("/start").want(200, "沒有連結或忘記密碼，請向 IT 或相關負責人索取密碼連結").without(roles...)
+	b := p.browser()
+	b.get("/").want(200, "尚無可用的服務，請聯絡 IT 或相關負責人", "之後需由 IT 或相關負責人恢復").without(roles...)
+	b.get("/lock").want(200, "需由 IT 或相關負責人恢復").without(roles...)
+	l.person("hq", "vpn").browser().get("/").want(200, "需要其他服務時，請聯絡 IT 或相關負責人").without(roles...)
+	token := p.link()
+	p.set(directory.Replace("sambaAcctFlags", "[DU         ]"))
+	l.browser().set(token, l.pw()).want(403, "帳號已停用，請聯絡 IT 或相關負責人").without(roles...)
+	p.set(directory.Replace("sambaAcctFlags", "[U          ]"))
+	l.browser().set(token, l.pw())
+	l.browser().open(token).want(410, "請立即向 IT 或相關負責人索取新連結").without(roles...)
+	p.reset(labtest.People, false)
+	p.set(directory.Replace("sambaAcctFlags", "[DU         ]"))
+	l.browser().login(p, labtest.People).want(403, "無法變更密碼和 SSH 金鑰，請聯絡 IT 或相關負責人").without(roles...)
+	w := httptest.NewRecorder()
+	l.site.oops(w, httptest.NewRequest("GET", "/", nil), errors.New("x"))
+	if !strings.Contains(w.Body.String(), "請聯絡系統管理員") {
+		t.Error("系統出錯是找系統管理員")
+	}
 }
 
 // 設定檔有寫怎麼聯絡的話，叫他去找人的地方都要有。

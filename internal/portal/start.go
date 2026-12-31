@@ -142,7 +142,7 @@ func (s *Site) setNew(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case directory.Is(err, directory.WrongOld):
 		// 一次性密碼剛剛才登入成功，不可能不對。是停用到一半的帳號，LDAP 不讓他改
-		s.notNow(w, r, c, http.StatusForbidden, s.t("帳號已停用，請聯絡%s", "Your account is disabled. Contact your %s", s.cfg.Labels.Manager))
+		s.notNow(w, r, c, http.StatusForbidden, s.t("帳號已停用，請聯絡%s", "Your account is disabled. Contact your %s", s.managers()))
 	case directory.Is(err, directory.WeakPassword):
 		again(err)
 	case errors.Is(err, errMaybe):

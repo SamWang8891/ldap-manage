@@ -13,6 +13,7 @@ labels:                     # 畫面上怎麼稱呼這三種角色。寫使用�
   admin: 系統管理員          # 管全部
   manager: 組織管理員        # 管一個組織
   helpdesk: Helpdesk        # 只能幫一個組織的人解鎖、產生密碼連結
+  # ask: 資訊組或主管       # 自助頁叫使用者找誰，例如索取密碼連結、恢復帳號。不寫就是上面做得到的角色
 
 orgs:                       # 一個組織對一個 OU。要多一個就加一段，再照 setup 產生的 README.md「多加一個組織」做
   - id: hq
@@ -149,7 +150,7 @@ password:                   # 自助頁的規則清單照這裡寫。不能比 s
   min_length: 10            # 不能比 people_policy 的 pwdMinLength 小
   require: [upper, lower, digit]                # 還可以加 symbol。server 要求什麼就要寫什麼，[] 是都不要求
   forbid_username: true     # 密碼裡不能有帳號名稱
-  forbidden_words: []       # 密碼裡不能有的字，例如組織的名稱，不分大小寫。[] 是不檢查
+  forbidden_words: []       # 密碼裡不能有的字，例如組織的名稱，不分大小寫。畫面只寫「不含常見字詞」，打到了才說是哪一個。[] 是不檢查
 
 password_link:
   url: https://password.example.org/start       # 自助頁的網址加上 /start
@@ -163,7 +164,7 @@ lockout:                    # 要和 people_policy 那份一樣，ldapdesk check
 logins:
   file: /logs/slapd.log
   keep_days: 400
-  known_ips:                # slapd 看到的是服務所在的機器，不是使用者的電腦
+  known_ips:                # 給 IP 取名稱，畫面上會寫在 IP 旁邊。slapd 看到的是服務所在的機器，不是使用者的電腦
     192.0.2.10: 放服務的主機
     192.0.2.53: NAS
 

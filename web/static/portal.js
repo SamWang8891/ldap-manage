@@ -83,6 +83,15 @@ function randomPassword(rules) {
   return made;
 }
 
+// unlisted 是清單上看不出來的：前後有空白、是哪一個字不能用。清單看得出來的就是空的。
+function unlisted(rules, typed) {
+  const plain = typed.normalize("NFKC").toLowerCase();
+  const word = rules.Not.find((word) => word.ID === "words" && plain.includes(word.Plain));
+  if (word) return t(`密碼不能包含${word.Name}`, `Password can't contain ${word.Name}`);
+  const missing = lacking(rules, typed);
+  return missing.some((id) => id === "min" || rules.Need.some((kind) => kind.ID === id)) ? "" : badPassword(rules, typed);
+}
+
 // complain 把哪裡不對寫在那一格下面，和 server 寫的在同一個地方。text 是空的就拿掉。
 function complain(input, text) {
   const id = input.id + "-error";
@@ -128,10 +137,9 @@ function checks(form) {
       rule.className = known ? (yes ? "yes" : "no") : "";
       rule.querySelector(".visually-hidden").textContent = known ? (yes ? t("，符合", ", met") : t("，不符合", ", not met")) : "";
     }
-    // 清單看不出來的才寫出來，例如前後有空白、是哪一個字不能用。其他的只給用聽的人
-    const bad = typed && badPassword(rules, typed);
-    const listed = missing.some((id) => id === "min" || rules.Need.some((kind) => kind.ID === id));
-    say(bad || (typed && t("符合密碼規則", "Meets the requirements")), bad && !listed);
+    // 清單看不出來的才寫出來，其他的只給用聽的人
+    const more = typed && unlisted(rules, typed);
+    say(more || (typed && (badPassword(rules, typed) || t("符合密碼規則", "Meets the requirements"))), more);
   };
   const forget = () => {
     made.hidden = true;

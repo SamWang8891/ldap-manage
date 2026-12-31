@@ -150,6 +150,7 @@ func TestChartTips(t *testing.T) {
 	mail := func(l *desk.Login) { l.UID = "ming.wang@example.org" }
 	good := func(l *desk.Login) { l.What, l.Text, l.Bad = loginlog.OK, "登入成功", false }
 	unknown := func(l *desk.Login) { l.App, l.Where = "", "這台電腦" }
+	named := func(l *desk.Login) { l.Host = "web-1" }
 	for _, x := range []struct {
 		name   string
 		logins []desk.Login // 新的在前
@@ -160,11 +161,15 @@ func TestChartTips(t *testing.T) {
 		{"這次開始鎖", []desk.Login{login(7, "10.0.0.1", locks)}, "!密碼錯誤，觸發鎖定 | 時間 13:31:07 | 服務 GitLab | 來源 IP 10.0.0.1 (服務主機)"},
 		{"用 email 登入", []desk.Login{login(7, "10.0.0.1", mail)}, "!密碼錯誤 | 時間 13:31:07 | 服務 GitLab | 來源 IP 10.0.0.1 (服務主機) | 帳號 ming.wang@example.org"},
 		{"不知道是哪個服務，就不能說那是服務的主機", []desk.Login{login(7, "10.0.0.9", unknown)}, "!密碼錯誤 | 時間 13:31:07 | 服務 未知服務 (這台電腦) | 來源 IP 10.0.0.9"},
+		{"IP 有取名稱", []desk.Login{login(7, "10.0.0.1", named)}, "!密碼錯誤 | 時間 13:31:07 | 服務 GitLab | 來源 IP 10.0.0.1 (web-1)"},
+		{"不知道是哪個服務，IP 有取名稱", []desk.Login{login(7, "10.0.0.9", unknown, named)}, "!密碼錯誤 | 時間 13:31:07 | 服務 未知服務 (這台電腦) | 來源 IP 10.0.0.9 (web-1)"},
 		{"不知道 IP", []desk.Login{login(7, "")}, "!密碼錯誤 | 時間 13:31:07 | 服務 GitLab"},
 		{"同一分鐘好幾次，一樣的只寫一次", []desk.Login{login(9, "10.0.0.1", locks), login(8, "10.0.0.1"), login(7, "10.0.0.1")},
 			"!失敗 3 次 | 服務 GitLab | 來源 IP 10.0.0.1 (服務主機) | 13:31:09 密碼錯誤，觸發鎖定 | 13:31:08 密碼錯誤 | 13:31:07 密碼錯誤"},
 		{"同一分鐘從不同的地方", []desk.Login{login(8, "10.0.0.2", mail), login(7, "10.0.0.1")},
 			"!失敗 2 次 | 服務 GitLab | 13:31:08 密碼錯誤，10.0.0.2，ming.wang@example.org | 13:31:07 密碼錯誤，10.0.0.1"},
+		{"同一分鐘從不同的地方，有取名稱", []desk.Login{login(8, "10.0.0.2"), login(7, "10.0.0.1", named)},
+			"!失敗 2 次 | 服務 GitLab | 13:31:08 密碼錯誤，10.0.0.2 | 13:31:07 密碼錯誤，10.0.0.1 (web-1)"},
 	} {
 		c := newChart(cfg, &desk.View{Person: &directory.Person{UID: "ming.wang"}, Logins: x.logins}, now)
 		m := append(slices.Clone(c.Rows[0].Fails), c.Rows[0].OKs...)[0]

@@ -368,7 +368,7 @@
 <thead><tr><th scope="col">{{t "時間" "Time"}}</th><th scope="col">{{t "服務" "Service"}}</th><th scope="col">{{t "結果" "Result"}}</th>{{if .Admin}}<th scope="col">{{t "來源 IP" "Source IP"}}</th>{{end}}</tr></thead>
 <tbody>
 {{- range .Logins}}
-<tr><td class="one-line">{{.At}}</td><td>{{.Where}}</td><td class="result{{if .Bad}} bad{{end}}">{{.Text}}{{if .Locks}}{{t "，觸發鎖定" ", triggered lockout"}}{{end}}</td>{{if $.Admin}}<td class="mono small">{{.IP}}</td>{{end}}</tr>
+<tr><td class="one-line">{{.At}}</td><td>{{.Where}}</td><td class="result{{if .Bad}} bad{{end}}">{{.Text}}{{if .Locks}}{{t "，觸發鎖定" ", triggered lockout"}}{{end}}</td>{{if $.Admin}}<td class="small"><span class="mono">{{.IP}}</span>{{with .Host}} ({{.}}){{end}}</td>{{end}}</tr>
 {{- end}}
 </tbody>
 </table>

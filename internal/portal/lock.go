@@ -9,7 +9,6 @@ import (
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/lang"
 	"ldapdesk/internal/secret"
-	"ldapdesk/internal/words"
 )
 
 // 鎖定自己的帳號：懷疑密碼外洩的人自己先擋下來，之後由管理的人恢復。
@@ -29,7 +28,7 @@ type lockPage struct {
 
 // unlockers 是可以恢復帳號的人。helpdesk 不行。
 func (s *Site) unlockers() string {
-	return words.Or(s.cfg.Lang, s.cfg.Labels.Manager, s.cfg.Labels.Admin)
+	return s.ask(s.cfg.Labels.Manager, s.cfg.Labels.Admin)
 }
 
 func (s *Site) askLock(w http.ResponseWriter, r *http.Request, p *person, e *directory.Entry) {

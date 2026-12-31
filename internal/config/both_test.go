@@ -11,6 +11,7 @@ func TestBothLanguages(t *testing.T) {
 	c, err := Parse([]byte(`labels:
   admin: {zh: 系統管理員, en: "Admin, all"}   # 後面的註解
   manager: {en: User's manager, zh: '組織 "管理員"'}
+  ask: {zh: 資訊組或主管, en: IT team or manager}
 orgs:
   - {id: hq, name: {zh: 總部, en: HQ}, ou: "ou=hq,dc=example,dc=org"}
   - id: branch
@@ -40,6 +41,7 @@ services:
 	for _, x := range []struct{ got, want string }{
 		{c.Labels.Admin, "系統管理員"}, {en.Labels.Admin, "Admin, all"},
 		{c.Labels.Manager, `組織 "管理員"`}, {en.Labels.Manager, "User's manager"},
+		{c.Labels.Ask, "資訊組或主管"}, {en.Labels.Ask, "IT team or manager"},
 		{c.Labels.Helpdesk, "Helpdesk"}, {en.Labels.Helpdesk, "Helpdesk"},
 		{c.Orgs[0].Name, "總部"}, {en.Orgs[0].Name, "HQ"}, {en.Orgs[0].OU, "ou=hq,dc=example,dc=org"},
 		{c.Orgs[1].Name, "分部"}, {en.Orgs[1].Name, "Branch"}, {en.Orgs[1].OU, "ou=branch,dc=example,dc=org"},

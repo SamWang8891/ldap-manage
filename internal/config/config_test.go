@@ -124,10 +124,10 @@ func TestNameRule(t *testing.T) {
 
 func TestLabels(t *testing.T) {
 	c, err := Parse([]byte("labels: {admin: 資訊組}\n"))
-	if want := (Labels{"資訊組", "組織管理員", "Helpdesk"}); err != nil || c.Labels != want {
+	if want := (Labels{"資訊組", "組織管理員", "Helpdesk", ""}); err != nil || c.Labels != want {
 		t.Errorf("得到 %+v %v", c, err)
 	}
-	if c = load(t); c.Labels != (Labels{"系統管理員", "組織管理員", "Helpdesk"}) { // 範例寫的就是預設值
+	if c = load(t); c.Labels != (Labels{"系統管理員", "組織管理員", "Helpdesk", ""}) { // 範例寫的就是預設值
 		t.Errorf("範例的角色名稱 = %+v", c.Labels)
 	}
 }
@@ -152,6 +152,7 @@ func TestMistakes(t *testing.T) {
 		{"DN 少了等號", "sudo_base: ou=SUDOers,", "sudo_base: SUDOers,", "不是有效的 DN"},
 		{"組織的名稱換行", "name: 總部", `name: "總部\ndn: cn=config"`, "orgs 第 1 項 (hq) 的 name：不能換行"},
 		{"聯絡方式換行", "contact: 分機 1234 ", "contact: \"分機 1234\\n信箱\" ", "orgs 第 1 項 (hq) 的 contact：不能換行"},
+		{"找誰換行", "manager: 組織管理員", `ask: "資訊組\n主管"`, "labels.ask：不能換行"},
 		{"角色的稱呼換行", "manager: 組織管理員", `manager: "組織\n管理員"`, "labels.manager：不能換行"},
 		{"每個人都沒有 Samba 的欄位", "posixAccount, sambaSamAccount", "posixAccount", "account.object_classes：缺少 sambaSamAccount"},
 		{"每個人都不能登入主機", "posixAccount, sambaSamAccount", "sambaSamAccount", "account.object_classes：缺少 posixAccount"},

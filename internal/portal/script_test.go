@@ -150,6 +150,39 @@ func TestRulesListInPage(t *testing.T) {
 	}
 }
 
+// 清單只寫「不含常見字詞」，所以打到的時候要說是哪一個，就算還有別的規則沒符合。清單上看得出來的不用再說。
+func TestUnlistedInPage(t *testing.T) {
+	js, err := fs.ReadFile(assets.FS, "static/portal.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	with := []string{string(regexp.MustCompile(`(?ms)^function badPassword\(.*?^}`).Find(js)), string(regexp.MustCompile(`(?ms)^function lacking\(.*?^}`).Find(js))}
+	r := config.Password{MinLength: 10, Require: []string{"upper", "digit"}, ForbidUsername: true, ForbiddenWords: []string{"example", "Password"}}
+	for _, x := range []struct {
+		lang        lang.Lang
+		typed, want string
+	}{
+		{lang.ZH, "", ""},
+		{lang.ZH, "Fine-Pass-777", ""},
+		{lang.ZH, "exampl", ""},
+		{lang.ZH, "example", "密碼不能包含「example」"},
+		{lang.ZH, "my-ＰＡＳＳＷＯＲＤ", "密碼不能包含「Password」"},
+		{lang.ZH, "ming.wang.example", "密碼不能包含「example」"},
+		{lang.ZH, "Xx-ming.wang-1", "密碼不能包含帳號名稱"},
+		{lang.ZH, "fine-pass-777 ", ""}, // 缺大寫，清單看得出來
+		{lang.ZH, "Fine-Pass-777 ", "密碼前後不能有空白"},
+		{lang.EN, "example", `Password can't contain "example"`},
+	} {
+		var rules any
+		if err := json.Unmarshal([]byte(password.ForPage(x.lang, r, "ming.wang")), &rules); err != nil {
+			t.Fatal(err)
+		}
+		if got := inPage(t, x.lang, "unlisted", [][]any{{rules, x.typed}}, with...)[0]; got != x.want {
+			t.Errorf("%q：說 %q，應該是 %q", x.typed, got, x.want)
+		}
+	}
+}
+
 // 產生的密碼一定要能用，不管設定檔怎麼寫，也不能每次都一樣。
 func TestRandomPasswordInPage(t *testing.T) {
 	js, err := fs.ReadFile(assets.FS, "static/portal.js")

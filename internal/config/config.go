@@ -88,6 +88,7 @@ type Labels struct {
 	Admin    string `yaml:"admin"`    // 管全部
 	Manager  string `yaml:"manager"`  // 管一個組織
 	Helpdesk string `yaml:"helpdesk"` // 只能幫一個組織的人解鎖、產生密碼連結
+	Ask      string `yaml:"ask"`      // 自助網站叫使用者找誰。沒寫就是空的，寫那件事能找的角色
 }
 
 // defaultLabels 是設定檔沒寫的時候用的稱呼。
@@ -263,7 +264,7 @@ func (c *Config) fill(l lang.Lang) {
 	c.Lang = l
 	c.written.labels, c.written.scope = c.Labels, c.Services.Scope
 	d := defaultLabels(l)
-	c.Labels = Labels{cmp.Or(c.Labels.Admin, d.Admin), cmp.Or(c.Labels.Manager, d.Manager), cmp.Or(c.Labels.Helpdesk, d.Helpdesk)}
+	c.Labels = Labels{cmp.Or(c.Labels.Admin, d.Admin), cmp.Or(c.Labels.Manager, d.Manager), cmp.Or(c.Labels.Helpdesk, d.Helpdesk), c.Labels.Ask}
 	c.Services.Scope.fill(l)
 }
 

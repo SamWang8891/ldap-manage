@@ -82,7 +82,7 @@
 <thead><tr><th scope="col" class="own time">{{t "時間" "Time"}}</th><th scope="col" class="main">{{t "使用者" "User"}}</th><th scope="col" class="own">{{t "帳號" "Username"}}</th><th scope="col" class="own">{{t "服務" "Service"}}</th><th scope="col" class="state">{{t "結果" "Result"}}</th><th scope="col" class="x x1">{{t "來源 IP" "Source IP"}}</th><th scope="col" class="x x2 narrow">conn</th></tr></thead>
 <tbody>
 {{- range .Rows}}
-<tr{{if .On}} data-now{{end}}><td class="own time number">{{.At}}</td><th scope="row" class="main"><a href="{{.URL}}"{{if .On}} aria-current="true"{{end}}><span class="full"><bdi>{{or .Who.Name .Who.UID "slapd"}}</bdi></span> <span class="under">{{.At}} {{.Where}}</span></a></th>{{template "login-uid" .Who}}<td class="own">{{.Where}}</td><td class="state"><span class="chip{{if .Bad}} bad{{end}}" title="{{.Text}}">{{.Text}}</span></td><td class="x x1 mono">{{.IP}}</td><td class="x x2 mono narrow">{{.Conn}}</td></tr>
+<tr{{if .On}} data-now{{end}}><td class="own time number">{{.At}}</td><th scope="row" class="main"><a href="{{.URL}}"{{if .On}} aria-current="true"{{end}}><span class="full"><bdi>{{or .Who.Name .Who.UID "slapd"}}</bdi></span> <span class="under">{{.At}} {{.Where}}</span></a></th>{{template "login-uid" .Who}}<td class="own">{{.Where}}</td><td class="state"><span class="chip{{if .Bad}} bad{{end}}" title="{{.Text}}">{{.Text}}</span></td><td class="x x1"{{with .Source}} title="{{.}}"{{end}}><span class="mono">{{.IP}}</span>{{with .Host}} <span class="host">{{.}}</span>{{end}}</td><td class="x x2 mono narrow">{{.Conn}}</td></tr>
 {{- end}}
 </tbody>
 </table>
@@ -118,7 +118,7 @@
 {{- end}}
 <tr><th scope="row">{{t "服務" "Service"}}</th><td>{{.Where}}</td></tr>
 {{- with .IP}}
-<tr><th scope="row">{{t "來源 IP" "Source IP"}}</th><td class="mono">{{.}}</td></tr>
+<tr><th scope="row">{{t "來源 IP" "Source IP"}}</th><td><span class="mono">{{.}}</span>{{with $.One.Host}} ({{.}}){{end}}</td></tr>
 {{- end}}
 {{- with .Conn}}
 <tr><th scope="row">slapd log</th><td><code>grep 'conn={{.}} ' slapd.log</code></td></tr>

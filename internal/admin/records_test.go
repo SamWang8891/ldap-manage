@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"ldapdesk/internal/config"
 	"ldapdesk/internal/desk"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
@@ -85,8 +86,8 @@ func TestLogins(t *testing.T) {
 	want := []struct {
 		at                         int
 		name, uid, where, what, ip string
-		conn                       string
-		locks                      bool // 從這次開始鎖定，和是不是外面的人亂打的，打開才看得到
+		host, conn                 string // host 是設定檔給這個 IP 的名稱
+		locks                      bool   // 從這次開始鎖定，和是不是外面的人亂打的，打開才看得到
 		stranger                   bool
 	}{
 		{at: 13, name: "林建宏", uid: "jh.lin", where: "Mantis", what: "成功"},
@@ -95,7 +96,7 @@ func TestLogins(t *testing.T) {
 		{at: 10, name: "slapd", what: "LDAP 重新啟動"},
 		{at: 9, name: "unix-reader", uid: "unix-reader", where: "主機", what: "服務帳號登入失敗", ip: "10.0.0.4"},
 		{at: 8, name: "cn=harbor", uid: "cn=harbor", where: "Harbor", what: "服務帳號登入失敗", ip: "10.0.0.2"},
-		{at: 7, name: "cn=admin", uid: "cn=admin", where: "未知服務 (這台電腦)", what: "密碼錯誤", ip: "127.0.0.1"},
+		{at: 7, name: "cn=admin", uid: "cn=admin", where: "未知服務 (這台電腦)", what: "密碼錯誤", ip: "127.0.0.1", host: "這台電腦"},
 		{at: 6, name: "my.secret.word", uid: "my.secret.word", where: "GitLab", what: "服務找不到使用者", ip: "10.0.0.1", stranger: true},
 		{at: 5, name: "王小明", uid: "ming.wang@example.org", where: "Wiki.js", what: "服務找不到使用者", ip: "10.0.0.3"},
 		{at: 4, name: "王小明", uid: "ming.wang", where: "管理網站", what: "由 mgr.mei 解鎖", ip: "10.0.0.9"},
@@ -114,7 +115,7 @@ func TestLogins(t *testing.T) {
 		} else if uid == x.name {
 			uid = ""
 		}
-		if row := []string{clock(x.at), strings.TrimSpace(x.name + " " + clock(x.at) + " " + x.where), uid, x.where, x.what, x.ip, x.conn}; !slices.Equal(got[i], row) {
+		if row := []string{clock(x.at), strings.TrimSpace(x.name + " " + clock(x.at) + " " + x.where), uid, x.where, x.what, strings.TrimSpace(x.ip + " " + x.host), x.conn}; !slices.Equal(got[i], row) {
 			t.Errorf("第 %d 筆是 %q\n應該是 %q", i+1, got[i], row)
 		}
 		all := map[string]string{"時間": clock(x.at), "結果": x.what, "服務": x.where}
@@ -129,6 +130,9 @@ func TestLogins(t *testing.T) {
 		}
 		if x.ip != "" {
 			all["來源 IP"] = x.ip
+		}
+		if x.host != "" {
+			all["來源 IP"] += " (" + x.host + ")"
 		}
 		if x.conn != "" {
 			all[conn] = "grep 'conn=" + x.conn + " ' slapd.log"
@@ -240,7 +244,7 @@ func TestLogins(t *testing.T) {
 
 // 組織管理員只看得到失敗的，沒有 IP，也沒有圖。
 func TestLoginsForManager(t *testing.T) {
-	l := newLab(t)
+	l := newLab(t, func(c *config.Config) { c.Logins.KnownIPs = map[string]string{"10.1.2.3": "web-1"} })
 	uid := l.person("hq", "gitlab")
 	for i := range 3 {
 		l.logins(loginlog.Event{At: l.now().Add(-time.Duration(i+1) * time.Minute), UID: uid, DN: l.dn("hq", uid), App: "gitlab", IP: "10.1.2.3", What: loginlog.Denied, Conn: "777"})
@@ -248,16 +252,16 @@ func TestLoginsForManager(t *testing.T) {
 	l.logins(loginlog.Event{At: l.now().Add(-time.Hour), UID: uid, DN: l.dn("hq", uid), App: "harbor", IP: "10.1.2.3", What: loginlog.OK})
 	b := l.as("mgr.mei").open("/people/"+uid).want(200, "最近 24 小時失敗 3 次：GitLab", "登入失敗，近 24 小時", "密碼錯誤").not("較早的紀錄")
 	for _, tab := range []string{"", "?tab=logins"} { // 自己打網址也一樣
-		b.open("/people/"+uid+tab).want(200, "登入失敗，近 24 小時").not("10.1.2.3", "777", "IP", "成功", "全部登入紀錄", "登入，近 2 小時")
-		if strings.Contains(b.body, "10.1.2.3") || len(b.page.all(func(n *node) bool { return n.class("chart") })) > 0 || len(b.rows()) != 3 {
+		b.open("/people/"+uid+tab).want(200, "登入失敗，近 24 小時").not("10.1.2.3", "web-1", "777", "IP", "成功", "全部登入紀錄", "登入，近 2 小時")
+		if strings.Contains(b.body, "10.1.2.3") || strings.Contains(b.body, "web-1") || len(b.page.all(func(n *node) bool { return n.class("chart") })) > 0 || len(b.rows()) != 3 {
 			t.Errorf("在 %s 看到了不該看的", b.where())
 		}
 	}
-	b = l.as("admin.wang").open("/people/"+uid).want(200, "登入，近 2 小時", "10.1.2.3", "成功", "來源 IP 是服務主機，不是使用者的電腦")
+	b = l.as("admin.wang").open("/people/"+uid).want(200, "登入，近 2 小時", "10.1.2.3 (web-1)", "成功", "來源 IP 是服務主機，不是使用者的電腦")
 	if len(b.page.all(func(n *node) bool { return n.class("chart") })) != 1 {
 		t.Error("沒有圖")
 	}
-	b.press("全部登入紀錄").want(200, "10.1.2.3")
+	b.press("全部登入紀錄").want(200, "10.1.2.3 (web-1)")
 	if len(b.rows()) != 4 {
 		t.Errorf("有 %d 筆", len(b.rows()))
 	}

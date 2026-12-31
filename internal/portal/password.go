@@ -48,7 +48,7 @@ func (s *Site) showPassword(w http.ResponseWriter, r *http.Request, code int, p 
 		x.Places = s.places(codes)
 		x.Services = s.doors(codes)
 		if x.More = s.noService(); len(x.Services) > 0 {
-			x.More = s.t("需要其他服務時，請聯絡%s", "Need another service? Contact your %s", s.cfg.Labels.Manager)
+			x.More = s.t("需要其他服務時，請聯絡%s", "Need another service? Contact your %s", s.managers())
 		}
 		x.Contact, x.Unlocker = s.contact(p.org), s.unlockers()
 	}

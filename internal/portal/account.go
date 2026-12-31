@@ -216,7 +216,7 @@ func (s *Site) services(e *directory.Entry) []string {
 
 // noService 是一個可以用的服務都沒有的時候說的。
 func (s *Site) noService() string {
-	return s.t("尚無可用的服務，請聯絡%s", "You don't have any services yet. Contact your %s", s.cfg.Labels.Manager)
+	return s.t("尚無可用的服務，請聯絡%s", "You don't have any services yet. Contact your %s", s.managers())
 }
 
 // place 是可能存著舊密碼的地方。

@@ -70,10 +70,17 @@ type word struct {
 	name  lang.Text
 }
 
+var username = lang.Text{ZH: "帳號名稱", EN: "the username"}
+
+// common 說有沒有不能有的字。說明只寫「常見字詞」，全部列出來太長，打到了再說是哪一個。
+func common(r config.Password) bool {
+	return slices.ContainsFunc(r.ForbiddenWords, func(w string) bool { return w != "" })
+}
+
 func forbidden(r config.Password, uid string) []word {
 	var out []word
 	if r.ForbidUsername && uid != "" {
-		out = append(out, word{"username", plain(uid), lang.Text{ZH: "帳號名稱", EN: "the username"}})
+		out = append(out, word{"username", plain(uid), username})
 	}
 	for _, w := range r.ForbiddenWords {
 		if w != "" {
@@ -92,15 +99,18 @@ func unusable(r rune) bool {
 }
 
 // Describe 是輸入框下面的說明，設定裡的每一條都要寫出來。
-// 例如「10 字元以上，需有大寫、小寫、數字。不能包含帳號名稱、「example」或「password」」。
+// 例如「10 字元以上，需有大寫、小寫、數字。不能包含帳號名稱或常見字詞」。
 func Describe(l lang.Lang, r config.Password) string {
 	s := l.T("%d 字元以上", "%d+ characters", r.MinLength)
 	if all := missing(r.Require, ""); len(all) > 0 {
 		s = l.T("%s，需有%s", "%s with %s", s, names(all))
 	}
 	var not []string
-	for _, w := range forbidden(r, "x") { // 是誰都沒關係，只要說明的字
-		not = append(not, w.name.In(l))
+	if r.ForbidUsername {
+		not = append(not, username.In(l))
+	}
+	if common(r) {
+		not = append(not, l.T("常見字詞", "common words"))
 	}
 	if len(not) > 0 {
 		s = l.T("%s。不能包含%s", "%s. Can't contain %s", s, words.Or(l, not...))
@@ -119,14 +129,11 @@ func Rules(l lang.Lang, r config.Password) []Rule {
 			out = append(out, Rule{k.id, k.rule.In(l)})
 		}
 	}
-	not := map[string][]string{}
-	for _, w := range forbidden(r, "x") { // 是誰都沒關係，只要說明的字
-		not[w.rule] = append(not[w.rule], w.name.In(l))
+	if r.ForbidUsername {
+		out = append(out, Rule{"username", l.T("不含%s", "Doesn't contain %s", username.In(l))})
 	}
-	for _, id := range []string{"username", "words"} {
-		if len(not[id]) > 0 {
-			out = append(out, Rule{id, l.T("不含%s", "Doesn't contain %s", words.Or(l, not[id]...))})
-		}
+	if common(r) {
+		out = append(out, Rule{"words", l.T("不含常見字詞", "No common words")})
 	}
 	return out
 }

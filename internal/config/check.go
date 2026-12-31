@@ -231,6 +231,9 @@ func (c *Config) checkRules(p *problems) {
 	p.name("labels.admin", c.Labels.Admin)
 	p.name("labels.manager", c.Labels.Manager)
 	p.name("labels.helpdesk", c.Labels.Helpdesk)
+	if c.Labels.Ask != "" {
+		p.name("labels.ask", c.Labels.Ask)
+	}
 	c.under(p, "ldap.people_policy", c.LDAP.PeoplePolicy)
 	c.under(p, "ldap.service_policy", c.LDAP.ServicePolicy)
 
