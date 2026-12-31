@@ -29,6 +29,7 @@ type Login struct {
 	Bad   bool   // 失敗的，畫面上用警示色
 	Locks bool   // 從這次開始鎖
 	IP    string // 是服務所在的機器，不是使用者的電腦。不是系統管理員的話是空的
+	Host  string // 設定檔 known_ips 給這個 IP 的名稱，沒寫是空的
 	Conn  string // log 裡的連線編號，查原文用
 }
 
@@ -82,7 +83,7 @@ func (b *Board) login(e loginlog.Event, showIP bool) Login {
 		l.Where = d.cfg.Logins.KnownIPs[e.IP]
 	}
 	if showIP {
-		l.IP, l.Conn = e.IP, e.Conn
+		l.IP, l.Host, l.Conn = e.IP, d.cfg.Logins.KnownIPs[e.IP], e.Conn
 	}
 	p := b.whose(e)
 	if p != nil {

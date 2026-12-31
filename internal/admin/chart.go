@@ -192,10 +192,10 @@ func (m *mark) explain(cfg *config.Config, service, total string, p *directory.P
 		return l.Text
 	}
 	from := func(l desk.Login) string { // 知道是哪個服務的話，IP 是那台主機，不是使用者的電腦
-		if l.App != "" && l.IP != "" {
+		if l.Host == "" && l.App != "" && l.IP != "" {
 			return cfg.T("%s(服務主機)", "%s (service host)", l.IP)
 		}
-		return l.IP
+		return source(cfg.Lang, l)
 	}
 	first := m.last[0]
 	x := tip{Title: total, Bad: first.Bad}
@@ -231,7 +231,7 @@ func (m *mark) explain(cfg *config.Config, service, total string, p *directory.P
 	for _, l := range slices.Backward(m.last) {
 		parts := []string{result(l)}
 		if !oneIP && l.IP != "" {
-			parts = append(parts, l.IP)
+			parts = append(parts, source(cfg.Lang, l))
 		}
 		if name := typed(l); !oneName && name != "" {
 			parts = append(parts, name)

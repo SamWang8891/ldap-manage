@@ -82,7 +82,7 @@ func TestCheck(t *testing.T) {
 
 func TestEnglish(t *testing.T) {
 	rules := config.Password{MinLength: 10, Require: []string{"upper", "lower", "digit"}, ForbidUsername: true, ForbiddenWords: []string{"example", "password"}}
-	const says = "10+ characters with uppercase, lowercase, a number. Can't contain the username, \"example\", or \"password\""
+	const says = "10+ characters with uppercase, lowercase, a number. Can't contain the username or common words"
 	if got := Describe(lang.EN, rules); got != says {
 		t.Errorf("說明是 %s", got)
 	}
@@ -138,7 +138,7 @@ func TestKindsMatchServer(t *testing.T) {
 	}
 }
 
-// 說明要把每一條都寫出來。照著做的人，不能被一條沒寫的退回來。
+// 說明要把每一條都寫出來。照著做的人，不能被一條沒寫的退回來。不能有的字只說「常見字詞」，打到了才說是哪一個。
 func TestDescribe(t *testing.T) {
 	for _, x := range []struct {
 		rules config.Password
@@ -150,8 +150,8 @@ func TestDescribe(t *testing.T) {
 		{config.Password{MinLength: 8, Require: []string{"digit"}}, "8 字元以上，需有數字"},
 		{config.Password{MinLength: 8}, "8 字元以上"},
 		{config.Password{MinLength: 8, ForbidUsername: true}, "8 字元以上。不能包含帳號名稱"},
-		{config.Password{MinLength: 8, ForbiddenWords: []string{"", "密碼"}}, "8 字元以上。不能包含「密碼」"},
-		{config.Password{MinLength: 10, Require: []string{"digit"}, ForbidUsername: true, ForbiddenWords: []string{"example", "password"}}, "10 字元以上，需有數字。不能包含帳號名稱、「example」或「password」"},
+		{config.Password{MinLength: 8, ForbiddenWords: []string{"", "密碼"}}, "8 字元以上。不能包含常見字詞"},
+		{config.Password{MinLength: 10, Require: []string{"digit"}, ForbidUsername: true, ForbiddenWords: []string{"example", "password"}}, "10 字元以上，需有數字。不能包含帳號名稱或常見字詞"},
 	} {
 		if got := Describe(lang.ZH, x.rules); got != x.want {
 			t.Errorf("%+v 的說明是 %q，應該是 %q", x.rules, got, x.want)
@@ -168,9 +168,9 @@ func TestRules(t *testing.T) {
 		want  string
 	}{
 		{lang.ZH, config.Password{}, "min 1 字元以上"}, // 空的密碼一定不能用
-		{lang.ZH, config.Password{MinLength: 8, Require: []string{"digit"}, ForbiddenWords: []string{"密碼"}}, "min 8 字元以上 | digit 數字 | words 不含「密碼」"},
-		{lang.ZH, full, "min 12 字元以上 | upper 大寫字母 | lower 小寫字母 | digit 數字 | symbol 符號 | username 不含帳號名稱 | words 不含「example」或「password」"},
-		{lang.EN, full, `min 12+ characters | upper Uppercase letter | lower Lowercase letter | digit Number | symbol Symbol | username Doesn't contain the username | words Doesn't contain "example" or "password"`},
+		{lang.ZH, config.Password{MinLength: 8, Require: []string{"digit"}, ForbiddenWords: []string{"密碼"}}, "min 8 字元以上 | digit 數字 | words 不含常見字詞"},
+		{lang.ZH, full, "min 12 字元以上 | upper 大寫字母 | lower 小寫字母 | digit 數字 | symbol 符號 | username 不含帳號名稱 | words 不含常見字詞"},
+		{lang.EN, full, `min 12+ characters | upper Uppercase letter | lower Lowercase letter | digit Number | symbol Symbol | username Doesn't contain the username | words No common words`},
 	} {
 		var got []string
 		for _, r := range Rules(x.lang, x.rules) {

@@ -225,9 +225,11 @@
 
 .full { font-weight: 600; }
 
-.under { color: var(--ink-weak); font-size: 13px; }
+.under, .rows .host { color: var(--ink-weak); font-size: 13px; }
 
-tr[data-now] .under { color: var(--ink-soft); }
+.rows .host { display: block; overflow: hidden; text-overflow: ellipsis; } /* 這個 IP 的名稱，在 IP 下面 */
+
+tr[data-now] :is(.under, .host) { color: var(--ink-soft); }
 
 .rows .off .full { color: var(--ink-weak); }
 

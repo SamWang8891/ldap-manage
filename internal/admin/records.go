@@ -27,7 +27,8 @@ type personLink struct {
 type logRow struct {
 	At, Where, Text string
 	Bad, Locks      bool
-	IP, Conn        string // 不是系統管理員的話是空的
+	IP, Host, Conn  string // 不是系統管理員的話是空的。Host 是設定檔給這個 IP 的名稱
+	Source          string // IP 和名稱寫在一起
 	Who             personLink
 	URL             string // 打開這一筆
 	On              bool   // 右邊現在看的就是它
@@ -38,7 +39,15 @@ func (c *call) logRow(l desk.Login) logRow {
 	if l.Whose != "" {
 		who.URL = personURL(l.Whose)
 	}
-	return logRow{At: c.stamp(l.At), Where: where(c.s.o.Config.Lang, l), Text: l.Text, Bad: l.Bad, Locks: l.Locks, IP: l.IP, Conn: l.Conn, Who: who}
+	return logRow{At: c.stamp(l.At), Where: where(c.s.o.Config.Lang, l), Text: l.Text, Bad: l.Bad, Locks: l.Locks, IP: l.IP, Host: l.Host, Source: source(c.s.o.Config.Lang, l), Conn: l.Conn, Who: who}
+}
+
+// source 是來源 IP，設定檔的 known_ips 有給名稱的加在後面。
+func source(in lang.Lang, l desk.Login) string {
+	if l.Host == "" {
+		return l.IP
+	}
+	return in.T("%s (%s)", "%s (%s)", l.IP, l.Host) // lang:same
 }
 
 // where 是哪個服務。不知道的話要說，旁邊放那台機器的名字。改密碼、解鎖、重新啟動本來就不是從哪個服務來的，不用說。
