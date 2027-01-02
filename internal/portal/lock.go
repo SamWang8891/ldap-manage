@@ -1,10 +1,10 @@
 package portal
 
 import (
+	"cmp"
 	"net/http"
 	"slices"
 	"strings"
-	"time"
 
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/lang"
@@ -104,14 +104,29 @@ func (s *Site) lock(w http.ResponseWriter, r *http.Request, p *person, e *direct
 		stuck(http.StatusConflict, s.t("帳號設有到期日，無法自行鎖定", "Accounts with an expiration date can't be locked here"))
 		return
 	}
-	err := p.conn.Modify(p.conn.DN(), s.shut(p, e, x.Drop)...)
+	mark, mods, samba := s.shut(p, e, x.Drop)
+	err := p.conn.Modify(p.conn.DN(), mods...)
 	if directory.Is(err, directory.Unreachable) {
-		if _, gone := s.look(p); gone != errChanged { // 沒等到回答，也讀不出來
+		_, gone := s.look(p)
+		if gone == errChanged && s.shutBy(p, typed, mark) {
+			err = nil
+		} else {
 			log.Error(lang.Default.T("鎖定帳號：結果不明", "Locking the account: result unknown"), "cause", cause(err))
-			s.leave(w, r, "lock-maybe")
+			if gone != errChanged { // 沒等到回答，也讀不出來
+				s.leave(w, r, "lock-maybe")
+				return
+			}
+			s.people.End(w, r)
+			s.tell(w, r, http.StatusConflict, message{
+				Title: s.t("無法確認帳號是否已鎖定", "Can't tell whether your account is locked"),
+				Text: []string{
+					s.t("送出時帳號資料剛有變更。請重新登入，再鎖定一次", "Your account changed while this was being sent. Sign in and lock it again"),
+					s.t("無法登入時，請立即聯絡%s", "If you can't sign in, contact your %s right away", s.unlockers()),
+				},
+				Contact: s.contact(p.org), Next: s.t("返回登入頁", "Back to sign-in"), NextTo: "/login",
+			})
 			return
 		}
-		err = nil
 	}
 	if err != nil {
 		log.Error(failed, "reason", err, "cause", cause(err))
@@ -122,16 +137,45 @@ func (s *Site) lock(w http.ResponseWriter, r *http.Request, p *person, e *direct
 		stuck(http.StatusForbidden, why)
 		return
 	}
-	log.Info(lang.Default.T("已自行鎖定帳號", "Account locked by the user"), "keys_deleted", x.Drop && len(e.All("sshPublicKey")) > 0)
+	var deleted []string // 刪掉就查不到了，要留下是哪幾把
+	if x.Drop {
+		for _, k := range s.keysOf(e) {
+			deleted = append(deleted, cmp.Or(k.print, "?"))
+		}
+	}
+	log.Info(lang.Default.T("已自行鎖定帳號", "Account locked by the user"), "keys_deleted", strings.Join(deleted, ","), "samba_disabled", !samba)
 	s.people.End(w, r)
-	s.tell(w, r, http.StatusOK, message{
+	m := message{
 		Title: s.t("帳號已鎖定", "Your account is locked"),
 		Text: []string{
 			s.t("請立即聯絡%s，確認身分並恢復帳號", "Contact your %s now to confirm it's you and restore the account", s.unlockers()),
 			s.t("已登入的網頁和連線仍有效，請一併告知是否有異常登入", "Open sessions still work. Mention any sign-ins you don't recognize"),
 		},
 		Contact: s.contact(p.org), Next: s.t("返回登入頁", "Back to sign-in"), NextTo: "/login",
-	})
+	}
+	if samba {
+		m.Title = s.t("密碼已鎖定，Samba 未停用", "Your password is locked, but Samba isn't disabled")
+		m.Text[0] = s.t("無法在此停用 Samba，%s可能仍可登入。請立即聯絡%s停用", "Samba can't be disabled here, so %s may still allow sign-in. Contact your %s now to disable it", s.cfg.SambaName(), s.unlockers())
+	}
+	s.tell(w, r, http.StatusOK, m)
+}
+
+// shutBy 說沒等到回答的那一次鎖定是不是真的做好了，mark 是那一次寫的標記。
+//
+// 鎖好之後，權限規則連他自己的標記和到期日都不給他看，所以再登入一次。剛剛密碼才是對的，現在登不進去，
+// 也沒有人改過密碼、不是錯太多次鎖住的，就是到期日過了。別的情況都不能說已經鎖好：他會以為安全了。
+func (s *Site) shutBy(p *person, pw secret.String, mark string) bool {
+	if err := s.recheck(p, pw); !directory.Is(err, directory.AccountLocked, directory.BadLogin) {
+		return false
+	}
+	// 鎖好之後 objectClass 也看不到，用它找會像沒有這個人
+	found, err := p.conn.Search(p.conn.DN(), directory.Base, "(uid=*)", "pwdChangedTime", "pwdReset", "pwdAccountLockedTime", "description")
+	if err != nil || len(found) != 1 {
+		return false
+	}
+	e := found[0]
+	return e.Get("pwdChangedTime") == p.changed && !strings.EqualFold(e.Get("pwdReset"), "TRUE") && e.Get("pwdAccountLockedTime") == "" &&
+		(len(e.All("description")) == 0 || slices.Contains(e.All("description"), mark))
 }
 
 // recheck 再登入一次，看密碼對不對。另外開一條連線，不動他現在這一條。
@@ -146,20 +190,21 @@ func (s *Site) recheck(p *person, pw secret.String) error {
 }
 
 // shut 是鎖定要改的，全部放在同一次，不會只做一半。要和權限規則放行的一模一樣，所以用加和刪，不用整個換掉。
-func (s *Site) shut(p *person, e *directory.Entry, drop bool) []directory.Mod {
-	now := s.now()
-	m := directory.Mark{Kind: directory.Disabled, At: now, By: p.uid, Self: true}
-	var mods []directory.Mod
+//
+// samba 是 Samba 還開著，這裡停用不了：它自己鎖住 (L) 和設成不用密碼 (N) 的，權限規則不讓本人拿掉，不然他能把自己打開。
+func (s *Site) shut(p *person, e *directory.Entry, drop bool) (mark string, mods []directory.Mod, samba bool) {
+	m := directory.Mark{Kind: directory.Disabled, At: s.now(), By: p.uid, Self: true}
 	if n := len(e.All("sshPublicKey")); drop && n > 0 {
 		m.Keys = n
 		mods = append(mods, directory.Delete("sshPublicKey"))
 	}
-	if flags := e.Get("sambaAcctFlags"); flags != "" {
+	if flags := e.Get("sambaAcctFlags"); strings.ContainsAny(flags, "DLN") {
+		samba = !strings.Contains(flags, "D")
+	} else if flags != "" {
 		mods = append(mods, directory.Delete("sambaAcctFlags", flags), directory.Add("sambaAcctFlags", directory.SambaOff))
 	} else if slices.ContainsFunc(e.All("objectClass"), func(c string) bool { return strings.EqualFold(c, "sambaSamAccount") }) {
 		mods = append(mods, directory.Add("sambaAcctFlags", directory.SambaOff))
 	}
-	return append(mods,
-		directory.Add("description", m.String()),
-		directory.Add("pwdEndTime", directory.FormatTime(now.Add(-time.Minute))))
+	mark = m.String()
+	return mark, append(mods, directory.Add("description", mark), directory.Add("pwdEndTime", directory.SelfLockEnd)), samba
 }

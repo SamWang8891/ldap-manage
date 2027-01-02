@@ -109,7 +109,9 @@ func (h *home) personKeys(m *model) []key {
 		if manager {
 			out.change("s", m.t("服務", "Services"), m.t("變更服務", "Change services"), may.Services, open(may.Services, m.pickServices, func(d *desk.Desk) (*desk.Plan, error) { return d.SetServices(uid, nil, nil) }))
 			switch off := stopped(m, v); {
-			case may.Disable && off:
+			case selfLocked(v) && !may.Restore && may.Disable: // 這台不能產生連結，恢復不了
+				out.change("d", m.t("停用", "Disable"), m.t("停用帳號", "Disable account"), true, plan((*desk.Desk).Disable))
+			case may.Disable && off && !selfLocked(v):
 				out.change("d", m.t("完成停用", "Finish disabling"), "", true, plan((*desk.Desk).Disable))
 			case off:
 				out.change("d", m.t("恢復", "Restore"), m.t("恢復帳號", "Restore account"), may.Restore, plan((*desk.Desk).Restore))
@@ -188,6 +190,11 @@ func stopped(m *model, v *desk.View) bool {
 	return p.PasswordOff(m.o.Now()) || p.Mark != nil && p.Mark.Kind == directory.Disabled
 }
 
+// selfLocked 說這個人是不是自行鎖定了帳號。已經鎖好了，要做的是恢復，不是「完成停用」：那樣會移出所有服務。
+func selfLocked(v *desk.View) bool {
+	return slices.ContainsFunc(v.Problems, func(p diagnose.Problem) bool { return p.ID == diagnose.SelfLocked })
+}
+
 // entry 是選到的人的 DN。有兩個同名的時候畫面上分不出來，但是照組織找得到。
 func (h *home) entry(m *model) string {
 	for _, p := range m.board.Snap.People {
@@ -218,7 +225,7 @@ type fix struct {
 }
 
 // onlyByFix 是沒有自己的按鍵、只能從 f 做的修法。
-var onlyByFix = []diagnose.Fix{diagnose.Continue, diagnose.EnableSamba, diagnose.Rejoin, diagnose.Steps, diagnose.FillFields, diagnose.Protect, diagnose.ExpireLink, diagnose.FinishRename, diagnose.ChangeExpiry}
+var onlyByFix = []diagnose.Fix{diagnose.Continue, diagnose.EnableSamba, diagnose.Rejoin, diagnose.Steps, diagnose.FillFields, diagnose.Protect, diagnose.ExpireLink, diagnose.FinishRename, diagnose.DropRename, diagnose.ChangeExpiry}
 
 // fixes 是 f 可以做的：標題那個問題的全部修法，加上其他問題裡只能從 f 做的。
 // 不加的話，標題的問題一時修不好 (例如要等他清掉舊密碼)，後面的就永遠輪不到。
@@ -237,6 +244,11 @@ func (m *model) fixes(v *desk.View) []fix {
 				out = append(out, fix{p.Title, c.Text, func() tea.Cmd { return m.doFix(v, p, c.Fix) }})
 			}
 		}
+	}
+	if selfLocked(v) && v.May.Disable { // d 是恢復，和管理網頁一樣另外給停用
+		out = append(out, fix{v.Problems[0].Title, m.t("停用帳號，移除所有服務", "Disable account and remove all services"), func() tea.Cmd {
+			return m.propose(func(d *desk.Desk) (*desk.Plan, error) { return d.Disable(v.Person.UID) }, confirm{})
+		}})
 	}
 	if c := v.After.Copy; c.Text != "" {
 		out = append(out, fix{afterText(m.cfg), c.Button, func() tea.Cmd { return m.printCopy(m.t("%s：%s", "%s: %s", called(v), c.Button), c) }})

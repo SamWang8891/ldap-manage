@@ -545,6 +545,7 @@ func TestFixes(t *testing.T) {
 		t.Run(x.name, func(t *testing.T) {
 			l := newLab(t)
 			uid := x.make(l)
+			before := len(l.audits(uid)) // 給過連結的有一筆
 			b := l.as(x.user).open("/people/"+uid).want(200, x.title)
 			if x.confirm == "" {
 				// 只是打開那個網址不能做，瀏覽器會自己先載入。會先給他看一頁
@@ -553,7 +554,7 @@ func TestFixes(t *testing.T) {
 			} else {
 				b.press(x.press).want(200, "將執行")
 			}
-			if x.check(l, uid) || len(l.audits(uid)) > 0 {
+			if x.check(l, uid) || len(l.audits(uid)) > before {
 				t.Fatal("還沒按就做了")
 			}
 			if x.confirm == "" {
@@ -578,7 +579,7 @@ func TestFixes(t *testing.T) {
 			if !strings.Contains(x.title, "密碼") { // 給了新連結，他還是沒有自己的密碼。過期的那個，LDAP 記的時間沒有跟著往前調，看起來還是過期
 				b.not(x.title)
 			}
-			if a := l.audits(uid); len(a) != 1 || a[0].Actor != x.user || a[0].Result != "ok" {
+			if a := l.audits(uid)[before:]; len(a) != 1 || a[0].Actor != x.user || a[0].Result != "ok" {
 				t.Errorf("操作紀錄是 %+v", a)
 			}
 		})

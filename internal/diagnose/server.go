@@ -171,11 +171,16 @@ func (c *serverCheck) selfLocked() {
 		if !p.SelfLocked() {
 			continue
 		}
-		c.add(Finding{
+		f := Finding{
 			ID: "self_locked", Who: p.UID, DN: p.DN, Where: p.Org, Urgent: true,
 			Title: c.t("%s於%s自行鎖定帳號", "%s locked their own account (%s)", nameAndUID(p), c.clock(p.Mark.At)),
 			Fix:   c.t("帳號可能遭盜用。請先向使用者本人確認，再到使用者頁面恢復帳號", "The account may be compromised. Check with the user first, then restore the account on the user's page"),
-		})
+		}
+		if p.HalfOff(c.Now) {
+			f.Title = c.t("%s自行鎖定帳號未完成，密碼仍可登入", "%s is only partly locked, and the password still works", nameAndUID(p))
+			f.Fix = c.t("帳號可能遭盜用。請立即到使用者頁面完成停用，或向使用者本人確認後恢復帳號", "The account may be compromised. Finish disabling it on the user's page now, or check with the user and restore it")
+		}
+		c.add(f)
 	}
 }
 

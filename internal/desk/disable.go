@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"ldapdesk/internal/config"
+	"ldapdesk/internal/diagnose"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
 	"ldapdesk/internal/lang"
@@ -45,6 +46,9 @@ func (d *Desk) disabling(uid string, drop bool) (*Plan, error) {
 	}
 	switch {
 	case p.SelfLocked():
+		if half := p.HalfOff(now) || p.HasSamba() && !p.SambaOff(); half { // 他的頁面上寫的是停用未完成
+			plan.Title, plan.Button, plan.action = d.t("完成停用%s", "Finish disabling %s", he), d.act(finishDisable), finishDisable
+		}
 		plan.Warn = append(plan.Warn,
 			d.t("使用者已自行鎖定帳號。停用會再移除服務和群組，若只是要讓使用者重新登入，請改按「%s」", `The user locked this account. Disabling also removes services and groups. To let the user sign in again, select "%s" instead`, d.act(actRestore)))
 	case off(p, now):
@@ -73,7 +77,7 @@ func (d *Desk) disabling(uid string, drop bool) (*Plan, error) {
 	for _, gap := range b.gaps(p, h) {
 		plan.heed(gap)
 	}
-	if d.halfRenamed(p) != nil { // 可能是急著停用，所以不擋。先關掉帳號，舊的名字之後再收
+	if d.halfRenamed(s, p) != nil && diagnose.BadRename(d.cfg, s, p) == "" { // 可能是急著停用，所以不擋。先關掉帳號，舊的名字之後再收
 		ask := d.t("停用後請按「%s」，再按「%s」", `After disabling, select "%s", then "%s"`, d.act(finishRename), d.act(finishDisable))
 		if !admin {
 			ask = d.t("停用後請%s按「%s」，再按「%s」", `After disabling, ask your %s to select "%s", then "%s"`, d.admin(), d.act(finishRename), d.act(finishDisable))
@@ -105,6 +109,9 @@ func (d *Desk) shut(s *directory.Snapshot, p *directory.Person, now time.Time, a
 		// 不用永久鎖定，因為那個只要有人重設密碼就解開了
 		mods = append(mods, directory.Replace("pwdEndTime", directory.FormatTime(now.Add(-time.Minute))))
 		will = append(will, d.t("停用密碼", "Disable password"))
+		if !p.PwdEnd.IsZero() { // 停用和恢復都會蓋掉它，不記下來的話，本來有期限的帳號就變成沒有期限
+			will = append(will, d.t("記錄到期日%s供恢復時還原", "Record the expiration date (%s) so restoring can put it back", words.Clock(d.cfg, p.PwdEnd, now)))
+		}
 	}
 	if p.HasSamba() && p.SambaFlags != sambaOff {
 		mods = append(mods, directory.Replace("sambaAcctFlags", sambaOff))
@@ -183,6 +190,9 @@ func disabledMark(d *Desk, s *directory.Snapshot, p *directory.Person, now time.
 	if drop {
 		m.Keys = len(p.SSHKeys)
 	}
+	if !p.PasswordOff(now) { // 還沒到的到期日。已經停用的話，那是停用的時候寫的
+		m.Until = p.PwdEnd
+	}
 	for _, old := range marks(p) {
 		if old.Kind == directory.Disabled && !old.Self && !old.At.IsZero() { // 他自己鎖定的不算停用，現在才是
 			m.At, m.By = old.At, old.By
@@ -193,6 +203,9 @@ func disabledMark(d *Desk, s *directory.Snapshot, p *directory.Person, now time.
 			} else if old.Keys < 0 && m.Keys == 0 { // 以前的標記沒有記，現在也沒有，就還是不知道
 				m.Keys = -1
 			}
+		}
+		if old.Kind == directory.Disabled && m.Until.IsZero() {
+			m.Until = old.Until
 		}
 		m.Groups, m.Also = union(m.Groups, old.Groups), union(m.Also, old.Also)
 	}
@@ -376,15 +389,12 @@ func marks(p *directory.Person) []*directory.Mark {
 
 // isShut 的 drop 是 SSH 金鑰也要刪掉了才算。
 func (d *Desk) isShut(p *directory.Person, drop bool) (bool, error) {
-	e, err := d.conn.Entry(p.DN, "pwdEndTime", "sambaAcctFlags", "sshPublicKey", "description")
+	now, err := d.conn.Person(p.DN)
 	if err != nil {
 		return false, err
 	}
-	return e.Get("pwdEndTime") != "" && (!p.HasSamba() || e.Get("sambaAcctFlags") == sambaOff) && (!drop || len(e.All("sshPublicKey")) == 0) &&
-		slices.ContainsFunc(e.All("description"), func(v string) bool {
-			m := directory.ParseMark(v)
-			return m != nil && m.Kind == directory.Disabled && !m.Self
-		}), nil
+	return now.PasswordOff(d.o.Now()) && (!p.HasSamba() || now.SambaFlags == sambaOff) && (!drop || len(now.SSHKeys) == 0) &&
+		slices.ContainsFunc(marks(now), func(m *directory.Mark) bool { return m.Kind == directory.Disabled && !m.Self }), nil
 }
 
 // lostKeys 是之前停用的時候刪掉幾把 SSH key。-1 是不知道。
@@ -444,7 +454,12 @@ func (d *Desk) Restore(uid string) (*Plan, error) {
 		if drop = drop && keys != ""; drop {
 			mark.Keys = max(mark.Keys, 0) + len(p.SSHKeys)
 		}
-		mods := []directory.Mod{directory.Replace("pwdEndTime")}
+		until, ended := endDate(p, old, d.o.Now())
+		var end []string
+		if !until.IsZero() {
+			end = []string{directory.FormatTime(until)}
+		}
+		mods := []directory.Mod{directory.Replace("pwdEndTime", end...)}
 		if drop {
 			mods = append(mods, directory.Delete("sshPublicKey"))
 		}
@@ -476,6 +491,11 @@ func (d *Desk) Restore(uid string) (*Plan, error) {
 			plan.Will[0] = d.t("解除使用者的自行鎖定，服務和群組不變", "Remove the user's own lock. Services and groups stay the same")
 			plan.Warn = append(plan.Warn, d.t("請先向使用者本人確認，再恢復帳號", "Check with the user in person or by phone before restoring the account"))
 		}
+		if !until.IsZero() {
+			plan.Will = append(plan.Will, d.t("還原到期日：%s", "Put back the expiration date: %s", words.Clock(d.cfg, until, d.o.Now())))
+		} else if !ended.IsZero() {
+			plan.Warn = append(plan.Warn, d.t("停用前的到期日%s已過，不會還原，恢復後沒有期限", "The expiration date from before, %s, has passed and isn't put back. The restored account won't expire", words.Clock(d.cfg, ended, d.o.Now())))
+		}
 		if drop {
 			plan.Will = append(plan.Will, keys)
 		} else if keys != "" {
@@ -500,11 +520,14 @@ func (d *Desk) Restore(uid string) (*Plan, error) {
 			plan.Warn = append(plan.Warn, d.t("%s，恢復後仍無法登入。%s", "%s, and restoring the account won't change that. %s", past, ask))
 			plan.notes = append(plan.notes, d.t("%s。%s", "%s. %s", past, ask))
 		}
-		once := password.OneTime()
-		plan.steps = append([]step{d.oneTimeStep(p.DN, once), {text: d.t("啟用帳號", "Enable account"), run: func() (State, string, error) {
+		once, enable := password.OneTime(), d.t("啟用帳號", "Enable account")
+		if !until.IsZero() {
+			enable = d.t("啟用帳號，到期日%s", "Enable account, expires %s", words.Clock(d.cfg, until, d.o.Now()))
+		}
+		plan.steps = append([]step{d.oneTimeStep(p.DN, once), {text: enable, run: func() (State, string, error) {
 			return Done, "", write(func() error { return d.conn.Modify(p.DN, mods...) }, func() (bool, error) {
 				e, err := d.conn.Entry(p.DN, "pwdEndTime", "description")
-				return err == nil && e.Get("pwdEndTime") == "" && slices.Contains(e.All("description"), mark.String()), err
+				return err == nil && slices.Equal(e.All("pwdEndTime"), end) && slices.Contains(e.All("description"), mark.String()), err
 			})
 		}}}, f.rest(plan, s, once)...)
 		made := plan.after
@@ -514,6 +537,23 @@ func (d *Desk) Restore(uid string) (*Plan, error) {
 		}
 		return plan, nil
 	})
+}
+
+// endDate 是恢復之後要留著的到期日：停用沒做完的是他現在的，不然是標記裡記的。已經過了的 (ended) 不用寫回去。都沒有是零值。
+func endDate(p *directory.Person, old []*directory.Mark, now time.Time) (until, ended time.Time) {
+	if p.PwdEnd.After(now) {
+		return p.PwdEnd, time.Time{}
+	}
+	for _, m := range old {
+		switch {
+		case m.Kind != directory.Disabled || m.Until.IsZero():
+		case m.Until.After(now):
+			until = m.Until
+		default:
+			ended = m.Until
+		}
+	}
+	return until, ended
 }
 
 // comeBack 把標記裡記的，分成恢復的時候會加回去的服務 (代號)，和要系統管理員自己決定要不要再加的 (名字)。

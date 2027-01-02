@@ -26,7 +26,7 @@ const fresh = 3 * 24 * time.Hour
 func Person(in Input, p *directory.Person) []Problem {
 	c := newCheckup(in, p)
 	switch {
-	case p.PasswordOff(in.Now):
+	case c.off():
 		// 停用的人登入失敗，在 log 裡和打錯密碼長得一樣，看其他規則只會誤判
 		c.disabled()
 		c.renameIncomplete()
@@ -47,6 +47,7 @@ func Person(in Input, p *directory.Person) []Problem {
 		c.passwordPlain()
 		c.noPassword()
 		c.expired()
+		c.endDate()
 		c.groupBroken()
 		c.deniedService()
 		c.serviceBlind()
@@ -131,10 +132,13 @@ func (c *checkup) ask(do string) string {
 	return c.t("請%s%s", "ask %s to %s", c.Admin, do)
 }
 
+// off 說他是不是停用了，或停用做到一半。只有標記、密碼還能用的也算：標記在的話，主機和他自己都會被擋，不能說帳號正常。
+func (c *checkup) off() bool { return c.p.PasswordOff(c.Now) || c.p.HalfOff(c.Now) }
+
 // disabled 是停用的人：收乾淨了沒有。還剩下哪些，檢查表的「群組」那一列有全部的。
 func (c *checkup) disabled() {
 	l := c.leftover()
-	if c.p.SelfLocked() && !l.samba { // 群組本來就要留著，恢復之後才不用重新加
+	if c.p.SelfLocked() && l.none() { // 群組本來就要留著，恢復之後才不用重新加
 		c.add(Problem{
 			ID: SelfLocked, Title: c.t("使用者自行鎖定帳號", "Locked by the user"), Short: c.t("自行鎖定", "Locked by user"),
 			Facts:  []Fact{{c.t("鎖定時間", "Locked at"), c.clock(c.p.Mark.At)}},
@@ -146,7 +150,7 @@ func (c *checkup) disabled() {
 	if l.none() {
 		c.add(Problem{
 			ID: Disabled, Title: c.t("已停用", "Disabled"), Short: c.t("已停用", "Disabled"),
-			Facts:  []Fact{c.stopped()},
+			Facts:  append([]Fact{c.stopped()}, c.endsBefore()...),
 			Detail: c.t("恢復帳號時會產生新的密碼連結", "Restoring the account creates a new password link"),
 			Fixes:  []Fix{Restore},
 		})
@@ -160,9 +164,12 @@ func (c *checkup) disabled() {
 			ask = ""
 		}
 	}
+	if c.p.SelfLocked() {
+		ask = c.t("帳號可能遭盜用，請先向使用者本人確認", "The account may be compromised, so check with the user first")
+	}
 	c.add(Problem{
 		ID: HalfDisabled, Title: c.t("停用未完成", "Partly disabled"), Short: c.t("停用未完成", "Partly disabled"),
-		Facts:  []Fact{{c.t("剩餘存取權", "Remaining access"), l.text(c.Cfg.Lang)}, c.stopped()},
+		Facts:  append([]Fact{{c.t("剩餘存取權", "Remaining access"), l.text(c.Cfg.Lang)}, c.stopped()}, c.endsBefore()...),
 		Detail: sentences(c.Cfg.Lang, c.t("完成停用，或恢復帳號", "Finish disabling, or restore the account"), ask),
 		Fixes:  []Fix{FinishDisable, Restore},
 	})
@@ -182,18 +189,30 @@ func (c *checkup) stopped() Fact {
 	return Fact{c.t("停用者", "Disabled by"), who}
 }
 
-// leftover 是停用之後還沒收回來的東西。
-type leftover struct {
-	samba  bool     // Samba 還能登入
-	keys   bool     // SSH 金鑰還在，而且主機還讀得到
-	places []string // 還在哪些服務、角色、群組、sudo 規則裡。只有系統管理員能收的在後面
+// endsBefore 是停用之前的到期日，恢復的時候會寫回去。沒有或已經過了就不寫。
+func (c *checkup) endsBefore() []Fact {
+	if m := c.p.Mark; m != nil && m.Until.After(c.Now) {
+		return []Fact{{c.t("原到期日", "Expiration date"), c.t("%s，恢復時還原", "%s, put back when restored", c.clock(m.Until))}}
+	}
+	return nil
 }
 
-func (l leftover) none() bool { return !l.samba && !l.keys && len(l.places) == 0 }
+// leftover 是停用之後還沒收回來的東西。
+type leftover struct {
+	password bool     // 密碼還能登入
+	samba    bool     // Samba 還能登入
+	keys     bool     // SSH 金鑰還在，而且主機還讀得到
+	places   []string // 還在哪些服務、角色、群組、sudo 規則裡。只有系統管理員能收的在後面
+}
+
+func (l leftover) none() bool { return !l.password && !l.samba && !l.keys && len(l.places) == 0 }
 
 // text 最多寫三個群組，全部的在檢查表。
 func (l leftover) text(in lang.Lang) string {
 	var out []string
+	if l.password {
+		out = append(out, in.T("密碼", "Password"))
+	}
 	if l.samba {
 		out = append(out, "Samba")
 	}
@@ -208,11 +227,18 @@ func (l leftover) text(in lang.Lang) string {
 	return in.Join(out)
 }
 
-// leftover 不算受保護的群組：停用的人留在裡面，才會維持只有系統管理員能動他。
+// leftover 不算受保護的群組：停用的人留在裡面，才會維持只有系統管理員能動他。本人自行鎖定的不算群組，本來就要留著。
 func (c *checkup) leftover() leftover {
 	p := c.p
 	// 有停用標記的，權限規則就不給主機讀金鑰了，所以留著沒關係。別的工具停用的沒有標記
-	l := leftover{keys: len(p.SSHKeys) > 0 && (p.Mark == nil || p.Mark.Kind != directory.Disabled), samba: p.HasSamba() && !p.SambaOff()}
+	l := leftover{
+		password: !p.PasswordOff(c.Now) && !c.passwordLocked(),
+		samba:    p.HasSamba() && !p.SambaOff(),
+		keys:     len(p.SSHKeys) > 0 && (p.Mark == nil || p.Mark.Kind != directory.Disabled),
+	}
+	if p.SelfLocked() {
+		return l
+	}
 	var codes, others []string
 	for _, g := range c.Snap.Groups {
 		// 服務看的是他自己的資料，不是群組的名單，所以只剩其中一邊也算還在
@@ -265,6 +291,15 @@ func (c *checkup) createIncomplete() {
 func (c *checkup) renameIncomplete() {
 	r := c.p.Renaming()
 	if r == nil || !r.Started(c.p) {
+		return
+	}
+	if bad := BadRename(c.Cfg, c.Snap, c.p); bad != "" {
+		c.add(Problem{
+			ID: RenameIncomplete, Title: c.t("帳號名稱變更的標記有誤", "Invalid username change marker"), Short: c.t("變更標記有誤", "Invalid marker"),
+			Facts:  []Fact{{c.t("標記", "Marker"), cmp.Or(r.From, "-") + " → " + cmp.Or(r.To, "-")}, c.cause(bad)},
+			Detail: sentences(c.Cfg.Lang, capital(c.ask(c.t("移除標記", "remove the marker"))), c.t("帳號名稱和群組不變", "The username and groups stay the same")),
+			Fixes:  []Fix{DropRename},
+		})
 		return
 	}
 	c.add(Problem{
@@ -596,22 +631,26 @@ func (c *checkup) lastChange() *loginlog.Event {
 	return nil
 }
 
-// noLink 說他現在的密碼不是連結的那一種：是別的工具設的，他可能每天都在用。叫人直接產生連結的話，他會馬上登不進去。
-// 查不到是誰設的也當作是：這個工具設的都有紀錄，除非這台看不到。那時候要說他也可能有連結，見 noPassword。
+// noLink 說他現在的密碼不是連結的那一種：是別的工具設的，或有人直接設的，他可能每天都在用。叫人直接產生連結的話，他會馬上登不進去。
+// 查不到是不是連結的也當作是。用這個工具換的也要有給過連結的操作紀錄才算：登入紀錄分不出是給連結，還是直接設了一個密碼，
+// 在沒有資料庫的那台做的、或資料庫是還原回來的，就不會有操作紀錄。那時候要說他也可能有連結，見 noPassword。
 func (c *checkup) noLink() bool {
 	if c.ByHand {
 		return true
 	}
-	if e := c.lastChange(); e != nil {
-		return !e.Ours()
+	if e := c.lastChange(); e != nil && !e.Ours() {
+		return true
 	}
-	return !c.LinkLost
+	return !c.LinkLost && !c.linked()
 }
+
+// linked 說他現在的密碼是連結裡的那一個，有操作紀錄可以證明。
+func (c *checkup) linked() bool { return c.Linked && c.lastChange() != nil }
 
 // moved 說給完連結之後他是不是搬過組織、改過帳號名稱。連結裡寫的是原本的 DN，換掉就登不進去了。
 func (c *checkup) moved() bool {
 	e := c.lastChange()
-	return c.p.PwdReset && !c.ByHand && e != nil && e.Ours() && e.DN != "" && !dn.Equal(e.DN, c.p.DN)
+	return c.p.PwdReset && !c.ByHand && c.linked() && e.Ours() && e.DN != "" && !dn.Equal(e.DN, c.p.DN)
 }
 
 // passwordPlain 只有系統管理員看得到：別人看的時候，Snap 裡沒有密碼的格式。
@@ -659,11 +698,17 @@ func (c *checkup) noPassword() {
 		byOther(c.setBy())
 		x.Detail = c.t("請使用者到自助網站變更密碼", "Ask the user to change the password in self-service")
 	case c.noLink():
-		if c.lastChange() == nil && !expired { // 可能是在另一台給的連結
+		e := c.lastChange()
+		switch ours := e != nil && e.Ours(); {
+		case ours:
+			byOther(c.did(e.By, c.p.PwdChanged))
+		case e == nil && !expired:
 			byOther(c.by(c.t("不明", "Unknown"), c.p.PwdChanged))
-			x.Facts = append(x.Facts, Fact{c.t("密碼連結", "Password link"), c.t("若曾產生，有效至%s", "If one was created, valid until %s", c.clock(ends))})
-		} else {
+		default:
 			byOther(c.by(c.t("他人", "Someone else"), c.p.PwdChanged))
+		}
+		if (e == nil || e.Ours()) && !expired { // 可能是在另一台給的連結
+			x.Facts = append(x.Facts, Fact{c.t("密碼連結", "Password link"), c.t("若曾產生，有效至%s", "If one was created, valid until %s", c.clock(ends))})
 		}
 		x.Detail = c.t("先確認使用者能否登入。可以登入：請到自助網站變更密碼。無法登入：確認不是刻意鎖定後，再產生密碼連結",
 			"Check if the user can sign in. If so, ask them to change the password in self-service. If not, make sure the account wasn't locked on purpose, then create a password link")
@@ -735,6 +780,22 @@ func (c *checkup) expired() {
 		Detail: c.t("如需繼續使用，%s；否則停用帳號", "If the account is still needed, %s. Otherwise, disable it",
 			c.ask(c.t("變更到期日", "change the expiration date"))),
 		Fixes: []Fix{ChangeExpiry},
+	})
+}
+
+// endDate 是密碼設了還沒到的到期日 (pwdEndTime)。這個工具只有停用的時候會寫，所以是別的工具設的。
+// 不說的話沒有人會發現：到了那一天他突然登不進去，在那之前他也沒辦法自行鎖定帳號。
+func (c *checkup) endDate() {
+	end := c.p.PwdEnd
+	if !end.After(c.Now) {
+		return
+	}
+	day := lang.Text{ZH: "2006/1/2", EN: "Jan 2, 2006"}
+	c.add(Problem{
+		ID: EndDate, Title: c.t("帳號於%s到期", "Account expires %s", c.when(end)), Short: c.t("%s到期", "Until %s", end.In(c.Cfg.Location()).Format(day.In(c.Cfg.Lang))),
+		Facts:  []Fact{c.impact(c.t("到期後無法以密碼登入。到期前使用者無法自行鎖定帳號", "Password sign-in stops then. Until then, the user can't lock the account in self-service"))},
+		Detail: c.t("由其他工具設定，請確認日期是否正確", "Another tool set this date. Check that it's right"),
+		Calm:   true,
 	})
 }
 
@@ -893,7 +954,7 @@ func Resettable(s *directory.Snapshot, p *directory.Person, now time.Time) bool 
 // 所以 Person 裡沒有。系統檢查 (admin_unprotected) 會把這種人全部列出來。
 func Exposed(in Input, p *directory.Person) []Problem {
 	c := newCheckup(in, p)
-	if p.PasswordOff(in.Now) || !Resettable(c.Snap, p, in.Now) || len(c.Snap.GroupsOf(p, directory.AdminRole, directory.ProtectedRole)) > 0 {
+	if c.off() || !Resettable(c.Snap, p, in.Now) || len(c.Snap.GroupsOf(p, directory.AdminRole, directory.ProtectedRole)) > 0 {
 		return nil
 	}
 	var powers []string

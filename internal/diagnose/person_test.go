@@ -2,6 +2,7 @@ package diagnose
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -24,12 +25,16 @@ var rules = []struct {
 		w.p.Classes, w.p.SambaFlags = []string{"inetOrgPerson"}, ""
 	}, []ID{Disabled}},
 	{"剛好到停用的時間", func(w *world) { w.disable(); w.p.PwdEnd = now }, []ID{Disabled}},
-	{"還差一秒才停用", func(w *world) { w.disable(); w.p.PwdEnd = now.Add(time.Second) }, []ID{HalfDisabled, NoService}},
+	{"還差一秒才停用", func(w *world) { w.disable(); w.p.PwdEnd = now.Add(time.Second) }, []ID{HalfDisabled}},
 	{"停用的人留在受保護的名單", func(w *world) { w.disable(); w.join(w.p, "ldap-protected") }, []ID{Disabled}},
 	{"停用的人在不歸我們管的群組", func(w *world) { w.disable(); w.join(w.p, "old-team") }, []ID{Disabled}},
 	{"停用的人位置也不對", func(w *world) { w.disable(); w.move(w.p, base) }, []ID{Disabled}},
 	{"停用的人還在鎖定時間裡", func(w *world) { w.disable(); w.p.Locked = ago(time.Minute) }, []ID{Disabled}},
-	{"有停用的標記，但是帳號是開著的", func(w *world) { w.p.Mark = stopped }, nil},
+	{"有停用的標記，但是帳號是開著的", func(w *world) { w.p.Mark = stopped }, []ID{HalfDisabled}},
+	{"有停用的標記，密碼由別的工具鎖著", func(w *world) { w.disable(); w.p.PwdEnd = time.Time{}; w.lockedElsewhere() }, []ID{Disabled}},
+	{"只寫了自行鎖定的標記，密碼還能用", func(w *world) { w.selfLock(); w.p.PwdEnd, w.p.SambaFlags = time.Time{}, "[U          ]" }, []ID{HalfDisabled}},
+	{"自行鎖定了，但是到期日寫的是以後", func(w *world) { w.selfLock(); w.p.PwdEnd = now.Add(day) }, []ID{HalfDisabled}},
+	{"有還沒到的到期日", func(w *world) { w.p.PwdEnd = now.Add(day) }, []ID{EndDate}},
 	{"建到一半就停用", func(w *world) { w.disable(); w.p.Mark = creating }, []ID{Disabled}},
 
 	{"停用了，NAS 還開著", func(w *world) { w.disable(); w.p.SambaFlags = "[U          ]" }, []ID{HalfDisabled}},
@@ -73,6 +78,9 @@ var rules = []struct {
 	{"要改名，還沒換就停了", func(w *world) {
 		w.p.Descriptions = []string{"ldapdesk:renaming from=ming.wang to=m.wang home=no mail=no"}
 	}, nil},
+	{"改名的標記寫的不是他現在的帳號", func(w *world) {
+		w.p.Descriptions = []string{"ldapdesk:renaming from=m.wang to=x.wang home=no mail=no"}
+	}, []ID{RenameIncomplete}},
 	{"到期日剛好到了", func(w *world) { w.p.SambaExpiry = now }, []ID{Expired}},
 	{"到期日還差一秒", func(w *world) {
 		w.p.HostExpiry, w.p.SambaExpiry = now.Add(time.Second), now.Add(time.Second)
@@ -402,6 +410,7 @@ func (w *world) oneTime(before time.Duration) { w.setByOther(before, "ldapdesk-a
 // setByOther 是多久以前有別人幫他設了密碼，他還沒換成自己的。app 是別的工具的話，他手上沒有連結。
 func (w *world) setByOther(before time.Duration, app, by string) {
 	w.p.PwdReset, w.p.PwdChanged, w.p.SambaPwdSet = true, ago(before), ago(before)
+	w.Linked = app != "" // 這個工具給的連結，操作紀錄裡都有
 	w.Changes = []loginlog.Event{
 		{At: ago(before).Add(20 * time.Second), UID: w.p.UID, App: "ldapdesk-tui", What: loginlog.PasswordChanged, By: "別的時候"},
 		{At: ago(before).Add(300 * time.Millisecond), UID: w.p.UID, App: app, What: loginlog.PasswordChanged, By: by},
@@ -613,6 +622,11 @@ func TestFixes(t *testing.T) {
 		{OutsideOrg, func(w *world) { w.move(w.p, base) }, []Fix{Move}},
 		{Expired, func(w *world) { w.p.HostExpiry = ago(day) }, []Fix{ChangeExpiry}},
 		{RenameIncomplete, func(w *world) { w.p.Descriptions = halfRenamed }, []Fix{FinishRename}},
+		{RenameIncomplete, func(w *world) { w.person("m.wang", hq); w.p.Descriptions = halfRenamed }, []Fix{DropRename}},
+		{HalfDisabled, func(w *world) { w.p.Mark = stopped }, []Fix{FinishDisable, Restore}},
+		{HalfDisabled, func(w *world) { w.selfLock(); w.p.PwdEnd = time.Time{} }, []Fix{FinishDisable, Restore}},
+		{LinkExpired, func(w *world) { w.oneTime(4 * day); w.Linked = false }, []Fix{Steps, NewLink}}, // 沒有紀錄，可能是他每天在用的密碼
+		{EndDate, func(w *world) { w.p.PwdEnd = now.Add(day) }, nil},
 		{HalfDisabled, func(w *world) { w.disable(); w.join(w.p, "app-gitlab") }, []Fix{FinishDisable, Restore}},
 		{HalfDisabled, func(w *world) { w.p.SambaFlags = "[DU         ]" }, []Fix{FinishDisable, EnableSamba}},
 		{Locked, func(w *world) { w.p.Locked = ago(time.Minute) }, []Fix{Unlock, NewLink}},
@@ -678,5 +692,40 @@ func TestApp(t *testing.T) {
 	want := []about{{Locked, "gitlab"}, {Retrying, "gitlab"}, {GroupBroken, ""}, {DeniedService, "vpn"}, {ServiceBlind, "mantis"}}
 	if !slices.Equal(got, want) {
 		t.Errorf("得到 %+v\n應該是 %+v", got, want)
+	}
+}
+
+// 接著改名會把寫著舊名字的每個地方都換成他，所以標記寫的要真的是他以前的名字。
+func TestBadRename(t *testing.T) {
+	for _, x := range []struct {
+		name, mark string
+		set        func(w *world)
+		want       string // 空的是可以接著做
+	}{
+		{"改到一半", "from=m.wang to=ming.wang", nil, ""},
+		{"以前的名字有大寫", "from=M.Wang to=ming.wang", nil, ""},
+		{"還沒換，什麼都沒動", "from=ming.wang to=m.wang", nil, ""},
+		{"新名字不是他", "from=m.wang to=ALL", nil, "不是這個帳號"},
+		{"sudo 規則的每個人", "from=ALL to=ming.wang", nil, "不是使用者的帳號"},
+		{"sudo 規則的群組", "from=%sudo-access to=ming.wang", nil, "不是使用者的帳號"},
+		{"sudo 規則的編號", "from=#50001 to=ming.wang", nil, "不是使用者的帳號"},
+		{"主機自己的帳號", "from=root to=ming.wang", nil, "不是使用者的帳號"},
+		{"cn=admin", "from=admin to=ming.wang", nil, "不是使用者的帳號"},
+		{"不是人的帳號", "from=unix-reader to=ming.wang", nil, "不是使用者的帳號"},
+		{"沒有寫舊名字", "to=ming.wang", nil, "不完整"},
+		{"舊名字現在是別人的", "from=m.wang to=ming.wang", func(w *world) { w.person("m.wang", "ou=branch,"+base) }, "由其他帳號使用"},
+		{"舊名字是服務帳號", "from=vpn-lookup to=ming.wang", nil, "由其他帳號使用"},
+		{"別人也說那是他以前的名字", "from=m.wang to=ming.wang", func(w *world) {
+			w.person("x.wang", hq).Descriptions = []string{"ldapdesk:renaming from=M.Wang to=x.wang"}
+		}, "由其他帳號使用"},
+	} {
+		w := newWorld(t)
+		w.p.Descriptions = []string{"ldapdesk:renaming " + x.mark + " home=no mail=no"}
+		if x.set != nil {
+			x.set(w)
+		}
+		if got := BadRename(w.Cfg, w.Snap, w.p); x.want == "" && got != "" || !strings.Contains(got, x.want) {
+			t.Errorf("%s：得到「%s」", x.name, got)
+		}
 	}
 }

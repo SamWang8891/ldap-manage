@@ -255,6 +255,8 @@ func (g gate) members(e *directory.Entry, attr string, added, gone []string) (wa
 			continue
 		case off(p, g.d.o.Now()):
 			return nil, refuse(NotNow, "%s已停用，請先恢復帳號", "%s is disabled. Restore the account first", who(p))
+		case p.Mark != nil && p.Mark.Restore:
+			return nil, refuse(NotNow, "%s恢復未完成，請先執行「%s」", `%s is only partly restored. Select "%s" first`, who(p), g.d.act(finishRestore))
 		case p.Mark != nil:
 			return nil, refuse(NotNow, "%s建立未完成，請先執行「%s」", `Setup of %s isn't finished. Select "%s" first`, who(p), g.d.act(finishCreate))
 		}

@@ -210,8 +210,11 @@ func (s *Site) login(w http.ResponseWriter, r *http.Request) {
 		refuse(http.StatusForbidden, loginPage{Problem: s.locked()}, nil)
 	case errors.Is(err, errOff):
 		// 不讓他進去。什麼都改不了，進去之後馬上又會被登出，他會以為是網站壞了
-		problem := s.t("帳號已停用，無法變更密碼和 SSH 金鑰，請聯絡%s", "Your account is disabled, so you can't change your password or SSH keys. Contact your %s", s.managers())
-		refuse(http.StatusForbidden, loginPage{Problem: []string{problem}}, nil)
+		// 登得進來，就是停用只做了一半，密碼在別的地方還能用。說已停用的話，他會以為安全了
+		refuse(http.StatusForbidden, loginPage{Problem: []string{
+			s.t("帳號停用未完成，密碼仍可登入其他服務", "Your account is only partly disabled, and your password still works for other services"),
+			s.t("無法在此鎖定帳號，也無法變更密碼和 SSH 金鑰，請聯絡%s", "You can't lock the account or change your password or SSH keys here. Contact your %s", s.unlockers()),
+		}}, nil)
 	case directory.Is(err, directory.Unreachable):
 		refuse(http.StatusServiceUnavailable, loginPage{Problem: []string{s.down()}}, nil)
 	default:

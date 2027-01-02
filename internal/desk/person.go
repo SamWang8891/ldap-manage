@@ -32,6 +32,8 @@ func (d *Desk) person(uid string, need Role) (*directory.Snapshot, *directory.Pe
 func (d *Desk) notReady(s *directory.Snapshot, p *directory.Person) error {
 	state, button := lang.Text{}, ""
 	switch {
+	case p.HalfOff(d.o.Now()):
+		state, button = lang.Text{ZH: "帳號停用未完成", EN: "Account partly disabled"}, actRestore
 	case p.SelfLocked():
 		state, button = lang.Text{ZH: "使用者已自行鎖定帳號", EN: "The user locked this account"}, actRestore
 	case off(p, d.o.Now()):

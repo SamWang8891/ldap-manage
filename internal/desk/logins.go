@@ -157,10 +157,13 @@ func (b *Board) text(e loginlog.Event, p *directory.Person) string {
 	}
 	switch {
 	case what == loginlog.PasswordChanged && e.Ours() && e.By != loginlog.Self && !strings.HasPrefix(e.UID, "cn="):
-		if b.byHand([]string{e.UID}, e.At) {
+		switch { // 寫「變更密碼」會以為是選了一個密碼給他，所以查得到的要說是哪一種
+		case b.byHand([]string{e.UID}, e.At):
 			return d.t("由%s設定密碼", "Password set by %s", by)
+		case b.byLink(e):
+			return d.t("由%s產生密碼連結", "Password link created by %s", by)
 		}
-		return d.t("由%s產生密碼連結", "Password link created by %s", by) // 這個工具幫別人設的，其他都是一次性密碼，寫「變更密碼」會以為是選了一個密碼給他
+		return d.t("由%s變更密碼", "Password changed by %s", by)
 	case what == loginlog.PasswordChanged:
 		return d.t("由%s變更密碼", "Password changed by %s", by)
 	case what == loginlog.SelfLocked:

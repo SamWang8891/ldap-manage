@@ -161,16 +161,17 @@ func TestLoginsByName(t *testing.T) {
 	}
 }
 
-// 幫別人設的只有一次性密碼。寫「改了密碼」的話，會以為管理員選了一個密碼給他。
+// 給連結的時候換的是一次性密碼。寫「改了密碼」的話，會以為管理員選了一個密碼給他。沒有操作紀錄的不知道是哪一種，不能說是連結。
 func TestGaveALink(t *testing.T) {
 	l := newLab(t)
 	uid := l.person("hq")
 	dn, now := l.cfg.PersonDN(l.cfg.Org("hq"), uid), time.Now()
 	var events []loginlog.Event
-	for i, e := range []loginlog.Event{{App: "ldapdesk-admin", By: "mgr.mei"}, {App: "ldapdesk-portal", By: loginlog.Self}, {App: "", By: "mgr.mei"}} {
+	for i, e := range []loginlog.Event{{App: "ldapdesk-admin", By: "mgr.mei"}, {App: "ldapdesk-portal", By: loginlog.Self}, {App: "", By: "mgr.mei"}, {App: "ldapdesk-tui", By: "mgr.mei"}} {
 		e.At, e.UID, e.DN, e.What = now.Add(time.Duration(i-5)*time.Minute), uid, dn, loginlog.PasswordChanged
 		events = append(events, e)
 	}
+	l.ok(l.store.WriteAudit(store.Audit{At: events[0].At.Add(time.Second), Actor: "mgr.mei", Via: "web", Action: actLink, Target: uid, Result: "ok"}))
 	l.save(append(events, loginlog.Event{At: now.Add(-time.Minute), UID: "cn=mantis", App: "ldapdesk-cli", By: "admin.wang", What: loginlog.PasswordChanged})...)
 	b, err := l.as("admin.wang").Load()
 	l.ok(err)
@@ -180,7 +181,7 @@ func TestGaveALink(t *testing.T) {
 	for _, x := range list {
 		got = append(got, x.Text)
 	}
-	if want := []string{"由 admin.wang 變更密碼", "由 mgr.mei 變更密碼", "由使用者變更密碼", "由 mgr.mei 產生密碼連結"}; !slices.Equal(got, want) {
+	if want := []string{"由 admin.wang 變更密碼", "由 mgr.mei 變更密碼", "由 mgr.mei 變更密碼", "由使用者變更密碼", "由 mgr.mei 產生密碼連結"}; !slices.Equal(got, want) {
 		t.Errorf("得到 %q，應該是 %q", got, want)
 	}
 }

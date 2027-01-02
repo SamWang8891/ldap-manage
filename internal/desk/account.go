@@ -189,8 +189,15 @@ func (d *Desk) Continue(uid string) (*Plan, error) {
 		}
 		again, he := p.Mark.Restore, who(p)
 		codes, left := p.Mark.Groups, []string(nil)
-		if again { // 只有系統管理員能加的，恢復的時候不會自己加回去
+		if again {
 			codes, left = d.comeBack(s, p.Mark)
+		} else { // 標記不一定是這個工具寫的，只有系統管理員能給的不能照著加，要他自己勾
+			codes = slices.DeleteFunc(slices.Clone(codes), func(code string) bool {
+				if d.cfg.AdminOnly(code) && !slices.Contains(s.ServicesOf(p), code) {
+					left = union(left, []string{d.cfg.ServiceName(code)})
+				}
+				return d.cfg.AdminOnly(code)
+			})
 		}
 		f := finish{desk: d, person: p.DN, uid: p.UID, name: p.Name(), mark: p.Mark.Raw, services: codes, has: s.ServicesOf(p), new: !again, unused: b.neverUsed(p)}
 		plan := &Plan{
@@ -205,6 +212,14 @@ func (d *Desk) Continue(uid string) (*Plan, error) {
 			plan.Title, plan.Button, plan.action = d.t("完成恢復%s", "Finish restoring %s", he), d.act(finishRestore), finishRestore
 			plan.done, plan.notDone, plan.goOn = d.t("%s已恢復", "%s restored", he), d.t("%s恢復未完成", "%s partly restored", he), d.goOn(finishRestore)
 			d.addKeys(plan, p.Mark.Keys, p)
+		}
+		if len(left) > 0 {
+			names := d.cfg.Lang.Join(left)
+			warn := d.t("這些權限不會自動加入，需要時請自行加入：%s", "This access isn't added automatically. Add it yourself if needed: %s", names)
+			if d.rights.In(p.Org) != Admin {
+				warn = d.t("這些權限不會自動加入，需要時請%s加入：%s", "This access isn't added automatically. Ask your %s to add it if needed: %s", d.admin(), names)
+			}
+			plan.Warn = append(plan.Warn, warn)
 		}
 		plan.steps = f.steps(plan, s)
 		made := plan.after

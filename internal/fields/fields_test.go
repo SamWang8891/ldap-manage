@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"ldapdesk/internal/config"
+	"ldapdesk/internal/directory"
 	"ldapdesk/internal/lang"
 )
 
@@ -379,4 +380,12 @@ func TestLayout(t *testing.T) {
 		t.Error("設定檔的名稱蓋掉了 catalog")
 	}
 	same(t, "寫錯的", schema.Mistakes(c), []string{"設定檔第 7 行：fields.person 的 nope 不是 LDAP 屬性"})
+}
+
+// 本人鎖定帳號寫的是固定的到期日，不能寫成「2000-01-01 到期」。
+func TestSelfLockEnd(t *testing.T) {
+	w := world(t, "Asia/Taipei")
+	f := catalog[lang.ZH]["pwdendtime"]
+	same(t, "本人鎖定", f.Say(w, []string{directory.SelfLockEnd}), []string{"使用者自行鎖定"})
+	same(t, "真的到期日", f.Say(w, []string{"20990630000000Z"}), []string{"2099-06-30 08:00"})
 }

@@ -131,15 +131,19 @@ func TestWhoSetThePassword(t *testing.T) {
 	l := newLab(t)
 	for i, x := range []struct {
 		app, by, title string
+		audit          bool // 有操作紀錄。沒有的話，用這個工具換的也不知道是連結，還是直接設了一個
 		attention      bool
 	}{
-		{"ldapdesk-admin", "mgr.mei", "密碼連結已過期", true},
-		{"", "cn=admin", "需變更密碼", false},
-		{"沒有紀錄", "", "需變更密碼", false},
+		{"ldapdesk-admin", "mgr.mei", "密碼連結已過期", true, true},
+		{"ldapdesk-admin", "mgr.mei", "需變更密碼", false, false},
+		{"", "cn=admin", "需變更密碼", false, false},
+		{"沒有紀錄", "", "需變更密碼", false, false},
 	} {
 		uid := l.person("hq", "gitlab")
 		giver := l.as("mgr.mei")
-		giver.o.Store = nil // 不寫操作紀錄，只看登入紀錄
+		if !x.audit {
+			giver.o.Store = nil
+		}
 		l.run(giver.NewLink(uid))
 		_, p := l.look(uid)
 		var events []loginlog.Event
@@ -162,6 +166,9 @@ func TestWhoSetThePassword(t *testing.T) {
 		i := slices.IndexFunc(b.People("hq"), func(i Item) bool { return i.UID == uid })
 		if item := b.People("hq")[i]; item.Attention() != x.attention || item.Short() == "" {
 			t.Errorf("%q 設的：名單上是 %+v", x.app, item)
+		}
+		if _, err := d.ExpireLink(uid); (err == nil) != x.audit {
+			t.Errorf("%q 設的，有操作紀錄 = %v：撤銷連結 %v", x.app, x.audit, err)
 		}
 	}
 }

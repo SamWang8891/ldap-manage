@@ -214,7 +214,7 @@ func (c *Conn) explain(err error, control *ldap.ControlBeheraPasswordPolicy) err
 	case ldap.LDAPResultEntryAlreadyExists:
 		e.Kind = Exists
 	case ldap.LDAPResultObjectClassViolation:
-		if strings.Contains(strings.ToLower(e.Raw), "requires attribute 'uniquemember'") {
+		if raw := strings.ToLower(e.Raw); strings.Contains(raw, "requires attribute 'uniquemember'") || strings.Contains(raw, "requires attribute 'member'") {
 			e.Kind = LastMember
 		}
 	case ldap.LDAPResultNotAllowedOnNonLeaf:

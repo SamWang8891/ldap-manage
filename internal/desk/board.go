@@ -37,6 +37,7 @@ type Board struct {
 	hand map[string]bool     // 整理過的 DN → 現在的密碼是有人直接設的，不是連結
 	lost map[string]bool     // 整理過的 DN → 沒有人有連結：換了一次性密碼但是中間斷了，或是有人讓舊連結完全失效了
 	cut  map[string]bool     // 整理過的 DN → 上面說的第二種
+	link map[string]bool     // 整理過的 DN → 操作紀錄裡有給過連結，時間也對得上現在的密碼。沒有的話不能當成他手上有連結
 
 	checked []string   // 見 Checked
 	help    *helpers   // 要請別人的時候，是哪些人
@@ -122,6 +123,7 @@ func (b *Board) LoadLogins() error {
 
 const (
 	sameTime = 5 * time.Second // LDAP 和 log 記的時間最多差多少
+	linkTime = 5 * time.Minute // 換了一次性密碼之後，操作紀錄最晚多久才寫。整個動作做完才記，加很多服務的話會晚一點
 
 	// 這兩個放在找不到原本的 DN 的紀錄裡。只要和現在的位置不一樣就好，不用知道原本在哪裡
 	movedDN   = "moved"
@@ -192,7 +194,7 @@ func (b *Board) setByAudits(people []*directory.Person) error {
 			case a.Action != actMoved && (a.Action == actPassword) != b.hand[dn.Key(p.DN)]: // 才給連結，又直接設了一個
 			case a.Action == actMoved && found != nil: // 連結跟著失效
 				found.DN = movedDN
-			case a.Action != actMoved && found == nil && after < 5*time.Minute: // 整個動作做完才記，加很多服務的話會晚一點
+			case a.Action != actMoved && found == nil && after < linkTime: // 整個動作做完才記，加很多服務的話會晚一點
 				found = &loginlog.Event{At: p.PwdChanged, UID: p.UID, App: "ldapdesk-" + a.Via, What: loginlog.PasswordChanged, By: a.Actor}
 				if a.Target != p.UID {
 					found.DN = renamedDN
@@ -207,7 +209,7 @@ func (b *Board) setByAudits(people []*directory.Person) error {
 	return nil
 }
 
-// findLost 找出換了一次性密碼、但是連結沒有給任何人看到的人。登入紀錄只知道密碼換了，會說成給過他連結。
+// findLost 找出換了一次性密碼、但是連結沒有給任何人看到的人，和真的給過連結的人 (link)。登入紀錄只知道密碼換了。
 func (b *Board) findLost() error {
 	oldest := b.oldestReset()
 	if oldest.IsZero() {
@@ -217,14 +219,14 @@ func (b *Board) findLost() error {
 	if err != nil {
 		return err
 	}
-	b.lost, b.cut = map[string]bool{}, map[string]bool{}
+	b.lost, b.cut, b.link = map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, p := range b.Snap.People {
 		if !p.PwdReset || p.PwdChanged.IsZero() {
 			continue
 		}
 		failed, given, cut := false, false, false
 		for _, a := range audits { // 新的在前面
-			if after := a.At.Sub(p.PwdChanged); !slices.Contains(b.was[dn.Key(p.DN)], a.Target) || after < -sameTime || after >= 5*time.Minute {
+			if after := a.At.Sub(p.PwdChanged); !slices.Contains(b.was[dn.Key(p.DN)], a.Target) || after < -sameTime || after >= linkTime {
 				continue
 			}
 			if cut = a.Action == actExpire; cut { // 沒有全部做完也一樣，密碼已經換掉了，更早給的都不能用
@@ -237,6 +239,7 @@ func (b *Board) findLost() error {
 		})
 		lost := (failed || cut) && !given && !theirs && !b.hand[dn.Key(p.DN)] // 直接設過密碼的話，他手上有的是那一個
 		b.lost[dn.Key(p.DN)], b.cut[dn.Key(p.DN)] = lost, lost && cut
+		b.link[dn.Key(p.DN)] = given && !theirs && !b.hand[dn.Key(p.DN)]
 	}
 	return nil
 }
@@ -289,7 +292,7 @@ func (b *Board) input(p *directory.Person) diagnose.Input {
 	d := b.d
 	in := diagnose.Input{
 		Cfg: d.cfg, Snap: b.Snap, Logins: b.own(p), LogAt: b.LogAt, ShowIP: d.rights.In(p.Org) == Admin, Now: d.o.Now(),
-		Changes: b.notOthers(p, b.set[dn.Key(p.DN)]), LinkLost: b.lost[dn.Key(p.DN)], LinkOff: b.cut[dn.Key(p.DN)], ByHand: b.hand[dn.Key(p.DN)], Me: d.uid, Names: b.whoHelps().names,
+		Changes: b.notOthers(p, b.set[dn.Key(p.DN)]), LinkLost: b.lost[dn.Key(p.DN)], LinkOff: b.cut[dn.Key(p.DN)], Linked: b.link[dn.Key(p.DN)], ByHand: b.hand[dn.Key(p.DN)], Me: d.uid, Names: b.whoHelps().names,
 	}
 	if d.rights.In(p.Org) != Admin {
 		in.Admin = b.whom(Admin, p).String()

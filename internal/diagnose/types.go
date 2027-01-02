@@ -31,6 +31,7 @@ const (
 	LinkExpired      ID = "link_expired"
 	MustChange       ID = "must_change"
 	Expired          ID = "expired"
+	EndDate          ID = "end_date"
 	GroupBroken      ID = "group_broken"
 	Unprotected      ID = "admin_unprotected" // 只有系統管理員看他的頁面時才有，見 Exposed
 	DeniedService    ID = "denied_service"
@@ -42,7 +43,7 @@ const (
 )
 
 // severity 從嚴重排到不嚴重，和上面宣告的順序一樣。
-var severity = []ID{SelfLocked, Disabled, LockedElsewhere, CreateIncomplete, RenameIncomplete, OutsideOrg, WrongName, HalfDisabled, Locked, Retrying, Burst, PasswordPlain, LinkExpired, MustChange, Expired,
+var severity = []ID{SelfLocked, Disabled, LockedElsewhere, CreateIncomplete, RenameIncomplete, OutsideOrg, WrongName, HalfDisabled, Locked, Retrying, Burst, PasswordPlain, LinkExpired, MustChange, Expired, EndDate,
 	GroupBroken, Unprotected, DeniedService, ServiceBlind, SambaOld, MissingName, MissingClass, NoService}
 
 // Compare 讓嚴重的排前面。
@@ -55,6 +56,7 @@ const (
 	Restore       Fix = "restore"        // 恢復帳號
 	Continue      Fix = "continue"       // 繼續建完
 	FinishRename  Fix = "rename"         // 把帳號名稱改完 (系統管理員)
+	DropRename    Fix = "drop_rename"    // 拿掉不能照做的改名標記 (系統管理員)
 	Move          Fix = "move"           // 搬到他的組織 (系統管理員)
 	FinishDisable Fix = "finish_disable" // 把停用做完
 	EnableSamba   Fix = "enable_samba"   // 啟用 Samba
@@ -121,6 +123,8 @@ type Input struct {
 	Changes []loginlog.Event
 	// LinkLost 是沒有人有連結：換了一次性密碼之後斷線，或是有人讓舊連結完全失效了 (LinkOff 也是 true)
 	LinkLost, LinkOff bool
+	// Linked 是操作紀錄裡有給過他連結，時間也對得上現在這個密碼。沒有的話不能說他手上有連結
+	Linked bool
 	// ByHand 是現在的密碼是有人用這個工具直接設的，他手上沒有連結
 	ByHand bool
 
