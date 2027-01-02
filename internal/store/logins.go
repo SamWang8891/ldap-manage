@@ -153,7 +153,11 @@ func (q LoginQuery) filter() filter {
 	f.equal("app", q.App)
 	if a, err := netip.ParseAddr(q.IP); err == nil {
 		f.equal("ip", config.SameIP(a))
-	} else if start := strings.TrimPrefix(strings.ToLower(q.IP), "::ffff:"); start != "" { // 只打了前面幾段
+	} else if q.IP != "" { // 只打了前面幾段
+		start := strings.ToLower(q.IP)
+		if rest := strings.TrimPrefix(start, "::ffff:"); rest != "" { // 只有這一段的話照原樣找，不能變成沒有條件
+			start = rest
+		}
 		f.add("substr(ip, 1, length(?)) = ?", start, start)
 	}
 	f.equal("what", string(q.What))

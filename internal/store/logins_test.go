@@ -450,7 +450,7 @@ func TestSameIPWrittenDifferently(t *testing.T) {
 			t.Errorf("%s 找到 %v，應該是 %d", typed, got, want)
 		}
 	}
-	for _, typed := range []string{"192.0.2.5", "2001:db8::2", "nothing"} {
+	for _, typed := range []string{"192.0.2.5", "2001:db8::2", "nothing", "::ffff:", "::FFFF:"} {
 		if got := ids(logins(t, s, LoginQuery{IP: typed})); len(got) != 0 {
 			t.Errorf("%s 不該找到 %v", typed, got)
 		}

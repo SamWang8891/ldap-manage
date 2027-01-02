@@ -278,6 +278,11 @@ func TestPrivateKeyAsName(t *testing.T) {
 	}
 	// 只貼到中間的一段，看不出來是什麼，也不要放回去
 	b.post("/keys", "key", "not a key", "called", strings.Repeat("Ab1/", 15)).want(422, "這不是 SSH 金鑰").without("Ab1/")
+	p := l.person("hq") // 公鑰是對的也不能收，不然會存進去、顯示在清單上
+	p.browser().post("/keys", "key", newEd25519(t), "called", strings.Repeat("Ab1/", 15)).want(422, "名稱過長，可能是金鑰的內容").without("Ab1/")
+	if len(p.all("sshPublicKey")) != 0 {
+		t.Error("不能存進去")
+	}
 	if a := b.post("/keys", "key", "not a key", "called", "work-laptop").want(422); !strings.Contains(a.body, `value="work-laptop"`) {
 		t.Error("一般的名稱要留著")
 	}
