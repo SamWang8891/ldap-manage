@@ -67,6 +67,7 @@ var (
 	reSID      = regexp.MustCompile(`^S-1-5-21-\d+-\d+-\d+$`)
 	reClass    = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9-]*$`)
 	rePath     = regexp.MustCompile(`^/[A-Za-z0-9._/-]*$`)
+	reDatabase = regexp.MustCompile(`^\{[1-9][0-9]{0,2}\}mdb$`)
 	kindsOfPwd = []string{"upper", "lower", "digit", "symbol"}
 )
 
@@ -227,6 +228,9 @@ func (c *Config) checkRules(p *problems) {
 		p.add("ldap.url", lang.Err("需以 ldap:// 或 ldaps:// 開頭，例如 ldaps://ldap.example.com:636", "must start with ldap:// or ldaps://, such as ldaps://ldap.example.com:636"))
 	} else if u.Scheme == "ldap" && !slices.Contains([]string{"127.0.0.1", "::1", "localhost"}, u.Hostname()) {
 		p.add("ldap.url", lang.Err("ldap:// 未加密，只能用於本機，其他主機需用 ldaps://", "ldap:// isn't encrypted and only works for localhost. Use ldaps:// for other hosts"))
+	}
+	if !reDatabase.MatchString(c.LDAP.Database) {
+		p.add("ldap.database", lang.Err("需為 slapd 的資料庫，並加上引號，例如 \"{1}mdb\"", "must be a slapd database in quotes, such as \"{1}mdb\""))
 	}
 	p.name("labels.admin", c.Labels.Admin)
 	p.name("labels.manager", c.Labels.Manager)

@@ -149,6 +149,8 @@ func TestMistakes(t *testing.T) {
 		{"角色群組放在別的地方", "managers: cn=ldap-managers-hq,ou=Groups,", "managers: cn=ldap-managers-hq,ou=roles,", "orgs 第 1 項 (hq) 的 managers：需直接位於 services.base 底下"},
 		{"服務帳號和人放在一起", "accounts_base: ou=services,", "accounts_base: OU=HQ, ", "services.accounts_base：不能位於組織的 OU 底下"},
 		{"cn=admin 和人放在一起", "admin_dn: cn=admin,", "admin_dn: cn=admin,ou=hq,", "ldap.admin_dn：不能位於組織的 OU 底下"},
+		{"資料庫沒有寫編號", `database: "{1}mdb"`, "database: mdb", "ldap.database：需為 slapd 的資料庫，並加上引號，例如 \"{1}mdb\""},
+		{"資料庫後面多了別的", `database: "{1}mdb"`, `database: "{1}mdb,cn=config\nx: y"`, "ldap.database：需為 slapd 的資料庫"},
 		{"DN 少了等號", "sudo_base: ou=SUDOers,", "sudo_base: SUDOers,", "不是有效的 DN"},
 		{"組織的名稱換行", "name: 總部", `name: "總部\ndn: cn=config"`, "orgs 第 1 項 (hq) 的 name：不能換行"},
 		{"聯絡方式換行", "contact: 分機 1234 ", "contact: \"分機 1234\\n信箱\" ", "orgs 第 1 項 (hq) 的 contact：不能換行"},
@@ -421,6 +423,24 @@ func TestRoleInEitherLanguage(t *testing.T) {
 		}
 		if c.Role("") != nil || c.Role("沒有") != nil {
 			t.Errorf("%s 的設定找到了沒有的角色", c.Lang)
+		}
+	}
+}
+
+// 以前的設定檔沒有 ldap.database，不能因為這樣就不能用。
+func TestDatabase(t *testing.T) {
+	b, err := os.ReadFile(example)
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := regexp.MustCompile(`(?m)^  database: .*\n`)
+	for text, want := range map[string]string{"": "{1}mdb", "  database: \"{2}mdb\"\n": "{2}mdb"} {
+		c, err := Parse([]byte(line.ReplaceAllString(string(b), strings.ReplaceAll(text, "$", "$$"))))
+		if err == nil {
+			err = c.Check(ForRules)
+		}
+		if err != nil || c.LDAP.Database != want || c.In(lang.EN).LDAP.Database != want {
+			t.Errorf("%q：得到 %+v %v", text, c, err)
 		}
 	}
 }

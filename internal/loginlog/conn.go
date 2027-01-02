@@ -104,6 +104,7 @@ func (p *Parser) arrive(c *conn, ip string) {
 	c.IP = ip
 	if c.Me.Kind == account {
 		p.use(c, UseIP, ip, p.Last)
+		p.use(c, UseLogin, ip, c.First) // 不知道確切的時間，寧可算早一點
 	}
 	for i := range p.Lookups {
 		if l := &p.Lookups[i]; l.Conn == c.ID {
@@ -370,6 +371,7 @@ func (p *Parser) login(c *conn, o op, code int, at time.Time) {
 		switch code {
 		case 0:
 			p.use(c, UseIP, c.IP, at)
+			p.use(c, UseLogin, c.IP, at)
 			if !strings.HasPrefix(c.App, ownApp) {
 				c.App = app
 			}

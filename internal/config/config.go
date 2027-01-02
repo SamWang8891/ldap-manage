@@ -78,6 +78,7 @@ func (c *Config) Err(err error) string { return c.Lang.Err(err) }
 type LDAP struct {
 	URL           string `yaml:"url"`
 	Base          string `yaml:"base"`
+	Database      string `yaml:"database"` // Base 放在 slapd 的哪一個資料庫，沒寫就是 {1}mdb
 	AdminDN       string `yaml:"admin_dn"`
 	PeoplePolicy  string `yaml:"people_policy"`
 	ServicePolicy string `yaml:"service_policy"`
@@ -272,6 +273,7 @@ func parse(b []byte, l lang.Lang) (*Config, error) {
 	c := new(Config)
 	b = pick(b, l)
 	c.Web.Admin.LDAPAdmin = true
+	c.LDAP.Database = "{1}mdb"
 	d := yaml.NewDecoder(bytes.NewReader(b))
 	d.KnownFields(true)
 	if err := d.Decode(c); err != nil {

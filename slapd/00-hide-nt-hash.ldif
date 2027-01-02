@@ -1,6 +1,8 @@
 # 用 ldapdesk setup 從設定檔產生的，不要手改。要改就改設定檔再產生一次
 # 先擋住 NT hash，06-acl.ldif 套用之後就用不到了。本人還能寫自己的，會自己寫 NT hash 的改密碼網頁才不會壞
+# 更舊的 LM hash 和以前的密碼沒有服務要用，所以誰都讀不到
 dn: olcDatabase={1}mdb,cn=config
 changetype: modify
 add: olcAccess
-olcAccess: {0}to attrs=sambaNTPassword,sambaLMPassword,sambaPasswordHistory by self =w by group/groupOfUniqueNames/uniqueMember="cn=ldap-admins,ou=Groups,dc=example,dc=org" =w by dn.exact="cn=nas,ou=services,dc=example,dc=org" read by * none
+olcAccess: {0}to attrs=sambaNTPassword by self =w by group/groupOfUniqueNames/uniqueMember="cn=ldap-admins,ou=Groups,dc=example,dc=org" =w by dn.exact="cn=nas,ou=services,dc=example,dc=org" read by * none
+olcAccess: {1}to attrs=sambaLMPassword,sambaPasswordHistory by self =w by group/groupOfUniqueNames/uniqueMember="cn=ldap-admins,ou=Groups,dc=example,dc=org" =w by * none

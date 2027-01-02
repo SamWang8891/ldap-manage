@@ -360,7 +360,7 @@ func LDIF(c *config.Config) (string, error) {
 	s.WriteString("# 用 ldapdesk 從設定檔產生的，不要手改。要改就改設定檔再產生一次\n" +
 		"# 順序有意義: 從上往下，第一條符合的規則生效\n" +
 		"# 套用前先跑 ./acl-backup.sh 存一份，並和線上現有的規則逐條比對\n" +
-		"dn: olcDatabase={1}mdb,cn=config\nchangetype: modify\nreplace: olcAddContentAcl\nolcAddContentAcl: TRUE\n-\nreplace: olcAccess\n")
+		"dn: olcDatabase=" + c.LDAP.Database + ",cn=config\nchangetype: modify\nreplace: olcAddContentAcl\nolcAddContentAcl: TRUE\n-\nreplace: olcAccess\n")
 	for i, r := range rules {
 		if r.Note != "" {
 			s.WriteString("# " + r.Note + "\n")

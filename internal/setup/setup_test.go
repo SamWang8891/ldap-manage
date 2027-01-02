@@ -93,6 +93,47 @@ func TestAnotherServer(t *testing.T) {
 	}
 }
 
+// 一台 slapd 有兩個資料庫的話，套到另一個會把別人的權限換掉，所以每一個檔案都要照設定檔寫的。
+func TestAnotherDatabase(t *testing.T) {
+	c := load(t, func(s string) string { return strings.Replace(s, `database: "{1}mdb"`, `database: "{3}mdb"`, 1) })
+	files, err := Files(c, &c.Orgs[0], "jo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := 0
+	for name, text := range files {
+		if strings.Contains(text, "olcDatabase={1}mdb") {
+			t.Errorf("%s 裡還有 {1}mdb", name)
+		}
+		if strings.HasSuffix(name, ".ldif") && strings.Contains(text, "olcDatabase={3}mdb,cn=config\n") {
+			found++
+		}
+	}
+	if found != 6 { // 00、02、03、06、07、09
+		t.Errorf("只有 %d 個檔案是改這個資料庫的", found)
+	}
+	if !strings.Contains(files["settings.sh"], "DATABASE='{3}mdb'\n") {
+		t.Errorf("settings.sh 是\n%s", files["settings.sh"])
+	}
+}
+
+// 用 NT hash 登入的服務只需要 NT hash。LM hash 和以前的密碼誰都不能讀。
+func TestOnlyTheNTHash(t *testing.T) {
+	c := load(t, same)
+	files, err := Files(c, &c.Orgs[0], "jo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for line := range strings.Lines(files["00-hide-nt-hash.ldif"]) {
+		if !strings.HasPrefix(line, "olcAccess: ") {
+			continue
+		}
+		if only := strings.Contains(line, "}to attrs=sambaNTPassword by "); only != strings.Contains(line, " read") {
+			t.Errorf("讀得到的只能有 sambaNTPassword：%s", line)
+		}
+	}
+}
+
 // 每個組織都要有自己的兩個群組。
 func TestTwoOrgs(t *testing.T) {
 	c, err := config.Load("../../lab/config.yaml", config.ForDesk)

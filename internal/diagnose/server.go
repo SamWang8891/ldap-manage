@@ -16,7 +16,7 @@ import (
 )
 
 // urgent 是現在就要處理的，最急的在前面：大家會登不進去、有人可能在猜密碼、出了事看不到。
-var urgent = []string{"self_locked", "service_denied", "restarted", "admin_denied", "hash_readable", "password_plain", "policy_mismatch", "log_stale"}
+var urgent = []string{"self_locked", "service_denied", "restarted", "admin_denied", "hash_readable", "scope_ignored", "password_plain", "policy_mismatch", "log_stale"}
 
 // Server 檢查整台 server，現在就要處理的在前面，其他的照 ID、Who 排，沒問題是空的。只有系統管理員看得到，所以可以寫 IP。
 func Server(in ServerInput) []Finding {
@@ -30,6 +30,7 @@ func Server(in ServerInput) []Finding {
 	c.reservedName()
 	c.policyMismatch()
 	c.hashReadable()
+	c.scopeIgnored()
 	c.passwordPlain()
 	c.servicePolicy()
 	c.missingEntry()
@@ -87,12 +88,9 @@ func (l Leftover) where(name func(Place) string) (out []string) {
 	return out
 }
 
-// Leftovers 找出群組和 sudo 規則裡已經不在的人，一個名字一筆。
+// Leftovers 找出群組和 sudo 規則裡已經不在的人，一個名字一筆。LDAP 裡有的都不算，不一定是使用者，例如 Samba 的電腦。
 func Leftovers(c *config.Config, s *directory.Snapshot) []Leftover {
-	names, entries := map[string]bool{}, map[string]bool{}
-	for _, p := range slices.Concat(s.People, s.Readers) {
-		names[p.UID], entries[dn.Key(p.DN)] = true, true
-	}
+	names, entries := s.Known()
 	var out []Leftover
 	add := func(uid string, p Place) {
 		uid = strings.ToLower(uid)
@@ -370,6 +368,29 @@ func (c *serverCheck) hashReadable() {
 	})
 }
 
+// scopeIgnored 是改過設定檔的 services.scope.attribute，範圍還留在原本的屬性。規則只看設定檔寫的那一個，所以等於沒有限制。
+func (c *serverCheck) scopeIgnored() {
+	var names, attrs []string
+	for _, s := range c.Stray {
+		if !slices.Contains(names, s.Name) {
+			names = append(names, s.Name)
+		}
+		if !slices.Contains(attrs, s.Attr) {
+			attrs = append(attrs, s.Attr)
+		}
+	}
+	if len(names) == 0 {
+		return
+	}
+	was, now := c.Cfg.Lang.Join(attrs), c.Cfg.Services.Scope.Attribute
+	c.add(Finding{
+		ID: "scope_ignored", Who: strings.Join(names, ","), Where: strings.Join(attrs, ","), Urgent: true,
+		Title: c.t("服務帳號的可見範圍未生效，目前沒有限制：%s", "Service account scope isn't in effect, so access is unrestricted: %s", c.Cfg.Lang.Join(names)),
+		Fix: c.t("可見範圍寫在%s，設定檔的 services.scope.attribute 為%s。請改回%[1]s並重新套用 06-acl.ldif，或到「服務帳號」重新設定每一個的可見範圍",
+			`The scopes are in %s, but services.scope.attribute in the config file is %s. Change it back to %[1]s and apply 06-acl.ldif again, or set each scope again in "Service accounts"`, was, now),
+	})
+}
+
 func (c *serverCheck) servicePolicy() {
 	check := func(name, entry, policy string, reset bool) {
 		wrong := dn.Key(policy) != dn.Key(c.Cfg.LDAP.ServicePolicy)
@@ -444,17 +465,12 @@ func (c *serverCheck) build(entry string) string {
 func (c *serverCheck) serviceDenied() {
 	last := map[string]loginlog.Event{}
 	for _, e := range c.Logins {
-		if e.What == loginlog.ServiceDenied {
+		// 要它自己從同一台登入成功才算好了。別人透過它登入的不算：可能是另一台，或是密碼換掉之前就開著的連線
+		if e.What == loginlog.ServiceDenied && !c.Signed[loginlog.Use{Account: e.UID, Kind: loginlog.UseLogin, Value: e.IP}].After(e.At) {
 			last[e.UID] = e
 		}
 	}
 	for uid, e := range last {
-		// 服務帳號登入成功不會記，但是有人透過它登入、或它去查人，就代表它後來登進去了
-		if e.App != "" && slices.ContainsFunc(c.Logins, func(x loginlog.Event) bool {
-			return x.App == e.App && x.What != loginlog.ServiceDenied && x.At.After(e.At)
-		}) {
-			continue
-		}
 		name := strings.TrimPrefix(uid, "cn=")
 		c.add(Finding{
 			ID: "service_denied", Who: name, Where: e.IP, Urgent: true, Logins: uid,

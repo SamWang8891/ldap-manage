@@ -131,7 +131,13 @@ type SudoRule struct {
 	Users, Hosts, Commands []string
 }
 
-// ServiceAccount 是 ou=services 底下的帳號。
+// Elsewhere 是名單裡寫到、LDAP 裡真的有，但不在使用者名單的一筆：Samba 的電腦 (uid=pc$)、只有 posixAccount 的帳號。
+type Elsewhere struct {
+	DN   string
+	UIDs []string // uid 的每一個值，原文
+}
+
+// ServiceAccount 是 services.accounts_base 底下的帳號。
 type ServiceAccount struct {
 	DN, CN     string
 	Policy     string
@@ -157,8 +163,9 @@ type Snapshot struct {
 	Posix    []*PosixGroup
 	Sudo     []*SudoRule
 	Accounts []*ServiceAccount
-	Policy   *Policy  // 讀不到就是 nil
-	Missing  []string // 設定檔有寫、LDAP 裡找不到的 DN
+	Others   []*Elsewhere // 不是整棵樹的，只有名單裡寫到的
+	Policy   *Policy      // 讀不到就是 nil
+	Missing  []string     // 設定檔有寫、LDAP 裡找不到的 DN
 
 	cfg   *config.Config
 	kinds map[string]PasswordKind // 整理過的 DN → 密碼的存法，見 KeepKinds
@@ -187,6 +194,21 @@ func (s *Snapshot) ByDN(d string) *Person {
 		}
 	}
 	return nil
+}
+
+// Known 是 LDAP 裡真的有的帳號，不是使用者的也算：uid (小寫) 和整理過的 DN。名單裡寫的不在這裡面，才是已經不存在。
+func (s *Snapshot) Known() (names, entries map[string]bool) {
+	names, entries = map[string]bool{}, map[string]bool{}
+	for _, p := range slices.Concat(s.People, s.Readers) {
+		names[p.UID], entries[dn.Key(p.DN)] = true, true
+	}
+	for _, o := range s.Others {
+		entries[dn.Key(o.DN)] = true
+		for _, uid := range o.UIDs {
+			names[strings.ToLower(uid)] = true
+		}
+	}
+	return names, entries
 }
 
 // Group 用 DN 找群組，找不到回傳 nil。

@@ -224,6 +224,24 @@ func (d *Desk) serviceUses() (uses []store.Use, note string, err error) {
 	return uses, b.LogNote(), err
 }
 
+// signed 是每個服務帳號最近一天從哪裡登入成功過。沒有登入紀錄的地方是空的。
+func (d *Desk) signed() (map[loginlog.Use]time.Time, error) {
+	if d.o.Store == nil {
+		return nil, nil
+	}
+	uses, err := d.o.Store.ServiceUses(d.o.Now().Add(-day))
+	if err != nil {
+		return nil, err
+	}
+	out := map[loginlog.Use]time.Time{}
+	for _, u := range uses {
+		if u.Kind == loginlog.UseLogin {
+			out[u.Use] = u.At
+		}
+	}
+	return out, nil
+}
+
 func (d *Desk) usedAt(x *ServiceAccount) string {
 	switch ago := d.o.Now().Sub(x.Used); {
 	case x.Used.IsZero():
@@ -245,7 +263,7 @@ func (d *Desk) used(x *ServiceAccount, uses []store.Use) error {
 		case u.Account != who:
 		case u.Kind == loginlog.UseIP && x.Used.IsZero():
 			x.Used, x.From = u.At, cmp.Or(d.cfg.Logins.KnownIPs[u.Value], u.Value)
-		case u.Kind == loginlog.UseIP || u.At.Before(since):
+		case u.Kind == loginlog.UseIP || u.Kind == loginlog.UseLogin || u.At.Before(since):
 		case u.Kind == loginlog.UseFilter && strings.EqualFold(u.Value, "memberOf") && x.Group != "": // 只是看他在不在自己的群組，那個一定看得到
 		case u.Value == loginlog.AllAttrs:
 			x.AsksAll = true

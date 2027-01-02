@@ -165,7 +165,12 @@ type ServerInput struct {
 	Hashes     int              // 現在登入的人讀得到幾個別人的 NT hash。用 cn=admin 登入時沒辦法判斷，填 -1
 	MoreHashes bool             // 不只 Hashes 個，多到 LDAP 一次給不完
 	Now        time.Time
-	Adding     string // 正要給這個組織加組織管理員或 helpdesk，當作已經有了，先看會出什麼問題
+
+	// Signed 是服務帳號最近一次從那個 IP 登入成功的時間，Kind 都是 loginlog.UseLogin。登入紀錄只有它的失敗，要看這個才知道又好了
+	Signed map[loginlog.Use]time.Time
+	Stray  []directory.StrayScope // 範圍寫錯地方的服務帳號
+
+	Adding string // 正要給這個組織加組織管理員或 helpdesk，當作已經有了，先看會出什麼問題
 }
 
 // Finding 是整台 server 的一個問題。

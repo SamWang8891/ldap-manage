@@ -6,8 +6,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-ldap/ldap/v3"
+
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/scope"
 )
 
 var personAttrs = []string{
@@ -68,7 +71,7 @@ func (c *Conn) Load() (*Snapshot, error) {
 	}
 	slices.SortFunc(s.Sudo, func(a, b *SudoRule) int { return strings.Compare(a.CN, b.CN) })
 
-	accounts, err := c.under(s, cfg.Services.AccountsBase, Sub, "(objectClass=simpleSecurityObject)", "cn", "uid", "pwdPolicySubentry", "pwdReset", "pwdChangedTime")
+	accounts, err := c.under(s, cfg.Services.AccountsBase, Sub, isAccount, "cn", "uid", "pwdPolicySubentry", "pwdReset", "pwdChangedTime")
 	if err != nil {
 		return nil, err
 	}
@@ -77,6 +80,10 @@ func (c *Conn) Load() (*Snapshot, error) {
 		s.Accounts = append(s.Accounts, &ServiceAccount{DN: e.DN, CN: strings.ToLower(name), Policy: e.Get("pwdPolicySubentry"), PwdReset: isTrue(e.Get("pwdReset")), PwdChanged: ldapTime(e.Get("pwdChangedTime"))})
 	}
 	slices.SortFunc(s.Accounts, func(a, b *ServiceAccount) int { return strings.Compare(a.CN, b.CN) })
+
+	if err := c.others(s); err != nil {
+		return nil, err
+	}
 
 	policy, err := c.under(s, cfg.LDAP.PeoplePolicy, Base, "(objectClass=*)", "pwdLockout", "pwdMaxFailure", "pwdFailureCountInterval", "pwdLockoutDuration", "pwdMinLength")
 	if err != nil {
@@ -117,6 +124,122 @@ func (c *Conn) Load() (*Snapshot, error) {
 		}
 	}
 	return s, nil
+}
+
+// isAccount 找 services.accounts_base 底下可以登入的：設過密碼的，和平常拿來當帳號的那幾種。
+// 只找 simpleSecurityObject 的話，以前用 inetOrgPerson 建的就沒有人檢查它的密碼和密碼政策。
+const isAccount = "(&(|(objectClass=simpleSecurityObject)(objectClass=account)(objectClass=person)(objectClass=organizationalPerson)(objectClass=inetOrgPerson)(objectClass=posixAccount)(pwdChangedTime=*))" +
+	"(!(objectClass=groupOfUniqueNames))(!(objectClass=posixGroup)))"
+
+// others 找出名單裡寫到、但還沒讀到的帳號，和 not_people 裡不是 inetOrgPerson 的。不找的話，Samba 的電腦看起來就像已經不存在的人。
+// 只問不知道的那幾個名字，所以電腦再多也不會超過一次能讀的筆數。
+func (c *Conn) others(s *Snapshot) error {
+	names, entries := s.Known()
+	var ask []string
+	add := func(uid string) {
+		if uid = strings.ToLower(uid); uid != "" && !slices.Contains(ask, uid) {
+			ask = append(ask, uid)
+		}
+	}
+	listed := func(list []string) {
+		for _, name := range list {
+			if !names[strings.ToLower(name)] {
+				add(name)
+			}
+		}
+	}
+	for _, g := range s.Groups {
+		for _, m := range g.Members {
+			if attr, uid := dn.First(m); attr == "uid" && !entries[m] {
+				add(uid)
+			}
+		}
+	}
+	for _, g := range s.Posix {
+		listed(g.Members)
+	}
+	for _, r := range s.Sudo {
+		listed(r.Users)
+	}
+	listed(c.cfg.NotPeople)
+	for some := range slices.Chunk(ask, 100) {
+		found, err := c.Search(c.cfg.LDAP.Base, Sub, anyUID(some), personAttrs...)
+		if err != nil {
+			return err
+		}
+		for _, e := range found {
+			p := NewPerson(c.cfg, e)
+			if c.cfg.IsNotPerson(p.UID) && !entries[dn.Key(e.DN)] && !dn.Under(e.DN, c.cfg.Services.AccountsBase) {
+				s.Readers = append(s.Readers, p)
+				entries[dn.Key(e.DN)] = true
+			}
+			s.Others = append(s.Others, &Elsewhere{DN: e.DN, UIDs: e.All("uid")})
+		}
+	}
+	return nil
+}
+
+func anyUID(names []string) string {
+	var b strings.Builder
+	for _, name := range names {
+		b.WriteString("(uid=" + ldap.EscapeFilter(name) + ")")
+	}
+	return "(|" + b.String() + ")"
+}
+
+// StrayScope 是一個服務帳號，它的範圍寫在別的屬性，不是設定檔的 services.scope.attribute，所以沒有用。
+type StrayScope struct{ Name, Attr string }
+
+// StrayScopes 找出範圍寫錯地方的服務帳號。改過 services.scope.attribute 之後，原本縮小的範圍會全部變成沒有限制，
+// 看起來和本來就沒有限制的一樣，所以要把每一個屬性都看過。已經照現在的設定寫了一份的不算。
+func (c *Conn) StrayScopes() ([]StrayScope, error) {
+	s, attr := c.cfg.Services, c.cfg.Services.Scope.Attribute
+	places := [][2]string{{s.AccountsBase, isAccount}}
+	if len(c.cfg.NotPeople) > 0 {
+		places = append(places, [2]string{c.cfg.LDAP.Base, anyUID(c.cfg.NotPeople)})
+	}
+	var out []StrayScope
+	for _, x := range places {
+		found, err := c.withoutSecrets(x[0], x[1], attr)
+		if Is(err, NotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range found {
+			if now, off, _ := scope.Parse(e.All(attr)); now.Limited || off != nil {
+				continue
+			}
+			for _, a := range e.Attrs {
+				if was, off, _ := scope.Parse(a.Values); !was.Limited && off == nil {
+					continue
+				}
+				_, name := dn.First(e.DN)
+				if stray := (StrayScope{strings.ToLower(name), a.Name}); !slices.Contains(out, stray) { // not_people 可以放在 accounts_base 底下
+					out = append(out, stray)
+				}
+			}
+		}
+	}
+	return out, nil
+}
+
+// withoutSecrets 讀密碼和 hash 以外的每一個屬性，用 cn=admin 登入也一樣。LDAP 沒有「除了這幾個」，所以先問有哪些。
+func (c *Conn) withoutSecrets(base, filter string, attrs ...string) ([]*Entry, error) {
+	r, err := c.find(ldap.NewSearchRequest(base, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0, int(wait/time.Second), true, filter, []string{"*"}, nil))
+	if err != nil {
+		return nil, c.explain(err, nil)
+	}
+	for _, e := range r.Entries {
+		for _, a := range e.Attributes {
+			name, _, _ := strings.Cut(a.Name, ";")
+			if !config.SecretAttr(name) && !slices.Contains(attrs, a.Name) {
+				attrs = append(attrs, a.Name)
+			}
+		}
+	}
+	return c.Search(base, Sub, filter, attrs...)
 }
 
 // under 和 Search 一樣，但是 base 不存在的時候記到 Missing，不當成錯誤。少了一個 OU 不該讓整個程式不能用。

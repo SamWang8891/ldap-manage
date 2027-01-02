@@ -18,6 +18,7 @@ type UseKind string
 
 const (
 	UseIP     UseKind = "ip"     // 從這個 IP 登入過，或查過東西
+	UseLogin  UseKind = "login"  // 從這個 IP 登入成功過。在舊的連線上查東西不算，密碼可能早就不對了
 	UseAttr   UseKind = "attr"   // 要過的欄位，小寫。AllAttrs 是全部都要
 	UseFilter UseKind = "filter" // 用來當條件的欄位，小寫
 )

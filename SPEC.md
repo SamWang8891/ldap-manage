@@ -196,6 +196,13 @@ LDAPDESK_REAL=1 go test ./internal/real/... -v -timeout 30m
 
 專案裡的 `slapd/` 就是用 `config.example.yaml` 產生的那一份，lab 用的也是它，所以測過的和產生出來的是同一份東西。`setup` 不會寫進已經有東西的資料夾，免得蓋掉備份；寫到一半失敗的話，寫過的都收掉。
 
+裡面的腳本：
+
+- 要看每一筆的用 `slapcat` 讀，因為用 `ldapi` 登入的 root 一次也只拿得到 500 筆（第 15 節）。讀到一半斷掉、或任何非 0 的結束碼，都說「沒有讀完」、不印結果、結束碼不是 0，不能把看到的一部分說成沒有問題。
+- `apply.sh` 改 slapd 設定之前，先查檔案要改的資料庫放的是不是 `ldap.base`。一台 slapd 可以有好幾個資料庫，寫錯編號會把別的資料庫的權限換掉。
+- `list-roles.sh` 列出角色群組裡現在有誰。群組本來就有的話，`05-groups.ldif` 會跳過，裡面的人套用 `06-acl.ldif` 之後就直接有那個角色的權限。
+- `list-locked.sh` 看密碼有沒有鎖住，和 `internal/directory/hashes.go` 的判斷要一樣（有測試比對）。有好幾個密碼的，每一個都鎖住才算，`--ldif` 只轉這一種。
+
 程式依賴這些改動：
 
 | 檔案 | 為什麼需要 |
@@ -205,6 +212,7 @@ LDAPDESK_REAL=1 go test ./internal/real/... -v -timeout 30m
 | `03-unique.ldif` | uidNumber、email、SID 不會重複，兩個人同時建帳號也不會 |
 | `04-policy.ldif` | 錯誤次數過一段時間（`lockout.count_interval`）就不算。一直累積的話，每 6 分鐘重試一次的程式就能把人鎖死 |
 | `05-orgs.ldif`、`05-groups.ldif` | 每個組織的 OU、角色群組 |
+| `00-hide-nt-hash.ldif` | 還沒換權限規則之前，先擋住 NT hash。只有 `nt_hash` 的服務讀得到 `sambaNTPassword`，LM hash 和以前的密碼誰都讀不到 |
 | `06-acl.ldif` | 權限。順便修掉一個常見的洞：最後一條寫 `to * by users read` 的話，每個人都讀得到別人的 NT hash |
 | `07-one-password.ldif` | 一個人只能有一個密碼。不然組織管理員和 helpdesk 可以在別人的密碼旁邊偷偷多加一個，兩個都能登入，本人不會發現。它也讓人不能拿「改密碼」來猜別人的密碼（第 5 節） |
 | `08-reader-policy.ldif` | `not_people` 的帳號改用不會鎖的密碼政策。不然任何人對 `unix-reader` 打錯 5 次，主機就查不到新的人和新的 SSH 金鑰，每個人用密碼登入主機和 `sudo` 也都會失敗 |
@@ -275,7 +283,7 @@ LDAPDESK_REAL=1 go test ./internal/real/... -v -timeout 30m
 
 ### 服務帳號的範圍
 
-沒有範圍的服務帳號讀得到每個人和每個群組，密碼的 hash 和密碼狀態除外，什麼都不能改。有範圍的照它自己身上寫的。`services.scope.attribute` 指定寫在哪個屬性（預設 `description`），一行一個：
+沒有範圍的服務帳號讀得到每個人和每個群組，密碼的 hash 和密碼狀態除外，什麼都不能改。有範圍的照它自己身上寫的。`services.scope.attribute` 指定寫在哪個屬性（預設 `description`），一行一個。規則只看這一個屬性，所以改了這個設定，原本縮小的範圍會全部失效，變成沒有限制，要重新設定；`check` 的 `scope_ignored` 會列出來：
 
 | 值 | 意思 |
 |---|---|
@@ -828,23 +836,24 @@ NT hash 那一邊，畫面上一律叫「Samba」：Samba 密碼、Samba 已停�
 - 檢查表：email、服務、密碼，有用 Samba 的加「Samba 密碼」。密碼或 Samba 有一邊停用、鎖定的話，兩邊都要列，才看得出來是不是都關了。有 SSH 金鑰的加「SSH 金鑰」和名字；停用中的寫「保留 2 把，停用中」。系統管理員在最後多一行「雜湊」，例如 ARGON2；改過密碼就寫「變更後未檢查」。不在任何組織底下才列「組織」，寫「無」，到期日過了才列「到期日」，在設定檔不認得的群組裡才列「其他群組」，有群組未生效才把「服務」換成「群組」。管理網頁旁邊就有可以用的服務，不列「服務」那一列。email 是別的組織的，寫「仍為總部的網域，待使用者重新登入所有服務後再變更」，因為搬組織的時候 email 要晚一點才換。
 - 沒有登入紀錄的地方，跟登入有關的規則不判斷，並寫「這台沒有登入紀錄」。他被鎖住的時間比最後一筆 log 還晚的話，一定有紀錄沒進來，馬上就要寫「尚未收到 14:02 之後的登入紀錄，鎖定來源不明」。看不出來的話，最後一筆 log 超過 10 分鐘就寫「登入紀錄停在 14:02，無法確認之後是否有失敗」，不能說「最近 24 小時沒有失敗」。寫之前要先確定是真的停了，不是半夜剛好沒有人登入：程式自己剛剛才查過 LDAP，那幾行一定會寫進 log，所以先等兩三秒看有沒有出現。
 
-`ldapdesk check` 和管理網頁的「系統檢查」檢查整台 LDAP。`Finding.Urgent` 是現在就要處理的，網頁上放在「緊急」，其他的是「警告」。緊急的排在最前面，順序是下表 (急) 的 `self_locked`、`service_denied`、`restarted`、`admin_denied`、`hash_readable`、`password_plain`、`policy_mismatch`、`log_stale`：有人說自己的密碼可能被偷、大家會登不進去、有人可能在猜密碼、出了事看不到。其他的照 id、名字排。
+`ldapdesk check` 和管理網頁的「系統檢查」檢查整台 LDAP。`Finding.Urgent` 是現在就要處理的，網頁上放在「緊急」，其他的是「警告」。緊急的排在最前面，順序是下表 (急) 的 `self_locked`、`service_denied`、`restarted`、`admin_denied`、`hash_readable`、`scope_ignored`、`password_plain`、`policy_mismatch`、`log_stale`：有人說自己的密碼可能被偷、大家會登不進去、有人可能在猜密碼、出了事看不到。其他的照 id、名字排。
 
 | id | 條件 |
 |---|---|
 | `self_locked` (急) | 有人自行鎖定帳號，還沒有人處理。一個人一筆，寫誰、什麼時候 |
-| `leftover_names` | 群組或 sudo 規則裡有已經不存在的人。一個名字一筆，寫出全部的地方。別的組織有同名的人，就寫「可能移動過組織」，不能說一定是同一個人 |
+| `leftover_names` | 群組或 sudo 規則裡有已經不存在的人。一個名字一筆，寫出全部的地方。別的組織有同名的人，就寫「可能移動過組織」，不能說一定是同一個人。整個 `ldap.base` 都找，有這個 `uid` 或這個 DN 就不算，不一定要是使用者：Samba 的電腦（`uid=pc$`）、只有 `posixAccount` 的帳號都是真的有。群組頁的「不存在」也照這個 |
 | `protection_broken` | 角色群組或 `ldap-protected` 的成員，自己的 `memberOf` 沒有那個群組。密碼還是有保護，但是組織管理員可能還能停用他或刪掉他的 SSH 金鑰。自己組織的 helpdesk 不算，規則本來就沒有特別保護他們 |
 | `admin_unprotected` | `app-*-admins`、`ou=unix` 群組、sudo 規則裡的人，不在系統管理員也不在 `ldap-protected`，而且真的有別人能重設他的密碼（`diagnose.Resettable`）：他的組織有還在用的組織管理員，或 helpdesk（他自己是組織管理員的話不算 helpdesk）。只有系統管理員能重設的話，本來就該這樣，不用說。一個人一筆 |
 | `duplicate_values` | 人的 `uid`、`uidNumber`、`mail`、`sambaSID` 重複，或兩個主機群組的 `gidNumber` 一樣 |
 | `reserved_name` | 沒有停用的人，帳號在 `account.reserved` 裡。新的建不起來，但是可能有以前留下來的 |
 | `policy_mismatch` | `cn=default` 沒有打開鎖定（`pwdLockout` 不是 TRUE 或 `pwdMaxFailure` 是 0，只有這種是急的），鎖定三個值和設定檔的 `lockout` 不一樣，或設定檔的 `password.min_length` 比 server 短。server 要求哪些字元從 LDAP 看不出來，要靠 `slapd/README.md` 第 1 步。server 的 `count_interval` 是 0 時只說要做第 5 步，不要叫人把設定檔也改成 0 |
 | `hash_readable` (急) | 用現在登入的人讀得到別人的 `sambaNTPassword`，代表 `06-acl.ldif` 沒套 |
-| `password_plain` (急) | 有密碼以明文儲存。人、`not_people` 的帳號、服務帳號全部寫在同一筆，各說怎麼換 |
+| `scope_ignored` (急) | 服務帳號或 `not_people` 的帳號，範圍（`ldapdesk:scope`）寫在 `services.scope.attribute` 以外的屬性，而現在這個屬性沒有，所以目前沒有限制。通常是改過這個設定。每一個屬性都看，密碼和 hash 的除外。全部寫在同一筆 |
+| `password_plain` (急) | 有密碼以明文儲存。人、`not_people` 的帳號、服務帳號全部寫在同一筆，各說怎麼換。服務帳號是 `services.accounts_base` 底下可以登入的每一筆，不只 `simpleSecurityObject`，以前用 `inetOrgPerson` 建的也算；`not_people` 的也不一定是 `inetOrgPerson`。`service_policy` 和密碼雜湊的統計一樣 |
 | `service_policy` | `ou=services` 或 `not_people` 的帳號沒有指到 `cn=services` 政策，或 `pwdReset` 是 TRUE |
 | `missing_entry` | 設定檔寫的 OU、角色群組、`roles` 和 `services.list` 裡的服務、`account` 寫的服務帳號，在 LDAP 找不到。代號多寫了 `services.prefix` 的，說不用加。組織、組織的角色和 `ldap-protected` 照 setup 的第 6 步建，別的 OU 到目錄樹建，因為第 6 步不會建它們。一個服務都找不到的話只說這一條，不叫人用 `service add`，因為通常是 `services.prefix` 寫錯 |
 | `service_scope` | 有服務帳號實際看得到的和範圍寫的不一樣。用臨時帳號真的登入試（6.12），所以只有指令 `check` 和「服務帳號」那一頁的按鈕會做，不在只是打開來看的頁面做。沒有限制範圍的帳號就不試 |
-| `service_denied` (急) | 24 小時內有服務帳號登入失敗，而且之後沒有成功過 |
+| `service_denied` (急) | 24 小時內有服務帳號登入失敗，而且之後它自己沒有從同一個 IP 登入成功過（8.7）。別人透過那個服務登入成功或失敗、它在舊的連線上查東西，都不算：可能是另一台，或是換密碼之前就開著的連線 |
 | `admin_denied` (急) | 24 小時內 `cn=admin` 登入失敗。寫出是從哪幾台機器 |
 | `restarted` (急) | 24 小時內 slapd 重啟超過一次 |
 | `log_stale` (急) | 超過 10 分鐘沒有新的 log。還沒有登入紀錄時不判斷 |
@@ -989,6 +998,8 @@ accesslog 不行，兩個都測過：記 `bind` 會漏掉鎖定前的失敗，�
 ### 8.7 服務帳號查過什麼
 
 限制範圍之前要知道它真的在用什麼，所以 `collect` 也記每個服務帳號最近一次從哪個 IP 來、要過哪些屬性（`SRCH attr=…`，沒有寫就是全部，記成 `*`）、拿哪些屬性當條件（`filter="…"` 的 `UseFilter`）。每一種只留最後一次的時間，不留查了誰。我們自己的程式用它的帳號試的不算。
+
+登入成功另外記一種（`UseLogin`，值是 IP）：在舊的連線上查東西只算來過，不算登入成功。服務帳號登入成功不放進登入紀錄，太多了，`service_denied` 要靠這個才知道它又登得進去。
 
 ## 9. 密碼連結
 
@@ -1309,6 +1320,7 @@ SSH 金鑰：
 - 沒有設定檔就停下來，結束碼 2，並說怎麼用 `config example` 產生一份、怎麼說它在哪裡。寫出來的指令要能直接貼上去跑，所以用他打的那個執行檔的名字。有檔案但是讀不了的不能這樣說，他會把原本的蓋掉。
 - `config check` 只差 `link_key` 不在的話要說「其他設定正確」，因為自己的電腦上本來就沒有。結束碼還是 1，server 上一定要有。
 - `password_link.url` 的結尾一定是 `/start`。
+- `ldap.database` 是 `ldap.base` 放在 slapd 的哪一個資料庫，沒寫就是 `{1}mdb`，只有產生 server 的檔案時用得到。`{` 在 YAML 有別的意思，所以一定要加引號。
 - DN 都要是完整的，而且結尾是 `ldap.base`。YAML 裡 `[cn=a,ou=b]` 會被切成兩個，要加引號。
 - `orgs` 每一段的 `contact` 是有事要找誰（分機、信箱、哪一間），自助頁叫他找人的時候會寫出來。沒寫就不寫。
 - `access.host_groups` 是主機本來就有、有特別權限的群組名稱，建同名的要提醒；`access.after_change` 是改了主機群組、帳號名稱、組織之後，主機什麼時候才會知道；`access.after_disable` 是停用之後到主機要做什麼，`{uid}` 換成他的帳號。都可以不寫，那時候只說「主機可能仍有快取，需一段時間才會更新」這種一定對的話，因為主機用什麼查 LDAP、會記多久，程式不知道。
@@ -1505,7 +1517,7 @@ slapd/              server 那邊要的檔案，也用 embed 包進執行檔
 14. 停用只擋密碼登入。Samba 看 `sambaAcctFlags`，主機的 SSH 看 `sshPublicKey`，其他服務看群組，所以三個都要收。金鑰不一定要刪，讓主機讀不到就好。
 15. LAM 的「鎖定密碼」是在 hash 前面加 `!`，重設密碼就解開了。hash 只有 `cn=admin` 讀得到，所以鎖完要有人用 `cn=admin` 登入過一次，這個工具才看得出來。在那之前可能只會說他還沒換成自己的密碼，照建議產生連結的話他又能登入。`slapd/README.md` 第 10 步做完之後，停用和恢復都要用這個工具。
 16. slapd 的 `logs` 資料夾不見的話，整台 LDAP 起不來。
-17. 一般帳號一次搜尋最多拿 500 筆（slapd 的 `olcSizeLimit` 預設值），`cn=admin` 沒有上限。超過的時候 server 給前 500 筆再回 4，要當成錯誤，不能當作只有 500 個人。人多的話套 `09-limits.ldif`。
+17. 一般帳號一次搜尋最多拿 500 筆（slapd 的 `olcSizeLimit` 預設值），`cn=admin` 沒有上限。在 server 上用 `ldapi` 登入的 root（`-Y EXTERNAL`）不是 `cn=admin`，一樣是 500 筆，加上分頁（`-E pr=`）總數還是 500。超過的時候 server 給前 500 筆再回 4，要當成錯誤，不能當作只有 500 個人。人多的話套 `09-limits.ldif`。
 18. 帳號可能被盜的人：停用 → 重開 slapd（踢掉還開著的連線）→ 到每個服務的後台把他登出，刪掉他的 access token 和 SSH 金鑰 → 恢復 → 給他新連結。少了中間那一步，或是只在後台停用再打開，小偷開著的網頁和 token 都會一起活過來；會存密碼的服務還會拿小偷的舊密碼一直試，把本人鎖住。
 19. mdb 資料庫的 `olcDbMaxSize` 沒有設的話只有 10 MB，滿了之後每一個寫入都會失敗，包含改密碼和記錄登入失敗。
 20. 用密碼登入主機的時候，如果 sshd 的 `AllowGroups`、`DenyUsers` 之類不讓他進去，sshd 會拿假的密碼去問 LDAP。所以他打對密碼也會算錯，打幾次就鎖住。要限制誰能登入主機，用 sssd 的 `ldap_access_filter`。

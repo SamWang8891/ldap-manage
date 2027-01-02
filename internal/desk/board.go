@@ -41,6 +41,7 @@ type Board struct {
 	checked []string   // 見 Checked
 	help    *helpers   // 要請別人的時候，是哪些人
 	hashes  *hashCount // Server 問到的，換語言的時候不用再問
+	stray   *[]directory.StrayScope
 }
 
 // hashCount 是登入的人讀得到幾個別人的 NT hash。more 是還有更多，沒有數完。
@@ -756,6 +757,17 @@ func (b *Board) Server() (findings []diagnose.Finding, note string, err error) {
 		b.hashes = &hashes
 	}
 	in := diagnose.ServerInput{Cfg: d.cfg, Snap: b.Snap, Logins: b.logs, LogAt: b.LogAt, Hashes: hashes.n, MoreHashes: hashes.more, Now: d.o.Now()}
+	if in.Signed, err = d.signed(); err != nil {
+		return nil, "", err
+	}
+	if b.stray == nil {
+		stray, err := d.conn.StrayScopes()
+		if err != nil {
+			return nil, "", err
+		}
+		b.stray = &stray
+	}
+	in.Stray = *b.stray
 	findings = diagnose.Server(in)
 	b.checked = diagnose.Checked(in, findings)
 	unknown, fine, err := d.unknownFields()
@@ -815,8 +827,12 @@ func (b *Board) Groups() ([]GroupList, error) {
 		return nil, b.d.onlyAdmin()
 	}
 	now := d.o.Now()
+	known, entries := s.Known()
 	member := func(p *directory.Person, raw string) Member {
 		if p == nil {
+			if known[strings.ToLower(raw)] || entries[dn.Key(raw)] { // 不是使用者，但是真的有，例如 Samba 的電腦
+				return Member{UID: raw}
+			}
 			attr, _ := dn.First(raw)
 			// 主機自己的帳號 (root、ubuntu) 本來就不在 LDAP 裡
 			return Member{UID: raw, Gone: attr == "uid" || attr == "" && !diagnose.NotName(raw) && !d.cfg.IsReserved(strings.ToLower(raw))}
