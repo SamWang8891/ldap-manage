@@ -795,6 +795,7 @@ func (c *checkup) endDate() {
 		ID: EndDate, Title: c.t("帳號於%s到期", "Account expires %s", c.when(end)), Short: c.t("%s到期", "Until %s", end.In(c.Cfg.Location()).Format(day.In(c.Cfg.Lang))),
 		Facts:  []Fact{c.impact(c.t("到期後無法以密碼登入。到期前使用者無法自行鎖定帳號", "Password sign-in stops then. Until then, the user can't lock the account in self-service"))},
 		Detail: c.t("由其他工具設定，請確認日期是否正確", "Another tool set this date. Check that it's right"),
+		Fixes:  []Fix{DropEndDate},
 		Calm:   true,
 	})
 }

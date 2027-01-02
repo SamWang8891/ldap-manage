@@ -225,7 +225,7 @@ type fix struct {
 }
 
 // onlyByFix 是沒有自己的按鍵、只能從 f 做的修法。
-var onlyByFix = []diagnose.Fix{diagnose.Continue, diagnose.EnableSamba, diagnose.Rejoin, diagnose.Steps, diagnose.FillFields, diagnose.Protect, diagnose.ExpireLink, diagnose.FinishRename, diagnose.DropRename, diagnose.ChangeExpiry}
+var onlyByFix = []diagnose.Fix{diagnose.Continue, diagnose.EnableSamba, diagnose.Rejoin, diagnose.Steps, diagnose.FillFields, diagnose.Protect, diagnose.ExpireLink, diagnose.FinishRename, diagnose.DropRename, diagnose.ChangeExpiry, diagnose.DropEndDate}
 
 // fixes 是 f 可以做的：標題那個問題的全部修法，加上其他問題裡只能從 f 做的。
 // 不加的話，標題的問題一時修不好 (例如要等他清掉舊密碼)，後面的就永遠輪不到。

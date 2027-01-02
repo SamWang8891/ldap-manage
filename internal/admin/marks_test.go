@@ -37,6 +37,10 @@ func TestEndDates(t *testing.T) {
 	l.set(later, directory.Replace("pwdEndTime", "20990630000000Z"))
 	b.open("/people/"+later).want(200, "帳號於 2099/6/30 08:00 到期")
 	b.open("/people").want(200, "2099/6/30 到期")
+	gone := l.person("hq")
+	l.set(gone, directory.Replace("pwdEndTime", "20990630000000Z"))
+	b.open("/people/"+gone).press("移除到期日").want(200, "將執行", "移除到期日 2099/6/30 08:00，帳號不再到期").press("移除到期日").want(200, "已完成")
+	b.open("/people/" + gone).want(200).not("2099")
 	b.open("/people/"+later).press("停用帳號").want(200, "記錄到期日 2099/6/30 08:00 供恢復時還原").press("停用帳號").want(200, "已停用")
 	b.open("/people/"+later).want(200, "2099/6/30 08:00，恢復時還原").press("恢復帳號").want(200, "還原到期日：2099/6/30 08:00")
 	if l.can(later, labtest.People) {

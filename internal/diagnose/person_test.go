@@ -626,7 +626,7 @@ func TestFixes(t *testing.T) {
 		{HalfDisabled, func(w *world) { w.p.Mark = stopped }, []Fix{FinishDisable, Restore}},
 		{HalfDisabled, func(w *world) { w.selfLock(); w.p.PwdEnd = time.Time{} }, []Fix{FinishDisable, Restore}},
 		{LinkExpired, func(w *world) { w.oneTime(4 * day); w.Linked = false }, []Fix{Steps, NewLink}}, // 沒有紀錄，可能是他每天在用的密碼
-		{EndDate, func(w *world) { w.p.PwdEnd = now.Add(day) }, nil},
+		{EndDate, func(w *world) { w.p.PwdEnd = now.Add(day) }, []Fix{DropEndDate}},
 		{HalfDisabled, func(w *world) { w.disable(); w.join(w.p, "app-gitlab") }, []Fix{FinishDisable, Restore}},
 		{HalfDisabled, func(w *world) { w.p.SambaFlags = "[DU         ]" }, []Fix{FinishDisable, EnableSamba}},
 		{Locked, func(w *world) { w.p.Locked = ago(time.Minute) }, []Fix{Unlock, NewLink}},

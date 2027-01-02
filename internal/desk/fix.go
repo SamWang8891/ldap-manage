@@ -32,7 +32,7 @@ func (v *View) ask(p diagnose.Problem) contact {
 	_, adminOnly := v.service(p.App)
 	if slices.ContainsFunc(p.Fixes, func(f diagnose.Fix) bool {
 		switch f {
-		case diagnose.FinishRename, diagnose.DropRename, diagnose.ChangeExpiry, diagnose.Move, diagnose.FillFields, diagnose.Protect:
+		case diagnose.FinishRename, diagnose.DropRename, diagnose.ChangeExpiry, diagnose.DropEndDate, diagnose.Move, diagnose.FillFields, diagnose.Protect:
 			return true
 		case diagnose.Rejoin:
 			return v.joinAdmin
@@ -116,6 +116,8 @@ func (v *View) Choices(p diagnose.Problem) []Choice {
 			text, ok = ActionName(v.lang, finishRename), admin
 		case diagnose.DropRename:
 			text, ok = ActionName(v.lang, actUnrename), admin
+		case diagnose.DropEndDate:
+			text, ok = ActionName(v.lang, actNoEnd), admin
 		case diagnose.Move:
 			text, ok = v.t("移動到組織", "Move to organization"), m.Move
 		case diagnose.FinishDisable:
@@ -172,6 +174,8 @@ func (d *Desk) Fix(uid string, p diagnose.Problem, f diagnose.Fix) (*Plan, error
 		return d.Rename(uid, NewName{})
 	case diagnose.DropRename:
 		return d.DropRename(uid)
+	case diagnose.DropEndDate:
+		return d.DropEndDate(uid)
 	case diagnose.FinishDisable:
 		return d.Disable(uid)
 	case diagnose.EnableSamba:

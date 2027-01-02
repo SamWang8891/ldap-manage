@@ -66,6 +66,7 @@ const (
 	NewLink       Fix = "link"           // 產生密碼連結
 	ExpireLink    Fix = "expire"         // 讓過期的連結完全失效
 	ChangeExpiry  Fix = "expiry"         // 改到期日 (系統管理員)
+	DropEndDate   Fix = "drop_end"       // 拿掉還沒到的 pwdEndTime (系統管理員)
 	Rejoin        Fix = "rejoin"         // 沒生效的群組全部移出再加入
 	Protect       Fix = "protect"        // 加進受保護 (系統管理員)
 	AddService    Fix = "add_service"    // 加進那個服務

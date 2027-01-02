@@ -319,6 +319,33 @@ func TestEndDateKept(t *testing.T) {
 	l.wantValues(p.DN, "pwdEndTime")
 }
 
+// 還沒到的到期日，系統管理員可以移除。已經停用的不行，要用恢復。
+func TestDropEndDate(t *testing.T) {
+	l := newLab(t)
+	uid := l.person("hq")
+	_, p := l.look(uid)
+	l.ok(l.root.Modify(p.DN, directory.Replace("pwdEndTime", "20990630000000Z")))
+	boss := l.as("admin.wang")
+	if x := problem(l.page("admin.wang", uid), diagnose.EndDate); x == nil || !slices.Equal(x.Fixes, []diagnose.Fix{diagnose.DropEndDate}) {
+		t.Fatalf("得到 %+v", x)
+	}
+	if _, err := l.as("mgr.mei").DropEndDate(uid); err == nil {
+		t.Error("組織管理員不能移除")
+	}
+	l.run(boss.DropEndDate(uid))
+	l.wantValues(p.DN, "pwdEndTime")
+	if _, err := boss.DropEndDate(uid); err == nil {
+		t.Error("沒有到期日，不能再移除一次")
+	}
+	l.run(boss.Disable(uid))
+	if _, err := boss.DropEndDate(uid); err == nil || !strings.Contains(err.Error(), "恢復帳號") {
+		t.Errorf("停用的要用恢復：%v", err)
+	}
+	if _, p := l.look(uid); !p.PasswordOff(time.Now()) {
+		t.Error("不能把停用的人打開")
+	}
+}
+
 // 他是 groupOfNames 唯一的成員：和別的群組一樣換成佔位用的，不然永遠刪不掉。
 func TestDeleteOnlyMember(t *testing.T) {
 	l := newLab(t)
