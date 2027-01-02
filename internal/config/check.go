@@ -107,6 +107,8 @@ func (c *Config) Check(parts ...Part) error {
 			}
 			if c.Logins.KeepDays <= 0 {
 				p.add("logins.keep_days", errPositive)
+			} else if c.Logins.KeepDays > MaxKeepDays {
+				p.add("logins.keep_days", lang.Err("最多%d 天（100 年）", "can be at most %d days (100 years)", MaxKeepDays))
 			}
 			if c.DataDir == "" {
 				p.add("data_dir", errRequired)

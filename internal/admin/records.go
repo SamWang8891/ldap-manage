@@ -39,15 +39,7 @@ func (c *call) logRow(l desk.Login) logRow {
 	if l.Whose != "" {
 		who.URL = personURL(l.Whose)
 	}
-	return logRow{At: c.stamp(l.At), Where: where(c.s.o.Config.Lang, l), Text: l.Text, Bad: l.Bad, Locks: l.Locks, IP: l.IP, Host: l.Host, Source: source(c.s.o.Config.Lang, l), Conn: l.Conn, Who: who}
-}
-
-// source 是來源 IP，設定檔的 known_ips 有給名稱的加在後面。
-func source(in lang.Lang, l desk.Login) string {
-	if l.Host == "" {
-		return l.IP
-	}
-	return in.T("%s (%s)", "%s (%s)", l.IP, l.Host) // lang:same
+	return logRow{At: c.stamp(l.At), Where: where(c.s.o.Config.Lang, l), Text: l.Text, Bad: l.Bad, Locks: l.Locks, IP: l.IP, Host: l.Host, Source: l.Source(), Conn: l.Conn, Who: who}
 }
 
 // where 是哪個服務。不知道的話要說，旁邊放那台機器的名字。改密碼、解鎖、重新啟動本來就不是從哪個服務來的，不用說。
@@ -352,7 +344,7 @@ func (c *call) auditRows(b *desk.Board) func(store.Audit) auditRow {
 	cfg, people := c.s.o.Config, peopleOf(b)
 	via := map[string]string{"web": words.App(cfg, "ldapdesk-admin"), "tui": words.App(cfg, "ldapdesk-tui"), "cli": words.App(cfg, "ldapdesk-cli")}
 	return func(a store.Audit) auditRow {
-		x := auditRow{At: c.stamp(a.At), Actor: a.Actor, Via: via[a.Via], Action: desk.ActionName(cfg.Lang, a.Action), Detail: a.Detail, Result: c.t("成功", "Success"), Target: personLink{UID: a.Target}}
+		x := auditRow{At: c.stamp(a.At), Actor: a.Actor, Via: via[a.Via], Action: desk.ActionName(cfg.Lang, a.Action), Detail: a.Detail, Result: c.t("成功", "Success"), Target: personLink{UID: desk.TargetName(cfg.Lang, a.Target)}}
 		if p, ok := people[a.Target]; ok {
 			x.Target = p
 		}

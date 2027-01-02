@@ -1,6 +1,8 @@
 package config
 
 import (
+	"maps"
+	"math"
 	"os"
 	"reflect"
 	"regexp"
@@ -280,6 +282,36 @@ func TestLoadLists(t *testing.T) {
 	}
 	if got := lang.EN.Err(err); got != "2 errors in the config file ("+file+"):\nlogins.keep_days: must be greater than 0\npassword_link.hours: must be greater than 0" {
 		t.Errorf("英文是 %s", got)
+	}
+}
+
+// 天數太大的話，換算成時間會放不下，不能收下來之後才刪錯。
+func TestKeepDays(t *testing.T) {
+	c := load(t)
+	for days, want := range map[int]string{0: "logins.keep_days：需大於 0", 1: "", MaxKeepDays: "", MaxKeepDays + 1: "logins.keep_days：最多 36500 天（100 年）", math.MaxInt: "logins.keep_days：最多 36500 天（100 年）"} {
+		c.Logins.KeepDays = days
+		got := ""
+		if err := c.Check(all...); err != nil {
+			got = err.Error()
+		}
+		if got != want {
+			t.Errorf("%d 天：得到「%s」，應該是「%s」", days, got, want)
+		}
+	}
+}
+
+// 登入紀錄裡的 IP 是整理過的，known_ips 怎麼寫都要對得到。
+func TestKnownIPs(t *testing.T) {
+	b, err := os.ReadFile(example)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Parse([]byte(strings.Replace(string(b), "    192.0.2.10: 放服務的主機\n", "    2001:DB8:0::10: 放服務的主機\n    ::ffff:192.0.2.11: 備援\n    寫錯的: x\n", 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := map[string]string{"2001:db8::10": "放服務的主機", "192.0.2.11": "備援", "192.0.2.53": "NAS", "寫錯的": "x"}; !maps.Equal(c.Logins.KnownIPs, want) {
+		t.Errorf("得到 %v", c.Logins.KnownIPs)
 	}
 }
 

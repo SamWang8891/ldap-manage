@@ -7,6 +7,7 @@ import (
 	"math/rand/v2"
 	"os/exec"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -288,8 +289,22 @@ func TestForScript(t *testing.T) {
 	has(b.get("/login"), show).without("data-here", "data-left")
 	has(b.login(p, l.pw()), `data-here="/login"`)
 	has(b.post("/start", "token", "x"), `data-here="/start"`)
-	has(b.open(p.link()), rules(p.uid), show).without("data-here", "data-left")
-	has(b.press(secret.New("short")), rules(p.uid), `data-here="/start/set"`)
+	left := func(a *answer, minutes int) { // 產生的密碼不能一直留在沒有人的畫面上
+		t.Helper()
+		m := regexp.MustCompile(`data-left="(\d+)" data-over="/start/set"`).FindStringSubmatch(a.body)
+		if m == nil {
+			t.Fatalf("%s：沒有說什麼時候清掉", a.what)
+		}
+		if n, _ := strconv.Atoi(m[1]); n > minutes*60+1 || n < minutes*60-30 {
+			t.Errorf("%s：還有 %d 秒，應該是 %d 分鐘", a.what, n, minutes)
+		}
+	}
+	left(has(b.open(p.link()), rules(p.uid), show).without("data-here"), 30)
+	l.pass(10 * time.Minute)
+	left(has(b.press(secret.New("short")), rules(p.uid), `data-here="/start/set"`), 20)
+	once := password.OneTime()
+	p.reset(once, true)
+	left(b.open(p.linkWith(once, l.now().Add(5*time.Minute))), 5) // 連結本身先過期
 
 	// 送出表單的回答，網址要換成一般打得開的，不然按上一頁或重新整理會問要不要再送一次
 	p.reset(p.l.pw(), false)

@@ -28,7 +28,7 @@ type Board struct {
 	LogAt time.Time // 最後一行 log 的時間。零值代表這台看不到登入紀錄
 
 	d      *Desk
-	logs   []loginlog.Event             // 全部的人最近 24 小時的，舊的在前
+	logs   []loginlog.Event             // 全部的人最近 24 小時的，舊的在前。連著的成功只有最後一次，見 store.LoginsToCheck
 	byName map[string][]loginlog.Event  // 帳號或 email → 他的，舊的在前
 	people map[string]*directory.Person // 整理過的 DN → 人
 	set    map[string][]loginlog.Event  // 整理過的 DN → 現在的密碼是誰設的。只有還沒換成自己的密碼的人
@@ -81,7 +81,7 @@ func (b *Board) LoadLogins() error {
 	if err != nil {
 		return err
 	}
-	logs, err := b.d.o.Store.Logins(store.LoginQuery{Since: b.d.o.Now().Add(-day)})
+	logs, err := b.d.o.Store.LoginsToCheck(b.d.o.Now().Add(-day))
 	if err != nil {
 		return err
 	}
@@ -262,6 +262,19 @@ func (d *Desk) logAt() (time.Time, error) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	return at, err
+}
+
+// today 是這個人最近 24 小時的每一筆，舊的在前。loginsOf 少了連著的成功，只能拿來看有什麼問題。
+func (b *Board) today(p *directory.Person) []loginlog.Event {
+	if b.d.o.Store == nil {
+		return nil
+	}
+	events, err := b.loginsSince(p, b.d.o.Now().Add(-day))
+	if err != nil { // 剛剛才讀過，先用手上的
+		return b.loginsOf(p)
+	}
+	slices.Reverse(events)
+	return events
 }
 
 // loginsOf 是這個人最近 24 小時的，舊的在前。有的服務用 email 登入，所以兩個都找。
@@ -527,7 +540,7 @@ func (b *Board) View(uid string) (*View, error) {
 			v.Sudo = append(v.Sudo, r.CN)
 		}
 	}
-	events := b.loginsOf(p)
+	events := b.today(p)
 	v.Locked = b.lockedSpans(p, events)
 	v.Failures, v.Unseen, v.Fine = b.failures(events), b.unseen(p), v.fine()
 	for _, e := range slices.Backward(events) {

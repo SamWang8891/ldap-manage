@@ -9,6 +9,7 @@ import (
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/lang"
 	"ldapdesk/internal/secret"
+	"ldapdesk/internal/web"
 )
 
 // 鎖定自己的帳號：懷疑密碼外洩的人自己先擋下來，之後由管理的人恢復。
@@ -71,26 +72,39 @@ func (s *Site) lock(w http.ResponseWriter, r *http.Request, p *person, e *direct
 		ask(http.StatusUnprocessableEntity, s.t("請輸入目前密碼", "Enter your current password"))
 		return
 	}
+	// 這裡打錯 LDAP 也會算，所以和登入頁一起算，加起來要在 LDAP 鎖定之前停下來。外人在登入頁錯滿了，本人在這裡還有一次
+	ip := s.ip(r)
+	limit, wait := s.try(p.uid, ip)
+	if limit == nil {
+		log.Warn(failed, "reason", lang.Default.T("失敗次數過多，暫時阻擋", "too many failed attempts, blocked for now"))
+		stuck(http.StatusTooManyRequests, web.Blocked(s.cfg.Lang, wait))
+		return
+	}
 	switch err := s.recheck(p, typed); {
 	case err == nil:
 		p.wrongOld = 0
+		s.limit.Succeed(p.uid, ip) // LDAP 也歸零了
+		s.spare.Succeed(p.uid, ip)
 	case directory.Is(err, directory.BadLogin):
 		log.Warn(failed, "reason", err)
-		// 這裡打錯 LDAP 也會算，所以和登入頁一樣，要在 LDAP 鎖定之前停下來
 		if p.wrongOld++; p.wrongOld >= max(s.cfg.Lockout.MaxFailure-2, 1) {
 			s.people.End(w, r)
 			s.showLogin(w, r, http.StatusTooManyRequests, loginPage{Problem: []string{
-				s.t("目前密碼錯誤次數過多，已登出，帳號未鎖定", "Too many incorrect current passwords. You've been signed out, and your account wasn't locked"),
+				s.limit.Refused(s.cfg.Lang, lang.Err("目前密碼錯誤次數過多，已登出，帳號未鎖定", "Too many incorrect current passwords. You've been signed out, and your account wasn't locked"), p.uid, ip, typed),
 			}}, p.org, p.uid, nil)
 			return
 		}
-		ask(http.StatusForbidden, s.t("目前密碼錯誤", "Current password is incorrect"))
+		ask(http.StatusForbidden, s.limit.Refused(s.cfg.Lang, lang.Err("目前密碼錯誤", "Current password is incorrect"), p.uid, ip, typed))
 		return
 	case directory.Is(err, directory.AccountLocked): // 有人正在試他的密碼，十五分鐘後會自動解開，不能說已經安全了
+		limit.Undo(p.uid, ip) // 鎖住的時候 LDAP 不會再算
 		log.Warn(failed, "reason", err)
 		stuck(http.StatusForbidden, s.t("密碼錯誤次數過多，目前無法驗證密碼", "Too many wrong passwords were tried, so yours can't be checked right now"))
 		return
 	case directory.Is(err, directory.Unreachable):
+		if notSent(err) {
+			limit.Undo(p.uid, ip)
+		}
 		log.Error(failed, "cause", cause(err))
 		stuck(http.StatusServiceUnavailable, s.t("無法連線到帳號系統", "Can't reach the account system"))
 		return

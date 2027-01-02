@@ -23,6 +23,7 @@ type conn struct {
 	Gone   time.Time `json:"gone,omitzero"`    // 服務用 DN 查一個人、沒有查到的時間
 	Host   bool      `json:"host,omitempty"`   // 是主機的 sssd 開來檢查密碼的
 	Whole  []uint64  `json:"whole,omitempty"`  // 服務帳號的查詢，還不知道要哪些欄位的
+	Some   []uint64  `json:"some,omitempty"`   // 說了要哪些欄位，但是還沒有結果，後面可能還有
 	Ops    []op      `json:"ops,omitempty"`
 	Events []recent  `json:"events,omitempty"` // 之後還可能會變的
 }

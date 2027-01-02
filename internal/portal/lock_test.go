@@ -181,6 +181,90 @@ func TestLockLate(t *testing.T) {
 	}
 }
 
+// 借用他電腦的人不能在這裡猜密碼。LDAP 也會算，所以要在它鎖定之前停下來。
+func TestLockWrongPassword(t *testing.T) {
+	l := newLab(t)
+	p := l.person("hq")
+	b := p.browser()
+	for range 2 {
+		b.lock(l.pw()).want(403, "目前密碼錯誤")
+	}
+	b.lock(l.pw()).want(429, "目前密碼錯誤次數過多，已登出，帳號未鎖定")
+	b.get("/lock").wantTo("/login")
+	if p.mark() != nil || p.get("pwdAccountLockedTime") != "" || !p.can(labtest.People) {
+		t.Error("密碼沒有打對，什麼都不能改")
+	}
+}
+
+// 這裡和登入頁打錯的要加起來算，不然兩邊各錯幾次，LDAP 就把他鎖住了。
+func TestLockCountsWithLogin(t *testing.T) {
+	l := newLab(t)
+	p := l.person("hq")
+	b := p.browser()
+	b.lock(l.pw()).want(403, "目前密碼錯誤")
+	b.lock(l.pw()).want(403, "目前密碼錯誤。再錯一次需等待 20 分鐘")
+	b.lock(l.pw()).want(429, "已登出，帳號未鎖定。失敗次數過多，請於 20 分鐘後重試")
+	for range 3 {
+		b.login(p, l.pw()).want(429, "失敗次數過多")
+	}
+	if p.get("pwdAccountLockedTime") != "" || len(p.all("pwdFailureTime")) != 3 || !p.can(labtest.People) {
+		t.Errorf("LDAP 算到 %d 次", len(p.all("pwdFailureTime")))
+	}
+}
+
+// 外人在登入頁一直試，本人還有一次可以鎖定自己的帳號。全部加起來 LDAP 還是不能鎖。
+func TestLockWhileOthersGuess(t *testing.T) {
+	l := newLab(t)
+	p := l.person("hq")
+	guess := func() {
+		t.Helper()
+		for range 3 {
+			l.browser().login(p, l.pw()).want(403)
+		}
+		l.browser().login(p, l.pw()).want(429)
+	}
+	b := p.browser()
+	guess()
+	b.lock(l.pw()).want(403, "目前密碼錯誤")
+	b.lock(labtest.People).want(429, "帳號未鎖定。失敗次數過多，請於 20 分鐘後重試。請立即聯絡組織管理員或系統管理員")
+	if p.get("pwdAccountLockedTime") != "" || len(p.all("pwdFailureTime")) != 4 {
+		t.Errorf("LDAP 算到 %d 次", len(p.all("pwdFailureTime")))
+	}
+
+	p = l.person("hq")
+	b = p.browser()
+	guess()
+	b.lock(labtest.People).want(200, "帳號已鎖定")
+}
+
+// 做不到的時候要說清楚沒有鎖定，和馬上找誰。
+func TestLockRefused(t *testing.T) {
+	l := newLab(t)
+	now := "帳號未鎖定。"
+	ask := "請立即聯絡組織管理員或系統管理員"
+
+	p := l.person("hq") // 別人一直試他的密碼，LDAP 先鎖住了
+	b := p.browser()
+	p.set(directory.Replace("pwdAccountLockedTime", directory.FormatTime(time.Now())))
+	b.lock(labtest.People).want(403, now+"密碼錯誤次數過多，目前無法驗證密碼", ask)
+
+	p = l.person("hq") // 有到期日的，本人不能改，不然就可以自己延長
+	p.set(directory.Replace("pwdEndTime", directory.FormatTime(time.Now().Add(24*time.Hour))))
+	b = p.browser()
+	b.lock(labtest.People).want(409, now+"帳號設有到期日，無法自行鎖定", ask)
+	if p.mark() != nil || p.get("sambaAcctFlags") != "[U          ]" {
+		t.Error("沒有鎖定就什麼都不能改")
+	}
+
+	p = l.person("hq") // 還沒換掉別人設的密碼，只有一件事可以做
+	pw := l.pw()
+	p.reset(pw, true)
+	b = l.browser()
+	b.login(p, pw).wantTo("/")
+	b.get("/lock").wantTo("/")
+	b.lock(pw).wantTo("/")
+}
+
 // 斷線的時候不能說鎖好了，也不能說沒有鎖。
 func TestLockCut(t *testing.T) {
 	for _, x := range []struct {

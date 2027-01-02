@@ -24,6 +24,16 @@ func TestUses(t *testing.T) {
 		{"登入、查欄位、條件裡的欄位", join(accept(0, 1, "10.0.0.5"), bind(0, 1, 0, "cn=gitlab,{S}", 0),
 			ask(1, 1, 1, "(&(objectClass=inetOrgPerson)(memberOf=cn=x)(mail>=a))", "uid CN userCertificate;binary 1.1")),
 			[]string{"cn=gitlab attr cn", "cn=gitlab attr uid", "cn=gitlab attr usercertificate", "cn=gitlab filter mail", "cn=gitlab filter memberof", "cn=gitlab ip 10.0.0.5", "cn=gitlab login 10.0.0.5"}},
+		{"分成好幾行寫的每一行都算，別的查詢插在中間也一樣", join(bind(0, 1, 0, "cn=gitlab,{S}", 0), `1 conn=1 op=1 SRCH base="{B}" scope=2 deref=0 filter="(uid=a)"
+			1 conn=1 op=1 SRCH attr=uid mail
+			1 conn=1 op=2 SRCH base="{B}" scope=2 deref=0 filter="(uid=b)"
+			1 conn=1 op=1 SRCH attr=sshPublicKey
+			1 conn=1 op=2 SRCH attr=cn
+			1 conn=1 op=1 SRCH attr=loginShell
+			1.01 conn=1 op=1 SEARCH RESULT tag=101 err=0 qtime=0.1 etime=0.1 nentries=1 text=
+			1.01 conn=1 op=1 SRCH attr=late
+			1.02 conn=1 op=2 SEARCH RESULT tag=101 err=0 qtime=0.1 etime=0.1 nentries=1 text=`),
+			[]string{"cn=gitlab attr cn", "cn=gitlab attr loginshell", "cn=gitlab attr mail", "cn=gitlab attr sshpublickey", "cn=gitlab attr uid", "cn=gitlab filter uid"}},
 		{"沒有說要哪些就是全部都要", join(bind(0, 1, 0, "uid=unix-reader,{E}", 0), ask(1, 1, 1, "(uid=a)", "")),
 			[]string{"unix-reader attr *", "unix-reader filter uid"}},
 		{"IP 晚到", join(bind(0, 1, 0, "cn=gitlab,{S}", 0), accept(.04, 1, "10.0.0.5")), []string{"cn=gitlab ip 10.0.0.5", "cn=gitlab login 10.0.0.5"}},

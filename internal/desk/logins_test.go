@@ -2,7 +2,9 @@ package desk
 
 import (
 	"fmt"
+	"math/rand/v2"
 	"os"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -10,10 +12,13 @@ import (
 	"time"
 
 	"ldapdesk/internal/config"
+	"ldapdesk/internal/diagnose"
 	"ldapdesk/internal/directory"
+	"ldapdesk/internal/dn"
 	"ldapdesk/internal/labtest"
 	"ldapdesk/internal/lang"
 	"ldapdesk/internal/loginlog"
+	"ldapdesk/internal/store"
 )
 
 func TestTogether(t *testing.T) {
@@ -140,5 +145,147 @@ func TestAppNames(t *testing.T) {
 	}
 	if len(AppNames(&c, nil)) != len(names)-1 { // 連不到 LDAP，只少了設定檔沒寫的那個
 		t.Errorf("沒有名單的時候是 %v", AppNames(&c, nil))
+	}
+}
+
+// 不認得的名字可能是打在帳號欄的密碼，登入紀錄 7 天就刪，操作紀錄不會刪。所以只寫是哪一筆登入紀錄，原文不能留下來。
+func TestStrangerNotInAudit(t *testing.T) {
+	l := newLab(t)
+	const typed = "my-secret-pass1"
+	now := time.Now()
+	event := func(uid string, ago int) loginlog.Event {
+		return loginlog.Event{At: now.Add(-time.Duration(ago) * time.Minute), UID: uid, App: "gitlab", What: loginlog.Denied}
+	}
+	l.save(event(typed, 9), event("moved.away", 8), event(typed, 7), event("typed@mail.example.org", 6))
+	l.ok(l.store.Save(loginlog.Batch{Known: map[string]time.Time{"moved.away": now}}, store.Position{LastLine: now}))
+	d := l.as("admin.wang")
+	b, err := d.Load()
+	l.ok(err)
+	see := func(who string, rows int) {
+		t.Helper()
+		list, err := b.AllLogins(LoginFilter{Who: who})
+		l.ok(err)
+		people, total, err := b.Visitors(LoginFilter{Who: who})
+		l.ok(err)
+		if len(list) != rows || total != rows || rows > 0 && (len(people) != 1 || Numbered(people[0].ID) != Numbered(list[0].ID)) {
+			t.Errorf("找 %s 得到 %d 筆、%d 筆，應該是 %d：%+v", who, len(list), total, rows, people)
+		}
+	}
+	see(strings.ToUpper(typed), 2)
+	see("#1", 2) // 網址裡寫的是這個，找到的一樣
+	see("typed@mail.example.org", 1)
+	see("moved.away", 1) // 登入成功過，真的是帳號，要看得出是誰
+	see("never-tried", 0)
+	see("#999", 0)
+	list, err := l.store.Audits(store.AuditQuery{})
+	l.ok(err)
+	var got []string
+	for _, a := range slices.Backward(list) {
+		got = append(got, a.Target)
+	}
+	if want := []string{"不存在的帳號 #3", "不存在的帳號 #3", "不存在的帳號 #4", "moved.away", "不存在的帳號", "不存在的帳號"}; !slices.Equal(got, want) {
+		t.Errorf("記了 %q\n應該是 %q", got, want)
+	}
+	if got := TargetName(lang.EN, got[0]) + "|" + TargetName(lang.ZH, got[0]) + "|" + TargetName(lang.EN, "moved.away"); got != "No such account #3|不存在的帳號 #3|moved.away" {
+		t.Errorf("畫面上寫 %s", got)
+	}
+	// 用操作紀錄裡寫的也找得回那幾筆操作
+	if list, err := b.Audits(AuditFilter{Target: "不存在的帳號 #3", Action: sawLogins}); err != nil || len(list) != 2 {
+		t.Errorf("找到 %d 筆，%v", len(list), err)
+	}
+
+	m, err := l.as("mgr.mei").Load() // 組織管理員不能拿編號來看別人打了什麼
+	l.ok(err)
+	if n := m.Who("#1"); slices.Contains(n.UIDs, typed) || strings.Contains(n.Note, typed) {
+		t.Errorf("得到 %+v", n)
+	}
+}
+
+// 看板只留連著成功的最後一次，找到的問題要和全部都讀的時候一模一樣。他自己的頁面還是每一筆都列。
+func TestThinnedLoginsSameProblems(t *testing.T) {
+	kinds := []loginlog.What{loginlog.OK, loginlog.OK, loginlog.OK, loginlog.Denied, loginlog.Denied, loginlog.Locked, loginlog.NotFound, loginlog.NoAnswer, loginlog.Unlocked, loginlog.PasswordChanged, loginlog.ServiceDenied, loginlog.Restart}
+	found := map[string]int{}
+	for seed := range uint64(60) {
+		r := rand.New(rand.NewPCG(seed, 7))
+		w := newPaper(t)
+		who := []*directory.Person{w.person("hq", "jo.lin", "林喬", w.cfg.ServiceGroupDN("gitlab")), w.person("hq", "amy.wu", "吳艾美"), w.person("branch", "jo.lin", "林喬")}
+		for _, p := range who {
+			p.PwdChanged = w.now.Add(-time.Duration(r.IntN(30*60)) * time.Minute)
+			if r.IntN(4) == 0 {
+				p.Locked = w.now.Add(-time.Duration(r.IntN(900)) * time.Second)
+			}
+		}
+		for _, g := range w.s.Groups {
+			g.Modified = w.now.Add(-time.Duration(r.IntN(30*60)) * time.Minute)
+		}
+		var events []loginlog.Event
+		add := func(at time.Time, p *directory.Person, app string, what loginlog.What) {
+			e := loginlog.Event{At: at, UID: p.UID, DN: dn.Key(p.DN), App: app, IP: "192.0.2.1", What: what}
+			switch what {
+			case loginlog.NotFound:
+				if e.DN = ""; r.IntN(2) == 0 {
+					e.UID = p.Mail
+				}
+			case loginlog.ServiceDenied:
+				e.UID, e.DN = "cn="+app, "cn="+app+",ou=services,dc=example,dc=org"
+			case loginlog.Restart:
+				e = loginlog.Event{At: at, What: what}
+			}
+			events = append(events, e)
+		}
+		apps := []string{"gitlab", "mantis", ""}
+		for range r.IntN(60) {
+			add(w.now.Add(-time.Duration(r.IntN(26*3600))*time.Second), who[r.IntN(3)], apps[r.IntN(3)], kinds[r.IntN(len(kinds))])
+		}
+		if p, app := who[r.IntN(3)], apps[r.IntN(3)]; r.IntN(2) == 0 { // 一直用舊密碼重試的，中間也有成功的
+			for n := range 5 + r.IntN(30) {
+				at := w.now.Add(-time.Duration(n*6) * time.Minute)
+				add(at, p, app, loginlog.Denied)
+				if r.IntN(6) == 0 {
+					add(at.Add(time.Minute), p, app, loginlog.OK)
+				}
+			}
+		}
+		slices.SortStableFunc(events, func(a, b loginlog.Event) int { return a.At.Compare(b.At) })
+		w.log(w.now, events...)
+
+		b := w.board("admin.wang")
+		all := *b
+		logs, err := w.store.Logins(store.LoginQuery{Since: w.now.Add(-day)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		slices.Reverse(logs)
+		all.logs, all.byName = logs, map[string][]loginlog.Event{}
+		for _, e := range logs {
+			all.byName[e.UID] = append(all.byName[e.UID], e)
+		}
+		for _, p := range who {
+			got, want := b.problems(p), all.problems(p)
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("第 %d 次，%s：得到 %+v\n應該是 %+v", seed, p.DN, got, want)
+			}
+			for _, x := range want {
+				found[string(x.ID)]++
+			}
+			if got, want := b.today(p), all.loginsOf(p); len(got) != len(want) {
+				t.Errorf("第 %d 次，%s 的頁面列了 %d 筆，應該是 %d 筆", seed, p.DN, len(got), len(want))
+			}
+		}
+		server := func(b *Board) []diagnose.Finding {
+			return diagnose.Server(diagnose.ServerInput{Cfg: w.cfg, Snap: b.Snap, Logins: b.logs, LogAt: b.LogAt, Hashes: -1, Now: w.now})
+		}
+		got, want := server(b), server(&all)
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("第 %d 次，系統檢查得到 %+v\n應該是 %+v", seed, got, want)
+		}
+		for _, x := range want {
+			found[x.ID]++
+		}
+	}
+	for _, id := range []string{"locked", "retrying", "denied_service", "service_blind", "service_denied", "restarted"} {
+		if found[id] == 0 {
+			t.Errorf("隨機的資料裡沒有 %s，測不到：%v", id, found)
+		}
 	}
 }

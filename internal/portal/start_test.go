@@ -565,6 +565,48 @@ func TestLinkStaysOnServer(t *testing.T) {
 	q.wantPassword(new)
 }
 
+// 打開連結還沒設密碼就登出，下一個用這個瀏覽器的人不能接著設。
+func TestLogoutDropsLink(t *testing.T) {
+	l := newLab(t)
+	p := l.person("hq", "mantis")
+	b := l.browser()
+	b.open(p.link()).want(200)
+	b.post("/logout").wantTo("/login?why=out")
+	b.get("/start/set").want(410, "請重新開啟連結")
+	new := l.pw()
+	b.press(new).want(410, "未執行，密碼尚未設定")
+	if p.can(new) {
+		t.Error("登出之後還設得了密碼")
+	}
+
+	b.set(p.link(), new).wantTo("/start/done")
+	b.post("/logout")
+	b.get("/start/done").wantTo("/login")
+}
+
+// 登入著的瀏覽器打開了別人的連結，原本的人就要登出，不然拿到連結的人可以用他的帳號。壞掉的連結不算。
+func TestLinkSignsOutOthers(t *testing.T) {
+	l := newLab(t)
+	p, q := l.person("hq"), l.person("branch")
+	b := p.browser()
+	b.open("x").want(400)
+	b.open(q.linkWith(password.OneTime(), l.now().Add(-time.Hour))).want(410)
+	b.get("/").want(200)
+
+	b.open(q.link()).want(200)
+	b.get("/").wantTo("/login")
+	b.get("/keys").wantTo("/login?to=/keys")
+	b.open(q.link()).want(200)
+	key := newEd25519(t)
+	b.post("/keys", "key", key, "for", p.uid).want(409, "未執行", "該分頁屬於 "+p.uid+"，之後開啟了 "+q.uid+" 的連結，"+p.uid+" 已登出。若要變更 "+p.uid+" 的資料，請以 "+p.uid+" 重新登入")
+	b.post("/keys", "key", key, "for", "<b>我寫的</b>").wantTo("/login?why=over-post&to=/keys")
+	if len(p.all("sshPublicKey"))+len(q.all("sshPublicKey")) != 0 {
+		t.Error("兩個人的都不能動")
+	}
+	b.login(p, labtest.People).wantTo("/")
+	b.get("/").want(200)
+}
+
 // 不收 cookie 的瀏覽器打開連結，要說是為什麼，不能說開太久了。
 func TestLinkWithoutCookie(t *testing.T) {
 	l := newLab(t)

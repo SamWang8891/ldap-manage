@@ -267,6 +267,178 @@ func TestTruncated(t *testing.T) {
 	same(t, w.events(), want(t, lines))
 }
 
+// copytruncate 照 logrotate 的做法換檔：先複製，再把原本的清空，slapd 接著寫同一個檔案。
+func (w *world) copytruncate() {
+	w.t.Helper()
+	for age := 98; age >= 1; age-- {
+		if _, err := os.Stat(w.path(age)); err == nil {
+			if err := os.Rename(w.path(age), w.path(age+1)); err != nil {
+				w.t.Fatal(err)
+			}
+		}
+	}
+	b, err := os.ReadFile(w.path(0))
+	if err == nil {
+		err = os.WriteFile(w.path(1), b, 0o600)
+	}
+	if err == nil {
+		err = os.Truncate(w.path(0), 0)
+	}
+	if err != nil && !os.IsNotExist(err) {
+		w.t.Fatal(err)
+	}
+}
+
+// 用 copytruncate 換檔，不管清空之後又寫了多少、換了幾次、中間有沒有重開，都不能漏，也不能重複。
+func TestCopytruncate(t *testing.T) {
+	lines := sample(t, 2)
+	expect := want(t, lines)
+	for seed := range uint64(40) {
+		t.Run(fmt.Sprint(seed), func(t *testing.T) {
+			t.Parallel()
+			r := rand.New(rand.NewPCG(seed, 2))
+			w := newWorld(t)
+			for rest := lines; len(rest) > 0; {
+				n := min(1+r.IntN(60), len(rest))
+				w.write(strings.Join(rest[:n], ""))
+				rest = rest[n:]
+				for range r.IntN(4) {
+					switch r.IntN(4) {
+					case 0:
+						w.copytruncate()
+					case 1:
+						w.stop()
+					default:
+						w.catchUp()
+					}
+				}
+			}
+			w.catchUp()
+			same(t, w.events(), expect)
+		})
+	}
+}
+
+// 複本馬上就壓縮了，看不到。清空之後寫得和上次讀到的一樣長、更長，也要從頭讀。
+func TestTruncatedWithoutCopy(t *testing.T) {
+	lines := sample(t, 2)
+	for name, half := range map[string]int{"一樣長": len(lines) / 2, "更長": len(lines) / 4, "比較短": len(lines) * 3 / 4} {
+		for _, restart := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s，重開 %v", name, restart), func(t *testing.T) {
+				w := newWorld(t)
+				w.write(strings.Join(lines[:half], ""))
+				w.catchUp()
+				if restart {
+					w.stop()
+				}
+				if err := os.Truncate(w.path(0), 0); err != nil {
+					t.Fatal(err)
+				}
+				w.write(strings.Join(lines[half:], ""))
+				w.catchUp()
+				same(t, w.events(), want(t, lines))
+			})
+		}
+	}
+}
+
+// 整個資料夾搬過、從備份放回來，檔案都換了 inode。slapd 每條執行緒各寫各的，最後一行的時間可能比前一行早。
+func TestCopiedLog(t *testing.T) {
+	lines := sample(t, 2)
+	swapped := slices.Clone(lines)
+	half := len(lines) / 2
+	for !strings.Contains(lines[half-1], "RESULT tag=97 err=49") { // 停在一次登入剛好有結果的地方
+		half++
+	}
+	conn := strings.Fields(lines[half-1])[3]
+	bind := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, " "+conn+" op=0 BIND dn=") })
+	at, err := time.Parse(time.RFC3339Nano, strings.Fields(lines[bind])[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	half++ // 最後讀到的是它後面那一行，時間卻比它開始登入還早
+	_, rest, _ := strings.Cut(lines[half-1], " ")
+	swapped[half-1] = at.Add(-time.Millisecond).Format("2006-01-02T15:04:05.000000000Z ") + rest
+	expect := want(t, swapped)
+	for name, from := range map[string]int{"一模一樣": 0, "少了前面的": half / 2, "只剩最後一行": half - 1} {
+		for _, running := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s，正在跑 %v", name, running), func(t *testing.T) {
+				w := newWorld(t)
+				w.write(strings.Join(swapped[:half], ""))
+				w.catchUp()
+				if !running {
+					w.stop()
+				}
+				if err := os.WriteFile(w.path(0)+".new", []byte(strings.Join(swapped[from:half], "")), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Rename(w.path(0)+".new", w.path(0)); err != nil {
+					t.Fatal(err)
+				}
+				w.catchUp()
+				w.write(strings.Join(swapped[half:], ""))
+				w.catchUp()
+				same(t, w.events(), expect)
+			})
+		}
+	}
+}
+
+// 打在帳號欄的密碼只留 7 天，讀 log 的狀態裡也一樣，就算後來都沒有新的 log。
+func TestStateForgetsStrangers(t *testing.T) {
+	w := newWorld(t)
+	at := time.Date(2026, 12, 24, 1, 0, 0, 0, time.UTC)
+	for i, l := range []string{
+		`conn=1 fd=14 ACCEPT from IP=192.0.2.10:48569 (IP=0.0.0.0:636)`,
+		`conn=1 op=0 BIND dn="cn=gitlab,ou=services,dc=example,dc=org" method=128`,
+		`conn=1 op=0 RESULT tag=97 err=0 qtime=0.000024 etime=0.030072 text=`,
+		`conn=1 op=1 SRCH base="dc=example,dc=org" scope=2 deref=0 filter="(&(memberOf=cn=app-gitlab,ou=Groups,dc=example,dc=org)(uid=typed-in-the-wrong-box))"`,
+		`conn=1 op=1 SEARCH RESULT tag=101 err=0 qtime=0.000021 etime=0.001442 nentries=0 text=`,
+	} {
+		w.write(at.Add(time.Duration(i)*time.Millisecond).Format("2006-01-02T15:04:05.000000000Z") + " ldap slapd[16]: " + l + "\n")
+	}
+	w.catchUp()
+	kept := func() bool {
+		t.Helper()
+		p, _, err := w.db.Position()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Contains(string(p.Parser), "typed-in-the-wrong-box")
+	}
+	if len(w.events()) != 1 || !kept() {
+		t.Fatalf("測試資料不對：%+v", w.events())
+	}
+	day := 24 * time.Hour
+	if err := w.k.tidy(at.Add(6 * day)); err != nil || len(w.events()) != 1 || !kept() {
+		t.Errorf("還沒到期就刪了，%v", err)
+	}
+	if err := w.k.tidy(at.Add(8 * day)); err != nil || len(w.events()) != 0 || kept() {
+		t.Errorf("過了 8 天，紀錄剩 %d 筆，狀態裡還有 = %v，%v", len(w.events()), kept(), err)
+	}
+	backups, err := os.ReadDir(filepath.Join(w.cfg.DataDir, "backup"))
+	if err != nil || len(backups) != 2 {
+		t.Fatalf("備份 %v，%v", backups, err)
+	}
+	for _, f := range append(backups, nil) {
+		path := filepath.Join(w.cfg.DataDir, "ldapdesk.db")
+		if f != nil {
+			path = filepath.Join(w.cfg.DataDir, "backup", f.Name())
+		}
+		if b, err := os.ReadFile(path); err != nil || strings.Contains(string(b), "typed-in-the-wrong-box") {
+			t.Errorf("%s 裡還找得到，%v", filepath.Base(path), err)
+		}
+	}
+	// 之後還要能接著讀
+	lines := sample(t, 1)
+	w.stop()
+	w.write(strings.Join(lines, ""))
+	w.catchUp()
+	if len(w.events()) < 10 {
+		t.Errorf("接不下去，只有 %d 筆", len(w.events()))
+	}
+}
+
 // 資料夾裡還有別的檔案，和一行特別長的。
 func TestOtherThings(t *testing.T) {
 	lines := sample(t, 1)

@@ -53,12 +53,17 @@ func (p *Parser) reads(c *conn, n uint64, filter string, at time.Time) {
 			p.use(c, UseFilter, a, at)
 		}
 	}
-	c.Whole = append(c.Whole, n)
-	c.Whole = c.Whole[max(0, len(c.Whole)-maxOnConn):]
+	c.Whole = put(c.Whole, n)
 }
 
+// asksFor 是這次查詢要哪些欄位。欄位很多的話 slapd 會分成好幾行寫，每一行都要記，所以到有結果才忘掉。
 func (p *Parser) asksFor(c *conn, n uint64, names string, at time.Time) {
-	if c.Me.Kind != account || !c.forget(n) {
+	if c.Me.Kind != account {
+		return
+	}
+	if take(&c.Whole, n) {
+		c.Some = put(c.Some, n)
+	} else if !slices.Contains(c.Some, n) {
 		return
 	}
 	for name := range strings.FieldsSeq(names) {
@@ -70,17 +75,24 @@ func (p *Parser) asksFor(c *conn, n uint64, names string, at time.Time) {
 }
 
 func (p *Parser) gotAll(c *conn, n uint64, at time.Time) {
-	if c.forget(n) && c.Me.Kind == account {
+	take(&c.Some, n)
+	if take(&c.Whole, n) && c.Me.Kind == account {
 		p.use(c, UseAttr, AllAttrs, at)
 	}
 }
 
-// forget 說這一次查詢還沒說要哪些欄位，並且不用再等了。
-func (c *conn) forget(n uint64) bool {
-	i := slices.Index(c.Whole, n)
+// put 加上一次查詢。取消的查詢永遠不會有結果，所以只留最近的幾個。
+func put(list []uint64, n uint64) []uint64 {
+	list = append(list, n)
+	return list[max(0, len(list)-maxOnConn):]
+}
+
+// take 拿掉這一次查詢，說它本來在不在裡面。
+func take(list *[]uint64, n uint64) bool {
+	i := slices.Index(*list, n)
 	if i < 0 {
 		return false
 	}
-	c.Whole = slices.Delete(c.Whole, i, i+1)
+	*list = slices.Delete(*list, i, i+1)
 	return true
 }

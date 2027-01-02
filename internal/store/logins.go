@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"ldapdesk/internal/config"
 	"ldapdesk/internal/lang"
 	"ldapdesk/internal/loginlog"
 )
@@ -87,15 +88,39 @@ func (s *Store) LogAt() (time.Time, error) {
 	return p.LastLine, err
 }
 
+const selectLogins = `SELECT id, at, uid, dn, app, ip, what, by, locks, conn FROM login_event`
+
+func scanLogin(r *sql.Rows) (e loginlog.Event, err error) {
+	var at int64
+	err = r.Scan(&e.ID, &at, &e.UID, &e.DN, &e.App, &e.IP, &e.What, &e.By, &e.Locks, &e.Conn)
+	e.At = fromMicro(at)
+	return e, err
+}
+
 // Logins 找登入紀錄，新的在前。UIDs 裡的空字串不算，如果全部都是空字串就什麼都找不到，不會變成不限制。
 func (s *Store) Logins(q LoginQuery) ([]loginlog.Event, error) {
-	out, err := query(s.db, `SELECT id, at, uid, dn, app, ip, what, by, locks, conn FROM login_event`, q.filter(), q.Limit,
-		func(r *sql.Rows) (e loginlog.Event, err error) {
-			var at int64
-			err = r.Scan(&e.ID, &at, &e.UID, &e.DN, &e.App, &e.IP, &e.What, &e.By, &e.Locks, &e.Conn)
-			e.At = fromMicro(at)
-			return e, err
-		})
+	out, err := query(s.db, selectLogins, q.filter(), q.Limit, scanLogin)
+	if err != nil {
+		return nil, lang.Err("無法讀取登入紀錄：%s", "Can't read sign-ins: %s", err)
+	}
+	return out, nil
+}
+
+// LoginsToCheck 是 since 之後全部的人的，新的在前，用來檢查有沒有問題。
+// 同一個人在同一個服務連著成功的，只有最後一次有用，其他的不留。一天的紀錄大多是這種，全部留著很佔記憶體。
+func (s *Store) LoginsToCheck(since time.Time) ([]loginlog.Event, error) {
+	type who struct{ uid, dn, app string }
+	later := map[who]loginlog.What{} // 他在那個服務，後面那一筆是什麼
+	var q filter
+	q.between(since, time.Time{})
+	var out []loginlog.Event
+	err := each(s.db, selectLogins, q, 0, scanLogin, func(e loginlog.Event) {
+		w := who{e.UID, e.DN, e.App}
+		if e.What != loginlog.OK || later[w] != loginlog.OK {
+			out = append(out, e)
+		}
+		later[w] = e.What
+	})
 	if err != nil {
 		return nil, lang.Err("無法讀取登入紀錄：%s", "Can't read sign-ins: %s", err)
 	}
@@ -106,8 +131,8 @@ func (s *Store) Logins(q LoginQuery) ([]loginlog.Event, error) {
 func (s *Store) LoginTallies(q LoginQuery) ([]Tally, error) {
 	out, err := query(s.db, `SELECT uid, dn, app, what, count(*), max(at) AS at, max(id) AS id FROM login_event`, q.filter().group("uid, dn, app, what"), 0,
 		func(r *sql.Rows) (t Tally, err error) {
-			var at, id int64
-			err = r.Scan(&t.UID, &t.DN, &t.App, &t.What, &t.Times, &at, &id)
+			var at int64
+			err = r.Scan(&t.UID, &t.DN, &t.App, &t.What, &t.Times, &at, &t.ID)
 			t.Last = fromMicro(at)
 			return t, err
 		})
@@ -126,10 +151,10 @@ func (q LoginQuery) filter() filter {
 	}
 	f.oneOf("uid", names) // slapd 重啟那筆的帳號是空的，不能算在沒有 email 的人頭上
 	f.equal("app", q.App)
-	if _, err := netip.ParseAddr(q.IP); err == nil {
-		f.equal("ip", q.IP)
-	} else if q.IP != "" { // 只打了前面幾段
-		f.add("substr(ip, 1, length(?)) = ?", q.IP, q.IP)
+	if a, err := netip.ParseAddr(q.IP); err == nil {
+		f.equal("ip", config.SameIP(a))
+	} else if start := strings.TrimPrefix(strings.ToLower(q.IP), "::ffff:"); start != "" { // 只打了前面幾段
+		f.add("substr(ip, 1, length(?)) = ?", start, start)
 	}
 	f.equal("what", string(q.What))
 	if q.OnlyFailures {
@@ -139,19 +164,38 @@ func (q LoginQuery) filter() filter {
 	return f
 }
 
-// Prune 刪掉超過 keepDays 天的登入紀錄，回傳刪了幾筆。
-//
-// 不認識的名字只留 7 天，因為有人會把密碼打在帳號欄。所以只看名字是登入的人自己打的那幾種：
+// 不認識的名字只留這麼多天，因為有人會把密碼打在帳號欄。
+const strangerDays = 7
+
+// StrangersGone 是不認識的名字從什麼時候以前的都要忘掉，不只登入紀錄，每一個記著它的地方都是。
+func StrangersGone(now time.Time) time.Time { return now.Add(-strangerDays * 24 * time.Hour) }
+
+// strangers 是不認識的名字。只看名字是登入的人自己打的那幾種：
 // slapd 重啟沒有名字，服務帳號和 cn=admin 不是打在帳號欄的，改密碼和解鎖成功就代表真的有這個帳號。
+const strangers = `what IN ('denied', 'locked', 'no_answer', 'refused', 'not_found')
+	AND uid <> '` + loginlog.AdminUID + `' AND uid NOT IN (SELECT uid FROM known_name)`
+
+// KnownNames 是登入成功過，或被服務查到過的帳號和 email。別的名字可能是打在帳號欄的密碼。
+func (s *Store) KnownNames() (map[string]bool, error) {
+	out := map[string]bool{}
+	err := read(s.db, `SELECT uid FROM known_name`, func(r *sql.Rows) (name string, err error) {
+		err = r.Scan(&name)
+		return name, err
+	}, func(name string) { out[name] = true })
+	if err != nil {
+		return nil, lang.Err("無法讀取登入紀錄：%s", "Can't read sign-ins: %s", err)
+	}
+	return out, nil
+}
+
+// Prune 刪掉超過 keepDays 天的登入紀錄，和過期的不認識的名字，回傳刪了幾筆。
 func (s *Store) Prune(now time.Time, keepDays int) (int64, error) {
-	daysAgo := func(n int) int64 { return now.Add(-time.Duration(n) * 24 * time.Hour).UnixMicro() }
-	r, err := s.db.Exec(`DELETE FROM login_event WHERE at < ? OR (at < ?
-		AND what IN ('denied', 'locked', 'no_answer', 'refused', 'not_found')
-		AND uid <> ? AND uid NOT IN (SELECT uid FROM known_name))`, daysAgo(keepDays), daysAgo(7), loginlog.AdminUID)
+	oldest := now.Add(-time.Duration(min(keepDays, config.MaxKeepDays)) * 24 * time.Hour).UnixMicro()
+	r, err := s.db.Exec(`DELETE FROM login_event WHERE at < ? OR (at < ? AND `+strangers+`)`, oldest, StrangersGone(now).UnixMicro())
 	if err != nil {
 		return 0, lang.Err("無法刪除舊的登入紀錄：%s", "Can't delete old sign-ins: %s", err)
 	}
-	if err := s.pruneUses(daysAgo(keepDays)); err != nil {
+	if err := s.pruneUses(oldest); err != nil {
 		return 0, err
 	}
 	// 刪掉的字還留在 -wal 裡，那個檔案平常不會變短。有人正在讀的話這次清不掉，也不算錯，明天會再清

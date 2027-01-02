@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"maps"
+	"net/netip"
 	"slices"
 	"strings"
 	"sync"
@@ -24,7 +25,7 @@ const (
 	ipTries  = 20
 	ipWindow = 15 * time.Minute
 
-	// 最多記幾個帳號、幾個 IP。平常同時在登入的人很少，會滿一定是有人拿幾百個 IP 在灌
+	// 最多記幾個帳號、幾個來源。平常同時在登入的人很少，會滿一定是有人拿幾百個來源在灌，這時候怎麼辦看 makeRoom
 	maxKeys    = 10_000
 	cleanEvery = time.Minute
 )
@@ -55,7 +56,7 @@ func NewLimiter(l config.Lockout, now func() time.Time) *Limiter {
 // Try 要在送到 LDAP 之前叫。它先當作會失敗、算一次，所以同時送很多個也只會放行上限那幾個。
 // ok 是 false 就不要送，wait 是多久之後可以再試。
 func (l *Limiter) Try(account, ip string) (wait time.Duration, ok bool) {
-	account = sameAccount(account)
+	account, ip = sameAccount(account), sameSource(ip)
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()
@@ -65,10 +66,6 @@ func (l *Limiter) Try(account, ip string) (wait time.Duration, ok bool) {
 		l.cleaned = now
 	}
 	wait = max(l.accounts.wait(account, now), l.ips.wait(ip, now))
-	if len(l.accounts.at) >= maxKeys || len(l.ips.at) >= maxKeys {
-		// 滿了寧可先全部擋住。丟掉舊的來騰位置的話，灌一堆假帳號就能把別人錯的次數洗掉，再把他鎖住
-		wait = max(wait, cleanEvery-now.Sub(l.cleaned))
-	}
 	if wait > 0 {
 		return wait, false // 沒有送出去的不用記，不然一直試的人會越等越久
 	}
@@ -83,7 +80,7 @@ func (l *Limiter) Try(account, ip string) (wait time.Duration, ok bool) {
 //
 // IP 只拿掉這一次，前面的還在，不然有帳號的人每猜幾次就登入一下自己的，就能一直猜別人的密碼。
 func (l *Limiter) Succeed(account, ip string) {
-	account = sameAccount(account)
+	account, ip = sameAccount(account), sameSource(ip)
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()
@@ -104,7 +101,7 @@ func (l *Limiter) Reset(account string, at time.Time) {
 // 鎖住的時候算下去的話，別人幫他解鎖之後，密碼打對了還是會被我們擋住。
 // 已經送出去才逾時的不要叫，LDAP 那邊可能已經算他錯一次了。
 func (l *Limiter) Undo(account, ip string) {
-	account = sameAccount(account)
+	account, ip = sameAccount(account), sameSource(ip)
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.accounts.undo(account, ip)
@@ -156,7 +153,7 @@ func AtLeast(l lang.Lang, d time.Duration) string {
 
 // left 是還能試幾次，還有用完之後要等多久。帳號和 IP 看比較少的那個，一樣少的話看要等比較久的。
 func (l *Limiter) left(account, ip string) (n int, wait time.Duration) {
-	account = sameAccount(account)
+	account, ip = sameAccount(account), sameSource(ip)
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()
@@ -173,7 +170,20 @@ func sameAccount(s string) string {
 	return uid
 }
 
-// attempt 是放行過的一次。from 在帳號那邊是從哪個 IP 來的，在 IP 那邊是試了哪個帳號。
+// sameSource 是同一個來源的人共用的名字。IPv6 一個網段最小是 /64，裡面的位址一台機器可以隨便換，所以整段算同一個。
+// IPv4 一個位址算一個，寫成 ::ffff:192.0.2.1 的也是。看不懂的照原本的算。
+func sameSource(ip string) string {
+	a, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ip
+	}
+	if a = plain(a); a.Is4() {
+		return a.String()
+	}
+	return netip.PrefixFrom(a, 64).Masked().String()
+}
+
+// attempt 是放行過的一次。from 在帳號那邊是從哪個來源來的，在來源那邊是試了哪個帳號。
 type attempt struct {
 	when time.Time
 	from string
@@ -205,8 +215,31 @@ func (a *attempts) left(key string, now time.Time) (n int, wait time.Duration) {
 }
 
 func (a *attempts) add(key, from string, now time.Time) {
+	if len(a.at) >= maxKeys && len(a.at[key]) == 0 {
+		a.makeRoom(now)
+	}
 	at := append(a.at[key], attempt{now, from})
 	a.at[key] = at[max(0, len(at)-a.limit):]
+}
+
+// makeRoom 在滿了的時候丟掉一個：次數最少的，一樣多的丟最久沒動的。過期的次數是 0，所以最先丟。
+//
+// 不能滿了就全部擋住，不然灌滿的人就讓大家都登不進去。也不能只丟最舊的，不然灌一堆假名字就能把別人錯的次數洗掉，
+// 再把他鎖住。這樣丟的話，灌進來的假名字只會擠掉彼此：要洗掉錯過 n 次的，得讓整張表的每一個都錯 n 次以上。
+func (a *attempts) makeRoom(now time.Time) {
+	least, fewest, oldest := "", -1, time.Time{}
+	for key, at := range a.at {
+		n, last := 0, at[len(at)-1].when
+		for _, x := range at {
+			if now.Sub(x.when) < a.window {
+				n++
+			}
+		}
+		if fewest < 0 || n < fewest || n == fewest && last.Before(oldest) {
+			least, fewest, oldest = key, n, last
+		}
+	}
+	delete(a.at, least)
 }
 
 // undo 拿掉 from 最近的一次。

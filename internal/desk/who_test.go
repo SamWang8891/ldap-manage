@@ -127,10 +127,10 @@ func TestLoginsByName(t *testing.T) {
 	}
 	at := func(ago int) time.Time { return now.Add(-time.Duration(ago) * time.Minute).UTC() }
 	for i, want := range []Visitor{
-		{UID: "cn=vpn-lookup", Apps: []string{"VPN"}, Times: 1, Failed: 1, Last: at(4)},
-		{UID: other, Name: "測試" + other, Apps: []string{"Mantis"}, Times: 1, Last: at(5)},
-		{UID: uid, Name: "測試" + uid, Apps: []string{"VPN", "GitLab"}, Times: 3, Failed: 1, Last: at(6)},
-		{UID: "nobody.here", Apps: []string{"GitLab"}, Times: 1, Failed: 1, Last: at(9)},
+		{ID: 6, UID: "cn=vpn-lookup", Apps: []string{"VPN"}, Times: 1, Failed: 1, Last: at(4)},
+		{ID: 5, UID: other, Name: "測試" + other, Apps: []string{"Mantis"}, Times: 1, Last: at(5)},
+		{ID: 4, UID: uid, Name: "測試" + uid, Apps: []string{"VPN", "GitLab"}, Times: 3, Failed: 1, Last: at(6)},
+		{ID: 1, UID: "nobody.here", Apps: []string{"GitLab"}, Times: 1, Failed: 1, Last: at(9)},
 	} {
 		if got := list[i]; fmt.Sprint(got) != fmt.Sprint(want) {
 			t.Errorf("第 %d 個\n得到   %v\n應該是 %v", i+1, got, want)
@@ -145,7 +145,7 @@ func TestLoginsByName(t *testing.T) {
 		targets = append(targets, a.Target)
 	}
 	slices.Sort(targets)
-	if want := []string{"nobody.at.all", "nobody.here", uid, "vpn", "全部"}; !slices.Equal(targets, want) {
+	if want := []string{uid, "vpn", "不存在的帳號", "不存在的帳號 #1", "全部"}; !slices.Equal(targets, want) {
 		t.Errorf("記了 %q，應該是 %q", targets, want)
 	}
 

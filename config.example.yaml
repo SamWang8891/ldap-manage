@@ -165,7 +165,7 @@ lockout:                    # 要和 people_policy 那份一樣，ldapdesk check
 
 logins:
   file: /logs/slapd.log
-  keep_days: 400
+  keep_days: 400            # 最多 36500
   known_ips:                # 給 IP 取名稱，畫面上會寫在 IP 旁邊。slapd 看到的是服務所在的機器，不是使用者的電腦
     192.0.2.10: 放服務的主機
     192.0.2.53: NAS

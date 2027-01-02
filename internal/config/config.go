@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/netip"
 	"os"
 	"reflect"
@@ -290,8 +291,20 @@ func parse(b []byte, l lang.Lang) (*Config, error) {
 			*d = n
 		}
 	}
+	for ip, name := range maps.Clone(c.Logins.KnownIPs) { // 登入紀錄裡的是整理過的，寫法不一樣就對不到名稱
+		if a, err := netip.ParseAddr(ip); err == nil {
+			delete(c.Logins.KnownIPs, ip)
+			c.Logins.KnownIPs[SameIP(a)] = name
+		}
+	}
 	return c, nil
 }
+
+// MaxKeepDays 是登入紀錄最多留幾天。再大的話換算成時間會放不下，反而刪掉最近的。
+const MaxKeepDays = 36500
+
+// SameIP 是 IP 在登入紀錄裡的寫法。::ffff:192.0.2.1 和 192.0.2.1 是同一個。
+func SameIP(a netip.Addr) string { return a.Unmap().WithZone("").String() }
 
 // dns 是所有寫 DN 的欄位。逗號後面的空格要先拿掉，不然直接放進權限規則，就什麼都比對不到。
 func (c *Config) dns() []*string {

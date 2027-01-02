@@ -2,6 +2,7 @@ package store
 
 import (
 	"bytes"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -9,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"ldapdesk/internal/config"
 	"ldapdesk/internal/loginlog"
 )
 
@@ -194,9 +196,9 @@ func TestLoginTallies(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []Tally{
-		{"ming.wang", branch, "gitlab", loginlog.OK, 1, at(3)},
-		{"ming.wang", hq, "gitlab", loginlog.Denied, 1, at(2)},
-		{"ming.wang", hq, "gitlab", loginlog.OK, 2, at(1)},
+		{"ming.wang", branch, "gitlab", loginlog.OK, 1, at(3), 4},
+		{"ming.wang", hq, "gitlab", loginlog.Denied, 1, at(2), 3},
+		{"ming.wang", hq, "gitlab", loginlog.OK, 2, at(1), 2},
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("得到 %+v\n應該是 %+v", got, want)
@@ -402,5 +404,72 @@ func TestPruneWhileReading(t *testing.T) {
 	defer db.Close()
 	if n, err := (&Store{db}).Prune(noon, 400); err != nil || n != 1 {
 		t.Errorf("刪了 %d 筆，%v", n, err)
+	}
+}
+
+// 檢查有沒有問題的時候，同一個人在同一個服務連著成功的只要最後一次，其他的一筆都不能少。
+func TestLoginsToCheck(t *testing.T) {
+	s := temp(t)
+	var add []loginlog.Event
+	put := func(uid, app string, what loginlog.What) {
+		n := len(add)
+		add = append(add, loginlog.Event{ID: int64(n + 1), At: noon.Add(time.Duration(n/2) * time.Second), UID: uid, DN: "uid=" + uid, App: app, What: what}) // 兩筆兩筆同一個時間
+	}
+	put("old", "gitlab", loginlog.Denied) // 太早的
+	put("old", "gitlab", loginlog.Denied)
+	for range 3 {
+		put("ming.wang", "gitlab", loginlog.OK)
+		put("jh.lin", "gitlab", loginlog.OK)
+		put("ming.wang", "vpn", loginlog.OK)
+	}
+	put("ming.wang", "gitlab", loginlog.Denied)
+	put("ming.wang", "gitlab", loginlog.Denied)
+	put("ming.wang", "gitlab", loginlog.OK)
+	put("ming.wang", "gitlab", loginlog.OK)
+	save(t, s, loginlog.Batch{Add: add})
+	got, err := s.LoginsToCheck(noon.Add(time.Second))
+	if want := []int64{15, 13, 12, 11, 10, 9}; err != nil || !slices.Equal(ids(got), want) {
+		t.Errorf("得到 %v，應該是 %v，%v", ids(got), want, err)
+	}
+	if len(got) > 0 && got[0] != add[14] {
+		t.Errorf("得到 %+v", got[0])
+	}
+}
+
+// 同一個 IP 怎麼寫都要找得到。
+func TestSameIPWrittenDifferently(t *testing.T) {
+	s := temp(t)
+	save(t, s, loginlog.Batch{Add: []loginlog.Event{ // 紀錄裡的都是整理過的
+		{ID: 1, At: noon, UID: "a", What: loginlog.OK, IP: "2001:db8::1"}, {ID: 2, At: noon, UID: "a", What: loginlog.OK, IP: "192.0.2.53"}, {ID: 3, At: noon, UID: "a", What: loginlog.OK, IP: "::1"},
+	}})
+	for typed, want := range map[string]int64{
+		"2001:db8::1": 1, "2001:DB8::1": 1, "2001:0db8:0:0:0:0:0:1": 1, "2001:db8::1%eth0": 1, "2001:DB8:": 1, "2001:": 1,
+		"192.0.2.53": 2, "::ffff:192.0.2.53": 2, "::FFFF:c000:235": 2, "192.0.2": 2, "::ffff:192.0.": 2, "0:0:0:0:0:0:0:1": 3,
+	} {
+		if got := ids(logins(t, s, LoginQuery{IP: typed})); !slices.Equal(got, []int64{want}) {
+			t.Errorf("%s 找到 %v，應該是 %d", typed, got, want)
+		}
+	}
+	for _, typed := range []string{"192.0.2.5", "2001:db8::2", "nothing"} {
+		if got := ids(logins(t, s, LoginQuery{IP: typed})); len(got) != 0 {
+			t.Errorf("%s 不該找到 %v", typed, got)
+		}
+	}
+}
+
+// 寫很大的數字是想一直留著，不能因為算出來的時間放不下，反而刪掉最近的。
+func TestPruneKeepsEverythingWhenHuge(t *testing.T) {
+	for _, keep := range []int{config.MaxKeepDays, 106_752, 999_999, math.MaxInt} {
+		s := temp(t)
+		save(t, s, loginlog.Batch{
+			Add:   []loginlog.Event{{ID: 1, At: noon.Add(-day), UID: "jh.lin", What: loginlog.OK}, {ID: 2, At: noon.Add(-4000 * day), UID: "jh.lin", What: loginlog.OK}},
+			Known: map[string]time.Time{"jh.lin": noon}, Uses: map[loginlog.Use]time.Time{{Account: "cn=gitlab", Kind: loginlog.UseAttr, Value: "uid"}: noon.Add(-day)},
+		})
+		if n, err := s.Prune(noon, keep); err != nil || n != 0 {
+			t.Errorf("留 %d 天，卻刪了 %d 筆，%v", keep, n, err)
+		}
+		if uses, err := s.ServiceUses(time.Time{}); err != nil || len(uses) != 1 {
+			t.Errorf("留 %d 天，服務帳號的紀錄剩 %d 筆，%v", keep, len(uses), err)
+		}
 	}
 }

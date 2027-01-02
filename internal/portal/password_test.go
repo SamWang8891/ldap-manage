@@ -304,7 +304,7 @@ func TestChangedByOthers(t *testing.T) {
 		b, c := p.browser(), q.browser()
 		x.do(p)
 		new := l.pw()
-		b.follow(b.change(labtest.People.Reveal(), new.Reveal(), new.Reveal()).wantTo(over)).want(200, "權限或密碼已變更，請重新登入")
+		b.follow(b.change(labtest.People.Reveal(), new.Reveal(), new.Reveal()).wantTo(over+"-post")).want(200, "未執行，權限或密碼已變更，請重新登入")
 		b.get("/").wantTo("/login")
 		if x.name != "搬到別的組織" && p.can(new) {
 			t.Errorf("%s：密碼還是改掉了", x.name)

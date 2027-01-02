@@ -1,13 +1,16 @@
 package store
 
 import (
+	"database/sql"
 	"errors"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
 	"time"
 
 	"ldapdesk/internal/lang"
+	"ldapdesk/internal/loginlog"
 )
 
 const (
@@ -47,10 +50,40 @@ func (s *Store) backup(dir string, now time.Time, keep int) error {
 	if _, err := s.db.Exec(`VACUUM INTO ?`, tmp); err != nil {
 		return err
 	}
+	if err := dropStrangers(tmp); err != nil {
+		return err
+	}
 	if err := os.Rename(tmp, done); err != nil {
 		return err
 	}
 	return removeOld(dir, keep)
+}
+
+// dropStrangers 拿掉備份裡不認識的名字，一天都不留：備份放得比較久，而那可能是打在帳號欄的密碼。
+func dropStrangers(path string) error {
+	u := url.URL{Scheme: "file", OmitHost: true, Path: path, RawQuery: "_pragma=secure_delete(1)&_pragma=journal_mode(memory)&_pragma=temp_store(memory)"}
+	db, err := sql.Open("sqlite", u.String())
+	if err != nil {
+		return err
+	}
+	s := &Store{db}
+	defer s.Close()
+	if _, err := db.Exec(`DELETE FROM login_event WHERE ` + strangers); err != nil {
+		return err
+	}
+	known, err := s.KnownNames()
+	if err != nil {
+		return err
+	}
+	p, _, err := s.Position()
+	if err != nil {
+		return err
+	}
+	if state, err := loginlog.WithoutStrangers(p.Parser, known); err == nil { // 看不懂的話，collect 本來就接不下去，照原本的留著
+		_, err = db.Exec(`UPDATE collect_state SET parser = ?`, string(state))
+		return err
+	}
+	return nil
 }
 
 // removeOld 只留最新的 keep 份。別的檔名是人放的，不動。

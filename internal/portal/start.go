@@ -61,6 +61,8 @@ func (s *Site) openLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	conn.Close()
+	s.people.End(w, r) // 原本登入的可能是別人，不能留著讓打開連結的人用
+	s.ready.End(w, r)
 	s.opened.End(w, r)
 	s.opened.Start(w, rand.Text(), c) // 每次都當成不同的人：在聊天室裡打開，又改用電腦打開，兩邊都要能用
 	http.Redirect(w, r, "/start/set", http.StatusSeeOther)
@@ -231,11 +233,16 @@ func (s *Site) tryLink(c link.Claims, ip string) (limit *web.Limiter, wait time.
 	made := c.Expires.Add(-time.Duration(s.cfg.PasswordLink.Hours) * time.Hour)
 	s.limit.Reset(c.UID, made)
 	s.spare.Reset(c.UID, made)
-	wait, ok := s.limit.Try(c.UID, ip)
+	return s.try(c.UID, ip)
+}
+
+// try 先算在登入頁那邊，錯滿了再用多留的那一次。
+func (s *Site) try(uid, ip string) (limit *web.Limiter, wait time.Duration) {
+	wait, ok := s.limit.Try(uid, ip)
 	if ok {
 		return s.limit, 0
 	}
-	other, ok := s.spare.Try(c.UID, ip)
+	other, ok := s.spare.Try(uid, ip)
 	if ok {
 		return s.spare, 0
 	}
@@ -286,6 +293,9 @@ type startPage struct {
 func (s *Site) showStart(w http.ResponseWriter, r *http.Request, code int, c link.Claims, problem string, wrong map[string]string) {
 	p := startPage{page: s.page(r), Person: cmp.Or(c.Name, c.UID), Account: c.UID, Org: s.orgName(s.cfg.OrgOf(c.DN)), Problem: problem}
 	p.Start = true
+	// 和登入之後的頁面一樣，時間到了畫面自己清掉，產生的密碼才不會一直留在上面
+	left := min(s.opened.Left(r), c.Expires.Sub(s.now()))
+	p.Left, p.Over = int(left.Seconds())+1, "/start/set"
 	if code != http.StatusOK {
 		p.Status = s.failed()
 	}

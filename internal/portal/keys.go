@@ -95,7 +95,10 @@ func keysHome(w http.ResponseWriter, r *http.Request) {
 func (s *Site) addKey(w http.ResponseWriter, r *http.Request, p *person, e *directory.Entry) {
 	typed, called := r.PostForm.Get("key"), r.PostForm.Get("called")
 	refuse := func(code int, where string, err error) {
-		x := keysPage{Called: field{Value: called}}
+		x := keysPage{}
+		if sshkey.CanShow(called) { // 也可能貼錯格了
+			x.Called.Value = called
+		}
 		text := s.cfg.Err(err)
 		if x.Private = errors.Is(err, sshkey.ErrPrivateKey); x.Private {
 			x.Called.Value = ""
@@ -113,6 +116,9 @@ func (s *Site) addKey(w http.ResponseWriter, r *http.Request, p *person, e *dire
 	have := e.All("sshPublicKey")
 	k, err := sshkey.Parse(typed)
 	where := "key"
+	if !errors.Is(err, sshkey.ErrPrivateKey) && sshkey.IsPrivate(called) { // 公鑰也填錯的話，要先說的是這個
+		err, where = sshkey.ErrPrivateKey, "called"
+	}
 	if err == nil {
 		if k, err = k.Named(called); err != nil {
 			where = "called"

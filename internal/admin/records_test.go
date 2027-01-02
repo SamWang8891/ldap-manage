@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -203,6 +204,20 @@ func TestLogins(t *testing.T) {
 		t.Errorf("照人看是 %q", got)
 	}
 	b.press("my.secret.word "+clock(6)).want(200, "共 1 筆", "找不到使用者「my.secret.word」") // 不是我們的帳號要說
+	// 可能是打在帳號欄的密碼，所以網址裡不能有，那會留在瀏覽紀錄和 proxy 的 log 裡。操作紀錄不會刪，也不能有
+	one := b.where()
+	if !regexp.MustCompile(`^/logins\?.*who=%23\d+$`).MatchString(one) {
+		t.Errorf("點進去是 %s", one)
+	}
+	for _, page := range []string{"/logins?what=failed", "/logins?what=failed&by=people", one, one + "&row=" + b.at.Query().Get("who")[1:]} {
+		if b.open(page); !strings.Contains(b.main(), "my.secret.word") || regexp.MustCompile(`(href|action)="[^"]*my.secret.word`).MatchString(b.body) {
+			t.Errorf("%s 的連結裡有他打的字", page)
+		}
+	}
+	b.press("此帳號的登入").want(200, "共 1 筆")
+	if list, err := l.store.Audits(store.AuditQuery{}); err != nil || strings.Contains(fmt.Sprint(list), "my.secret.word") || !strings.Contains(fmt.Sprint(list), "不存在的帳號 #") {
+		t.Errorf("操作紀錄裡有他打的字：%+v %v", list, err)
+	}
 	b.open("/logins?what=failed").press("依使用者").press("cn=admin "+clock(7)).want(200, "共 1 筆", "cn=admin 是管理帳號，不是使用者")
 	b.open("/logins?what=failed").press("依使用者")
 	if b.press("套用"); b.at.Query().Get("by") != "people" || len(b.rows()) != len(got) {

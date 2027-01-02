@@ -8,6 +8,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"ldapdesk/internal/config"
 )
 
 const (
@@ -70,7 +72,7 @@ func peer(s string) (ip string, ok bool) {
 	if err != nil {
 		return "", false
 	}
-	return a.Addr().Unmap().WithZone("").String(), true
+	return config.SameIP(a.Addr()), true
 }
 
 // conditions 是搜尋條件裡的每一個「欄位=值」，不包含「不是」裡面的。

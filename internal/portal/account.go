@@ -111,6 +111,11 @@ func (s *Site) member(do action) http.HandlerFunc {
 		}
 		p, ok := s.people.Get(r)
 		if !ok {
+			c, opened := s.opened.Get(r)
+			if who, ok := web.CleanUID(r.PostForm.Get("for")); ok && opened && who != c.UID {
+				s.tookOver(w, r, who, c.UID)
+				return
+			}
 			s.askWhy(w, r, "over"+suffix)
 			return
 		}
@@ -133,7 +138,7 @@ func (s *Site) member(do action) http.HandlerFunc {
 		case err == nil:
 			do(w, r, p, e)
 		case errors.Is(err, errChanged):
-			s.leave(w, r, "changed")
+			s.leave(w, r, "changed"+suffix)
 		case !p.conn.Alive():
 			s.leave(w, r, "cut"+suffix)
 		default:
@@ -152,6 +157,14 @@ func (s *Site) otherTab(page, now string) note {
 	return note{Text: s.t("未執行", "Nothing was changed"), Bad: true, More: s.t(
 		"該分頁屬於%s，目前登入的是%s。若要變更%[1]s的資料，請先登出，再以%[1]s登入",
 		"That tab belongs to %s, but you're signed in as %s. To make changes for %[1]s, sign out, then sign in as %[1]s", uid, now)}
+}
+
+// tookOver 是這一頁打開之後，又打開了別人的連結，原本登入的人已經登出。who 是這一頁的，now 是連結的。
+func (s *Site) tookOver(w http.ResponseWriter, r *http.Request, who, now string) {
+	s.tell(w, r, http.StatusConflict, message{Title: s.t("未執行", "Nothing was changed"), Text: []string{
+		s.t("該分頁屬於%s，之後開啟了%s的連結，%[1]s已登出。若要變更%[1]s的資料，請以%[1]s重新登入",
+			"That tab belongs to %s, who was signed out when the link for %s was opened. To make changes for %[1]s, sign in again as %[1]s", who, now),
+	}, Next: s.t("登入我的帳號", "Sign in to my account"), NextTo: loginURL(tabOf(r.URL.Path), "")})
 }
 
 // askWhy 帶沒登入的人去登入頁。

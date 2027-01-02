@@ -258,6 +258,31 @@ func TestKeyClassMissing(t *testing.T) {
 
 var deleteLink = regexp.MustCompile(`href="/keys/delete\?id=([0-9a-f]{64})&amp;for=[a-z0-9]+" aria-label="刪除 ?([^"]*)"`)
 
+// 私鑰貼到「電腦名稱」，不管公鑰那一格填得對不對，都不能印回頁面，也要說那把不安全了。
+func TestPrivateKeyAsName(t *testing.T) {
+	l := newLab(t)
+	b := l.person("hq").browser()
+	const marker = "bWFya2Vy"
+	for name, private := range map[string]string{
+		"有開頭":   "-----BEGIN OPENSSH PRIVATE KEY----- " + marker,
+		"RSA":   "-----BEGIN RSA PRIVATE KEY-----" + marker,
+		"PuTTY": "PuTTY-User-Key-File-3: ssh-ed25519 Private-Lines: 1 " + marker,
+		"沒有開頭":  "b3BlbnNzaC1rZXktdjEA" + marker,
+	} {
+		for _, typed := range []string{"", "not a key", newEd25519(t), "/home/me/.ssh/id_ed25519.pub", "-----BEGIN OPENSSH PRIVATE KEY-----\n" + marker} {
+			a := b.post("/keys", "key", typed, "called", private).want(422, "這是私鑰，不能提供給任何人。這把金鑰已不安全").without(marker)
+			if strings.Count(a.body, `class="warning"`) != 1 || strings.Contains(a.body, "ssh-ed25519 AAAA") && !strings.Contains(a.body, `placeholder="ssh-ed25519 AAAA…"`) {
+				t.Errorf("%s，公鑰是 %.10q：%s", name, typed, a.text)
+			}
+		}
+	}
+	// 只貼到中間的一段，看不出來是什麼，也不要放回去
+	b.post("/keys", "key", "not a key", "called", strings.Repeat("Ab1/", 15)).want(422, "這不是 SSH 金鑰").without("Ab1/")
+	if a := b.post("/keys", "key", "not a key", "called", "work-laptop").want(422); !strings.Contains(a.body, `value="work-laptop"`) {
+		t.Error("一般的名稱要留著")
+	}
+}
+
 // LDAP 裡有幾個值，清單上就有幾個，都刪得掉。看不懂的不能把內容印出來，那可能是放錯的私鑰。
 func TestOddKeys(t *testing.T) {
 	l := newLab(t)

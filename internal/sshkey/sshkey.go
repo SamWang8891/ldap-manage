@@ -102,7 +102,7 @@ func notPlain(r rune) bool { return r < ' ' && r != '\n' && r != '\r' || r > '~'
 
 // find 找出他貼的那一把。從終端機複製常會斷成好幾行，或是帶到前後的字，剛好只有一把就收。
 func find(text string) (Key, error) {
-	if isPrivate(text) {
+	if IsPrivate(text) {
 		return Key{}, ErrPrivateKey
 	}
 	lines := strings.FieldsFunc(text, func(r rune) bool { return r == '\n' || r == '\r' })
@@ -162,7 +162,7 @@ func (k Key) Named(name string) (Key, error) {
 	switch {
 	case name == "":
 		return k, nil
-	case isPrivate(name):
+	case IsPrivate(name):
 		return Key{}, ErrPrivateKey
 	case strings.ContainsFunc(name, notPlain):
 		return Key{}, lang.Err("名稱只能有英文、數字和一般符號，例如 work-laptop", "The name can only have English letters, numbers, and common symbols, such as work-laptop")
@@ -190,7 +190,7 @@ func PublicOf(private string) (Key, bool) {
 // CanShow 說他貼的內容能不能放回輸入框，讓他看到自己貼了什麼。
 // 私鑰不行。沒頭沒尾的一長串也不行，可能是只貼到私鑰的中間。
 func CanShow(input string) bool {
-	return !isPrivate(input) && (reKey.MatchString(input) || !reLong.MatchString(input))
+	return !IsPrivate(input) && (reKey.MatchString(input) || !reLong.MatchString(input))
 }
 
 // Read 看 LDAP 裡已經有的值。看不懂也不會失敗，Problem 會說為什麼建議刪除。
@@ -206,7 +206,7 @@ func Read(stored string) Key {
 
 // look 看懂一行。有問題的時候，看得懂的部分還是會回傳，清單上才認得出是哪一把。
 func look(line string) (Key, error) {
-	if isPrivate(line) {
+	if IsPrivate(line) {
 		return Key{}, ErrPrivateKey
 	}
 	// ParseAuthorizedKey 會略過看不懂的行，再拿下一行來用，所以要先確定只有一行
@@ -244,8 +244,8 @@ func look(line string) (Key, error) {
 	return k, nil
 }
 
-// isPrivate 認出各種私鑰的檔案。
-func isPrivate(s string) bool {
+// IsPrivate 認出各種私鑰的檔案。
+func IsPrivate(s string) bool {
 	return strings.Contains(s, "PRIVATE KEY") ||
 		strings.Contains(s, "Private-Lines:") || // PuTTY 的 .ppk
 		strings.Contains(strings.Join(strings.Fields(s), ""), "b3BlbnNzaC1rZXktdjEA") // OpenSSH 私鑰內容的開頭，沒有貼到第一行也認得出來

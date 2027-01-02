@@ -195,7 +195,7 @@ func (m *mark) explain(cfg *config.Config, service, total string, p *directory.P
 		if l.Host == "" && l.App != "" && l.IP != "" {
 			return cfg.T("%s(服務主機)", "%s (service host)", l.IP)
 		}
-		return source(cfg.Lang, l)
+		return l.Source()
 	}
 	first := m.last[0]
 	x := tip{Title: total, Bad: first.Bad}
@@ -231,7 +231,7 @@ func (m *mark) explain(cfg *config.Config, service, total string, p *directory.P
 	for _, l := range slices.Backward(m.last) {
 		parts := []string{result(l)}
 		if !oneIP && l.IP != "" {
-			parts = append(parts, source(cfg.Lang, l))
+			parts = append(parts, l.Source())
 		}
 		if name := typed(l); !oneName && name != "" {
 			parts = append(parts, name)
