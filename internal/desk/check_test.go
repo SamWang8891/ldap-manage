@@ -82,7 +82,7 @@ func TestScopeInOldAttribute(t *testing.T) {
 	l.ok(err)
 	if len(all) == 0 || !slices.ContainsFunc(all, func(f diagnose.Finding) bool {
 		return f.ID == "scope_ignored" && f.Urgent && slices.Contains(strings.Split(f.Where, ","), "description") && // 同時在跑的別的測試也會留下別的屬性
-			 slices.Contains(strings.Split(f.Who, ","), "t-stray")
+			slices.Contains(strings.Split(f.Who, ","), "t-stray")
 	}) {
 		t.Errorf("要說 t-stray 沒有限制：%+v", all)
 	}
