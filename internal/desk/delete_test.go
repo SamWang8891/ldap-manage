@@ -61,9 +61,9 @@ func TestDelete(t *testing.T) {
 		t.Errorf("還沒停用：%v", err)
 	}
 	l.run(wang.Disable(uid))
-	l.wantValues(other, "sudoUser", "%x")                       // 規則寫的是他的編號，一樣收回
-	l.ok(l.root.Modify(posix, directory.Add("memberUid", uid))) // 停用之後又有人加回來的
-	l.ok(l.root.Modify(other, directory.Add("sudoUser", "#"+number)))
+	l.wantValues(other, "sudoUser", "%x")                                                                    // 規則寫的是他的編號，一樣收回
+	l.ok(l.root.Modify(posix, directory.Add("memberUid", uid)))                                              // 停用之後又有人加回來的
+	l.ok(l.root.Modify(other, directory.Add("sudoUser", "#"+number, "!"+strings.ToUpper(uid), "!#"+number))) // 說他不行的也要收，不然之後同名的人不能用
 	for _, who := range []string{"mgr.mei", "desk.lee", "branch.mgr"} {
 		if _, err := l.as(who).Delete(uid); !Is(err, NoRight, NotFound) {
 			t.Errorf("%s 不能刪：%v", who, err)

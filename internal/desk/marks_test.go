@@ -84,7 +84,7 @@ func TestForgedRenameNames(t *testing.T) {
 	l := newLab(t)
 	admin, uid := l.as("admin.wang"), l.person("hq")
 	rule := l.sudoRule("t-forged-names", one("sudoUser", "ALL", "%sudo-access", "root", "#50001"), one("sudoHost", "ALL"))
-	for _, x := range [][2]string{{"ALL", uid}, {"%sudo-access", uid}, {"#50001", uid}, {"root", uid}, {"unix-reader", uid}, {uid + "-old", "ALL"}} {
+	for _, x := range [][2]string{{"ALL", uid}, {"%sudo-access", uid}, {"#50001", uid}, {"admin", uid}, {"unix-reader", uid}, {uid + "-old", "ALL"}} {
 		entry := l.describe(uid, directory.RenameMark+"from="+x[0]+" to="+x[1])
 		if _, err := admin.Rename(uid, NewName{}); !Is(err, NotNow) {
 			t.Errorf("%v：%v", x, err)
@@ -103,6 +103,37 @@ func TestForgedRenameNames(t *testing.T) {
 	if _, p := l.look(uid); len(p.Descriptions) != 0 {
 		t.Errorf("接著做完之後：%q", p.Descriptions)
 	}
+}
+
+// 帳號用到保留的名字，正是要改名的原因，所以改到一半也要接得下去，但是要提醒那可能是主機本機帳號的權限。
+func TestFinishReservedRename(t *testing.T) {
+	l := newLab(t)
+	admin, uid := l.as("admin.wang"), l.person("hq")
+	l.cfg.Account.Reserved = append(slices.Clone(l.cfg.Account.Reserved), uid+"-old")
+	rule := l.sudoRule("t-reserved-old", one("sudoUser", uid+"-old"), one("sudoHost", "ALL"))
+	l.describe(uid, directory.RenameMark+"from="+uid+"-old to="+uid+" home=no mail=no")
+	plan, err := admin.Rename(uid, NewName{})
+	l.ok(err)
+	if !has(plan.Warn, uid+"-old 是保留的名稱，這些也可能是給主機本機帳號的") {
+		t.Errorf("要提醒：%q", plan.Warn)
+	}
+	l.run(plan, nil)
+	l.wantValues(rule, "sudoUser", uid)
+}
+
+// 舊的名字是一個真的有、但不是使用者的帳號，也不能拿走它的權限。
+func TestForgedRenameOfBot(t *testing.T) {
+	l := newLab(t)
+	admin, uid := l.as("admin.wang"), l.person("hq")
+	bot := "uid=" + uid + "-bot,ou=services," + base
+	l.ok(l.root.Create(bot, directory.Attr{Name: "objectClass", Values: []string{"account", "posixAccount"}}, one("uid", uid+"-bot"), one("cn", "x"), one("uidNumber", "900"), one("gidNumber", "900"), one("homeDirectory", "/")))
+	t.Cleanup(func() { _ = l.root.Remove(bot) })
+	rule := l.sudoRule("t-bot", one("sudoUser", uid+"-bot"), one("sudoHost", "ALL"))
+	l.describe(uid, directory.RenameMark+"from="+uid+"-bot to="+uid+" home=no mail=no")
+	if _, err := admin.Rename(uid, NewName{}); err == nil || !strings.Contains(err.Error(), "由其他帳號使用") {
+		t.Errorf("得到 %v", err)
+	}
+	l.wantValues(rule, "sudoUser", uid+"-bot")
 }
 
 // 改到一半斷線、LDAP 又沒有自己換掉群組裡的 DN：接著做之前要看得到會改哪些，管理權限另外列。看過之後又多了要再看一次。
@@ -317,6 +348,15 @@ func TestEndDateKept(t *testing.T) {
 	}
 	l.run(plan, nil)
 	l.wantValues(p.DN, "pwdEndTime")
+
+	// 停用的時候就已經過了的也一樣要說
+	l.ok(l.root.Modify(p.DN, directory.Replace("pwdEndTime", directory.FormatTime(time.Now().Add(-48*time.Hour)))))
+	l.run(mei.Disable(uid))
+	plan, err = mei.Restore(uid)
+	l.ok(err)
+	if has(plan.Will, "到期日") || !has(plan.Warn, "已過，不會還原") {
+		t.Errorf("本來就過期的：%q %q", plan.Will, plan.Warn)
+	}
 }
 
 // 還沒到的到期日，系統管理員可以移除。已經停用的不行，要用恢復。

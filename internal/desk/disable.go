@@ -92,7 +92,7 @@ func (d *Desk) disabling(uid string, drop bool) (*Plan, error) {
 		plan.Warn = append(plan.Warn, d.t("以下群組不由 ldapdesk 管理，停用時不會移除，需另外處理：%s",
 			"ldapdesk doesn't manage these groups. Disabling won't remove the user from them, so handle them separately: %s", d.cfg.Lang.Join(others)))
 	}
-	plan.Warn = append(plan.Warn, d.staysPrimary(s, p)...)
+	plan.heed(d.staysPrimary(s, p)...)
 	after := b.stillOpen(p, h, left, now)
 	plan.notes, plan.copy = after.Lines, after.Copy
 	plan.after = func(r *Report) { r.Left = left }
@@ -191,8 +191,8 @@ func disabledMark(d *Desk, s *directory.Snapshot, p *directory.Person, now time.
 	if drop {
 		m.Keys = len(p.SSHKeys)
 	}
-	if !p.PasswordOff(now) { // 還沒到的到期日。已經停用的話，那是停用的時候寫的
-		m.Until = p.PwdEnd
+	if !slices.ContainsFunc(marks(p), func(old *directory.Mark) bool { return old.Kind == directory.Disabled }) || !p.PasswordOff(now) {
+		m.Until = p.PwdEnd // 過了的也記，恢復的時候才說得出它不會還原。已經停用過的話，那是停用的時候寫的
 	}
 	for _, old := range marks(p) {
 		if old.Kind == directory.Disabled && !old.Self && !old.At.IsZero() { // 他自己鎖定的不算停用，現在才是

@@ -252,7 +252,7 @@ func (l *limits) members(entry string) {
 		return
 	}
 	at, value, people := l.at(entry)+" attrs="+attr, "^([^]]+)$", l.named("${v1}")
-	// 不是人的帳號在資料裡看不到，名單裡也不能看到。sudo 的不擋：「!他」看不到的話，反而變成他可以
+	// 不是人的帳號在資料裡看不到，名單裡也不能看到。DN 不是 uid= 開頭的認不出來，規則查不到別筆資料的 uid。sudo 的不擋：「!他」看不到的話，反而變成他可以
 	if not := l.b.c.NotPeople; len(not) > 0 && entry != config.EntrySudo {
 		who := "^" + either(not) + "$"
 		if entry == config.EntryGroups {

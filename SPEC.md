@@ -201,7 +201,7 @@ LDAPDESK_REAL=1 go test ./internal/real/... -v -timeout 30m
 
 - 要看每一筆的用 `slapcat` 讀，因為用 `ldapi` 登入的 root 一次也只拿得到 500 筆（第 15 節）。讀到一半斷掉、或任何非 0 的結束碼，都說「沒有讀完」、不印結果、結束碼不是 0，不能把看到的一部分說成沒有問題。
 - `apply.sh` 改 slapd 設定之前，先查檔案要改的資料庫放的是不是 `ldap.base`。一台 slapd 可以有好幾個資料庫，寫錯編號會把別的資料庫的權限換掉。
-- `list-roles.sh` 列出角色群組裡現在有誰。群組本來就有的話，`05-groups.ldif` 會跳過，裡面的人套用 `06-acl.ldif` 之後就直接有那個角色的權限。
+- `list-roles.sh` 列出角色群組裡現在有誰，也是用 `slapcat`：現有的規則不讓 root 看名單的話，用 `ldapi` 問到的會像是沒有人。群組本來就有的話，`05-groups.ldif` 會跳過，裡面的人套用 `06-acl.ldif` 之後就直接有那個角色的權限。
 - `list-locked.sh` 看密碼有沒有鎖住，和 `internal/directory/hashes.go` 的判斷要一樣（有測試比對）。有好幾個密碼的，每一個都鎖住才算，`--ldif` 只轉這一種。
 
 程式依賴這些改動：
@@ -213,7 +213,7 @@ LDAPDESK_REAL=1 go test ./internal/real/... -v -timeout 30m
 | `03-unique.ldif` | uidNumber、email、SID 不會重複，兩個人同時建帳號也不會 |
 | `04-policy.ldif` | 錯誤次數過一段時間（`lockout.count_interval`）就不算。一直累積的話，每 6 分鐘重試一次的程式就能把人鎖死 |
 | `05-orgs.ldif`、`05-groups.ldif` | 每個組織的 OU、角色群組 |
-| `00-hide-nt-hash.ldif` | 還沒換權限規則之前，先擋住 NT hash。只有 `nt_hash` 的服務讀得到 `sambaNTPassword`，LM hash 和以前的密碼誰都讀不到 |
+| `00-hide-nt-hash.ldif` | 還沒換權限規則之前，先擋住 NT hash。只有 `nt_hash` 的服務讀得到 `sambaNTPassword`，LM hash、以前的密碼和 `userPKCS12` 誰都讀不到 |
 | `06-acl.ldif` | 權限。順便修掉一個常見的洞：最後一條寫 `to * by users read` 的話，每個人都讀得到別人的 NT hash |
 | `07-one-password.ldif` | 一個人只能有一個密碼。不然組織管理員和 helpdesk 可以在別人的密碼旁邊偷偷多加一個，兩個都能登入，本人不會發現。它也讓人不能拿「改密碼」來猜別人的密碼（第 5 節） |
 | `08-reader-policy.ldif` | `not_people` 的帳號改用不會鎖的密碼政策。不然任何人對 `unix-reader` 打錯 5 次，主機就查不到新的人和新的 SSH 金鑰，每個人用密碼登入主機和 `sudo` 也都會失敗 |
@@ -297,7 +297,7 @@ LDAPDESK_REAL=1 go test ./internal/real/... -v -timeout 30m
 DN 要寫成小寫、逗號後面沒有空白，slapd 的 `set` 才比得到。規則（`internal/acl/scope.go`）用 `by dn.… group… set=…` 查這幾行，所以改完下一次查就算數，不用動 `cn=config`。一定要守住的，`lab/test-roles.sh` 都當成攻擊試過：
 
 - 範圍外的人，用任何條件找、讀他的 DN、比對、從群組的名單、從 `memberOf`，都和沒有這個人一模一樣。群組、主機群組、sudo 裡只留下範圍裡的名字。
-- `who=all` 是每個組織的人，不包含 `not_people` 和服務帳號，群組和主機群組的名單裡也一樣。主機群組裡 LDAP 沒有的名字（主機本機的帳號）和 sudo 規則照原樣看得到：`!名字` 看不到的話，反而變成他可以。
+- `who=all` 是每個組織的人，不包含 `not_people` 和服務帳號，群組和主機群組的名單裡也一樣。`not_people` 的 DN 要是 `uid=` 開頭、直接在組織的 OU 底下，規則才認得：別的寫法在群組的名單裡還是看得到，也不能替它設範圍（程式會擋）。主機群組裡 LDAP 沒有的名字（主機本機的帳號）和 sudo 規則照原樣看得到：`!名字` 看不到的話，反而變成他可以。
 - 不管勾什麼，`userPassword` 和其他 hash 都讀不到。NT hash 要設定檔有 `nt_hash: true` **而且** `see=nt`。
 - 「改」只及於範圍裡的一般使用者。系統管理員、受保護的人、組織管理員、helpdesk、停用的人、`not_people`、別的服務帳號、它自己、任何群組都改不了。
 - 範圍只有系統管理員能改，帳號自己也讀不到。寫在一般人身上的沒有作用。
@@ -1288,7 +1288,7 @@ TUI 和 CLI 產生的也是同樣的連結。連結很長，TUI 要先離開全�
 - 每一個叫他去找人的地方，都列出那個組織的 `contact`，設定檔有寫才有。還不知道他在哪個組織就全部列出來。
 - 被登出的時候說原因：太久沒動、時間到了、別的地方又登入了、連線斷了、權限或密碼有變動。送出表單才發現被登出的，要說剛剛按的沒有做。有 JavaScript 的話，時間到了畫面自己登出，打到一半的不留在畫面上。
 
-每一張表單都寫著是誰的（`for`）。同一個瀏覽器換了人登入，或打開了別人的連結，舊的分頁按下去什麼都不做，說那個分頁是誰的、現在是誰。打開的連結能用，原本登入的人就登出；按登出的時候，這個瀏覽器打開過的連結也一起收掉，要設密碼就再點一次連結。
+每一張表單都寫著是誰的（`for`）。同一個瀏覽器換了人登入，或打開了別人的連結，舊的分頁按下去什麼都不做，說那個分頁是誰的、現在是誰。打開的連結能用，原本登入的人就登出；連結是真的、但是用過或過期了，登入的又是別人，也登出，不然他按「登入我的帳號」會進到別人的帳號；按登出的時候，這個瀏覽器打開過的連結也一起收掉，要設密碼就再點一次連結。
 
 有 JavaScript 的時候，送出表單的回答會把網址換成一般打得開的，重新整理和上一頁就不會再送一次；按了按鈕變成「處理中…」，再按沒有用，十秒後可以再試。
 
@@ -1349,7 +1349,7 @@ SSH 金鑰：
 - `fields` 是管理網頁「所有屬性」要顯示什麼，分 `person`、`group`、`host`、`samba_domain`，裡面自己分段。沒寫的那一種，和不是這四種的資料，就是全部顯示。`config.example.yaml` 有完整的清單，不要的刪掉就好。
 - `services.scope` 是服務帳號的範圍寫在哪個屬性、哪些屬性一定看得到（`always`）、畫面上有哪幾組（`fields`：`see`、`change`，和 `entries` 的群組、主機群組、sudo、Samba 網域）。沒寫就用 `config.example.yaml` 裡那一份。限制登入的屬性（`shadowExpire`、`sambaKickoffTime`、`sambaLogonHours`、`sambaUserWorkstations`）一定要和同一種的放在一起：看不到的話，Samba 和主機會當作沒有限制，讓他進去。`samba_domain` 是每一個 `sambaDomain`，不是只有 `account.samba_domain` 那一個，因為每一台 Samba 找的是自己名字的，找不到就起不來。密碼和 hash 的屬性、寫著別人名字的屬性（`uniqueMember`、`manager`）、每個人都要有的 `uid` 和 `objectClass` 不能放進會漏出去或改壞的地方，寫了會報錯。改了要重新套用權限規則。
 - `table` 是表格有哪些欄位，分 `person`、`group`、`host`，寫法和 `fields` 裡的一個屬性一樣，沒寫就用 `config.example.yaml` 那幾個。名稱和選項在 `fields` 寫過的不用再寫一次。
-- `logins.keep_days` 最多 36500（100 年）。再大的話換算成時間會放不下，反而刪掉最近的。
+- `logins.keep_days` 超過 36500（100 年）的照 36500 算，不算寫錯：有人用很大的數字當作「永遠」。再大的話換算成時間會放不下，反而刪掉最近的。
 - `web.admin.ldap_admin` 是能不能用 `cn=admin` 登入管理網頁，沒寫就是可以。
 - 每個子指令只檢查自己用得到的設定：`collect` 不用 `link_key`，`acl` 只看規則需要的。`link_key` 檔案的內容是 base64，解開之後要是 32 bytes。不對就不啟動，並說是哪一項。
 - `account.object_classes` 至少要有 `inetOrgPerson`、`posixAccount`、`sambaSamAccount`（第 2 節），少了就說少哪一個。

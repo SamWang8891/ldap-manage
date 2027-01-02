@@ -286,7 +286,8 @@ rm -rf server-old; mv server server-old; mv server-new server
 
 ```bash
 cd /srv/ldapdesk
-. ./.env; KEY=${LDAPDESK_LINK_KEY_FILE:-./link_key}
+from_env() { sed -n "s/^$1=//p" .env | tail -n 1 | sed "s/ #.*//; s/^[\"']//; s/[\"'] *\$//"; }
+KEY=$(from_env LDAPDESK_LINK_KEY_FILE); KEY=${KEY:-./link_key}
 (umask 077; openssl rand -base64 32 > "$KEY.new") && chown 65532:65532 "$KEY.new" && mv "$KEY.new" "$KEY" &&
 docker compose restart &&
 docker compose run --rm tui doctor --all --verbose
@@ -298,7 +299,7 @@ docker compose run --rm tui doctor --all --verbose
 |---|---|
 | 「未設定密碼」 | 產生新的連結，舊的一次性密碼就不能用了：`docker compose run --rm tui link <帳號>`。還要用的人把新的連結傳給他 |
 | 「密碼連結已過期」、「密碼連結已失效」 | 一樣產生新的。暫時不用的人可以只撤銷：`docker compose run --rm tui expire <帳號>` |
-| 「需變更密碼」 | 密碼是別人直接設的，不是連結，不用處理。只有他的頁面寫著「若曾產生，有效至…」的不確定，先問他是不是在用現在的密碼，不是的話產生新的連結 |
+| 「需變更密碼」 | 密碼是別人直接設的，不是連結，不用處理。只有他的頁面寫著「若曾產生，…」的不確定，先問他是不是在用現在的密碼，不是的話產生新的連結 |
 
 ## 備份和還原
 
@@ -306,9 +307,10 @@ docker compose run --rm tui doctor --all --verbose
 
 ```bash
 cd /srv/ldapdesk
-. ./.env
-DATA=$(realpath "${LDAPDESK_DATA_DIR:-./data}"); more=()
-for p in "$DATA" "$(realpath "${LDAPDESK_CONFIG_FILE:-./config.yaml}")" "$(realpath "${LDAPDESK_LINK_KEY_FILE:-./link_key}")"; do
+from_env() { sed -n "s/^$1=//p" .env | tail -n 1 | sed "s/ #.*//; s/^[\"']//; s/[\"'] *\$//"; }
+DATA=$(from_env LDAPDESK_DATA_DIR) CONFIG=$(from_env LDAPDESK_CONFIG_FILE) KEY=$(from_env LDAPDESK_LINK_KEY_FILE)
+DATA=$(realpath "${DATA:-./data}"); more=()
+for p in "$DATA" "$(realpath "${CONFIG:-./config.yaml}")" "$(realpath "${KEY:-./link_key}")"; do
   [[ $p == /srv/ldapdesk/* ]] || more+=("$p")
 done
 (umask 077; tar -czf /root/ldapdesk-$(date +%F).tgz --exclude="$DATA/ldapdesk.db*" /srv/ldapdesk "${more[@]}")
@@ -320,7 +322,8 @@ done
 
 ```bash
 cd /srv/ldapdesk
-. ./.env; DATA=${LDAPDESK_DATA_DIR:-./data}
+from_env() { sed -n "s/^$1=//p" .env | tail -n 1 | sed "s/ #.*//; s/^[\"']//; s/[\"'] *\$//"; }
+DATA=$(from_env LDAPDESK_DATA_DIR); DATA=${DATA:-./data}
 docker compose stop
 mkdir -p old && mv "$DATA"/ldapdesk.db* old/
 ls "$DATA/backup"
@@ -358,7 +361,8 @@ LDAPDESK_VERSION=$VERSION docker compose --project-directory . -f new/compose.ya
 ```bash
 cd /srv/ldapdesk
 VERSION=<新的版本>
-. ./.env; CONFIG=${LDAPDESK_CONFIG_FILE:-./config.yaml} DATA=${LDAPDESK_DATA_DIR:-./data}
+from_env() { sed -n "s/^$1=//p" .env | tail -n 1 | sed "s/ #.*//; s/^[\"']//; s/[\"'] *\$//"; }
+CONFIG=$(from_env LDAPDESK_CONFIG_FILE) DATA=$(from_env LDAPDESK_DATA_DIR); CONFIG=${CONFIG:-./config.yaml} DATA=${DATA:-./data}
 docker compose stop
 grep -q "^LDAPDESK_VERSION=$VERSION$" .env || { rm -rf before-$VERSION; mkdir -p before-$VERSION/data &&
   cp -a .env compose.yaml before-$VERSION/ && cp -pL "$CONFIG" before-$VERSION/config.yaml && cp -a "$DATA/." before-$VERSION/data/; } &&
@@ -410,9 +414,10 @@ awk '/^dn:/{print; print "changetype: modify\ndelete: sshPublicKey\n"}' server/d
 
 ```bash
 cd /srv/ldapdesk
+from_env() { sed -n "s/^$1=//p" .env | tail -n 1 | sed "s/ #.*//; s/^[\"']//; s/[\"'] *\$//"; }
 docker compose stop
 cp -p before-<新的版本>/{.env,compose.yaml} . &&
-. ./.env && cp -p before-<新的版本>/config.yaml "${LDAPDESK_CONFIG_FILE:-./config.yaml}" &&
+CONFIG=$(from_env LDAPDESK_CONFIG_FILE) && cp -p before-<新的版本>/config.yaml "${CONFIG:-./config.yaml}" &&
 docker compose up -d
 server/acl-backup.sh | docker compose run --rm -T tui acl check
 ```
@@ -423,7 +428,8 @@ server/acl-backup.sh | docker compose run --rm -T tui acl check
 
 ```bash
 cd /srv/ldapdesk
-. ./.env; DATA=${LDAPDESK_DATA_DIR:-./data}; DATA=${DATA%/}
+from_env() { sed -n "s/^$1=//p" .env | tail -n 1 | sed "s/ #.*//; s/^[\"']//; s/[\"'] *\$//"; }
+DATA=$(from_env LDAPDESK_DATA_DIR); DATA=${DATA:-./data}; DATA=${DATA%/}
 docker compose stop
 mv "$DATA" "$DATA.new" && cp -a before-<新的版本>/data "$DATA"
 docker compose up -d

@@ -173,6 +173,9 @@ func (d *Desk) Rename(uid string, n NewName) (*Plan, error) {
 		}
 		if names := append(m.names(m.refs), m.names(m.lists)...); started && len(names) > 0 {
 			plan.heed(d.t("這些仍登記為%s，完成後改為%s：%s。請確認兩者是同一個使用者", "These still list %s and will switch to %s: %s. Make sure both are the same person", m.from, m.UID, d.cfg.Lang.Join(names)))
+			if d.cfg.IsReserved(strings.ToLower(m.from)) {
+				plan.heed(d.t("%s是保留的名稱，這些也可能是給主機本機帳號的", "%s is a reserved name, so these may be meant for a local account on the hosts", m.from))
+			}
 		}
 		if !started {
 			plan.steps = append(plan.steps, m.begin())

@@ -547,6 +547,7 @@ func TestExposed(t *testing.T) {
 		{"已經受保護", func(w *world) { w.join(w.p, "app-harbor-admins", "ldap-protected") }, ""},
 		{"是系統管理員", func(w *world) { w.join(w.p, "app-harbor-admins", "ldap-admins") }, ""},
 		{"停用了，要收的是權限", func(w *world) { w.disable(); w.join(w.p, "app-harbor-admins") }, ""},
+		{"只有停用的標記，密碼還能用", func(w *world) { w.p.Mark = stopped; w.join(w.p, "app-harbor-admins") }, "Harbor 管理員"},
 	} {
 		w := newWorld(t)
 		w.manager()
@@ -709,7 +710,11 @@ func TestBadRename(t *testing.T) {
 		{"sudo 規則的每個人", "from=ALL to=ming.wang", nil, "不是使用者的帳號"},
 		{"sudo 規則的群組", "from=%sudo-access to=ming.wang", nil, "不是使用者的帳號"},
 		{"sudo 規則的編號", "from=#50001 to=ming.wang", nil, "不是使用者的帳號"},
-		{"主機自己的帳號", "from=root to=ming.wang", nil, "不是使用者的帳號"},
+		{"保留的名字，正是要改名的原因", "from=root to=ming.wang", nil, ""},
+		{"舊名字是 Samba 的電腦或別的帳號", "from=pc01$ to=ming.wang", nil, "不是使用者的帳號"},
+		{"舊名字是不在使用者名單的帳號", "from=m.wang to=ming.wang", func(w *world) {
+			w.Snap.Others = []*directory.Elsewhere{{DN: "uid=m.wang," + base, UIDs: []string{"M.Wang"}}}
+		}, "由其他帳號使用"},
 		{"cn=admin", "from=admin to=ming.wang", nil, "不是使用者的帳號"},
 		{"不是人的帳號", "from=unix-reader to=ming.wang", nil, "不是使用者的帳號"},
 		{"沒有寫舊名字", "to=ming.wang", nil, "不完整"},

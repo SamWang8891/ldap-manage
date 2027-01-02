@@ -258,15 +258,15 @@ func TestOtherPaths(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	env := "LDAPDESK_VERSION=v1.0.0\nLDAPDESK_CONFIG_FILE='" + home + "/my etc/real.yaml'\nLDAPDESK_LINK_KEY_FILE=" + home + "/etc/key # 金鑰\nLDAPDESK_DATA_DIR=../lib/db"
+	env := "LDAPDESK_VERSION=v1.0.0\nLDAPDESK_CONFIG_FILE='" + home + "/my etc/real.yaml'\nLDAPDESK_LINK_KEY_FILE=" + home + "/the etc/key # 金鑰\nLDAPDESK_DATA_DIR=../lib/db"
 	for name, text := range map[string]string{
 		"srv/.env": env, "srv/link_key": "沒有在用的金鑰", "srv/new/compose.yaml": "新的 compose",
-		"my etc/real.yaml": "真的設定", "etc/key": "真的金鑰", "lib/db/ldapdesk.db": "真的資料", "lib/db/ldapdesk.db-wal": "x", "lib/db/backup/ldapdesk-1.db": "昨天的資料", "root/x": "",
+		"my etc/real.yaml": "真的設定", "the etc/key": "真的金鑰", "lib/db/ldapdesk.db": "真的資料", "lib/db/ldapdesk.db-wal": "x", "lib/db/backup/ldapdesk-1.db": "昨天的資料", "root/x": "",
 	} {
 		s.write(name, text)
 	}
 	s.paste("", blocks(t, "README.md", "換金鑰", "bash")[0])
-	s.want("../etc/key", "新的金鑰")
+	s.want("../the etc/key", "新的金鑰")
 	s.want("link_key", "沒有在用的金鑰")
 
 	save := blocks(t, "README.md", "備份和還原", "bash")
@@ -279,7 +279,7 @@ func TestOtherPaths(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, want := range map[string]bool{"/my etc/real.yaml": true, "/etc/key": true, "/lib/db/backup/ldapdesk-1.db": true, "/srv/.env": true, "/srv/server/06-acl.ldif": true,
+	for name, want := range map[string]bool{"/my etc/real.yaml": true, "/the etc/key": true, "/lib/db/backup/ldapdesk-1.db": true, "/srv/.env": true, "/srv/server/06-acl.ldif": true,
 		"/lib/db/ldapdesk.db": false, "/lib/db/ldapdesk.db-wal": false} {
 		if got := strings.Contains(string(list), strings.TrimPrefix(home, "/")+name+"\n"); got != want {
 			t.Errorf("備份裡有 %s = %v\n%s", name, got, list)

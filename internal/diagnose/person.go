@@ -707,8 +707,12 @@ func (c *checkup) noPassword() {
 		default:
 			byOther(c.by(c.t("他人", "Someone else"), c.p.PwdChanged))
 		}
-		if (e == nil || e.Ours()) && !expired { // 可能是在另一台給的連結
-			x.Facts = append(x.Facts, Fact{c.t("密碼連結", "Password link"), c.t("若曾產生，有效至%s", "If one was created, valid until %s", c.clock(ends))})
+		if e == nil || e.Ours() { // 可能是在另一台給的連結。過期了也要說：裡面的一次性密碼在 LDAP 還能用
+			text := c.t("若曾產生，有效至%s", "If one was created, valid until %s", c.clock(ends))
+			if expired {
+				text = c.t("若曾產生，已於%s過期", "If one was created, it expired %s", c.clock(ends))
+			}
+			x.Facts = append(x.Facts, Fact{c.t("密碼連結", "Password link"), text})
 		}
 		x.Detail = c.t("先確認使用者能否登入。可以登入：請到自助網站變更密碼。無法登入：確認不是刻意鎖定後，再產生密碼連結",
 			"Check if the user can sign in. If so, ask them to change the password in self-service. If not, make sure the account wasn't locked on purpose, then create a password link")
@@ -955,7 +959,7 @@ func Resettable(s *directory.Snapshot, p *directory.Person, now time.Time) bool 
 // 所以 Person 裡沒有。系統檢查 (admin_unprotected) 會把這種人全部列出來。
 func Exposed(in Input, p *directory.Person) []Problem {
 	c := newCheckup(in, p)
-	if c.off() || !Resettable(c.Snap, p, in.Now) || len(c.Snap.GroupsOf(p, directory.AdminRole, directory.ProtectedRole)) > 0 {
+	if p.PasswordOff(in.Now) || !Resettable(c.Snap, p, in.Now) || len(c.Snap.GroupsOf(p, directory.AdminRole, directory.ProtectedRole)) > 0 {
 		return nil
 	}
 	var powers []string

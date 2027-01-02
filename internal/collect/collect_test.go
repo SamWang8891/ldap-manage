@@ -638,3 +638,31 @@ func TestWhileWriting(t *testing.T) {
 		})
 	}
 }
+
+// 有人用 root 複製了一份舊的 log，這裡讀不到。清空重寫之後不能因為它就整個停下來。
+func TestUnreadableCopy(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root 什麼都讀得到")
+	}
+	lines := sample(t, 2)
+	half := len(lines) / 2
+	for _, restart := range []bool{false, true} {
+		t.Run(fmt.Sprintf("重開 %v", restart), func(t *testing.T) {
+			w := newWorld(t)
+			w.write(strings.Join(lines[:half], ""))
+			w.catchUp()
+			if err := os.WriteFile(w.path(1), []byte(strings.Join(lines[:half], "")), 0o000); err != nil {
+				t.Fatal(err)
+			}
+			if restart {
+				w.stop()
+			}
+			if err := os.Truncate(w.path(0), 0); err != nil {
+				t.Fatal(err)
+			}
+			w.write(strings.Join(lines[half:], ""))
+			w.catchUp()
+			same(t, w.events(), want(t, lines))
+		})
+	}
+}

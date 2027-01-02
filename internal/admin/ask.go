@@ -28,24 +28,26 @@ import (
 
 // ask 是一次確認。
 type ask struct {
-	id     string
-	path   string                               // 在哪個網址問的
-	target string                               // 對誰做，log 裡寫的
-	on     string                               // 選單裡的哪一個，空的是使用者
-	home   menuItem                             // 做完回到哪裡。空的是回 target 的頁面
-	danger bool                                 // 按鈕用警示色
-	build  func(*desk.Desk) (*desk.Plan, error) // 給它的是現在這個請求的，換了語言，下一次就用新的語言說
-	form   *newForm                             // 新增使用者填了什麼，回去改的時候要放回去。其他動作是 nil
-	edit   *desk.EntryEdit                      // 在「所有屬性」那一頁改了什麼，也要放回去
-	scope  *scope.Scope                         // 服務帳號的範圍勾了什麼
-	typed  map[string]string                    // 有服務密碼的表單填了什麼，不含密碼，回去改的時候要放回去。其他動作是 nil
-	bulk   *desk.Bulk                           // 表格裡勾了哪些、要改成什麼
-	file   *peopleFile                          // 一次新增很多人的檔案
-	draft  *desk.Draft                          // 在樹上新增一筆，填了什麼
-	look   bool                                 // 沒有壞處的也要先看一頁，例如貼了一串名字，要看對到的是誰
+	id      string
+	path    string                               // 在哪個網址問的
+	target  string                               // 對誰做，log 裡寫的
+	on      string                               // 選單裡的哪一個，空的是使用者
+	home    menuItem                             // 做完回到哪裡。空的是回 target 的頁面
+	danger  bool                                 // 按鈕用警示色
+	build   func(*desk.Desk) (*desk.Plan, error) // 給它的是現在這個請求的，換了語言，下一次就用新的語言說
+	form    *newForm                             // 新增使用者填了什麼，回去改的時候要放回去。其他動作是 nil
+	edit    *desk.EntryEdit                      // 在「所有屬性」那一頁改了什麼，也要放回去
+	scope   *scope.Scope                         // 服務帳號的範圍勾了什麼
+	scopeOf string                               // 勾的時候那個帳號是什麼樣子 (desk.ServiceAccount 的 Seen)
+	typed   map[string]string                    // 有服務密碼的表單填了什麼，不含密碼，回去改的時候要放回去。其他動作是 nil
+	bulk    *desk.Bulk                           // 表格裡勾了哪些、要改成什麼
+	file    *peopleFile                          // 一次新增很多人的檔案
+	draft   *desk.Draft                          // 在樹上新增一筆，填了什麼
+	look    bool                                 // 沒有壞處的也要先看一頁，例如貼了一串名字，要看對到的是誰
 
 	mu      sync.Mutex    // 下面這些和 build。做的時候一直鎖著，同時按兩次的話，第二個等第一個做完，看同一份結果
 	given   secret.String // 剛給服務帳號的密碼，結果那一頁顯示一次就丟掉
+	until   time.Time     // given 最晚留到什麼時候
 	shown   *desk.Plan    // 最後一次給他看的，還沒看過是 nil
 	changed bool          // 按下去的時候已經和看過的不一樣了，要再看一次
 	option  bool          // 勾了 desk.Plan 的 Option，再看一次的時候要還在
@@ -64,6 +66,19 @@ func (a *ask) forget() {
 	if a.typed != nil {
 		a.given, a.shown, a.build = secret.String{}, nil, func(*desk.Desk) (*desk.Plan, error) { return nil, errGone }
 	}
+}
+
+// forgetLater 從現在起算 secretAge 之後丟掉。做完的時候重新算，不然剛好快到時間才按的話，產生的密碼他還沒看到就不見了。
+// a 還沒給別人用，或已經鎖好 mu。
+func (a *ask) forgetLater() {
+	a.until = time.Now().Add(secretAge)
+	time.AfterFunc(secretAge, func() {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if !time.Now().Before(a.until) {
+			a.forget()
+		}
+	})
 }
 
 // drop 是回去改表單，這一個不做了。做完的那一頁還要顯示一次密碼，不能丟。
@@ -143,11 +158,7 @@ func (c *call) propose(a *ask) error {
 		a.shown = p
 	}
 	if a.typed != nil {
-		time.AfterFunc(secretAge, func() {
-			a.mu.Lock()
-			defer a.mu.Unlock()
-			a.forget()
-		})
+		a.forgetLater()
 	}
 	c.v.add(a)
 	if now {
@@ -204,7 +215,7 @@ func (c *call) answer() error {
 		}
 		c.back = c.backTo(a)
 		a.mu.Lock() // 可能剛好有人在按，等他做完
-		again := &ask{target: a.target, on: a.on, home: a.home, danger: a.danger, build: a.build, form: a.form, edit: a.edit, scope: a.scope, bulk: a.bulk, file: a.file, draft: a.draft, look: a.look, option: a.option}
+		again := &ask{target: a.target, on: a.on, home: a.home, danger: a.danger, build: a.build, form: a.form, edit: a.edit, scope: a.scope, scopeOf: a.scopeOf, bulk: a.bulk, file: a.file, draft: a.draft, look: a.look, option: a.option}
 		a.mu.Unlock()
 		if again.build == nil { // 只是寫著為什麼沒有做的那種
 			return errGone
@@ -306,6 +317,9 @@ func (c *call) do(a *ask, seen string) error {
 	a.forget()
 	if r.OK() { // 結果那一頁還要顯示一次
 		a.given = given
+		if a.typed != nil {
+			a.forgetLater()
+		}
 	}
 	return nil
 }

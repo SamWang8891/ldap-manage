@@ -77,7 +77,7 @@ func TestAnotherServer(t *testing.T) {
 		}
 	}
 	for name, want := range map[string]string{
-		"00-hide-nt-hash.ldif":  "sambaPasswordHistory by self =w by group/groupOfUniqueNames/uniqueMember=\"cn=acme-root,ou=Groups,o=acme\" =w",
+		"00-hide-nt-hash.ldif":  "userPKCS12 by self =w by group/groupOfUniqueNames/uniqueMember=\"cn=acme-root,ou=Groups,o=acme\" =w",
 		"03-unique.ldif":        "olcUniqueURI: serialize ldap:///o=acme?mail?sub\n",
 		"04-policy.ldif":        "dn: cn=default,ou=Policies,o=acme\nchangetype: modify\nreplace: pwdFailureCountInterval\npwdFailureCountInterval: 600\n",
 		"05-groups.ldif":        "uniqueMember: cn=admin,o=acme\n\n# 第一個 IT\ndn: cn=acme-root,ou=Groups,o=acme\nchangetype: modify\nadd: uniqueMember\nuniqueMember: uid=jo,ou=staff,o=acme\n",

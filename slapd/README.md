@@ -123,7 +123,7 @@ awk '/^dn/{p++} /^sambaNTPassword/{h++} END{print "看到 " p+0 " 個人，" h+0
 ./apply.sh 00-hide-nt-hash.ldif
 ```
 
-讀得到的只剩設定檔裡寫 `nt_hash: true` 的服務帳號，而且只有 `sambaNTPassword`。更舊的 LM hash（`sambaLMPassword`）和以前的密碼（`sambaPasswordHistory`）誰都讀不到。本人還是能寫自己的，所以會自己寫 NT hash 的改密碼網頁不會壞。再跑一次上面的檢查要是 0，然後用 NT hash 登入的服務各登入一次。有問題就退回：
+讀得到的只剩設定檔裡寫 `nt_hash: true` 的服務帳號，而且只有 `sambaNTPassword`。更舊的 LM hash（`sambaLMPassword`）、以前的密碼（`sambaPasswordHistory`、`pwdHistory`）和裡面有私鑰的憑證（`userPKCS12`）誰都讀不到。本人還是能寫自己的，所以會自己寫 NT hash 的改密碼網頁不會壞。再跑一次上面的檢查要是 0，然後用 NT hash 登入的服務各登入一次。有問題就退回：
 
 ```bash
 ./apply.sh acl-before.ldif

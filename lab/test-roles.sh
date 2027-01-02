@@ -135,6 +135,17 @@ for x in "helpdesk|$HD|vip.lost" "helpdesk|$HD|mgr.lost" "組織管理員|$MGR|v
 yes "組織管理員解鎖另一個組織管理員" mod "$MGR" "uid=mgr.lost,$E" 'delete: pwdAccountLockedTime'
 no50 "組織管理員改受保護的人的姓名"  mod "$MGR" "uid=vip.lost,$E" 'replace: displayName' 'displayName: zz'
 no50 "組織管理員停用受保護的人"      mod "$MGR" "uid=vip.lost,$E" 'replace: pwdEndTime' 'pwdEndTime: 20200101000000Z'
+while IFS='|' read -r a v; do no50 "組織管理員加受保護的人的 $a" mod "$MGR" "uid=vip.lost,$E" "add: $a" "$a: $v"; done <<X3
+cn|vip.lost2
+uid|vip.lost2
+mail|vip.lost@example.org
+loginShell|/bin/bash
+objectClass|shadowAccount
+title|x
+description|ldapdesk:creating at=x by=mgr.mei groups=mantis
+X3
+for x in 'uidNumber: 50999' 'gidNumber: 10000' 'homeDirectory: /home/vip.lost' 'sambaSID: S-1-5-21-1111111111-2222222222-3333333333-101998'; do   # 這幾個只能有一個值，本來就有了
+  no "組織管理員加受保護的人的 ${x%%:*}" mod "$MGR" "uid=vip.lost,$E" "add: ${x%%:*}" "$x"; no50 "組織管理員換受保護的人的 ${x%%:*}" mod "$MGR" "uid=vip.lost,$E" "replace: ${x%%:*}" "$x"; done
 no50 "組織管理員刪受保護的人的 SSH key" mod "$MGR" "uid=vip.lost,$E" 'delete: sshPublicKey'
 join "$ADM" ldap-managers-hq "uid=vip.lost,$E" >/dev/null   # 現在只記到他是組織管理員，沒有記到他受保護
 eq  "memberOf 只有組織管理員"        "$(get vip.lost memberOf)" "cn=ldap-managers-hq,$G"
@@ -142,6 +153,15 @@ no  "組織管理員重設他的密碼"         ldappasswd $MGR -s Hack-Password
 no50 "組織管理員解鎖他"              mod "$MGR" "uid=vip.lost,$E" 'delete: pwdAccountLockedTime'
 leave "$ADM" ldap-managers-hq "uid=vip.lost,$E" >/dev/null
 for x in "vip.lost ldap-protected" "mgr.lost ldap-managers-hq"; do read -r u g <<<"$x"; leave "$ADM" $g "uid=$u,$E" >/dev/null; ldapdelete $ADM "uid=$u,$E"; done
+echo "同時是組織管理員和 helpdesk 的人"   # 照組織管理員的算，不能因為多了一個角色反而做不了
+join "$SYS" ldap-helpdesk-hq "uid=mgr.mei,$E" >/dev/null; newp "$ADM" mgr.two "$E" 50042 >/dev/null; join "$SYS" ldap-managers-hq "uid=mgr.two,$E" >/dev/null
+yes "重設另一個組織管理員的密碼"     ldappasswd $MGR -s $PW "uid=mgr.two,$E"
+yes "要求他換密碼"                   mod "$MGR" "uid=mgr.two,$E" 'replace: pwdReset' 'pwdReset: TRUE'
+yes "改他的姓名"                     mod "$MGR" "uid=mgr.two,$E" 'replace: displayName' 'displayName: zz'
+yes "停用他"                         mod "$MGR" "uid=mgr.two,$E" 'replace: pwdEndTime' 'pwdEndTime: 20200101000000Z'
+yes "改自己的職稱"                   mod "$MGR" "uid=mgr.mei,$E" 'replace: title' 'title: x'
+no50 "還是不能動受保護的人"          mod "$MGR" "uid=yiting.chen,$E" 'replace: displayName' 'displayName: zz'
+leave "$SYS" ldap-helpdesk-hq "uid=mgr.mei,$E" >/dev/null; leave "$SYS" ldap-managers-hq "uid=mgr.two,$E" >/dev/null; ldapdelete $ADM "uid=mgr.two,$E"
 echo "組織管理員不能動只有系統管理員能動的人的服務"
 no50 "把系統管理員移出服務"                leave "$MGR" app-gitlab "uid=admin.wang,$E"
 no50 "把受保護的人加進服務"           join "$MGR" app-gitlab "uid=yiting.chen,$E"
@@ -436,6 +456,10 @@ eq "有範圍、沒有勾 NT hash 的讀不到"  "$(scope nas scope who=all see=
 eq "勾了就讀得到範圍裡的人的"         "$(scope nas scope who=$OWN see=nt; cnt "$(svc nas)" '(uid=*)' sambaNTPassword)" "$(cnt "$ADM" "(&$PEOPLE(memberOf=cn=app-gitlab,$G))" sambaNTPassword)"
 eq "範圍外的還是讀不到"               "$(cnt "$(svc nas)" '(uid=desk.lee)' sambaNTPassword)" 0
 eq "舊的密碼不會跟著給"               "$(attrs "$(svc nas)" '(uid=ming.wang)' | grep -c 'pwdHistory\|sambaPasswordHistory\|userPassword')" 0
+join "$ADM" ldap-admins "cn=nas,$S" >/dev/null
+eq "它在系統管理員群組裡也讀得到"     "$(cnt "$(svc nas)" '(uid=ming.wang)' sambaNTPassword)" 1
+no50 "但是不能換掉別人的"             mod "$(svc nas)" "uid=ming.wang,$E" 'replace: sambaNTPassword' 'sambaNTPassword: C8229694BE9B20BBFD41491016940C6C'
+leave "$ADM" ldap-admins "cn=nas,$S" >/dev/null
 no "範圍外的也比對不了"               ldapcompare $(svc nas) "$O1" "sambaNTPassword:$(get desk.lee sambaNTPassword)"
 scope nas
 echo "服務帳號的範圍: 改"
@@ -455,7 +479,7 @@ for x in "系統管理員|uid=admin.two,$E" "受保護的人|uid=yiting.chen,$E"
   d=${x#*|}; no "全部勾了也不能設密碼: ${x%%|*}" pw "$d"; no50 "全部勾了也不能加 SSH key: ${x%%|*}" key "$d"; no50 "全部勾了也不能改姓名: ${x%%|*}" name "$d"; done
 leave "$ADM" ldap-protected "uid=vip.gone,$E" >/dev/null; ldapdelete $ADM "uid=vip.gone,$E"
 mod "$ADM" "$ONE" 'replace: pwdEndTime' "pwdEndTime: $(past)" - 'replace: sambaAcctFlags' 'sambaAcctFlags: [DU         ]' >/dev/null
-for x in '[DU         ]' '[DUL        ]' '[DUX        ]' '[DULX       ]'; do mod "$ADM" "$ONE" 'replace: sambaAcctFlags' "sambaAcctFlags: $x" >/dev/null
+for x in '[DU         ]' '[DUL        ]' '[DUX        ]' '[DULX       ]' '[DXU        ]' '[DXUL       ]' '[NDU        ]' '[DNU        ]'; do mod "$ADM" "$ONE" 'replace: sambaAcctFlags' "sambaAcctFlags: $x" >/dev/null
   no50 "停用的人不能設密碼 $x" pw "$ONE"; no50 "停用的人不能加 SSH key $x" mod "$SVC" "$ONE" 'add: sshPublicKey' 'sshPublicKey: ssh-ed25519 AAAA9 svc'; done
 join "$ADM" ldap-admins "$SID" >/dev/null
 no50 "在系統管理員群組裡也一樣：不能改姓名" name "$ONE"; no50 "也不能換掉別人的私鑰" mod "$SVC" "$ONE" 'replace: userPKCS12' 'userPKCS12:: AAAA'

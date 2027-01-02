@@ -300,7 +300,7 @@ func parse(b []byte, l lang.Lang) (*Config, error) {
 	return c, nil
 }
 
-// MaxKeepDays 是登入紀錄最多留幾天。再大的話換算成時間會放不下，反而刪掉最近的。
+// MaxKeepDays 是登入紀錄最多留幾天，設定檔寫得更大也照這個。再大的話換算成時間會放不下，反而刪掉最近的。
 const MaxKeepDays = 36500
 
 // SameIP 是 IP 在登入紀錄裡的寫法。::ffff:192.0.2.1 和 192.0.2.1 是同一個。

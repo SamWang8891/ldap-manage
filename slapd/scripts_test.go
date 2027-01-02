@@ -151,12 +151,14 @@ func TestWrongDatabase(t *testing.T) {
 
 // 角色群組本來就有人的話，套用規則之後他們會直接拿到權限，要先看得到是誰。
 func TestRoles(t *testing.T) {
-	out, errs, code := run(t, map[string]string{"ldapsearch": `case "$*" in
-*ldap-admins*) ` + print(roles) + `;;
-*ldap-managers-hq*) printf 'dn: cn=ldap-managers-hq,ou=Groups,dc=example,dc=org\nuniqueMember: cn=admin,dc=example,dc=org\n';;
-*) exit 32;; esac`}, "list-roles.sh")
+	out, errs, code := run(t, map[string]string{
+		// 名單要從資料庫讀。問 slapd 的話，現有的規則不讓 root 看，就會像是沒有人
+		"ldapsearch": "printf 'dn: cn=ldap-admins,ou=Groups,dc=example,dc=org\n'",
+		"slapcat":    print(roles + "uniqueMember:: dWlkPeWwj+eOiyxvdT1ocSxkYz1leGFtcGxlLGRjPW9yZw==\n\ndn: cn=ldap-managers-hq,ou=groups, dc=example,dc=org\nuniqueMember: cn=admin,dc=example,dc=org\n\ndn:: Y2495bCP546L\nuniqueMember: uid=x\n"),
+	}, "list-roles.sh")
 	const want = `cn=ldap-admins,ou=Groups,dc=example,dc=org
     uid=a.one,ou=hq,dc=example,dc=org
+    uid=小王,ou=hq,dc=example,dc=org
 cn=ldap-protected,ou=Groups,dc=example,dc=org
     還沒有這個群組
 cn=ldap-managers-hq,ou=Groups,dc=example,dc=org
@@ -193,13 +195,13 @@ func TestMoreThan500(t *testing.T) {
 func TestHideNTHash(t *testing.T) {
 	const nas, me, other, admin = "cn=nas,ou=services,$B", "uid=ming.wang,$E", "uid=jh.lin,$E", "uid=admin.wang,$E"
 	sees := func(who, pw string) string {
-		return strings.Join(strings.Fields(labtest.Shell(t, `ldapsearch -x -H ldap://127.0.0.1:3899 -LLL -D "`+who+`" -w `+pw+` -b "`+me+`" -s base sambaNTPassword sambaLMPassword sambaPasswordHistory | sed -n 's/^\(samba[A-Za-z]*\):.*/\1/p' | sort`)), " ")
+		return strings.Join(strings.Fields(labtest.Shell(t, `ldapsearch -x -H ldap://127.0.0.1:3899 -LLL -D "`+who+`" -w `+pw+` -b "`+me+`" -s base sambaNTPassword sambaLMPassword sambaPasswordHistory userPKCS12 | sed -n 's/^\(samba[A-Za-z]*\|userPKCS12\):.*/\1/p' | sort`)), " ")
 	}
 	writes := func(who string) string {
 		return strings.TrimSpace(labtest.Shell(t, `printf 'dn: %s\nchangetype: modify\nreplace: sambaNTPassword\nsambaNTPassword: 0123456789ABCDEF0123456789ABCDEF\n' "`+me+`" | ldapmodify -x -H ldap://127.0.0.1:3899 -D "`+who+`" -w Lab-Password-1 >/dev/null 2>&1 && echo 0 || echo $?`))
 	}
 	labtest.Shell(t, `printf 'dn: cn=ldap-admins,%s\nchangetype: modify\nadd: uniqueMember\nuniqueMember: uid=admin.wang,%s\n' $G $E | ldapmodify $ADM
-		printf 'dn: %s\nchangetype: modify\nreplace: sambaNTPassword\nsambaNTPassword: 0123456789ABCDEF0123456789ABCDEF\n-\nreplace: sambaLMPassword\nsambaLMPassword: 0123456789ABCDEF0123456789ABCDEF\n-\nreplace: sambaPasswordHistory\nsambaPasswordHistory: 00\n' "`+me+`" | ldapmodify $ADM
+		printf 'dn: %s\nchangetype: modify\nreplace: sambaNTPassword\nsambaNTPassword: 0123456789ABCDEF0123456789ABCDEF\n-\nreplace: sambaLMPassword\nsambaLMPassword: 0123456789ABCDEF0123456789ABCDEF\n-\nreplace: sambaPasswordHistory\nsambaPasswordHistory: 00\n-\nreplace: userPKCS12\nuserPKCS12:: AAAA\n' "`+me+`" | ldapmodify $ADM
 		`+onServer+`./acl-backup.sh > /tmp/before.ldif; ./apply.sh 00-hide-nt-hash.ldif`)
 	if got := sees(nas, "Lab-Service-1"); got != "sambaNTPassword" {
 		t.Errorf("NAS 讀得到 %q", got)

@@ -122,8 +122,10 @@ func (x *removal) look() error {
 	for _, g := range x.snap.PosixOf(p) { // LDAP 找這兩欄的時候分大小寫，名單上寫的可能不一樣
 		filter += "(entryDN=" + ldap.EscapeFilter(g.DN) + ")"
 	}
-	for _, r := range x.snap.SudoOf(p) {
-		filter += "(entryDN=" + ldap.EscapeFilter(r.DN) + ")"
+	for _, r := range x.snap.Sudo {
+		if slices.ContainsFunc(r.Users, func(v string) bool { return x.him("sudoUser", v) }) {
+			filter += "(entryDN=" + ldap.EscapeFilter(r.DN) + ")"
+		}
 	}
 	list, err := x.d.conn.Search(x.d.cfg.LDAP.Base, directory.Sub, "(|"+filter+")", append([]string{"cn", "objectClass", "memberUid", "sudoUser"}, dnAttrs...)...)
 	if err != nil {
@@ -164,10 +166,13 @@ func (x *removal) stuck(list []*directory.Entry) error {
 	return nil
 }
 
-// him 說這個欄位的這個值寫的是不是他。
+// him 說這個欄位的這個值寫的是不是他。sudo 規則前面有 ! 的是「他不行」，也要拿掉，不然之後同名的人會莫名其妙不能用。
 func (x *removal) him(attr, v string) bool {
 	if slices.Contains(dnAttrs, attr) {
 		return dn.Equal(v, x.person.DN)
+	}
+	if attr == "sudoUser" {
+		v = strings.TrimLeft(v, "!")
 	}
 	return strings.EqualFold(v, x.person.UID) || attr == "sudoUser" && v == x.number()
 }

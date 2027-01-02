@@ -215,6 +215,9 @@ func (x *ServiceAccount) texts() []string {
 // Seen 是範圍那個欄位現在的樣子的代號，裡面也有說明。表單帶著它，送出的時候才知道中間有沒有別人改過。
 func (x *ServiceAccount) Seen() string { return seen(x.values) }
 
+// NoteSeen 是說明現在的樣子的代號。說明可以有好幾行，放在表單裡瀏覽器會拿掉換行，所以不能帶原文回來比。
+func (x *ServiceAccount) NoteSeen() string { return seen(x.notes) }
+
 // writeScope 換掉範圍，說明照舊。
 func (d *Desk) writeScope(x *ServiceAccount, sc scope.Scope, off *scope.Off, more ...directory.Mod) error {
 	now, err := d.conn.Entry(x.DN, d.scopeAttr())

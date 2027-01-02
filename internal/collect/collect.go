@@ -291,6 +291,9 @@ func (k *Collector) find(list []logFile) (found logFile, ok bool, err error) {
 				continue
 			}
 			if ok, err := k.sameFile(f.path); err != nil {
+				if !same && errors.Is(err, fs.ErrPermission) { // 別人留下的複本，讀不到就當作不是，不能因為它整個停下來
+					continue
+				}
 				return f, false, unread(err)
 			} else if ok {
 				return f, true, nil
@@ -305,6 +308,10 @@ func (k *Collector) find(list []logFile) (found logFile, ok bool, err error) {
 func (k *Collector) lost(list []logFile) error {
 	for _, f := range slices.Backward(list) {
 		end, err := endOf(f.path, k.pos.LastLine)
+		if errors.Is(err, fs.ErrPermission) && f.inode != list[len(list)-1].inode { // 現在在寫的那一個讀不到才是問題
+			list = slices.DeleteFunc(slices.Clone(list), func(x logFile) bool { return x.inode == f.inode })
+			continue
+		}
 		if err != nil {
 			return unread(err)
 		}

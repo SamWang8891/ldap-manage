@@ -317,8 +317,17 @@ func (s *Site) showStart(w http.ResponseWriter, r *http.Request, code int, c lin
 	s.show(w, r, code, "setpassword", p)
 }
 
+// signOutOthers 讓這個瀏覽器原本登入的別人登出。連結是真的、但是不能用的時候，那一頁會請他登入，
+// 別人還登入著的話，他按下去就進了別人的帳號。同一個人就不用。
+func (s *Site) signOutOthers(w http.ResponseWriter, r *http.Request, c link.Claims) {
+	if p, ok := s.people.Get(r); ok && !dn.Equal(p.conn.DN(), c.DN) {
+		s.people.End(w, r)
+	}
+}
+
 // expired 是過期的連結。第一天來的人不知道誰是管理的人，但是知道連結是誰傳的。
 func (s *Site) expired(w http.ResponseWriter, r *http.Request, c link.Claims) {
+	s.signOutOthers(w, r, c)
 	s.tell(w, r, http.StatusGone, message{page: page{Start: true}, Title: s.t("連結已過期", "Link expired"), Text: []string{
 		s.t("%s的連結已於%s過期", "The link for %s was valid until %s", cmp.Or(c.Name, c.UID), words.Clock(s.cfg, c.Expires, s.now())),
 		s.t("請向提供連結的人索取新連結，並告知帳號：%s", "Ask the person who sent it for a new link, and give them your username: %s", c.UID),
@@ -326,6 +335,7 @@ func (s *Site) expired(w http.ResponseWriter, r *http.Request, c link.Claims) {
 }
 
 func (s *Site) usedLink(w http.ResponseWriter, r *http.Request, c link.Claims, x use) {
+	s.signOutOthers(w, r, c)
 	m := message{page: page{Start: true}, Title: s.t("連結已失效", "This link no longer works"), Text: []string{
 		s.t("收到多個連結時，請開啟最新的連結", "If you got more than one link, open the newest one"),
 		s.t("已設定密碼時可直接登入。仍無法登入時，請向提供連結的人索取新連結", "If you've already set a password, just sign in. If neither works, ask the person who sent the link for a new one"),
@@ -340,6 +350,7 @@ func (s *Site) usedLink(w http.ResponseWriter, r *http.Request, c link.Claims, x
 }
 
 func (s *Site) notNow(w http.ResponseWriter, r *http.Request, c link.Claims, code int, text string) {
+	s.signOutOthers(w, r, c)
 	s.tell(w, r, code, message{page: page{Start: true}, Title: s.t("暫時無法設定密碼", "Can't set a password right now"), Text: []string{text},
 		Contact: s.contact(s.cfg.OrgOf(c.DN)), Next: s.t("登入我的帳號", "Sign in to my account"), NextTo: "/login"})
 }

@@ -78,12 +78,12 @@ func hideNTHash(c *config.Config) string {
 		fmt.Fprintf(&readers, " by dn.exact=\"%s\" read", account)
 	}
 	return made + fmt.Sprintf(`# 先擋住 NT hash，06-acl.ldif 套用之後就用不到了。本人還能寫自己的，會自己寫 NT hash 的改密碼網頁才不會壞
-# 更舊的 LM hash 和以前的密碼沒有服務要用，所以誰都讀不到
+# 更舊的 LM hash、以前的密碼和裡面有私鑰的憑證沒有服務要用，所以誰都讀不到
 dn: olcDatabase=%s,cn=config
 changetype: modify
 add: olcAccess
 olcAccess: {0}to attrs=sambaNTPassword by self =w by group/groupOfUniqueNames/uniqueMember="%s" =w%s by * none
-olcAccess: {1}to attrs=sambaLMPassword,sambaPasswordHistory by self =w by group/groupOfUniqueNames/uniqueMember="%[2]s" =w by * none
+olcAccess: {1}to attrs=sambaLMPassword,sambaPasswordHistory,pwdHistory,userPKCS12 by self =w by group/groupOfUniqueNames/uniqueMember="%[2]s" =w by * none
 `, c.LDAP.Database, c.Access.Admins, &readers)
 }
 

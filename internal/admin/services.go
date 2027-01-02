@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strings"
 
 	"ldapdesk/internal/desk"
 	"ldapdesk/internal/lang"
@@ -116,9 +115,11 @@ func (c *call) service() error {
 	}
 	home := menuItem{Name: c.t("返回%s", "Back to %s", p.Label()), URL: accountURL("account", p.DN)}
 	act := func(danger bool, want *scope.Scope, build func(d *desk.Desk, dn string) (*desk.Plan, error)) error {
-		return c.propose(&ask{target: p.Name, on: servicesURL, home: home, danger: danger, scope: want, build: func(d *desk.Desk) (*desk.Plan, error) { return build(d, p.DN) }})
+		return c.propose(&ask{target: p.Name, on: servicesURL, home: home, danger: danger, scope: want, scopeOf: p.Seen(), build: func(d *desk.Desk) (*desk.Plan, error) { return build(d, p.DN) }})
 	}
-	v := c.accountView(p, c.picked())
+	picked, stale := c.picked(p.Seen())
+	v := c.accountView(p, picked)
+	v.Stale = stale
 	code := http.StatusOK
 	switch form := c.form("form"); {
 	case c.r.Method != http.MethodPost:
@@ -129,7 +130,7 @@ func (c *call) service() error {
 		return act(false, nil, (*desk.Desk).EnableService)
 	case form == "note":
 		note := c.form("note")
-		if had := strings.ReplaceAll(c.form("had_note"), "\r\n", "\n"); c.r.PostForm.Has("had_note") && had != strings.TrimSpace(p.Note) {
+		if c.r.PostForm.Has("had_note") && c.form("had_note") != p.NoteSeen() {
 			v.NoteField.Value, code = note, http.StatusConflict
 			v.NoteField.Error = c.t("剛由其他人變更，目前為「%s」。再次儲存會取代", `Someone else just changed this. It's now "%s". Saving again replaces it`, p.Note)
 			break
@@ -140,6 +141,7 @@ func (c *call) service() error {
 		}
 		v.NoteField.Value, v.NoteField.Error, code = note, c.why(err), http.StatusUnprocessableEntity
 	case c.r.PostForm.Has("seen") && c.form("seen") != p.Seen(): // 照他勾的改的話，別人剛收回的會加回去
+		v = c.accountView(p, nil)
 		v.Stale, code = true, http.StatusConflict
 	default:
 		want := c.scopeForm()
@@ -154,11 +156,16 @@ func (c *call) service() error {
 }
 
 // picked 是他剛剛勾的：看過會差在哪裡，又回來改的時候要留著。沒有是 nil。
-func (c *call) picked() *scope.Scope {
-	if a := c.v.find(c.r.URL.Path, c.r.URL.Query().Get("back")); a != nil {
-		return a.scope
+// seen 是現在的樣子。和他勾的時候不一樣了 (stale) 就不能留，照舊的勾選送出會把別人剛收回的加回去。
+func (c *call) picked(seen string) (s *scope.Scope, stale bool) {
+	a := c.v.find(c.r.URL.Path, c.r.URL.Query().Get("back"))
+	if a == nil || a.scope == nil {
+		return nil, false
 	}
-	return nil
+	if a.scopeOf != seen {
+		return nil, true
+	}
+	return a.scope, false
 }
 
 // accountView 的 picked 是要先勾好的，nil 就照現在的。
@@ -167,7 +174,7 @@ func (c *call) accountView(p *desk.ServicePage, picked *scope.Scope) *accountVie
 	v := &accountView{
 		frame: c.frame(p.Label(), servicesURL), ServicePage: p, Always: c.join(cfg.Services.Scope.Always),
 		ChangeNote: desk.ScopeWarning(cfg), Undo: c.undoURL(p.Name), Raw: entryURL(p.DN), Password: accountURL("password", p.DN), Back: c.toServices(),
-		NoteField: field{Name: "note", Label: c.t("說明", "Description"), Value: p.Note, Had: p.Note, Hint: c.t("主機、負責人等", "Host, owner, and so on")},
+		NoteField: field{Name: "note", Label: c.t("說明", "Description"), Value: p.Note, Had: p.NoteSeen(), Hint: c.t("主機、負責人等", "Host, owner, and so on")},
 	}
 	if !p.Reader {
 		v.Rename, v.Delete = accountURL("rename", p.DN), accountURL("delete", p.DN)

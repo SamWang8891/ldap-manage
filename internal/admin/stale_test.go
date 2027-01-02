@@ -167,10 +167,35 @@ func TestStaleServicePage(t *testing.T) {
 	}
 	a.check("see", "unix", true).press("預覽").want(200, "新增可讀取：UNIX").not("SSH 金鑰")
 
+	// 看過之後又回來改的那一頁也一樣，網址後面有 back。剛剛勾的不能和別人的變更混在一起
+	preview := func() *browser {
+		l.ok(l.root.Modify(dn, directory.Add("description", "ldapdesk:see=ssh")))
+		return a.open(page).check("see", "unix", true).press("預覽")
+	}
+	ticked := func(when string) {
+		t.Helper()
+		if f := a.id("scope").values(); len(f["see"]) != 0 {
+			t.Errorf("%s，畫面上還勾著 %q", when, f["see"])
+		}
+	}
+	preview().back().want(200)
+	l.ok(l.root.Modify(dn, directory.Delete("description", "ldapdesk:see=ssh")))
+	a.press("預覽").want(409, "此服務帳號剛有變更")
+	ticked("送出才知道變了")
+	preview()
+	l.ok(l.root.Modify(dn, directory.Delete("description", "ldapdesk:see=ssh")))
+	a.back().want(200, "此服務帳號剛有變更，以下為目前的設定，請重新勾選")
+	ticked("回來的時候就變了")
+
 	a.open(page)
 	l.ok(l.root.Modify(dn, directory.Add("description", "他剛寫的")))
 	a.fill("note", "我寫的").press("儲存").want(409, "剛由其他人變更，目前為「他剛寫的」")
 	a.press("儲存").want(200, "已儲存") // 看過了，還是要換
+
+	// 別的工具寫了好幾行的，瀏覽器送回來的時候換行會不見，還是要存得了
+	l.ok(l.root.Modify(dn, directory.Add("description", "第二行", "第三行")))
+	a.open(page).fill("note", "改成一行").press("儲存").want(200, "已儲存")
+	a.open(page).fill("note", "我寫的").press("儲存").want(200, "已儲存")
 	e, err := l.root.Entry(dn, "description")
 	l.ok(err)
 	if got := e.All("description"); !slices.Contains(got, "我寫的") || slices.Contains(got, "他剛寫的") || !slices.Contains(got, "ldapdesk:scope") {

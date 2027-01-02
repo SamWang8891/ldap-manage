@@ -285,10 +285,10 @@ func TestLoadLists(t *testing.T) {
 	}
 }
 
-// 天數太大的話，換算成時間會放不下，不能收下來之後才刪錯。
+// 有人用很大的數字當作「永遠」，以前收，所以不能升級之後就打不開。刪的時候照 MaxKeepDays 算 (store.Prune)。
 func TestKeepDays(t *testing.T) {
 	c := load(t)
-	for days, want := range map[int]string{0: "logins.keep_days：需大於 0", 1: "", MaxKeepDays: "", MaxKeepDays + 1: "logins.keep_days：最多 36500 天（100 年）", math.MaxInt: "logins.keep_days：最多 36500 天（100 年）"} {
+	for days, want := range map[int]string{0: "logins.keep_days：需大於 0", 1: "", MaxKeepDays + 1: "", math.MaxInt: ""} {
 		c.Logins.KeepDays = days
 		got := ""
 		if err := c.Check(all...); err != nil {

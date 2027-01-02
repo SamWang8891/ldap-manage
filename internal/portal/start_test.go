@@ -589,9 +589,20 @@ func TestLinkSignsOutOthers(t *testing.T) {
 	l := newLab(t)
 	p, q := l.person("hq"), l.person("branch")
 	b := p.browser()
-	b.open("x").want(400)
-	b.open(q.linkWith(password.OneTime(), l.now().Add(-time.Hour))).want(410)
+	b.open("x").want(400) // 不是我們的連結，誰都做得出來，不能拿來讓人登出
 	b.get("/").want(200)
+	b.open(p.linkWith(password.OneTime(), l.now().Add(-time.Hour))).want(410)
+	b.get("/").want(200) // 自己的舊連結，不用登出
+
+	// 別人的，過期了或已經用過。那一頁會請他登入，不能帶他進到原本那個人的帳號
+	b.open(q.linkWith(password.OneTime(), l.now().Add(-time.Hour))).want(410, "連結已過期")
+	b.get("/").wantTo("/login")
+	b.login(p, labtest.People).wantTo("/")
+	old := q.link()
+	q.link()
+	b.open(old).want(410, "連結已失效")
+	b.get("/").wantTo("/login")
+	b.login(p, labtest.People).wantTo("/")
 
 	b.open(q.link()).want(200)
 	b.get("/").wantTo("/login")
