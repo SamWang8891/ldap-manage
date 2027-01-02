@@ -288,12 +288,12 @@ func (c *Config) checkRules(p *problems) {
 		group(at("managers"), o.Managers)
 		group(at("helpdesk"), o.Helpdesk)
 	}
-	// 組織的 OU 裡面每一筆，組織管理員都能重設密碼，所以只能放人
+	// 組織的 OU 裡面每一筆，組織管理員都能重設密碼，所以只能放人。放在更深的地方也不行
 	for _, x := range []struct{ name, value string }{
-		{"ldap.admin_dn", dn.Parent(c.LDAP.AdminDN)}, {"services.base", c.Services.Base}, {"services.accounts_base", c.Services.AccountsBase},
+		{"ldap.admin_dn", c.LDAP.AdminDN}, {"services.base", c.Services.Base}, {"services.accounts_base", c.Services.AccountsBase},
 		{"access.posix_groups_base", c.Access.PosixGroupsBase}, {"access.sudo_base", c.Access.SudoBase},
 	} {
-		if ous[dn.Key(x.value)] {
+		if slices.ContainsFunc(c.Orgs, func(o Org) bool { return dn.Equal(x.value, o.OU) || dn.Under(x.value, o.OU) }) {
 			p.add(x.name, lang.Err("不能位於組織的 OU 底下，組織的 OU 只能有使用者", "can't be inside an organization's OU, which can only have users"))
 		}
 	}

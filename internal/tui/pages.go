@@ -133,7 +133,7 @@ func (g *members) keys(m *model) []key {
 	}
 	if service, duty := g.which(m); service != "" || duty != "" {
 		out = append(out, key{on: "+ =", show: "+", text: m.t("新增", "Add"), long: m.addText(), do: func() tea.Cmd { g.add(m, service, duty); return nil }})
-		if x != nil && x.Known {
+		if x != nil && x.Known && !x.Primary {
 			uid := x.UID
 			out = append(out, key{on: "x", text: m.t("移除", "Remove"), long: m.t("移除選取的成員", "Remove the selected member"), who: true, do: func() tea.Cmd {
 				return m.propose(func(d *desk.Desk) (*desk.Plan, error) {
@@ -243,8 +243,8 @@ func (g *members) draw(m *model, w, h int) []string {
 	if !strings.HasPrefix(g.group.Name, g.group.CN) {
 		title += " (" + g.group.CN + ")"
 	}
-	broken, off := m.t("未生效", "not in effect"), m.t("已停用", "disabled")
-	state := 2 + max(Width(broken), Width(off))
+	broken, off, primary := m.t("未生效", "not in effect"), m.t("已停用", "disabled"), m.t("主要群組", "primary group")
+	state := 2 + max(Width(broken), Width(off), Width(primary))
 	uid := Widest(0, g.group.Members, func(x desk.Member) string { return x.UID })
 	wide := max(8, min(Widest(8, g.group.Members, func(x desk.Member) string { return x.Name }), w-4-uid-state))
 	return titled(m, title, w, h, func(h int) []string {
@@ -266,6 +266,9 @@ func (g *members) draw(m *model, w, h int) []string {
 				return []Line{{Plain, x.UID}}
 			}
 			parts := []Line{{Plain, Fit(Clean(x.Name), wide) + "  " + Clean(x.UID)}}
+			if x.Primary {
+				parts = append(parts, Line{Dim, "  " + primary})
+			}
 			if x.Broken {
 				parts = append(parts, Line{Bad, "  " + broken})
 			}

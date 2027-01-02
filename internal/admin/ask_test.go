@@ -49,7 +49,7 @@ func TestPressOnce(t *testing.T) {
 	// 按完要換頁，不然重新整理的時候瀏覽器會問要不要再送一次
 	page = b.where()
 	b.http.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	if b.post(page, nil); b.code != 303 || b.head.Get("Location") != page {
+	if b.press("產生密碼連結"); b.code != 303 || b.head.Get("Location") != page {
 		t.Errorf("按完得到 %d，要去 %q", b.code, b.head.Get("Location"))
 	}
 	b.http.CheckRedirect = nil
@@ -61,13 +61,13 @@ func TestPressTwiceAtOnce(t *testing.T) {
 	l := newLab(t)
 	uid := l.person("hq")
 	b := l.as("mgr.mei").open("/people/" + uid + "/link").want(200)
-	page := b.where()
+	page := b.where() // 每個分頁看到的是同一份，代號也一樣
 	var wait sync.WaitGroup
 	links := make([]string, 8)
 	for i := range links {
 		tab := *b // 同一個瀏覽器的好幾個分頁，cookie 是一樣的
 		wait.Go(func() {
-			tab.post(page, nil)
+			tab.press("產生密碼連結")
 			for _, n := range tab.page.all(func(n *node) bool { return n.attrs["id"] == "secret" }) {
 				links[i] = n.attrs["value"]
 			}

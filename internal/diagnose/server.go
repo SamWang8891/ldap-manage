@@ -215,7 +215,7 @@ func (c *serverCheck) adminUnprotected() {
 			}
 		}
 		for _, g := range c.Snap.HostPowersOf(p) {
-			has(g.CN, g.CN)
+			has(c.Snap.HostPowerName(c.Cfg.Lang, p, g), g.CN)
 		}
 		for _, r := range c.Snap.SudoOf(p) {
 			has(sudoRule(c.Cfg, r), r.CN)

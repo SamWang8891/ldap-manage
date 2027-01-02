@@ -2,6 +2,7 @@ package desk
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/go-ldap/ldap/v3"
@@ -194,7 +195,7 @@ func (g gate) create(e *directory.Entry) (*Plan, error) {
 		if err != nil {
 			return nil, err
 		}
-		p.Warn = slices.Concat(p.Warn, same, warn)
+		p.heed(slices.Concat(same, warn)...)
 	}
 	attr, name := dn.First(e.DN)
 	if group {
@@ -242,6 +243,8 @@ func (g gate) members(e *directory.Entry, attr string, added, gone []string) (wa
 	case "memberuid":
 		find, host = g.snap.Person, true
 	case "uniquemember", "member":
+	case "gidnumber":
+		return g.primary(e, added), nil
 	default:
 		return nil, nil
 	}
@@ -279,6 +282,23 @@ func (g gate) members(e *directory.Entry, attr string, added, gone []string) (wa
 	return warn, nil
 }
 
+// primary 提醒主要群組換成這幾個編號的人：在主機上和加進那個群組一樣，但是沒有受保護的話誰都能重設他的密碼。
+func (g gate) primary(e *directory.Entry, numbers []string) (warn []string) {
+	p := g.snap.ByDN(e.DN)
+	if p == nil && hasFold(e.All("objectClass"), "inetOrgPerson") { // 正要新增的
+		p = directory.NewPerson(g.d.cfg, e)
+	}
+	if p == nil || !g.d.exposed(g.snap, p) {
+		return nil
+	}
+	for _, x := range g.snap.Posix {
+		if slices.Contains(numbers, strconv.Itoa(x.GIDNumber)) && g.snap.PrimaryPower(p.UID, x) {
+			warn = append(warn, g.d.t("主要群組%s有主機權限，但%s未受保護，%s可重設其密碼並以其身分登入", "The primary group %s grants access on hosts, but %s isn't protected. These roles can reset the password and sign in as them: %s", g.snap.PosixName(x), who(p), g.d.weaker()))
+		}
+	}
+	return warn
+}
+
 // take 把 from 要先說的也放進來。about 在每一句前面寫是哪一筆，只有一筆的話是 nil。
 func (p *Plan) take(from *Plan, about func(string) string) {
 	for _, s := range from.Warn {
@@ -307,9 +327,12 @@ func (d *Desk) ownLines(attr string, values []string) (out []string) {
 	return out
 }
 
-// unmarked 是拿掉自己記的那幾行會怎樣。
-func unmarked(l lang.Lang, gone []string) string {
+// unmarked 是從 entry 拿掉自己記的那幾行會怎樣。
+func (d *Desk) unmarked(entry string, gone []string) string {
+	l := d.cfg.Lang
 	switch {
+	case hasFold(gone, scope.Mark) && d.readsNT(entry):
+		return l.T("將移除此服務帳號的可見範圍，之後不受限制，可讀取密碼和密碼狀態以外的所有屬性，以及所有使用者的 NT hash", "Removes this service account's scope. It becomes unrestricted and can read all attributes except passwords and password status, plus every user's NT hash")
 	case hasFold(gone, scope.Mark):
 		return l.T("將移除此服務帳號的可見範圍，之後不受限制，可讀取密碼和密碼狀態以外的所有屬性", "Removes this service account's scope. It becomes unrestricted and can read all attributes except passwords and password status")
 	case slices.ContainsFunc(gone, func(v string) bool { return directory.ParseMark(v) != nil }):

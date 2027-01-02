@@ -269,7 +269,7 @@ func (d *Desk) NewLink(uid string) (*Plan, error) {
 			Will:   []string{d.linkToSend()},
 			Warn:   b.beforeLink(p),
 			// 看過之後別人剛給了連結，或是他自己改好密碼了，再做一次就會弄壞
-			basis:  []string{directory.FormatTime(p.PwdChanged)},
+			basis:  slices.Concat(b.namesakes(p), b.unlocks(p), []string{directory.FormatTime(p.PwdChanged)}),
 			action: actLink, target: p.UID,
 			done:    d.t("%s的密碼連結已產生", "Password link created for %s", who(p)),
 			notDone: d.t("%s的密碼連結產生未完成", "Password link incomplete for %s", who(p)),
@@ -413,41 +413,82 @@ var numbering sync.Mutex
 func (d *Desk) addNumbered(add func(number int) error) error {
 	numbering.Lock()
 	defer numbering.Unlock()
-	gone, err := d.deletedNumbers()
-	if err != nil {
-		return err
-	}
-	limit, tried := d.cfg.Account.UIDNumber, 0
-	for _, n := range gone { // LDAP 裡已經沒有了，但是還是他的
-		if n <= limit.Max {
-			tried = max(tried, n)
-		}
-	}
-	for i := 0; ; i++ {
-		// sudo 規則可以直接寫編號，那種編號就算還沒有人用也不能給，不然新的人一建好就能用 sudo
-		used, err := d.conn.Search(d.cfg.LDAP.Base, directory.Sub, "(|(uidNumber=*)(sudoUser=#*))", "uidNumber", "sudoUser")
+	var tried []int
+	for {
+		used, err := d.usedNumbers()
 		if err != nil {
 			return err
 		}
-		number := max(tried, limit.Min-1)
-		for _, e := range used {
-			for _, v := range append(e.All("sudoUser"), e.Get("uidNumber")) {
-				if n, err := strconv.Atoi(strings.TrimPrefix(v, "#")); err == nil && n <= limit.Max {
-					number = max(number, n)
-				}
-			}
+		for _, n := range tried {
+			used[n] = true
 		}
-		number++
-		if number > limit.Max {
+		number := nextFree(d.cfg.Account.UIDNumber, used)
+		if number == 0 {
 			return refuse(NotNow, "uidNumber 已用完，請%s調整設定檔的 account.uid_number", "No uidNumber left. Ask your %s to adjust account.uid_number in the config file", d.admin())
 		}
 		err = add(number)
-		if !directory.IsDuplicate(err, "uidnumber", "sambasid") || i == 19 {
+		if !directory.IsDuplicate(err, "uidnumber", "sambasid") || len(tried) == 19 {
 			return err
 		}
-		tried = number
+		tried = append(tried, number)
 		time.Sleep(time.Duration(10+rand.IntN(40)) * time.Millisecond)
 	}
+}
+
+// nextFree 是下一個可以用的編號：最大的加一。已經用到範圍頂端的話，用最小的、從來沒有人用過的。都用過了是 0。
+func nextFree(limit config.Range, used map[int]bool) int {
+	top := limit.Min - 1
+	for n := range used {
+		if n <= limit.Max {
+			top = max(top, n)
+		}
+	}
+	if top < limit.Max {
+		return top + 1
+	}
+	for n := limit.Min; n <= limit.Max; n++ {
+		if !used[n] {
+			return n
+		}
+	}
+	return 0
+}
+
+// usedNumbers 是查得到的、有人用過的 uidNumber，不在範圍裡的也有。
+//
+// 一定要先看 LDAP，再看刪掉的人：刪除是先記下編號才刪 (removal.record)，這樣剛好有人在刪的話，兩邊至少有一邊看得到他。
+func (d *Desk) usedNumbers() (map[int]bool, error) {
+	// 名單可以直接寫編號，那種編號就算還沒有人用也不能給，不然新的人一建好就能用 sudo
+	list, err := d.conn.Search(d.cfg.LDAP.Base, directory.Sub, "(|(uidNumber=*)(sudoUser=#*)(sudoUser=!*)(memberUid=#*))", "uidNumber", "sudoUser", "memberUid")
+	if err != nil {
+		return nil, err
+	}
+	gone, err := d.deletedNumbers()
+	if err != nil {
+		return nil, err
+	}
+	used := map[int]bool{}
+	for _, n := range gone { // LDAP 裡已經沒有了，但是還是他的
+		used[n] = true
+	}
+	for _, e := range list {
+		for _, v := range append(e.All("uidNumber"), listedNumbers(e)...) {
+			if n, err := strconv.Atoi(v); err == nil {
+				used[n] = true
+			}
+		}
+	}
+	return used, nil
+}
+
+// listedNumbers 是名單裡用 # 加編號寫的人。前面有 ! 的是「他不行」，也是在說那個編號。
+func listedNumbers(e *directory.Entry) (out []string) {
+	for _, v := range slices.Concat(e.All("sudoUser"), e.All("memberUid")) {
+		if n, ok := strings.CutPrefix(strings.TrimLeft(v, "!"), "#"); ok {
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 // CheckUID 檢查這個名字能不能拿來當新帳號，可以的話回傳整理過的帳號。

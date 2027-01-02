@@ -233,9 +233,10 @@ func TestSameGroupNumber(t *testing.T) {
 	if plan, err := d.RawModify(entry, []directory.Mod{directory.Replace("gidNumber", "20002")}); err != nil || !slices.Equal(plan.Warn, want) {
 		t.Errorf("得到 %+v %v", plan, err)
 	}
-	// 人的 gidNumber 本來就都一樣
+	// 人的 gidNumber 本來就都一樣，不用說重複。但是主要群組換成主機群組，和加進名單一樣要提醒保護
 	uid := l.person("hq")
-	if plan, err := d.RawModify(l.cfg.PersonDN(l.cfg.Org("hq"), uid), []directory.Mod{directory.Replace("gidNumber", "20002")}); err != nil || len(plan.Warn) != 0 {
+	want = []string{"主要群組 linux-team 有主機權限，但測試" + uid + " (" + uid + ") 未受保護，組織管理員和 Helpdesk 可重設其密碼並以其身分登入"}
+	if plan, err := d.RawModify(l.cfg.PersonDN(l.cfg.Org("hq"), uid), []directory.Mod{directory.Replace("gidNumber", "20002")}); err != nil || !slices.Equal(plan.Warn, want) {
 		t.Errorf("得到 %+v %v", plan, err)
 	}
 }

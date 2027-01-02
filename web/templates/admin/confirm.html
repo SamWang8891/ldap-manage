@@ -21,6 +21,7 @@
 </div>
 {{- end}}
 <form class="stack" method="post" action="{{.Action}}">
+<input type="hidden" name="seen" value="{{.Seen}}">
 {{- with .Option}}
 <label class="check wide"><input type="checkbox" name="option" value="1"{{if $.Chosen}} checked{{end}}>{{.}}</label>
 {{- end}}

@@ -42,7 +42,7 @@ func (d *Desk) disabling(uid string, drop bool) (*Plan, error) {
 	plan := &Plan{
 		Title: d.t("停用%s", "Disable %s", he), Button: d.t("停用帳號", "Disable account"), action: actDisable, target: p.UID,
 		done: d.t("%s已停用", "%s disabled", he), notDone: d.t("%s停用未完成", "%s partly disabled", he), goOn: d.goOn(finishDisable),
-		Warn: b.notHim(p), aside: []string{noteDown.In(d.cfg.Lang)},
+		Warn: b.notHim(p), basis: append(b.namesakes(p), fingerprints(p.SSHKeys)...), aside: []string{noteDown.In(d.cfg.Lang)},
 	}
 	switch {
 	case p.SelfLocked():
@@ -92,6 +92,7 @@ func (d *Desk) disabling(uid string, drop bool) (*Plan, error) {
 		plan.Warn = append(plan.Warn, d.t("以下群組不由 ldapdesk 管理，停用時不會移除，需另外處理：%s",
 			"ldapdesk doesn't manage these groups. Disabling won't remove the user from them, so handle them separately: %s", d.cfg.Lang.Join(others)))
 	}
+	plan.Warn = append(plan.Warn, d.staysPrimary(s, p)...)
 	after := b.stillOpen(p, h, left, now)
 	plan.notes, plan.copy = after.Lines, after.Copy
 	plan.after = func(r *Report) { r.Left = left }
@@ -329,6 +330,7 @@ func (b *Board) stillOpen(p *directory.Person, h had, left []string, at time.Tim
 			lines = append(lines, d.t("仍在不由 ldapdesk 管理的群組：%s。若不應保留，請%s移除", "Still in groups that ldapdesk doesn't manage: %s. If that's not intended, ask your %s to remove the user", names, d.admin()))
 		}
 	}
+	add(true, d.staysPrimary(b.Snap, p)...)
 	if len(all) == 0 {
 		return After{}
 	}
@@ -481,6 +483,7 @@ func (d *Desk) Restore(uid string) (*Plan, error) {
 				d.act(finishRestore), d.act(actRestore)),
 			notes: d.afterAdd(back),
 		}
+		plan.basis = fingerprints(p.SSHKeys)
 		for _, m := range old { // 看過之後別人恢復又停用了一次的話，要加回去的可能不一樣了
 			plan.basis = append(plan.basis, m.Raw)
 		}

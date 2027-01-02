@@ -19,7 +19,12 @@ type Proxy struct {
 	cut   atomic.Int64 // 第幾個請求要斷，0 是不斷
 	lost  atomic.Bool  // true 是請求送到了，但是回應沒有回來
 	write atomic.Int64 // 第一個寫入是第幾個請求，0 是還沒有
+
+	before atomic.Pointer[func(raw []byte)]
 }
+
+// Before 設定每個請求送出去之前先做什麼，測「剛好在這兩個請求中間，別人改了東西」。raw 是請求的原樣。
+func (p *Proxy) Before(do func(raw []byte)) { p.before.Store(&do) }
 
 // NewProxy 開一個代理，target 是 slapd 的網址。測試結束會自己關掉。
 func NewProxy(t testing.TB, target string) *Proxy {
@@ -98,6 +103,9 @@ func (p *Proxy) serve(client net.Conn, target string) {
 				return
 			}
 			mute.Store(true)
+		}
+		if do := p.before.Load(); do != nil {
+			(*do)(raw.Bytes())
 		}
 		if _, err := server.Write(raw.Bytes()); err != nil {
 			return

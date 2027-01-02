@@ -47,7 +47,11 @@
 </form>
 </section>
 <form class="card slim scope" id="scope" method="post">
+<input type="hidden" name="seen" value="{{.Seen}}">
 <h2>{{t "可見範圍" "Scope"}}</h2>
+{{- if .Stale}}
+<p class="warning" role="alert">{{t "此服務帳號剛有變更，以下為目前的設定，請重新勾選" "This service account just changed. These are its current settings. Make your selections again"}}</p>
+{{- end}}
 {{- if .Scope.Limited}}
 <p>{{if .Off}}{{t "已停用，無法讀取任何資料。恢復後可見%[2]d 個使用者中的%[1]d 個" "Disabled, so it can't read anything. Once restored, it can see %d of %d users" .Sees .People}}{{else}}{{t "可見%[2]d 個使用者中的%[1]d 個" "Can see %d of %d users" .Sees .People}}{{end}}</p>
 {{- end}}
@@ -104,6 +108,7 @@
 </form>
 <form class="card slim" id="note-form" method="post">
 <input type="hidden" name="form" value="note">
+<input type="hidden" name="had_note" value="{{.NoteField.Had}}">
 {{template "field" .NoteField}}
 <div class="actions"><button class="button">{{t "儲存" "Save"}}</button>{{if .NoteSaved}} <span class="small" role="status">{{t "已儲存" "Saved"}}</span>{{end}}</div>
 </form>

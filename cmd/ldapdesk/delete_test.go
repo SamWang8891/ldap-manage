@@ -32,7 +32,7 @@ func TestDelete(t *testing.T) {
 	h.withData()
 
 	h.says = []string{"y"} // 不是用這個工具停用的，先做完停用
-	h.as("admin.wang", "delete", uid).want(0, "", "測試 (cli.gone) 已停用\n")
+	h.as("admin.wang", "delete", uid).want(0, "", "測試cli.gone (cli.gone) 已停用\n")
 	if !there() {
 		t.Fatal("還沒有要刪")
 	}
@@ -53,7 +53,7 @@ func TestDelete(t *testing.T) {
 	if there() {
 		t.Error("沒有刪掉")
 	}
-	h.as("admin.wang", "audit", uid).want(0, "刪除使用者  cli.gone：記錄帳號資料 (測試", "測試 (cli.gone) 已於 ")
+	h.as("admin.wang", "audit", uid).want(0, "刪除使用者  cli.gone：記錄帳號資料 (測試", "測試cli.gone (cli.gone) 已於 ")
 }
 
 func TestExpire(t *testing.T) {

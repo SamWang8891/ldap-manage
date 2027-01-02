@@ -210,11 +210,7 @@ func (c *call) personView(v *desk.View) *personView {
 	}
 
 	x.services(cfg, v)
-	for _, duty := range v.Duties {
-		if duty.Has {
-			x.Duties = append(x.Duties, duty.Name)
-		}
-	}
+	x.Duties = v.Held()
 	if may.Duties {
 		x.DutyURL = c.along(u + "/edit#duties")
 	}

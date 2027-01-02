@@ -72,6 +72,42 @@ func (can importChoices) named(typed string, name func(*config.Config) string) b
 	return slices.ContainsFunc(can.configs, func(c *config.Config) bool { return alike(typed, name(c)) })
 }
 
+// pick 找出寫的是哪一個：先比代號，再比名稱，other 是比別的語言的名稱。沒有的話兩個都是空的。
+// both 是這個代號同時也是別的名稱，選的是代號，要說一聲；same 是名稱一樣的那幾個，分不出來，要請他改寫代號。
+func pick(typed string, choices []option, other func(code string) bool) (code string, both bool, same []string) {
+	for _, x := range choices {
+		if alike(typed, x.Name) || other(x.Value) {
+			same = append(same, x.Value)
+		}
+	}
+	for _, x := range choices {
+		if alike(typed, x.Value) {
+			return x.Value, slices.ContainsFunc(same, func(code string) bool { return code != x.Value }), nil
+		}
+	}
+	if len(same) == 1 {
+		return same[0], false, nil
+	}
+	return "", false, same
+}
+
+// org、service 是檔案裡寫的組織和服務。
+func (can importChoices) org(typed string) (code string, both bool, same []string) {
+	var choices []option
+	for _, o := range can.Orgs {
+		choices = append(choices, option{Value: o.ID, Name: o.Name})
+	}
+	return pick(typed, choices, func(id string) bool {
+		return can.named(typed, func(c *config.Config) string { return c.Org(id).Name })
+	})
+}
+
+func (can importChoices) service(typed string) (code string, both bool, same []string) {
+	return pick(typed, can.Services, func(code string) bool {
+		return can.named(typed, func(c *config.Config) string { return c.ServiceName(code) })
+	})
+}
+
 // columns 是這台用得到的欄位。只有一個組織就不用寫組織，沒有設定角色、沒有服務就不用寫角色和服務。
 func (can importChoices) columns() []string {
 	var out []string
@@ -90,6 +126,7 @@ type peopleFile struct {
 	people []desk.NewLine
 	wrong  []desk.LineError
 	unused []string // 有寫、但是不會用到的欄位
+	byCode []string // 代號和別的名稱一樣，選了代號的。確認的時候要說選到哪一個
 	broken bool     // 整個檔案都讀不下去，沒有辦法只跳過幾行
 
 	at   map[string]int   // 欄位 → 第幾格
@@ -210,13 +247,25 @@ func (f *peopleFile) readLine(line int, row []string, can importChoices) {
 		bad("", l.T("欄位數超過第一行。多個服務請以「、」分隔，不要用逗號", "More columns than line 1. Separate services with semicolons, not commas"))
 	}
 
+	twice := func(typed string, codes []string) string {
+		return l.T("有多個名稱為「%s」，請改用代號：%s", `More than one is named "%s". Use the code instead: %s`, typed, l.Join(codes))
+	}
+	byCode := func(typed, name string) {
+		note := l.T("「%s」是代號，也是其他項目的名稱，已選擇代號為「%[1]s」的%[2]s", `"%s" is a code and also another item's name. Used the one with that code: %s`, typed, name)
+		if !slices.Contains(f.byCode, note) {
+			f.byCode = append(f.byCode, note)
+		}
+	}
 	org := get("org")
-	i := slices.IndexFunc(can.Orgs, func(o config.Org) bool {
-		return alike(org, o.Name) || alike(org, o.ID) || can.named(org, func(c *config.Config) string { return c.Org(o.ID).Name })
-	})
+	code, both, same := can.org(org)
+	if both {
+		byCode(code, can.Orgs[slices.IndexFunc(can.Orgs, func(o config.Org) bool { return o.ID == code })].Name)
+	}
 	switch {
-	case i >= 0:
-		x.Org = can.Orgs[i].ID
+	case code != "":
+		x.Org = code
+	case len(same) > 1:
+		bad("org", twice(org, same))
 	case org == "" && len(can.Orgs) == 1:
 		x.Org = can.Orgs[0].ID
 	default:
@@ -248,12 +297,16 @@ func (f *peopleFile) readLine(line int, row []string, can importChoices) {
 		if s = strings.TrimSpace(s); s == "" {
 			continue
 		}
-		i := slices.IndexFunc(can.Services, func(o option) bool {
-			return alike(s, o.Name) || alike(s, o.Value) || can.named(s, func(c *config.Config) string { return c.ServiceName(o.Value) })
-		})
-		if i >= 0 {
-			x.Services = append(x.Services, can.Services[i].Value)
-		} else {
+		code, both, same := can.service(s)
+		if both {
+			byCode(code, can.Services[slices.IndexFunc(can.Services, func(o option) bool { return o.Value == code })].Name)
+		}
+		switch {
+		case code != "":
+			x.Services = append(x.Services, code)
+		case len(same) > 1:
+			bad("services", twice(s, same))
+		default:
 			bad("services", l.T("找不到服務「%s」", `Service "%s" not found`, s))
 		}
 	}

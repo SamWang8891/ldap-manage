@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/go-ldap/ldap/v3"
 
@@ -170,7 +171,7 @@ func (d *Desk) CreateService(n NewService) (*Plan, error) {
 
 		plan := &Plan{
 			Title: d.t("新增服務%s", "Create service %s", code), Button: d.act(actService), action: actService, target: code,
-			Will: []string{d.t("建立群組%s", "Create group %s", group), d.t("建立服務帳號%s", "Create service account %s", account), d.setScopeTo(sc)},
+			Will: []string{d.t("建立群組%s", "Create group %s", group), d.t("建立服務帳號%s", "Create service account %s", account), d.setScopeTo(sc, false)},
 			done: d.t("已新增服務%s", "Service %s created", code), notDone: d.t("服務%s建立未完成", "Service %s setup incomplete", code),
 			goOn: d.t("請再執行一次，已完成的步驟會略過", "Run it again. Finished steps are skipped"),
 		}
@@ -361,7 +362,7 @@ func (d *Desk) serviceAdmin(code string, pw secret.String) error {
 }
 
 func longEnough(pw secret.String) error {
-	if len(pw.Reveal()) < 16 {
+	if utf8.RuneCountInString(pw.Reveal()) < 16 {
 		return wrongInput("password", "服務密碼至少需要 16 個字元，可用 openssl rand -base64 24 產生", "Service passwords need at least 16 characters. Generate one with openssl rand -base64 24")
 	}
 	return nil

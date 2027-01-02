@@ -538,6 +538,19 @@ func (b *Board) View(uid string) (*View, error) {
 	return v, nil
 }
 
+// Held 是他現在有的管理權限。從主要群組來的會寫出來，不然在群組的名單上找不到他。
+func (v *View) Held() (out []string) {
+	for _, x := range v.Duties {
+		switch {
+		case x.Has:
+			out = append(out, x.Name)
+		case x.Primary:
+			out = append(out, directory.PrimaryName(v.lang, x.Name))
+		}
+	}
+	return out
+}
+
 // Shown 是他的頁面上要寫的問題。Problems 是全部，給名單和程式用。
 func (v *View) Shown() []diagnose.Problem {
 	return slices.DeleteFunc(slices.Clone(v.Problems), func(p diagnose.Problem) bool { return p.Told })
@@ -821,6 +834,7 @@ type Member struct {
 	Broken    bool   // 在名單裡，但是沒有生效
 	Off       bool   // 停用中
 	Gone      bool   // 寫的是一個人，但是已經沒有這個人了
+	Primary   bool   // 名單上沒有他，是他的主要群組
 }
 
 // Groups 是每個群組有誰，只有系統管理員能看。
@@ -884,6 +898,15 @@ func (b *Board) Groups() ([]GroupList, error) {
 	for _, g := range s.Posix {
 		l := names(HostGroups, g.CN, g.DN, "", g.Members)
 		l.Name = s.PosixName(g)
+		if g.GIDNumber != d.cfg.Account.GIDNumber { // 預設的那個每個人都是，列出來只會找不到真的加進去的
+			for _, p := range s.People {
+				if slices.Contains(s.PrimaryOf(p), g) {
+					x := member(p, p.UID)
+					x.Primary = true
+					l.Members = append(l.Members, x)
+				}
+			}
+		}
 		out = append(out, l)
 	}
 	for _, r := range s.Sudo {

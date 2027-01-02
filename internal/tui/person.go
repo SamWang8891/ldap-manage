@@ -163,12 +163,7 @@ func Person(c *config.Config, v *desk.View, now time.Time, width, logins int) []
 func afterText(c *config.Config) string { return c.T("停用後待辦", "After disabling") }
 
 func dutyNames(c *config.Config, v *desk.View) string {
-	var has []string
-	for _, d := range v.Duties {
-		if d.Has {
-			has = append(has, d.Name)
-		}
-	}
+	has := v.Held()
 	for _, r := range v.Sudo {
 		has = append(has, c.T("sudo 規則%s", "sudo rule %s", r))
 	}

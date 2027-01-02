@@ -125,7 +125,7 @@ func (d *Desk) AddEntry(w Draft) (*Plan, error) {
 		if len(x.kept) > 0 {
 			p.Will = append(p.Will, d.t("其他屬性複製自%s", "Copy other attributes from %s", RawName(w.From)))
 		}
-		p.Warn = union(p.Warn, x.warn)
+		p.Warn, p.basis = union(p.Warn, x.warn), union(p.basis, x.basis)
 		p.steps[0].text = strings.Join(p.Will, d.t("；", "; "))
 		return p, nil
 	})

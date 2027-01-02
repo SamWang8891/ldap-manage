@@ -57,7 +57,7 @@ func (d *Desk) Delete(uid string) (*Plan, error) {
 		return &Plan{
 			Title: d.t("刪除%s", "Delete %s", who(p)), Button: deletePerson.In(d.cfg.Lang), Type: p.UID, action: actDelete, target: p.UID,
 			Will: x.will(), Warn: append(b.notHim(p), append([]string{d.t("刪除後無法復原。若只是暫時不用，停用即可", "This can't be undone. If you only need to block access for now, keep the account disabled")}, x.stays()...)...),
-			steps: x.steps(), notes: x.stays(), copy: x.tell(),
+			basis: b.namesakes(p), steps: x.steps(), notes: x.stays(), copy: x.tell(),
 			done: d.t("已刪除%s", "Deleted %s", who(p)), notDone: d.t("%s刪除未完成", "%s was only partly deleted", who(p)),
 			goOn: d.t("到使用者頁面再按一次「%s」繼續。找不到使用者表示已刪除", `Select "%s" again on the user's page to continue. If the user isn't there, they're already deleted`, deletePerson),
 		}, nil

@@ -39,6 +39,11 @@ func (v *visitor) leave() {
 		v.busy.Lock()
 		defer v.busy.Unlock()
 		v.desk.Close()
+		for _, a := range slices.Concat(v.waiting, v.pressed) { // 沒有別的請求在用了
+			a.mu.Lock()
+			a.forget()
+			a.mu.Unlock()
+		}
 	}()
 }
 

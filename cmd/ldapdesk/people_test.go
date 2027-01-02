@@ -102,7 +102,7 @@ func TestFindByName(t *testing.T) {
 	person(t, long)
 	lock(t, long)
 	h.as("mgr.mei", "doctor", "--all").want(1, long+"  已鎖定", "")
-	h.as("desk.lee", "unlock", "with.a.very", "--yes").want(2, "", "符合「with.a.very」的使用者：\n  "+long+" 測試（")
+	h.as("desk.lee", "unlock", "with.a.very", "--yes").want(2, "", "符合「with.a.very」的使用者：\n  "+long+" 測試"+long+"（")
 	for _, command := range []string{"doctor", "logins", "unlock", "link"} {
 		h.as("desk.lee", command, "陳雙雙").want(2, "", twins)
 	}
@@ -299,7 +299,7 @@ func TestUnlock(t *testing.T) {
 	if locked() {
 		t.Error("還是鎖住")
 	}
-	h.as("desk.lee", "unlock", "cli.locked", "--yes").want(0, "", "測試 (cli.locked) 未鎖定") // 不用做，不是做不成
+	h.as("desk.lee", "unlock", "cli.locked", "--yes").want(0, "", "測試cli.locked (cli.locked) 未鎖定") // 不用做，不是做不成
 	h.as("desk.lee", "unlock", "disabled", "--yes").want(2, "", "停用")
 	h.as("desk.lee", "unlock", "nobody.here", "--yes").want(2, "", "找不到使用者 nobody.here")
 

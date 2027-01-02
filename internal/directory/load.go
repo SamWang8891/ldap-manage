@@ -14,7 +14,7 @@ import (
 )
 
 var personAttrs = []string{
-	"uid", "sn", "givenName", "displayName", "mail", "description", "objectClass", "uidNumber", "sshPublicKey",
+	"uid", "sn", "givenName", "displayName", "mail", "description", "objectClass", "uidNumber", "gidNumber", "sshPublicKey",
 	"sambaSID", "sambaAcctFlags", "sambaPwdLastSet", "memberOf", "pwdChangedTime", "pwdReset", "pwdEndTime", "pwdAccountLockedTime", "pwdPolicySubentry",
 	"shadowExpire", "sambaKickoffTime",
 }
@@ -276,6 +276,7 @@ func NewPerson(cfg *config.Config, e *Entry) *Person {
 		p.Org = o.ID
 	}
 	p.UIDNumber, _ = strconv.Atoi(e.Get("uidNumber"))
+	p.GIDNumber, _ = strconv.Atoi(e.Get("gidNumber"))
 	for _, m := range e.All("memberOf") {
 		p.MemberOf = append(p.MemberOf, dn.Key(m))
 	}

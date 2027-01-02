@@ -102,8 +102,15 @@ func (w *window) login(uid, pw string) *window {
 	return w.post("/login", "org", "hq", "uid", uid, "password", pw)
 }
 
-// press 在確認頁按下去，看到結果。
-func (w *window) press() *window { w.h.t.Helper(); return w.post(w.at).says("個步驟已完成") }
+// press 在確認頁按下去，看到結果。那一頁的代號藏在表單裡，要一起送。
+func (w *window) press() *window {
+	w.h.t.Helper()
+	m := regexp.MustCompile(`name="seen" value="([^"]+)"`).FindStringSubmatch(w.body)
+	if m == nil {
+		w.h.t.Fatalf("%s 不是確認頁", w.at)
+	}
+	return w.post(w.at, "seen", m[1]).says("個步驟已完成")
+}
 
 // link 是做完之後那一頁上的連結，回傳 # 後面那一段。
 func (w *window) link(key *link.Key) (token string) {

@@ -68,6 +68,7 @@ type memberView struct {
 	Org         string // 有兩個以上的組織才寫
 	Gone        bool   // 已經沒有這個人了
 	Group       bool   // 是一整個主機群組
+	Primary     bool   // 名單上沒有他，是他的主要群組
 	Broken, Off bool
 }
 
@@ -214,7 +215,7 @@ func groupOf(snap *directory.Snapshot, cfg *config.Config, g desk.GroupList) gro
 func hostGroupID(name string) string { return "host-" + strings.ReplaceAll(name, " ", "-") }
 
 func memberOf(snap *directory.Snapshot, cfg *config.Config, m desk.Member) memberView {
-	x := memberView{Who: personLink{Name: m.Name, UID: m.UID}, Broken: m.Broken, Off: m.Off, Gone: m.Gone}
+	x := memberView{Who: personLink{Name: m.Name, UID: m.UID}, Broken: m.Broken, Off: m.Off, Gone: m.Gone, Primary: m.Primary}
 	if m.Known {
 		x.Who.URL = personURL(m.UID)
 		if p := snap.Person(m.UID); p != nil && len(cfg.Orgs) > 1 {

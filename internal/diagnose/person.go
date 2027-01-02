@@ -965,7 +965,7 @@ func Exposed(in Input, p *directory.Person) []Problem {
 		}
 	}
 	for _, g := range c.Snap.HostPowersOf(p) {
-		powers = append(powers, g.CN)
+		powers = append(powers, c.Snap.HostPowerName(c.Cfg.Lang, p, g))
 	}
 	for _, r := range c.Snap.SudoOf(p) {
 		powers = append(powers, sudoRule(c.Cfg, r))

@@ -115,7 +115,7 @@ func (d *Desk) setScope(name string, want scope.Scope, from *scope.Scope) (*Plan
 		}
 		p := &Plan{
 			Title: d.t("變更%s的可見範圍", "Change scope of %s", x.Label()), Button: d.t("套用", "Apply"), action: actServiceScope, target: x.target(),
-			Will: d.scopeChanges(s, x.Scope, want), basis: slices.Clone(x.values),
+			Will: d.scopeChanges(s, x.Scope, want, x.nt), was: x.Seen(),
 			done: d.t("已變更%s的可見範圍", "Scope changed for %s", x.Label()), nothing: d.t("可見範圍未變更", "Scope not changed"), Light: from != nil,
 		}
 		if from == nil {
@@ -126,7 +126,7 @@ func (d *Desk) setScope(name string, want scope.Scope, from *scope.Scope) (*Plan
 		if len(p.Will) == 0 { // 只差在畫面上看不到的，例如服務的群組後來才建
 			p.Will = []string{d.t("更新所屬服務的群組", "Update the group of its own service")}
 		}
-		p.aside = p.Will // 人數會自己變。原本的範圍有沒有被改過，看 basis
+		p.aside = p.Will // 人數會自己變。原本的範圍有沒有被改過，看 was：別人剛收回一項的話，這次會變成加回去
 		if err := d.warnScope(p, s, x, want); err != nil {
 			return nil, err
 		}
@@ -135,19 +135,23 @@ func (d *Desk) setScope(name string, want scope.Scope, from *scope.Scope) (*Plan
 				return Done, "", d.tryScope(s, want)
 			}})
 		}
-		p.steps = append(p.steps, step{text: d.setScopeTo(want), run: func() (State, string, error) {
+		p.steps = append(p.steps, step{text: d.setScopeTo(want, x.nt), run: func() (State, string, error) {
 			return Done, "", d.writeScope(x, want, x.offMark())
 		}})
 		return p, nil
 	})
 }
 
-func (d *Desk) setScopeTo(s scope.Scope) string {
-	return d.t("可見範圍設為「%s」", `Set scope to "%s"`, d.scopeWords(s))
+func (d *Desk) setScopeTo(s scope.Scope, nt bool) string {
+	words := d.scopeWords(s)
+	if nt && !s.Limited {
+		words = d.andNT(words)
+	}
+	return d.t("可見範圍設為「%s」", `Set scope to "%s"`, words)
 }
 
 func (d *Desk) warnScope(p *Plan, s *directory.Snapshot, x *ServiceAccount, want scope.Scope) error {
-	gone, err := d.lost(x.asked, x.Scope, want, x.nt)
+	gone, err := d.lost(x.asked, func(a string) bool { return d.canRead(x.Scope, a, x.nt) }, want, x.nt)
 	if err != nil {
 		return err
 	}
@@ -162,6 +166,14 @@ func (d *Desk) warnScope(p *Plan, s *directory.Snapshot, x *ServiceAccount, want
 	}
 	if x.Roles != "" && !x.Scope.Limited && want.Limited {
 		p.heed(d.t("此帳號屬於%s，目前擁有該角色的權限。限制後只保留此處勾選的權限", "This account is in %s and has that role's rights. Once limited, it keeps only what's selected here", x.Roles))
+	}
+	if x.Scope.Limited && !want.Limited {
+		if x.nt {
+			p.heed(d.t("取得此帳號密碼的人可讀取所有使用者的 NT hash，NT hash 等同密碼", "Anyone with this account's password can read every user's NT hash, which is equivalent to their password"))
+		}
+		if x.Roles != "" {
+			p.heed(d.t("此帳號屬於%s，不限制時同時擁有該角色的權限", "This account is in %s. Without a limit, it also has that role's rights", x.Roles))
+		}
 	}
 	if x.nt && want.Limited && !want.CanSee(scope.NTHash) && (!x.Scope.Limited || x.Scope.CanSee(scope.NTHash)) {
 		p.heed(d.t("此服務以 NT hash 驗證密碼，未勾選 NT hash 會導致所有使用者無法登入", "This service checks passwords with the NT hash. Without it, no one can sign in"))
@@ -190,19 +202,43 @@ func (x *ServiceAccount) texts() []string {
 	return text
 }
 
-// writeScope 整個欄位換掉。
+// Seen 是範圍那個欄位現在的樣子的代號，裡面也有說明。表單帶著它，送出的時候才知道中間有沒有別人改過。
+func (x *ServiceAccount) Seen() string { return seen(x.values) }
+
+// writeScope 換掉範圍，說明照舊。
 func (d *Desk) writeScope(x *ServiceAccount, sc scope.Scope, off *scope.Off, more ...directory.Mod) error {
 	now, err := d.conn.Entry(x.DN, d.scopeAttr())
 	if err != nil {
 		return err
 	}
-	if !slices.Equal(slices.Sorted(slices.Values(now.All(d.scopeAttr()))), slices.Sorted(slices.Values(x.values))) {
-		return errChanged // 用臨時帳號試的那幾秒，別人改了範圍或說明。整個換掉的話，他改的就不見了
+	if seen(now.All(d.scopeAttr())) != x.Seen() {
+		return errChanged // 用臨時帳號試的那幾秒，別人改了範圍或說明
 	}
-	values := sc.Values(x.texts(), off)
+	return d.swap(x.DN, d.scopeAttr(), x.values, sc.Values(x.texts(), off), more...)
+}
+
+// swap 把欄位的 old 換成 now。原本的值要都還在才會寫，剛好有人改掉一個的話整個不算，別人剛加的也不會蓋掉。
+func (d *Desk) swap(entry, attr string, old, now []string, more ...directory.Mod) error {
+	if len(old) > 0 {
+		more = append(more, directory.Delete(attr, old...))
+	}
+	if len(now) > 0 {
+		more = append(more, directory.Add(attr, now...))
+	}
 	return write(func() error {
-		return d.conn.Modify(x.DN, append(more, directory.Replace(d.scopeAttr(), values...))...)
-	}, d.hasValues(x.DN, d.scopeAttr(), values))
+		err := d.conn.Modify(entry, more...)
+		if directory.Is(err, directory.Gone, directory.Already) {
+			return errChanged
+		}
+		return err
+	}, func() (bool, error) {
+		e, err := d.conn.Entry(entry, attr)
+		if err != nil {
+			return false, err
+		}
+		have := e.All(attr)
+		return len(minus(now, have)) == 0 && !slices.ContainsFunc(minus(old, now), func(v string) bool { return slices.Contains(have, v) }), nil
+	})
 }
 
 func (d *Desk) hasValues(entry, attr string, want []string) func() (bool, error) {
@@ -230,22 +266,14 @@ func (d *Desk) SetServiceNote(name, note string) (*Plan, error) {
 			return nil, noChange("未變更", "No changes")
 		}
 		p := &Plan{
-			Title: d.t("變更%s的說明", "Change description of %s", x.Label()), Button: d.t("儲存", "Save"), action: actServiceNote, target: x.target(), Light: true,
+			Title: d.t("變更%s的說明", "Change description of %s", x.Label()), Button: d.t("儲存", "Save"), action: actServiceNote, target: x.target(), Light: true, was: x.Note,
 			Will: []string{d.t("說明改為「%s」", `Set description to "%s"`, note)}, done: d.t("已儲存說明", "Description saved"),
 		}
 		if note == "" {
 			p.Will = []string{d.t("清除說明", "Clear the description")}
 		}
 		p.steps = []step{{text: d.t("變更說明", "Change description"), run: func() (State, string, error) {
-			old, err := d.conn.Entry(x.DN, "description")
-			if err != nil {
-				return 0, "", err
-			}
-			values := slices.DeleteFunc(old.All("description"), func(v string) bool { return !strings.HasPrefix(strings.ToLower(v), scope.Prefix) })
-			if note != "" {
-				values = append(values, note)
-			}
-			return Done, "", write(func() error { return d.conn.Modify(x.DN, directory.Replace("description", values...)) }, d.hasValues(x.DN, "description", values))
+			return Done, "", d.swap(x.DN, "description", x.notes, some(note))
 		}}}
 		return p, nil
 	})

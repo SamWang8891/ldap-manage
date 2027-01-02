@@ -57,7 +57,7 @@ func (d *Desk) AddPeople(code string, typed []string) (*Plan, error) {
 			plan.Will = append(plan.Will, d.t("略過 %d 個已可使用的使用者：%s", lang.N(n, "Skip %d user who already has access: %s", "Skip %d users who already have access: %s"), n, already))
 		}
 		if len(weak) > 0 {
-			plan.Warn = append(plan.Warn, d.weakNote(weak))
+			plan.heed(d.weakNote(weak))
 		}
 		plan.notes = d.afterAdd([]string{code})
 		if len(old) > 0 {

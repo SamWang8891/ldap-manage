@@ -46,6 +46,7 @@ type ServiceAccount struct {
 	nt     bool
 	asked  []string // Asked 在 LDAP 的名字
 	values []string // 範圍那個欄位的每一個值，原文
+	notes  []string // Note 在 LDAP 裡的每一個值
 }
 
 // AskedDays 是看它最近幾天查過什麼。
@@ -142,14 +143,14 @@ func (d *Desk) service(s *directory.Snapshot, e *directory.Entry) *ServiceAccoun
 		code := d.cfg.ServiceOfAccount(x.Name)
 		if g := s.ServiceGroup(code); g != nil {
 			x.Code, x.Group = code, g.DN
-		} else if slices.ContainsFunc(d.cfg.NTHashReaders(), func(r string) bool { return dn.Equal(r, e.DN) }) || d.cfg.ServiceName(code) != code {
+		} else if d.readsNT(e.DN) || d.cfg.ServiceName(code) != code {
 			x.Code = code
 		}
 		if x.Code != "" {
 			x.Title = d.cfg.ServiceName(x.Code)
 		}
 	}
-	x.nt = slices.ContainsFunc(d.cfg.NTHashReaders(), func(r string) bool { return dn.Equal(r, e.DN) })
+	x.nt = d.readsNT(e.DN)
 
 	var off *scope.Off
 	var text []string
@@ -160,7 +161,8 @@ func (d *Desk) service(s *directory.Snapshot, e *directory.Entry) *ServiceAccoun
 	for _, v := range text {
 		x.Half = x.Half || directory.ParseMark(v) != nil
 	}
-	x.Note = strings.Join(slices.DeleteFunc(slices.Clone(text), func(v string) bool { return directory.ParseMark(v) != nil }), "\n")
+	x.notes = slices.DeleteFunc(slices.Clone(text), func(v string) bool { return strings.HasPrefix(strings.ToLower(v), scope.Prefix) })
+	x.Note = strings.Join(x.notes, "\n")
 	if off != nil {
 		x.Off, x.OffBy, x.OffAt = true, off.By, off.At
 	}
@@ -204,6 +206,11 @@ func (d *Desk) rolesOf(s *directory.Snapshot, account string) (out []string) {
 
 // andNT 用在以 NT hash 登入的服務：它讀得到每個人的，不能說它看不到密碼。
 func (d *Desk) andNT(s string) string { return d.t("%s，含 NT hash", "%s, plus the NT hash", s) }
+
+// readsNT 說設定檔准不准這個帳號讀 NT hash。
+func (d *Desk) readsNT(account string) bool {
+	return slices.ContainsFunc(d.cfg.NTHashReaders(), func(r string) bool { return dn.Equal(r, account) })
+}
 
 // ReadsNT 說它是不是用 NT hash 登入的服務。
 func (x *ServiceAccount) ReadsNT() bool { return x.nt }
@@ -296,7 +303,7 @@ type ServicePage struct {
 	*ServiceAccount
 	Choices   []ScopeChoice // 組織、它自己的服務，再來是其他的
 	Suggested scope.Scope   // 表單先勾好的。還沒限制的是建議，已經限制的就是現在的
-	Blind     []string      // 最近 7 天查過、但是現在的範圍看不到的欄位。服務怪怪的時候先看這裡
+	Blind     []string      // 最近 7 天查過、但是現在看不到的欄位。服務怪怪的時候先看這裡
 }
 
 // ServicePage 讀一次就把那一頁要的都算好。
@@ -354,5 +361,13 @@ func (d *Desk) suggested(x *ServiceAccount) scope.Scope {
 }
 
 func (d *Desk) blind(x *ServiceAccount) ([]string, error) {
-	return d.lost(x.asked, scope.Scope{}, x.Scope, x.nt)
+	return d.lost(x.asked, func(a string) bool {
+		switch {
+		case isSecret(a): // 本來就不給的不用說，只有設定檔准它讀 NT hash、但是沒有勾的才要
+			return x.nt && strings.EqualFold(a, "sambaNTPassword")
+		case !x.Scope.Limited && x.Roles != "": // 角色可能讀得到密碼狀態，說不準
+			return !holds(passwordStatus, a)
+		}
+		return true
+	}, x.Scope, x.nt)
 }

@@ -89,7 +89,7 @@ func (m *model) setDuties(v *desk.View, add, remove []string, from *form) tea.Cm
 func exposed(v *desk.View, add, remove []string) bool {
 	power, safe := len(v.Sudo) > 0 || slices.ContainsFunc(v.Services, func(s desk.Service) bool { return s.AdminOnly && s.Has }), true
 	for _, d := range v.Duties {
-		has := (d.Has || slices.Contains(add, d.ID)) && !slices.Contains(remove, d.ID)
+		has := d.Primary || (d.Has || slices.Contains(add, d.ID)) && !slices.Contains(remove, d.ID)
 		switch {
 		case d.ID == protected && !has:
 			safe = false

@@ -64,6 +64,14 @@ func (b *Board) notHim(p *directory.Person) []string {
 	return []string{b.d.t("有同名使用者：%s。請確認對象是%s", "Other users with this name: %s. Make sure you want %s", b.d.cfg.Lang.Join(same), p.UID)}
 }
 
+// namesakes 是同名的人，放進 Plan 的 basis。一個人一項：多了一個要再看一次，少了一個不用。
+func (b *Board) namesakes(p *directory.Person) (out []string) {
+	for _, uid := range b.twins(p) {
+		out = append(out, "twin "+uid)
+	}
+	return out
+}
+
 // retry 是還在用舊密碼登入他的帳號的程式。
 type retry struct {
 	found bool
@@ -162,7 +170,7 @@ func (d *Desk) Unlock(uid string) (*Plan, error) {
 
 // usesHosts 說他有沒有主機的權限。只用密碼登入主機的人看不出來。
 func usesHosts(s *directory.Snapshot, p *directory.Person) bool {
-	return len(p.SSHKeys) > 0 || len(s.PosixOf(p)) > 0 || len(s.SudoOf(p)) > 0
+	return len(p.SSHKeys) > 0 || len(s.PosixOf(p)) > 0 || len(s.PrimaryPowersOf(p)) > 0 || len(s.SudoOf(p)) > 0
 }
 
 // SetServices 加減服務。只給要加的和要拿掉的，不給整份，別人同時改的才不會被蓋掉。
