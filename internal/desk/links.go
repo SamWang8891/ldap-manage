@@ -41,7 +41,7 @@ func (d *Desk) audited(q store.AuditQuery) *store.Audit {
 
 // given 是他手上還沒用的密碼連結。
 type given struct {
-	by    string    // 誰給的。查不到是空的，那時候也可能不是連結，是別的工具設的密碼
+	by    string    // 誰給的。沒有操作紀錄可以證明是空的，那時候也可能不是連結，是直接設的密碼
 	at    time.Time // 什麼時候給的
 	until time.Time // 到什麼時候
 	dead  bool      // 不能用了：過期，或是給了之後搬過組織、改過帳號名稱
@@ -66,7 +66,9 @@ func (b *Board) linkOf(p *directory.Person) *given {
 		if !e.Ours() || e.By == loginlog.Self {
 			return nil
 		}
-		g.by, g.dead = e.By, e.DN != "" && !dn.Equal(e.DN, p.DN)
+		if b.link[dn.Key(p.DN)] {
+			g.by, g.dead = e.By, e.DN != "" && !dn.Equal(e.DN, p.DN)
+		}
 	}
 	g.dead = g.dead || g.by != "" && !d.o.Now().Before(g.until)
 	return g

@@ -239,22 +239,37 @@ func (l *logins) draw(m *model, w, h int) []string {
 
 	return feedPage(m, l.title(m), top, foot, w, h, func(h int) []string {
 		app, uid := l.wide(m.cfg, w-2)
-		return l.rows(m, w, h, func(x desk.Login) []Line { return l.row(m, x, app, uid, ip, w-2) })
+		if l.uid != "" { // 標題寫了是誰
+			uid = 0
+		}
+		from := 0
+		if ip {
+			from = l.fromWide(m, app, uid, w-2)
+		}
+		return l.rows(m, w, h, func(x desk.Login) []Line { return l.row(m, x, app, uid, from, w-2) })
 	})
 }
 
 // row 是一筆。看全部的時候要寫是誰，看得到 IP 的人而且放得下才加 IP，放不下的在下面那一行看。
-// 帳號和服務都照最長的那一個，太窄的時候先切帳號，結果一定要看得到。
-func (l *logins) row(m *model, x desk.Login, app, uid int, ip bool, w int) []Line {
-	if l.uid != "" { // 標題寫了是誰
-		uid = 0
-	}
+// 帳號和服務都照最長的那一個，太窄的時候先切帳號，結果一定要看得到。from 是 IP 和它的名稱多寬，0 是不寫。
+func (l *logins) row(m *model, x desk.Login, app, uid, from, w int) []Line {
 	s := loginText(m.cfg, x, uid, app, m.o.Now())
-	const wide = 15 // 一個 IPv4
-	if x.IP != "" && ip && Width(s)+2+wide <= w {
-		s = Fit(s, w-wide-2) + "  " + x.IP
+	if x.IP != "" && from > 0 && Width(s)+2+from <= w {
+		s = Fit(s, w-from-2) + "  " + Fit(Clean(x.Source()), from)
 	}
 	return []Line{{LoginKind(x), s}}
+}
+
+// fromWide 是 IP 和它的名稱那一欄多寬。每一列都放得下才寫完整的名稱，不能為了名稱讓本來有 IP 的列變成沒有。
+func (l *logins) fromWide(m *model, app, uid, w int) int {
+	const least = 15 // 一個 IPv4
+	room := w
+	for _, x := range l.list {
+		if left := w - 2 - Width(loginText(m.cfg, x, uid, app, m.o.Now())); x.IP != "" && left >= least {
+			room = min(room, left)
+		}
+	}
+	return max(least, min(Widest(least, l.list, desk.Login.Source), room))
 }
 
 // wide 是哪個服務、誰那兩欄多寬。
@@ -278,8 +293,8 @@ func (l *logins) detail(m *model, x desk.Login) string {
 	out = append(out, x.Text)
 	if x.IP != "" {
 		from := x.IP
-		if n := m.cfg.Logins.KnownIPs[x.IP]; n != "" {
-			from = m.t("%s（%s）", "%s (%s)", from, n)
+		if x.Host != "" {
+			from = m.t("%s（%s）", "%s (%s)", from, x.Host)
 		}
 		out = append(out, m.t("來自%s", "from %s", from))
 	}

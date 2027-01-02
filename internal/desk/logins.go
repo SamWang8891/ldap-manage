@@ -33,6 +33,14 @@ type Login struct {
 	Conn  string // log 裡的連線編號，查原文用
 }
 
+// Source 是來源 IP，設定檔有給名稱的寫在後面，例如「192.0.2.53 (NAS)」。
+func (l Login) Source() string {
+	if l.Host == "" {
+		return l.IP
+	}
+	return l.IP + " (" + l.Host + ")"
+}
+
 // Together 是 Logins 把連著的、一樣的成功合成一列，時間是最近的那一次。有的服務每幾分鐘就登入一次，不合的話別的都被擠掉了。
 // 失敗的不合，因為每一次是什麼時候都很重要。
 func (v *View) Together() []Login { return together(v.lang, v.Logins) }
@@ -157,10 +165,13 @@ func (b *Board) text(e loginlog.Event, p *directory.Person) string {
 	}
 	switch {
 	case what == loginlog.PasswordChanged && e.Ours() && e.By != loginlog.Self && !strings.HasPrefix(e.UID, "cn="):
-		if b.byHand([]string{e.UID}, e.At) {
+		switch { // 寫「變更密碼」會以為是選了一個密碼給他，所以查得到的要說是哪一種
+		case b.byHand([]string{e.UID}, e.At):
 			return d.t("由%s設定密碼", "Password set by %s", by)
+		case b.byLink(e):
+			return d.t("由%s產生密碼連結", "Password link created by %s", by)
 		}
-		return d.t("由%s產生密碼連結", "Password link created by %s", by) // 這個工具幫別人設的，其他都是一次性密碼，寫「變更密碼」會以為是選了一個密碼給他
+		return d.t("由%s變更密碼", "Password changed by %s", by)
 	case what == loginlog.PasswordChanged:
 		return d.t("由%s變更密碼", "Password changed by %s", by)
 	case what == loginlog.SelfLocked:
@@ -279,38 +290,79 @@ func (b *Board) LoginsOf(uid string, f LoginFilter) ([]Login, error) {
 			q.Since = since
 		}
 	}
-	return b.query(q, admin, p.UID, p)
+	return b.query(q, admin, sight{p.UID, p.UID}, p)
 }
 
 // AllLogins 是全部的登入紀錄，新的在前。只有系統管理員能看。
 func (b *Board) AllLogins(f LoginFilter) ([]Login, error) {
-	q, target, err := b.allQuery(f)
+	q, who, err := b.allQuery(f)
 	if err != nil {
 		return nil, err
 	}
-	return b.query(q, true, target, nil)
+	return b.query(q, true, who, nil)
 }
 
-// everyone 是操作紀錄裡，沒有指定看誰的登入紀錄。存進資料庫的，不跟著語言變。lang:same
-const everyone = "全部"
+// everyone 是操作紀錄裡，沒有指定看誰的登入紀錄。stranger 是看了未知帳號的，後面接 Numbered。
+// 存進資料庫的，不跟著語言變。lang:same
+const everyone, stranger = "全部", "未知帳號"
 
-// allQuery 是全部的登入紀錄要找哪些，和操作紀錄裡要寫看了誰的。
-func (b *Board) allQuery(f LoginFilter) (q store.LoginQuery, target string, err error) {
-	if !b.d.rights.Admin {
-		return q, "", b.d.onlyAdmin()
+// TargetName 是操作紀錄裡的對象在畫面上怎麼寫。
+func TargetName(l lang.Lang, target string) string {
+	if rest, ok := strings.CutPrefix(target, stranger); ok {
+		return l.T("未知帳號%s", "Unknown account%s", rest)
 	}
-	q, target = query(f), everyone
-	if typed := strings.TrimSpace(f.Who); typed != "" {
-		found, people := b.who(typed)
-		if q.UIDs, target = found.UIDs, strings.ToLower(typed); len(people) == 1 {
-			target = people[0].UID
+	return target
+}
+
+// sight 是看了誰的登入紀錄。who 只在記憶體裡，用來看最近記過沒有；target 是寫進操作紀錄的。
+type sight struct{ who, target string }
+
+// allQuery 是全部的登入紀錄要找哪些，和看了誰的。
+func (b *Board) allQuery(f LoginFilter) (q store.LoginQuery, who sight, err error) {
+	if !b.d.rights.Admin {
+		return q, who, b.d.onlyAdmin()
+	}
+	q, who = query(f), sight{everyone, everyone}
+	typed := strings.ToLower(strings.TrimSpace(f.Who))
+	if typed == "" {
+		return q, who, nil
+	}
+	found, people, nobody := b.who(f.Who)
+	q.UIDs, who = found.UIDs, sight{typed, typed}
+	switch {
+	case len(people) == 1:
+		who = sight{people[0].UID, people[0].UID}
+	case nobody:
+		who.target, err = b.strange(found.UIDs)
+	}
+	return q, who, err
+}
+
+// strange 是看了不認得的名字的登入紀錄，操作紀錄裡要寫什麼。登入成功過或被服務查到過的，真的是帳號，照寫。
+// 別的可能是打在帳號欄的密碼，登入紀錄只留 7 天，操作紀錄不會刪，所以只寫是哪一筆登入紀錄。
+func (b *Board) strange(names []string) (target string, err error) {
+	if b.d.o.Store == nil {
+		return stranger, nil
+	}
+	known, err := b.d.o.Store.KnownNames()
+	if err != nil {
+		return "", err
+	}
+	for _, n := range names {
+		if known[n] || strings.HasPrefix(n, "cn=") {
+			return n, nil
 		}
 	}
-	return q, target, nil
+	events, err := b.d.o.Store.Logins(store.LoginQuery{UIDs: names, Limit: 1})
+	if err != nil || len(events) == 0 {
+		return stranger, err
+	}
+	return stranger + " " + Numbered(events[0].ID), nil
 }
 
 // Visitor 是登入紀錄裡的一個人，和他的全部加起來。
 type Visitor struct {
+	ID        int64    // 最近的那一筆
 	UID, Name string   // 不是使用者的話，UID 是登入時打的，Name 是空的
 	Apps      []string // 服務的名稱，最近用過的在前。不知道是哪個服務的不寫
 	Times     int      // 幾筆
@@ -320,7 +372,7 @@ type Visitor struct {
 
 // Visitors 把 AllLogins 找得到的全部照人加起來，不管 Limit，最近的在前。total 是總共幾筆。
 func (b *Board) Visitors(f LoginFilter) (list []Visitor, total int, err error) {
-	q, target, err := b.allQuery(f)
+	q, who, err := b.allQuery(f)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -332,7 +384,7 @@ func (b *Board) Visitors(f LoginFilter) (list []Visitor, total int, err error) {
 	if err != nil {
 		return nil, 0, err
 	}
-	if err := d.saw(target); err != nil {
+	if err := d.saw(who); err != nil {
 		return nil, 0, err
 	}
 	at := map[string]int{}
@@ -341,7 +393,7 @@ func (b *Board) Visitors(f LoginFilter) (list []Visitor, total int, err error) {
 		if t.UID == "" { // slapd 重啟，不是誰的
 			continue
 		}
-		v, key := Visitor{UID: t.UID, Last: t.Last}, t.UID
+		v, key := Visitor{ID: t.ID, UID: t.UID, Last: t.Last}, t.UID
 		if p := b.whose(loginlog.Event{UID: t.UID, DN: t.DN}); p != nil {
 			v.UID, v.Name, key = p.UID, p.Name(), p.DN
 		}
@@ -387,7 +439,7 @@ func query(f LoginFilter) store.LoginQuery {
 }
 
 // query 找登入紀錄。only 不是空的話，拿掉和他同名的別人的。
-func (b *Board) query(q store.LoginQuery, admin bool, target string, only *directory.Person) ([]Login, error) {
+func (b *Board) query(q store.LoginQuery, admin bool, who sight, only *directory.Person) ([]Login, error) {
 	d := b.d
 	if d.o.Store == nil {
 		return nil, errNoLogins
@@ -400,7 +452,7 @@ func (b *Board) query(q store.LoginQuery, admin bool, target string, only *direc
 		events = b.notOthers(only, events)
 	}
 	if admin {
-		if err := d.saw(target); err != nil {
+		if err := d.saw(who); err != nil {
 			return nil, err
 		}
 	}
@@ -412,16 +464,16 @@ func (b *Board) query(q store.LoginQuery, admin bool, target string, only *direc
 }
 
 // saw 記下誰看了誰的全部登入紀錄。畫面每幾秒會更新一次，十分鐘內同一個人只記一次。
-func (d *Desk) saw(target string) error {
+func (d *Desk) saw(x sight) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	now := d.o.Now()
-	if at, ok := d.seen[target]; ok && now.Sub(at) < 10*time.Minute {
+	if at, ok := d.seen[x.who]; ok && now.Sub(at) < 10*time.Minute {
 		return nil
 	}
-	err := d.o.Store.WriteAudit(store.Audit{At: now.UTC(), Actor: d.uid, Via: d.o.Via, Action: sawLogins, Target: target, Result: "ok"})
+	err := d.o.Store.WriteAudit(store.Audit{At: now.UTC(), Actor: d.uid, Via: d.o.Via, Action: sawLogins, Target: x.target, Result: "ok"})
 	if err == nil {
-		d.seen[target] = now
+		d.seen[x.who] = now
 	}
 	return err
 }

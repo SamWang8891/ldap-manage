@@ -16,6 +16,8 @@ type Duty struct {
 	Name string // 系統管理員、受保護、總部的組織管理員、sudo-access
 	Has  bool   // 他現在有沒有
 	Note string // 可以做什麼，寫在名字下面
+	// Primary 是名單上沒有他，但是這是他的主要群組，在主機上一樣有這個權限。要改他的 gidNumber 才拿得掉
+	Primary bool
 
 	kind  directory.GroupKind
 	org   string
@@ -43,8 +45,13 @@ func (d *Desk) duties(s *directory.Snapshot, p *directory.Person) []Duty {
 		role("manager:"+o.ID, o.Managers, d.t("可新增、停用%s，變更姓名與服務，產生密碼連結", "Can create and disable %s, change their names and services, and create password links", of(o)))
 		role("helpdesk:"+o.ID, o.Helpdesk, d.t("可解鎖%s，產生密碼連結", "Can unlock %s and create password links", of(o)))
 	}
+	primary := s.PrimaryPowersOf(p)
 	for _, g := range s.Posix {
-		out = append(out, Duty{ID: "group:" + s.PosixName(g), Name: s.PosixName(g), Has: len(directory.ListedAs(g.Members, p.UID)) > 0, Note: sudoNote(d.cfg.Lang, s, g.CN), dn: g.DN, posix: true})
+		x := Duty{ID: "group:" + s.PosixName(g), Name: s.PosixName(g), Has: len(directory.ListedAs(g.Members, p.UID)) > 0, Note: sudoNote(d.cfg.Lang, s, g.CN), Primary: slices.Contains(primary, g), dn: g.DN, posix: true}
+		if x.Primary {
+			x.Note = d.t("使用者的主要群組，未勾選也有此權限，請在「所有屬性」變更。%s", `The user's primary group, so this applies even when it's not selected. Change it under "All attributes". %s`, x.Note)
+		}
+		out = append(out, x)
 	}
 	return out
 }
@@ -180,7 +187,10 @@ func (d *Desk) powers(s *directory.Snapshot, p *directory.Person, add, remove []
 		}
 	}
 	for _, x := range d.duties(s, p) {
-		if x.posix && (x.Has || slices.Contains(add, x.ID)) && !slices.Contains(remove, x.ID) {
+		switch {
+		case x.Primary:
+			out = append(out, directory.PrimaryName(d.cfg.Lang, x.Name))
+		case x.posix && (x.Has || slices.Contains(add, x.ID)) && !slices.Contains(remove, x.ID):
 			out = append(out, x.Name)
 		}
 	}
@@ -188,6 +198,19 @@ func (d *Desk) powers(s *directory.Snapshot, p *directory.Person, add, remove []
 		out = append(out, d.t("sudo 規則%s", "sudo rule %s", r.CN))
 	}
 	return out
+}
+
+// staysPrimary 提醒停用收不掉的主要群組：他不在名單上，恢復之後馬上又有那個權限。沒有是空的。
+func (d *Desk) staysPrimary(s *directory.Snapshot, p *directory.Person) []string {
+	var names []string
+	for _, g := range s.PrimaryPowersOf(p) {
+		names = append(names, s.PosixName(g))
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	return []string{d.t("主要群組%s有主機權限，停用不會變更，恢復帳號後仍有此權限。不應保留時，請%s在「所有屬性」變更主要群組",
+		`The primary group %s grants access on hosts. Disabling doesn't change it, so the access returns if the account is restored. If that's not intended, have your %s change the primary group under "All attributes"`, d.cfg.Lang.Join(names), d.admin())}
 }
 
 // unprotected 是這個組織裡，權限很大但是保護沒有生效的人。

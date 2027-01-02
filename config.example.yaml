@@ -5,6 +5,7 @@
 ldap:
   url: ldaps://ldap.example.org:636
   base: dc=example,dc=org
+  database: "{1}mdb"                            # base 放在 slapd 的哪一個資料庫。沒寫就是這個，一定要加引號。一台有好幾個的，照 setup 產生的 README.md 第 1 步查
   admin_dn: cn=admin,dc=example,dc=org          # 帳號輸入 admin 就用這個登入，當備用
   people_policy: cn=default,ou=Policies,dc=example,dc=org
   service_policy: cn=services,ou=Policies,dc=example,dc=org     # 不會鎖的那一份
@@ -103,7 +104,8 @@ services:                   # 可以用的服務。LDAP 裡多一個 app-xxx 群
 
   # 「服務帳號」那一頁可以勾什麼。整段不寫就是下面這樣。改了要重新產生權限規則再套用一次 (setup 產生的 README.md 第 7 步)
   scope:
-    attribute: description    # 範圍寫在服務帳號的這個屬性
+    # 範圍寫在服務帳號的這個屬性。已經在用就不要改：寫在原本那裡的會失效，每個服務帳號都變成沒有限制，要重新設定範圍。「系統檢查」會列出來
+    attribute: description
     always: [uid, cn, sn, givenName, displayName, mail]       # 看得到他就一定看得到的
     fields:                   # see 是勾「讀取」看得到的屬性，change 是勾「變更」改得了的。entries 是另外看得到的資料
                               # 限制登入的屬性 (到期日、可以登入的時間和電腦) 不要拿掉：服務看不到的話，會當作沒有限制
@@ -163,7 +165,7 @@ lockout:                    # 要和 people_policy 那份一樣，ldapdesk check
 
 logins:
   file: /logs/slapd.log
-  keep_days: 400
+  keep_days: 400            # 寫超過 36500 (100 年) 也只留 36500 天
   known_ips:                # 給 IP 取名稱，畫面上會寫在 IP 旁邊。slapd 看到的是服務所在的機器，不是使用者的電腦
     192.0.2.10: 放服務的主機
     192.0.2.53: NAS

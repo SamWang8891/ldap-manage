@@ -67,6 +67,7 @@ var (
 	reSID      = regexp.MustCompile(`^S-1-5-21-\d+-\d+-\d+$`)
 	reClass    = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9-]*$`)
 	rePath     = regexp.MustCompile(`^/[A-Za-z0-9._/-]*$`)
+	reDatabase = regexp.MustCompile(`^\{[1-9][0-9]{0,2}\}mdb$`)
 	kindsOfPwd = []string{"upper", "lower", "digit", "symbol"}
 )
 
@@ -228,6 +229,9 @@ func (c *Config) checkRules(p *problems) {
 	} else if u.Scheme == "ldap" && !slices.Contains([]string{"127.0.0.1", "::1", "localhost"}, u.Hostname()) {
 		p.add("ldap.url", lang.Err("ldap:// 未加密，只能用於本機，其他主機需用 ldaps://", "ldap:// isn't encrypted and only works for localhost. Use ldaps:// for other hosts"))
 	}
+	if !reDatabase.MatchString(c.LDAP.Database) {
+		p.add("ldap.database", lang.Err("需為 slapd 的資料庫，並加上引號，例如 \"{1}mdb\"", "must be a slapd database in quotes, such as \"{1}mdb\""))
+	}
 	p.name("labels.admin", c.Labels.Admin)
 	p.name("labels.manager", c.Labels.Manager)
 	p.name("labels.helpdesk", c.Labels.Helpdesk)
@@ -284,12 +288,12 @@ func (c *Config) checkRules(p *problems) {
 		group(at("managers"), o.Managers)
 		group(at("helpdesk"), o.Helpdesk)
 	}
-	// 組織的 OU 裡面每一筆，組織管理員都能重設密碼，所以只能放人
+	// 組織的 OU 裡面每一筆，組織管理員都能重設密碼，所以只能放人。放在更深的地方也不行
 	for _, x := range []struct{ name, value string }{
-		{"ldap.admin_dn", dn.Parent(c.LDAP.AdminDN)}, {"services.base", c.Services.Base}, {"services.accounts_base", c.Services.AccountsBase},
+		{"ldap.admin_dn", c.LDAP.AdminDN}, {"services.base", c.Services.Base}, {"services.accounts_base", c.Services.AccountsBase},
 		{"access.posix_groups_base", c.Access.PosixGroupsBase}, {"access.sudo_base", c.Access.SudoBase},
 	} {
-		if ous[dn.Key(x.value)] {
+		if slices.ContainsFunc(c.Orgs, func(o Org) bool { return dn.Equal(x.value, o.OU) || dn.Under(x.value, o.OU) }) {
 			p.add(x.name, lang.Err("不能位於組織的 OU 底下，組織的 OU 只能有使用者", "can't be inside an organization's OU, which can only have users"))
 		}
 	}

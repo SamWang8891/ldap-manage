@@ -252,6 +252,7 @@ func root(t *testing.T) *directory.Conn {
 func personDN(uid string) string { return "uid=" + uid + ",ou=hq,dc=example,dc=org" }
 
 // person 在總部建一個人，密碼是 Lab-Password-1，放進這些群組。測試結束就刪掉。
+// 每個人的姓名不一樣：同時跑的測試剛好建了一個同名的人，按下去就會變成「資料剛有變更」。
 func person(t *testing.T, uid string, groups ...string) {
 	t.Helper()
 	c, d := root(t), personDN(uid)
@@ -262,7 +263,7 @@ func person(t *testing.T, uid string, groups ...string) {
 			t.Fatal(err)
 		}
 	}
-	try(c.Create(d, one("objectClass", "inetOrgPerson"), one("uid", uid), one("cn", uid), one("sn", "測"), one("givenName", "試"), one("displayName", "測試")))
+	try(c.Create(d, one("objectClass", "inetOrgPerson"), one("uid", uid), one("cn", uid), one("sn", "測"), one("givenName", "試"), one("displayName", "測試"+uid)))
 	t.Cleanup(func() { _ = c.Remove(d) })
 	try(c.SetPassword(d, secret.String{}, labtest.People))
 	try(c.Modify(d, directory.Replace("pwdReset")))

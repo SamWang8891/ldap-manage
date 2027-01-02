@@ -127,10 +127,10 @@ func TestLoginsByName(t *testing.T) {
 	}
 	at := func(ago int) time.Time { return now.Add(-time.Duration(ago) * time.Minute).UTC() }
 	for i, want := range []Visitor{
-		{UID: "cn=vpn-lookup", Apps: []string{"VPN"}, Times: 1, Failed: 1, Last: at(4)},
-		{UID: other, Name: "測試" + other, Apps: []string{"Mantis"}, Times: 1, Last: at(5)},
-		{UID: uid, Name: "測試" + uid, Apps: []string{"VPN", "GitLab"}, Times: 3, Failed: 1, Last: at(6)},
-		{UID: "nobody.here", Apps: []string{"GitLab"}, Times: 1, Failed: 1, Last: at(9)},
+		{ID: 6, UID: "cn=vpn-lookup", Apps: []string{"VPN"}, Times: 1, Failed: 1, Last: at(4)},
+		{ID: 5, UID: other, Name: "測試" + other, Apps: []string{"Mantis"}, Times: 1, Last: at(5)},
+		{ID: 4, UID: uid, Name: "測試" + uid, Apps: []string{"VPN", "GitLab"}, Times: 3, Failed: 1, Last: at(6)},
+		{ID: 1, UID: "nobody.here", Apps: []string{"GitLab"}, Times: 1, Failed: 1, Last: at(9)},
 	} {
 		if got := list[i]; fmt.Sprint(got) != fmt.Sprint(want) {
 			t.Errorf("第 %d 個\n得到   %v\n應該是 %v", i+1, got, want)
@@ -145,7 +145,7 @@ func TestLoginsByName(t *testing.T) {
 		targets = append(targets, a.Target)
 	}
 	slices.Sort(targets)
-	if want := []string{"nobody.at.all", "nobody.here", uid, "vpn", "全部"}; !slices.Equal(targets, want) {
+	if want := []string{uid, "vpn", "全部", "未知帳號", "未知帳號 #1"}; !slices.Equal(targets, want) {
 		t.Errorf("記了 %q，應該是 %q", targets, want)
 	}
 
@@ -161,16 +161,17 @@ func TestLoginsByName(t *testing.T) {
 	}
 }
 
-// 幫別人設的只有一次性密碼。寫「改了密碼」的話，會以為管理員選了一個密碼給他。
+// 給連結的時候換的是一次性密碼。寫「改了密碼」的話，會以為管理員選了一個密碼給他。沒有操作紀錄的不知道是哪一種，不能說是連結。
 func TestGaveALink(t *testing.T) {
 	l := newLab(t)
 	uid := l.person("hq")
 	dn, now := l.cfg.PersonDN(l.cfg.Org("hq"), uid), time.Now()
 	var events []loginlog.Event
-	for i, e := range []loginlog.Event{{App: "ldapdesk-admin", By: "mgr.mei"}, {App: "ldapdesk-portal", By: loginlog.Self}, {App: "", By: "mgr.mei"}} {
+	for i, e := range []loginlog.Event{{App: "ldapdesk-admin", By: "mgr.mei"}, {App: "ldapdesk-portal", By: loginlog.Self}, {App: "", By: "mgr.mei"}, {App: "ldapdesk-tui", By: "mgr.mei"}} {
 		e.At, e.UID, e.DN, e.What = now.Add(time.Duration(i-5)*time.Minute), uid, dn, loginlog.PasswordChanged
 		events = append(events, e)
 	}
+	l.ok(l.store.WriteAudit(store.Audit{At: events[0].At.Add(time.Second), Actor: "mgr.mei", Via: "web", Action: actLink, Target: uid, Result: "ok"}))
 	l.save(append(events, loginlog.Event{At: now.Add(-time.Minute), UID: "cn=mantis", App: "ldapdesk-cli", By: "admin.wang", What: loginlog.PasswordChanged})...)
 	b, err := l.as("admin.wang").Load()
 	l.ok(err)
@@ -180,7 +181,7 @@ func TestGaveALink(t *testing.T) {
 	for _, x := range list {
 		got = append(got, x.Text)
 	}
-	if want := []string{"由 admin.wang 變更密碼", "由 mgr.mei 變更密碼", "由使用者變更密碼", "由 mgr.mei 產生密碼連結"}; !slices.Equal(got, want) {
+	if want := []string{"由 admin.wang 變更密碼", "由 mgr.mei 變更密碼", "由 mgr.mei 變更密碼", "由使用者變更密碼", "由 mgr.mei 產生密碼連結"}; !slices.Equal(got, want) {
 		t.Errorf("得到 %q，應該是 %q", got, want)
 	}
 }

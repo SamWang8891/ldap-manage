@@ -41,6 +41,9 @@ func conf(t testing.TB) *config.Config {
 type world struct {
 	Input
 	p *directory.Person // ming.wang，總部，可以用 GitLab 和 Mantis
+
+	signed map[loginlog.Use]time.Time // 服務帳號登入成功過，只有檢查整台 server 才看
+	stray  []directory.StrayScope
 }
 
 func newWorld(t testing.TB) *world {

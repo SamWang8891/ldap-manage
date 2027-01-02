@@ -46,6 +46,14 @@ type visitorRow struct {
 // maxVisitors 是照人看最多列幾個。有人在亂猜帳號的時候會有很多個。
 const maxVisitors = 200
 
+// named 是網址裡怎麼寫這個名字。不認得的可能是打在帳號欄的密碼，網址會留在瀏覽紀錄和 proxy 的 log 裡，所以只寫是哪一筆。
+func named(who personLink, id int64) string {
+	if who.Stranger {
+		return desk.Numbered(id)
+	}
+	return who.UID
+}
+
 // loginsURL 是一個人全部的登入紀錄，直接看結果。
 func loginsURL(who string) string { return "/logins?who=" + url.QueryEscape(who) }
 
@@ -95,7 +103,7 @@ func (c *call) logins() error {
 		x.URL, x.On = c.rowURL(l.ID), l.ID == open
 		if x.On {
 			v.One = &x
-			v.Similar = c.similar("/logins", [][3]string{{c.t("此帳號的登入", "Sign-ins by this account"), "who", l.UID}, {c.t("此 IP 的登入", "Sign-ins from this IP"), "ip", l.IP}, {c.t("此服務的登入", "Sign-ins to this service"), "app", l.App}})
+			v.Similar = c.similar("/logins", [][3]string{{c.t("此帳號的登入", "Sign-ins by this account"), "who", named(x.Who, l.ID)}, {c.t("此 IP 的登入", "Sign-ins from this IP"), "ip", l.IP}, {c.t("此服務的登入", "Sign-ins to this service"), "app", l.App}})
 		}
 		return x
 	}
@@ -151,7 +159,7 @@ func (c *call) visitors(v *logsView, list []desk.Visitor, total int) {
 			failed = c.t("%d 筆失敗", "%d failed", x.Failed)
 		}
 		v.Visitors = append(v.Visitors, visitorRow{
-			Who: who, Times: c.t("%d 筆", lang.N(x.Times, "%d sign-in", "%d sign-ins"), x.Times), Failed: failed, Apps: c.join(x.Apps), Last: c.stamp(x.Last), URL: c.logsURL("who", x.UID),
+			Who: who, Times: c.t("%d 筆", lang.N(x.Times, "%d sign-in", "%d sign-ins"), x.Times), Failed: failed, Apps: c.join(x.Apps), Last: c.stamp(x.Last), URL: c.logsURL("who", named(who, x.ID)),
 		})
 	}
 }

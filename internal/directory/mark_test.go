@@ -53,3 +53,47 @@ func TestMarkIgnoresOtherText(t *testing.T) {
 		t.Errorf("兩個都有的時候停用優先，得到 %+v", m)
 	}
 }
+
+// 停用之前的到期日也記著，恢復的時候才寫得回去。以前的標記沒有這一欄，本人自己鎖定的不會有：權限規則只讓他寫固定的格式。
+func TestMarkUntil(t *testing.T) {
+	at, until := time.Date(2026, 12, 24, 6, 31, 0, 0, time.UTC), time.Date(2099, 6, 30, 1, 2, 3, 0, time.UTC)
+	const want = "ldapdesk:disabled at=20261224T063100Z by=mgr.mei groups=gitlab also=- keys=0 until=20990630T010203Z"
+	if got := (Mark{Kind: Disabled, At: at, By: "mgr.mei", Groups: []string{"gitlab"}, Until: until}).String(); got != want {
+		t.Errorf("得到 %q", got)
+	}
+	if m := ParseMark(want); m == nil || !m.Until.Equal(until) || m.Self || m.String() != want {
+		t.Errorf("讀回來是 %+v", m)
+	}
+	for _, old := range []string{"ldapdesk:disabled at=20261224T063100Z by=x groups=- also=- keys=2", "ldapdesk:disabled at=20261224T063100Z by=x groups=- also=- until=昨天"} {
+		if m := ParseMark(old); m == nil || !m.Until.IsZero() {
+			t.Errorf("%q 讀回來是 %+v", old, m)
+		}
+	}
+	// 權限規則 (internal/acl 的 lockSelf) 一個字一個字比
+	if got := (Mark{Kind: Disabled, At: at, By: "ming.wang", Keys: 2, Self: true}).String(); got != "ldapdesk:disabled at=20261224T063100Z by=ming.wang groups=- also=- keys=2 self=yes" {
+		t.Errorf("本人鎖定的是 %q", got)
+	}
+	if got := (&Person{PwdEnd: ldapTime(SelfLockEnd)}); !got.PasswordOff(at) || got.PwdEnd.IsZero() {
+		t.Errorf("本人鎖定寫的到期日要看得懂，而且已經過了：%v", got.PwdEnd)
+	}
+}
+
+func TestHalfOff(t *testing.T) {
+	now := time.Date(2026, 12, 24, 6, 31, 0, 0, time.UTC)
+	mark := ParseMark("ldapdesk:disabled at=20261224T063100Z by=x groups=- also=-")
+	for _, x := range []struct {
+		name string
+		p    Person
+		want bool
+	}{
+		{"停用好了", Person{Mark: mark, PwdEnd: now}, false},
+		{"只有標記", Person{Mark: mark}, true},
+		{"到期日還沒到", Person{Mark: mark, PwdEnd: now.Add(time.Second)}, true},
+		{"沒有標記", Person{}, false},
+		{"建到一半", Person{Mark: &Mark{Kind: Creating}}, false},
+	} {
+		if got := x.p.HalfOff(now); got != x.want {
+			t.Errorf("%s：得到 %v", x.name, got)
+		}
+	}
+}

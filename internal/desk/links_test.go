@@ -169,7 +169,7 @@ func TestUnlockTitles(t *testing.T) {
 func TestBeforeLink(t *testing.T) {
 	l := newLab(t)
 	mei := l.as("mgr.mei")
-	warn := func(uid string, later time.Duration, e func(*directory.Person) loginlog.Event) string {
+	warn := func(uid string, later time.Duration, given bool, e func(*directory.Person) loginlog.Event) string {
 		t.Helper()
 		l.ok(l.store.Close())
 		var err error
@@ -178,6 +178,9 @@ func TestBeforeLink(t *testing.T) {
 		if e != nil {
 			_, p := l.look(uid)
 			l.save(e(p))
+			if given {
+				l.ok(l.store.WriteAudit(store.Audit{At: p.PwdChanged.Add(time.Second), Actor: "admin.wang", Via: "web", Action: actLink, Target: uid, Result: "ok"}))
+			}
 		}
 		o := l.options()
 		o.Now = func() time.Time { return time.Now().Add(later) }
@@ -198,20 +201,22 @@ func TestBeforeLink(t *testing.T) {
 	for _, x := range []struct {
 		name, uid string
 		later     time.Duration
+		given     bool // 有給過連結的操作紀錄
 		event     func(*directory.Person) loginlog.Event
 		want      string
 	}{
-		{"自己的密碼", own, 0, nil, "目前密碼會立即失效" + stolen},
-		{"連結過期了", linked, 4 * day, by("ldapdesk-admin", "admin.wang"), ""},
-		{"別的工具設的", other, 0, by("", "cn=admin"), "目前密碼會立即失效" + stolen},
-		{"他自己改過，之後又被標成要改", other, 0, by("ldapdesk-portal", loginlog.Self), "目前密碼會立即失效" + stolen},
-		{"查不到", other, 0, nil, "目前密碼和先前的連結會立即失效" + stolen},
+		{"自己的密碼", own, 0, false, nil, "目前密碼會立即失效" + stolen},
+		{"連結過期了", linked, 4 * day, true, by("ldapdesk-admin", "admin.wang"), ""},
+		{"用這個工具換的，沒有給過連結的紀錄", linked, 4 * day, false, by("ldapdesk-admin", "admin.wang"), "目前密碼和先前的連結會立即失效" + stolen},
+		{"別的工具設的", other, 0, false, by("", "cn=admin"), "目前密碼會立即失效" + stolen},
+		{"他自己改過，之後又被標成要改", other, 0, false, by("ldapdesk-portal", loginlog.Self), "目前密碼會立即失效" + stolen},
+		{"查不到", other, 0, false, nil, "目前密碼和先前的連結會立即失效" + stolen},
 	} {
-		if got := warn(x.uid, x.later, x.event); got != x.want {
+		if got := warn(x.uid, x.later, x.given, x.event); got != x.want {
 			t.Errorf("%s：%q，應該是 %q", x.name, got, x.want)
 		}
 	}
-	if got := warn(linked, 0, by("ldapdesk-admin", "admin.wang")); !strings.HasPrefix(got, "admin.wang 於 ") || !strings.Contains(got, "產生的連結尚未使用，有效至 ") {
+	if got := warn(linked, 0, true, by("ldapdesk-admin", "admin.wang")); !strings.HasPrefix(got, "admin.wang 於 ") || !strings.Contains(got, "產生的連結尚未使用，有效至 ") {
 		t.Errorf("還能用的連結：%q", got)
 	}
 }

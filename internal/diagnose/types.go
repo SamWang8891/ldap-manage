@@ -31,6 +31,7 @@ const (
 	LinkExpired      ID = "link_expired"
 	MustChange       ID = "must_change"
 	Expired          ID = "expired"
+	EndDate          ID = "end_date"
 	GroupBroken      ID = "group_broken"
 	Unprotected      ID = "admin_unprotected" // 只有系統管理員看他的頁面時才有，見 Exposed
 	DeniedService    ID = "denied_service"
@@ -42,7 +43,7 @@ const (
 )
 
 // severity 從嚴重排到不嚴重，和上面宣告的順序一樣。
-var severity = []ID{SelfLocked, Disabled, LockedElsewhere, CreateIncomplete, RenameIncomplete, OutsideOrg, WrongName, HalfDisabled, Locked, Retrying, Burst, PasswordPlain, LinkExpired, MustChange, Expired,
+var severity = []ID{SelfLocked, Disabled, LockedElsewhere, CreateIncomplete, RenameIncomplete, OutsideOrg, WrongName, HalfDisabled, Locked, Retrying, Burst, PasswordPlain, LinkExpired, MustChange, Expired, EndDate,
 	GroupBroken, Unprotected, DeniedService, ServiceBlind, SambaOld, MissingName, MissingClass, NoService}
 
 // Compare 讓嚴重的排前面。
@@ -55,6 +56,7 @@ const (
 	Restore       Fix = "restore"        // 恢復帳號
 	Continue      Fix = "continue"       // 繼續建完
 	FinishRename  Fix = "rename"         // 把帳號名稱改完 (系統管理員)
+	DropRename    Fix = "drop_rename"    // 拿掉不能照做的改名標記 (系統管理員)
 	Move          Fix = "move"           // 搬到他的組織 (系統管理員)
 	FinishDisable Fix = "finish_disable" // 把停用做完
 	EnableSamba   Fix = "enable_samba"   // 啟用 Samba
@@ -64,6 +66,7 @@ const (
 	NewLink       Fix = "link"           // 產生密碼連結
 	ExpireLink    Fix = "expire"         // 讓過期的連結完全失效
 	ChangeExpiry  Fix = "expiry"         // 改到期日 (系統管理員)
+	DropEndDate   Fix = "drop_end"       // 拿掉還沒到的 pwdEndTime (系統管理員)
 	Rejoin        Fix = "rejoin"         // 沒生效的群組全部移出再加入
 	Protect       Fix = "protect"        // 加進受保護 (系統管理員)
 	AddService    Fix = "add_service"    // 加進那個服務
@@ -121,6 +124,8 @@ type Input struct {
 	Changes []loginlog.Event
 	// LinkLost 是沒有人有連結：換了一次性密碼之後斷線，或是有人讓舊連結完全失效了 (LinkOff 也是 true)
 	LinkLost, LinkOff bool
+	// Linked 是操作紀錄裡有給過他連結，時間也對得上現在這個密碼。沒有的話不能說他手上有連結
+	Linked bool
 	// ByHand 是現在的密碼是有人用這個工具直接設的，他手上沒有連結
 	ByHand bool
 
@@ -165,7 +170,12 @@ type ServerInput struct {
 	Hashes     int              // 現在登入的人讀得到幾個別人的 NT hash。用 cn=admin 登入時沒辦法判斷，填 -1
 	MoreHashes bool             // 不只 Hashes 個，多到 LDAP 一次給不完
 	Now        time.Time
-	Adding     string // 正要給這個組織加組織管理員或 helpdesk，當作已經有了，先看會出什麼問題
+
+	// Signed 是服務帳號最近一次從那個 IP 登入成功的時間，Kind 都是 loginlog.UseLogin。登入紀錄只有它的失敗，要看這個才知道又好了
+	Signed map[loginlog.Use]time.Time
+	Stray  []directory.StrayScope // 範圍寫錯地方的服務帳號
+
+	Adding string // 正要給這個組織加組織管理員或 helpdesk，當作已經有了，先看會出什麼問題
 }
 
 // Finding 是整台 server 的一個問題。

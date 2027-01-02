@@ -134,6 +134,27 @@ func TestLoginsKeepPlace(t *testing.T) {
 	u.press("end").sees("conn=7000").press("home").sees("conn=7061")
 }
 
+// 設定檔有給 IP 取名稱的，清單上寫在 IP 旁邊。放不下就切名稱，不能因此少了 IP 或對不齊。
+func TestLoginsNameOfIP(t *testing.T) {
+	l := newLab(t)
+	l.cfg.Logins.KnownIPs = map[string]string{"192.0.2.53": "檔案伺服器", "2001:db8::10": "build-runner-number-seven"}
+	at := time.Now()
+	l.record(loginlog.Event{At: at, UID: "one", App: "gitlab", IP: "192.0.2.53", What: loginlog.OK}, loginlog.Event{At: at.Add(-time.Minute), UID: "two", App: "gitlab", IP: "192.0.2.7", What: loginlog.Denied},
+		loginlog.Event{At: at.Add(-2 * time.Minute), UID: "three", App: "gitlab", IP: "2001:db8::10", What: loginlog.Denied}, loginlog.Event{At: at.Add(-3 * time.Minute), UID: "four", App: "gitlab", What: loginlog.Denied})
+	u := l.open("admin.wang").press("L").press("end")
+	u.size(140, 40)
+	from := func(row, ip string) int { return ansi.StringWidth(row[:strings.Index(row, ip)]) }
+	a, b, c := u.row("192.0.2.53 (檔案伺服器)"), u.row("192.0.2.7"), u.row("2001:db8::10 (build-runner-number-seven)")
+	if from(a, "192") != from(b, "192") || from(a, "192") != from(c, "2001") {
+		t.Errorf("沒有對齊\n%s", u.screen())
+	}
+	u.size(80, 24)
+	if a, c := u.row("192.0.2.53 (檔"), u.row("2001:db8::10 (bu"); from(a, "192") != from(c, "2001") || !strings.Contains(c, "…") {
+		t.Errorf("窄的時候\n%s", u.screen())
+	}
+	u.press("up").sees("來自 2001:db8::10（build-runner-number-seven）") // 切掉的在下面看得到完整的
+}
+
 // 視窗很窄，列裡放不下結果的時候，下面那一行也要看得到登入成不成功。
 func TestLoginsNarrow(t *testing.T) {
 	l := newLab(t)

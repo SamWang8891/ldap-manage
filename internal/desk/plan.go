@@ -2,7 +2,10 @@ package desk
 
 import (
 	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -11,6 +14,7 @@ import (
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/lang"
 	"ldapdesk/internal/secret"
+	"ldapdesk/internal/sshkey"
 	"ldapdesk/internal/store"
 )
 
@@ -37,6 +41,7 @@ type Plan struct {
 	goOn    string   // 只做了一半的話，接下來按哪裡
 	unsure  string   // 第一步就斷線，不知道有沒有做到的話，接下來怎麼辦。空的是 Desk.runAgain
 	basis   []string // 決定要這樣做的依據。按下去的時候變了，要再給他看一次
+	was     string   // 現在是什麼，按下去的時候要一模一樣，變少也不行。看得到要改成什麼、但是不一定看得出是從什麼改的才用
 	aside   []string // Will 裡面多了也不用再看一次的
 	notes   []string // 做完要提醒的
 	fill    []Setting
@@ -138,15 +143,33 @@ func (p *Plan) Choose(on bool) {
 // Chosen 說 Option 勾了沒有。
 func (p *Plan) Chosen() bool { return p.chosen != nil && *p.chosen }
 
-// heed 加一句要緊的提醒：看的時候還沒有、按下去的時候才有的話，要再給他看一次。
+// heed 加要緊的提醒：看的時候還沒有、按下去的時候才有的話，要再給他看一次。
 // 一般的提醒直接放 Warn。那些會自己變 (時間、登入紀錄)，不能因為這樣就擋著不讓他做。
-func (p *Plan) heed(s string) {
-	p.Warn, p.basis = append(p.Warn, s), append(p.basis, s)
+func (p *Plan) heed(s ...string) {
+	p.Warn, p.basis = append(p.Warn, s...), append(p.basis, s...)
+}
+
+// fingerprints 是哪幾把 SSH 金鑰，放進 basis 用。畫面上只寫有幾把，多了或換了一把都要再給他看一次，不管是要刪還是要留。
+func fingerprints(keys []string) []string {
+	out := make([]string, len(keys))
+	for i, k := range keys {
+		out[i] = cmp.Or(sshkey.Read(k).Fingerprint, k)
+	}
+	return out
+}
+
+// Seen 是給他看的這一份的代號。同一個確認頁在兩個分頁打開，中間有人改過的話，兩頁的代號不一樣。
+func (p *Plan) Seen() string {
+	sum := sha256.Sum256(fmt.Appendf(nil, "%q", [][]string{{p.Title, p.Button, p.Option, p.was}, p.Will, p.Warn, p.basis}))
+	return hex.EncodeToString(sum[:8])
 }
 
 // covers 說 now 要做的，看著 p 的人是不是都看過了。
 // 變少沒關係：有人先做掉一部分，或是上次停在一半，剩下的照做就好。多了或換了，就不是他答應的那件事。
 func (p *Plan) covers(now *Plan) bool {
+	if p.was != now.was {
+		return false
+	}
 	seen := slices.Concat(p.Will, p.basis, now.aside)
 	if p.Chosen() { // 勾的那一件寫在旁邊，不在 Will 裡
 		seen = append(seen, p.Option)

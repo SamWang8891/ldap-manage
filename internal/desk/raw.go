@@ -187,9 +187,9 @@ func (d *Desk) RawModify(entry string, mods []directory.Mod) (*Plan, error) {
 			if err != nil {
 				return nil, err
 			}
-			plan.Warn = slices.Concat(plan.Warn, same, warn)
+			plan.heed(slices.Concat(same, warn)...)
 			if own := d.ownLines(c.attr, c.gone); len(own) > 0 { // 不擋，壞掉的記號只有這裡拿得掉
-				plan.heed(unmarked(l, own))
+				plan.heed(d.unmarked(entry, own))
 			}
 		}
 		plan.Will = append(plan.Will, ldifModify(entry, send)...)

@@ -1,6 +1,8 @@
 package config
 
 import (
+	"maps"
+	"math"
 	"os"
 	"reflect"
 	"regexp"
@@ -149,6 +151,13 @@ func TestMistakes(t *testing.T) {
 		{"角色群組放在別的地方", "managers: cn=ldap-managers-hq,ou=Groups,", "managers: cn=ldap-managers-hq,ou=roles,", "orgs 第 1 項 (hq) 的 managers：需直接位於 services.base 底下"},
 		{"服務帳號和人放在一起", "accounts_base: ou=services,", "accounts_base: OU=HQ, ", "services.accounts_base：不能位於組織的 OU 底下"},
 		{"cn=admin 和人放在一起", "admin_dn: cn=admin,", "admin_dn: cn=admin,ou=hq,", "ldap.admin_dn：不能位於組織的 OU 底下"},
+		{"資料庫沒有寫編號", `database: "{1}mdb"`, "database: mdb", "ldap.database：需為 slapd 的資料庫，並加上引號，例如 \"{1}mdb\""},
+		{"資料庫後面多了別的", `database: "{1}mdb"`, `database: "{1}mdb,cn=config\nx: y"`, "ldap.database：需為 slapd 的資料庫"},
+		{"cn=admin 在人的底下更深的地方", "admin_dn: cn=admin,", "admin_dn: cn=admin,ou=sys,OU=HQ,", "ldap.admin_dn：不能位於組織的 OU 底下"},
+		{"服務帳號在人的底下更深的地方", "accounts_base: ou=services,", "accounts_base: ou=services, OU=hq,", "services.accounts_base：不能位於組織的 OU 底下"},
+		{"服務群組在人的底下更深的地方", "  base: ou=Groups,", "  base: ou=Groups,ou=more,ou=hq,", "services.base：不能位於組織的 OU 底下"},
+		{"主機群組在人的底下更深的地方", "posix_groups_base: ou=unix,", "posix_groups_base: ou=unix,ou=hq,", "access.posix_groups_base：不能位於組織的 OU 底下"},
+		{"sudo 規則在人的底下更深的地方", "sudo_base: ou=SUDOers,", "sudo_base: ou=SUDOers,ou=hq,", "access.sudo_base：不能位於組織的 OU 底下"},
 		{"DN 少了等號", "sudo_base: ou=SUDOers,", "sudo_base: SUDOers,", "不是有效的 DN"},
 		{"組織的名稱換行", "name: 總部", `name: "總部\ndn: cn=config"`, "orgs 第 1 項 (hq) 的 name：不能換行"},
 		{"聯絡方式換行", "contact: 分機 1234 ", "contact: \"分機 1234\\n信箱\" ", "orgs 第 1 項 (hq) 的 contact：不能換行"},
@@ -273,6 +282,36 @@ func TestLoadLists(t *testing.T) {
 	}
 	if got := lang.EN.Err(err); got != "2 errors in the config file ("+file+"):\nlogins.keep_days: must be greater than 0\npassword_link.hours: must be greater than 0" {
 		t.Errorf("英文是 %s", got)
+	}
+}
+
+// 有人用很大的數字當作「永遠」，以前收，所以不能升級之後就打不開。刪的時候照 MaxKeepDays 算 (store.Prune)。
+func TestKeepDays(t *testing.T) {
+	c := load(t)
+	for days, want := range map[int]string{0: "logins.keep_days：需大於 0", 1: "", MaxKeepDays + 1: "", math.MaxInt: ""} {
+		c.Logins.KeepDays = days
+		got := ""
+		if err := c.Check(all...); err != nil {
+			got = err.Error()
+		}
+		if got != want {
+			t.Errorf("%d 天：得到「%s」，應該是「%s」", days, got, want)
+		}
+	}
+}
+
+// 登入紀錄裡的 IP 是整理過的，known_ips 怎麼寫都要對得到。
+func TestKnownIPs(t *testing.T) {
+	b, err := os.ReadFile(example)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Parse([]byte(strings.Replace(string(b), "    192.0.2.10: 放服務的主機\n", "    2001:DB8:0::10: 放服務的主機\n    ::ffff:192.0.2.11: 備援\n    寫錯的: x\n", 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := map[string]string{"2001:db8::10": "放服務的主機", "192.0.2.11": "備援", "192.0.2.53": "NAS", "寫錯的": "x"}; !maps.Equal(c.Logins.KnownIPs, want) {
+		t.Errorf("得到 %v", c.Logins.KnownIPs)
 	}
 }
 
@@ -421,6 +460,24 @@ func TestRoleInEitherLanguage(t *testing.T) {
 		}
 		if c.Role("") != nil || c.Role("沒有") != nil {
 			t.Errorf("%s 的設定找到了沒有的角色", c.Lang)
+		}
+	}
+}
+
+// 以前的設定檔沒有 ldap.database，不能因為這樣就不能用。
+func TestDatabase(t *testing.T) {
+	b, err := os.ReadFile(example)
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := regexp.MustCompile(`(?m)^  database: .*\n`)
+	for text, want := range map[string]string{"": "{1}mdb", "  database: \"{2}mdb\"\n": "{2}mdb"} {
+		c, err := Parse([]byte(line.ReplaceAllString(string(b), strings.ReplaceAll(text, "$", "$$"))))
+		if err == nil {
+			err = c.Check(ForRules)
+		}
+		if err != nil || c.LDAP.Database != want || c.In(lang.EN).LDAP.Database != want {
+			t.Errorf("%q：得到 %+v %v", text, c, err)
 		}
 	}
 }

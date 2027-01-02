@@ -302,6 +302,12 @@ func TestTooMany(t *testing.T) {
 		labtest.Shell(t, `printf 'dn: olcDatabase={1}mdb,cn=config\nchangetype: modify\n`+op+`: olcLimits\nolcLimits: dn.exact="`+nas+`" size=1\nolcLimits: dn.exact="`+hq("jh.lin")+`" size=2\n' |
 			ldapmodify -Q -Y EXTERNAL -H "ldapi://%2Ftmp%2Fldapdesk-lab%2Fldapi"`)
 	}
+	root := login(t, c, "cn=admin,"+base, labtest.Admin)
+	for _, uid := range []string{"t.many1", "t.many2"} { // 至少要有兩個 NT hash，不能靠別的測試留下來的
+		if err := root.Modify(newPerson(t, uid), directory.Replace("sambaNTPassword", strings.Repeat("0", 32))); err != nil {
+			t.Fatal(err)
+		}
+	}
 	limit("add")
 	t.Cleanup(func() { limit("delete") })
 	if _, err := login(t, c, hq("jh.lin"), labtest.People).Load(); !directory.Is(err, directory.TooMany) || !strings.Contains(err.Error(), "第 11 步") {

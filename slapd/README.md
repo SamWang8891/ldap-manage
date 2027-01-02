@@ -26,7 +26,7 @@
 . ./settings.sh
 ```
 
-`./apply.sh 檔案` 會套用一個檔案。改 slapd 設定的用 root 的身分，不用密碼；改資料的用 `cn=admin`，會問密碼。加上 `-c`，本來就有的會跳過，它會說 `(68)` 或 `(20)`，沒關係；別的錯誤要先處理。
+`./apply.sh 檔案` 會套用一個檔案。改 slapd 設定的用 root 的身分，不用密碼，而且會先查要改的資料庫放的是不是這份資料，不是就停下來；改資料的用 `cn=admin`，會問密碼。加上 `-c`，本來就有的會跳過，它會說 `(68)` 或 `(20)`，沒關係；別的錯誤要先處理。
 
 `ldapdesk …` 的指令，用 Docker 裝的話是 `cd /srv/ldapdesk; docker compose run --rm tui …`。
 
@@ -44,13 +44,13 @@ cd .lab/server; export RUN="docker exec -i ldapdesk-lab"; . ./settings.sh
 
 ```bash
 umask 077
-$RUN slapcat -n 0 -o ldif-wrap=no > config.ldif
-$RUN slapcat -n 1 -o ldif-wrap=no > data.ldif
-./acl-backup.sh > acl-before.ldif
-ls -l config.ldif data.ldif; grep -c '^olcAccess' acl-before.ldif
+$RUN slapcat -n 0 -o ldif-wrap=no > config.ldif &&
+$RUN slapcat -b "$BASE" -o ldif-wrap=no > data.ldif &&
+./acl-backup.sh > acl-before.ldif &&
+ls -l config.ldif data.ldif && grep -c '^olcAccess' acl-before.ldif
 ```
 
-兩個檔都要有內容，最後一行要大於 0。備份裡有密碼 hash，只能放在 root 才讀得到的地方，用完就搬走或刪掉。
+沒有列出檔案就是備份失敗了。兩個檔都要有內容，最後一行要大於 0。備份裡有密碼 hash，只能放在 root 才讀得到的地方，全部做完再搬走或刪掉。後面每一步要退回都靠這個資料夾裡的檔案，做到一半不要刪掉它。
 
 ## 1. 先檢查，只讀
 
@@ -59,20 +59,26 @@ ls -l config.ldif data.ldif; grep -c '^olcAccess' acl-before.ldif
 ./find-leftovers.sh          # 人已經不在、名字還留在群組或 sudo 規則裡
 ./find-extra-passwords.sh    # 有兩個以上密碼的帳號
 ./list-locked.sh             # 用別的工具鎖住的人，和密碼存成明文的人
+./list-roles.sh              # 角色群組是不是本來就有，裡面有誰
 # 密碼是別人設的，自己還沒換過的人
-$RUN ldapsearch -Q -LLL -Y EXTERNAL -H "$LDAPI" -b "$BASE" '(pwdReset=TRUE)' dn
+$RUN slapcat -b "$BASE" -o ldif-wrap=no -a '(pwdReset=TRUE)' | grep '^dn:'
 # 資料庫最大可以放多少，現在用了多少
 $RUN ldapsearch -Q -LLL -Y EXTERNAL -H "$LDAPI" -b cn=config '(objectClass=olcMdbConfig)' olcSuffix olcDbDirectory olcDbMaxSize
 $RUN find -L /var/lib/ldap -name data.mdb -exec ls -l {} +
 ```
 
-前四個最後會說看了幾個人。說「一個人都沒看到」就是沒有連上，不算檢查過。
+前四個沒有問題的話，最後會說看了幾個人。說「一個人都沒看到」就是沒有連上，說「沒有讀完」就是中途斷掉，都不算檢查過，修好再跑一次。
 
 - **重複**：不會擋住後面的步驟，但是重複的那兩個人要改掉其中一個。
 - **殘留的名字**：請清掉。新的規則會擋住組織管理員用這些名字建人，但是系統管理員自己建人時不會被擋。
 - **兩個密碼**：第 8 步之前請他改一次密碼，改完就只剩一個。
-- **明文密碼**：還在用的請他自己改一次密碼，不用了的在第 10 步處理。
+- **`PLAINTEXT`，明文密碼**：還在用的請他自己改一次密碼，不用了的在第 10 步處理。
+- **`LOCKED`，用別的工具鎖住的**：第 10 步處理。
+- **`MIXED`，有的密碼鎖住、有的還能用**：他其實還登得進來。問清楚他是不是該停用：要停用的照第 10 步的格式自己寫一段，不用停用的請他改一次密碼。
+- **`UNKNOWN`，沒聽過的存法**：看不出來有沒有鎖住，拿那個帳號登入一次才知道。
+- **角色群組裡有人**：第 7 步套用之後，他們會直接拿到那個角色的權限。第 6 步會再看一次。
 - **密碼是別人設的**：他們大多照樣在用。ldapdesk 上線之後會寫「需變更密碼」，先請他們自己改一次就不會有。不要給他們設密碼連結，現在的密碼會馬上失效。
+- **哪一個資料庫**：`olcSuffix` 是你的 base 的那一個，`dn` 裡的編號（例如 `{1}mdb`）要和設定檔的 `ldap.database` 一樣，設定檔沒寫就是 `{1}mdb`。不一樣的話改設定檔，再產生一次。
 - **資料庫的大小**：沒有印出 `olcDbMaxSize` 的那個，最多只能放 10 MB。主要的資料庫滿了，每一個寫入都會失敗，包含改密碼；`cn=accesslog` 滿了，就不會再記下誰改了什麼。快滿的話照最後面的「把資料庫放大」做。**不要在 slapd 開著的時候直接改這個值，它會當掉。**
 
 再看四件事，和設定檔對一下：
@@ -83,7 +89,7 @@ $RUN ldapsearch -Q -LLL -Y EXTERNAL -H "$LDAPI" -b "$PEOPLE_POLICY" -s base '*'
 # not_people 列的帳號放在哪裡，現在用哪一份密碼政策
 $RUN ldapsearch -Q -LLL -Y EXTERNAL -H "$LDAPI" -b "$BASE" '(uid=<帳號>)' dn pwdPolicySubentry
 # 主機用的群組。裡面的人能登入主機或用 sudo 的，要放在 access.posix_groups_base 底下，ldapdesk 才會提醒你保護他們
-$RUN ldapsearch -Q -LLL -Y EXTERNAL -H "$LDAPI" -b "$BASE" '(objectClass=posixGroup)' dn
+$RUN slapcat -b "$BASE" -o ldif-wrap=no -a '(objectClass=posixGroup)' | grep '^dn:'
 # 在每一台用 LDAP 登入的主機上：SSH 是不是用 sssd 拿 key，還有本機帳號的名字，全部加進 account.reserved
 sudo sshd -T | grep -i authorizedkeyscommand; getent -s files passwd | cut -d: -f1 | paste -sd' '
 ```
@@ -111,13 +117,13 @@ ldapsearch -x -W -LLL -H <ldaps 網址> -D <他的 dn> -b <人在的 OU> '(objec
 awk '/^dn/{p++} /^sambaNTPassword/{h++} END{print "看到 " p+0 " 個人，" h+0 " 個 NT hash"}'
 ```
 
-後面的數字大於 0 就是讀得到。第 7 步會擋住，但是不用等到那時候，這個檔案只在最前面多加一條規則：
+後面的數字大於 0 就是讀得到。第 7 步會擋住，但是不用等到那時候，這個檔案只在最前面多加兩條規則。系統管理員的群組會寫得到 NT hash，所以先看 `./list-roles.sh` 列出來的對不對：
 
 ```bash
 ./apply.sh 00-hide-nt-hash.ldif
 ```
 
-讀得到的只剩設定檔裡寫 `nt_hash: true` 的服務帳號。本人還是能寫自己的，所以會自己寫 NT hash 的改密碼網頁不會壞。再跑一次上面的檢查要是 0，然後用 NT hash 登入的服務各登入一次。有問題就退回：
+讀得到的只剩設定檔裡寫 `nt_hash: true` 的服務帳號，而且只有 `sambaNTPassword`。更舊的 LM hash（`sambaLMPassword`）、以前的密碼（`sambaPasswordHistory`、`pwdHistory`）和裡面有私鑰的憑證（`userPKCS12`）誰都讀不到。本人還是能寫自己的，所以會自己寫 NT hash 的改密碼網頁不會壞。再跑一次上面的檢查要是 0，然後用 NT hash 登入的服務各登入一次。有問題就退回：
 
 ```bash
 ./apply.sh acl-before.ldif
@@ -167,7 +173,7 @@ $RUN ls /usr/lib/ldap/smbk5pwd.so
 用自己的帳號在**那個地方**改一次密碼，再看 NT hash 是誰寫的。server 寫的是小寫，別的工具自己寫的通常是大寫：
 
 ```bash
-$RUN slapcat -n 1 -a '(uid=<你的帳號>)' | grep -c '^sambaNTPassword: [0-9a-f]*$'
+$RUN slapcat -b "$BASE" -a '(uid=<你的帳號>)' | grep -c '^sambaNTPassword: [0-9a-f]*$'
 ```
 
 要印出 `1`。印出 `0` 代表它還在自己寫，第 7 步之後就沒有人能在那裡改密碼了。
@@ -209,18 +215,32 @@ $RUN ldapsearch -Q -LLL -o ldif-wrap=no -Y EXTERNAL -H "$LDAPI" -b cn=config '(o
 
 ## 6. 建角色群組
 
+先看這些群組是不是本來就有，裡面有誰：
+
+```bash
+./list-roles.sh
+```
+
+**列出來的人，第 7 步套用之後會直接拿到那個角色的權限**，不會再問一次：`access.admins` 的能改每一個人，`orgs[].managers` 和 `orgs[].helpdesk` 的能重設那個組織的人的密碼。請一個一個確認。只是剛好和以前的群組同名的話，在設定檔換一個名字，再產生一次；不該在裡面的人，先移出來：
+
+```bash
+printf 'dn: <群組的 dn>\nchangetype: modify\ndelete: uniqueMember\nuniqueMember: <他的 dn>\n' | ./apply.sh -
+```
+
+說 `Object class violation (65)` 的話他是最後一個，把 `delete` 換成 `replace`，`uniqueMember` 換成 `cn=admin` 的 DN。都對了再繼續：
+
 ```bash
 ./apply.sh -c 05-orgs.ldif
 $RUN ldapsearch -Q -LLL -Y EXTERNAL -H "$LDAPI" -b "$(sed -n 's/^uniqueMember: uid=/uid=/p' 05-groups.ldif)" -s base dn
 ```
 
-第二個要印出第一個系統管理員的 `dn`。說 `No such object (32)` 的話是產生的時候帳號打錯了，刪掉這個資料夾，用對的再產生一次。對了才繼續：
+第二個要印出第一個系統管理員的 `dn`。說 `No such object (32)` 的話是產生的時候帳號或組織打錯了。**不要刪掉這個資料夾，第 0 步的備份在裡面。** 用對的帳號和組織再產生一次，放到另一個新的資料夾，只把那裡的 `05-groups.ldif` 複製過來蓋掉，再跑一次上面那兩行。別的檔案都和帳號沒有關係，不用換。對了才繼續：
 
 ```bash
 ./apply.sh -c 05-groups.ldif
 ```
 
-系統管理員的群組裡有 `cn=admin` 和第一個系統管理員。組織管理員和 helpdesk 的群組裡還沒有人，下一步套用之後再加。不用退回：這些群組在第 7 步之前沒有任何權限。
+再跑一次 `./list-roles.sh`，和剛才的比，只能多了第一個系統管理員。新建的群組裡只有佔位用的 `cn=admin`，會寫「沒有人」，下一步套用之後再加人；本來就有的群組，原本的人都還在。不用退回：新建的群組在第 7 步之前沒有任何權限。
 
 ## 7. 換掉權限規則
 
@@ -242,7 +262,8 @@ $RUN cat /var/lib/ldap/logs/slapd.log | awk 'match($0,/conn=[0-9]+/){c=substr($0
 ```
 
 有的話，先在那個程式的設定裡填一個服務帳號，或告訴它 DN 怎麼組。
-現在先套用新的規則：
+
+**再看一次 `./list-roles.sh`**，套用之後列出來的人馬上就有那些權限，每一個都要是你要給的。然後套用新的規則：
 
 ```bash
 ./apply.sh 06-acl.ldif
@@ -263,6 +284,8 @@ awk '/^dn/{p++} /^sambaNTPassword/{h++} END{print "看到 " p+0 " 個人，" h+0
 ./apply.sh acl-before.ldif
 ```
 
+已經用 ldapdesk 停用過人、或有人自行鎖定之後才要退回的話，**先刪掉他們留著的 SSH 金鑰再退回**，做法在 `deploy/README.md` 的〈退回舊的版本〉。金鑰預設會留著，靠新的規則讓主機讀不到，換回舊的規則之後又能登入主機。
+
 都正常之後，把人加進群組（用 ldapdesk 的「管理權限」，或你現在用的工具）：
 
 | 群組，設定檔裡的名字 | 放誰 |
@@ -271,7 +294,9 @@ awk '/^dn/{p++} /^sambaNTPassword/{h++} END{print "看到 " p+0 " 個人，" h+0
 | `orgs[].managers` | 這個組織的組織管理員 |
 | `orgs[].helpdesk` | 幫這個組織解鎖的人 |
 
-**服務帳號看得到什麼不會跟著變**，還是每個人都看得到，密碼除外。之後到管理網頁的「進階」→「服務帳號」一個一個縮小，按了馬上有用，不用再改規則。改了設定檔的 `services.scope`、或哪個服務的 `nt_hash`，才要重新產生再套用這一步。退回舊的規則之後，縮小過的又會全部都看得到。
+**服務帳號還是看得到每個人，但是看不到密碼和密碼狀態**：`pwdReset`、`pwdChangedTime`、`pwdAccountLockedTime`、`pwdFailureTime`、`modifiersName`，設定檔沒有寫 `nt_hash: true` 的也看不到 `sambaPwdLastSet`。停用的人的 `sshPublicKey` 也看不到。有服務在用密碼狀態的話（例如主機的 sssd 設了 `ldap_access_order = ppolicy`），套用之後馬上執行 `ldapdesk service scope <帳號> --who all --see <它要看的>,state`，不然它看不出誰鎖住了。不加 `--who` 和 `--see` 的話只會列出有哪些代號，`state` 是「停用與鎖定」。
+
+其他的之後到管理網頁的「進階」→「服務帳號」一個一個縮小，按了馬上有用，不用再改規則。改了設定檔的 `services.scope`、或哪個服務的 `nt_hash`，才要重新產生再套用這一步。**`services.scope.attribute` 不要改**：已經縮小的範圍寫在原本的屬性，改了之後全部變成沒有限制，要一個一個重新設定，「系統檢查」會列出是哪幾個。退回舊的規則之後，縮小過的又會全部都看得到。
 
 **從這一步開始，別的管理工具可能不能用了。** 用個人帳號登入的工具沒有權限，有的還會說成功，其實什麼都沒有改。鎖人之後要拿那個帳號登入一次才算數。ldapdesk 還沒上線、急著停用一個人的話，照第 10 步的格式寫一段來套用。
 
@@ -364,7 +389,7 @@ ldapdesk 停用一個人的時候會把他移出每個主機群組，所以加�
 
 ```bash
 # 等一下會刪掉 SSH key，要退回只能從這裡找
-umask 077; $RUN slapcat -n 1 -o ldif-wrap=no > data-before-10.ldif
+umask 077; $RUN slapcat -b "$BASE" -o ldif-wrap=no > data-before-10.ldif
 ./list-locked.sh --ldif > disable.ldif
 less disable.ldif       # 確認名單裡都是真的要停用的人
 ./apply.sh disable.ldif
@@ -373,7 +398,7 @@ less disable.ldif       # 確認名單裡都是真的要停用的人
 
 - 他們的服務還沒收回來。ldapdesk 上線之後，打開他們的頁面按「完成停用」，就會移出所有群組。
 - 先不做這一步也可以在 ldapdesk 看到誰被鎖住：用管理帳號 `admin` 登入一次。密碼和 Samba 都鎖了的寫「外部鎖定」；只鎖了密碼的寫「Samba 未停用」，在「待處理」。
-- 要停用、密碼又存成明文的人，不會在這個檔案裡。照同樣的格式自己加一段。ldapdesk 上線之後，用它停用也可以。
+- 只有每一個密碼都確定鎖住的人會在這個檔案裡。`MIXED`、`UNKNOWN`、`PLAINTEXT` 的會另外列在畫面上，沒有寫進檔案。確定要停用的，照同樣的格式自己加一段。ldapdesk 上線之後，用它停用也可以。
 
 退回某一個人，SSH key 從 `data-before-10.ldif` 找。原本的鎖還在，要再用原本的工具解開：
 
@@ -403,7 +428,7 @@ sed 's/^add: /delete: /' 09-limits.ldif | ./apply.sh -
 
    ```bash
    IFS= read -rsp '新密碼: ' pw; echo; hash=$(printf %s "$pw" | $RUN slappasswd -T /dev/stdin); unset pw
-   printf 'dn: olcDatabase={1}mdb,cn=config\nchangetype: modify\nreplace: olcRootPW\nolcRootPW: %s\n' "$hash" | ./apply.sh -
+   printf 'dn: olcDatabase=%s,cn=config\nchangetype: modify\nreplace: olcRootPW\nolcRootPW: %s\n' "$DATABASE" "$hash" | ./apply.sh -
    ```
 
 4. **刪掉它們的服務帳號**，在管理網頁的「服務帳號」刪。ldapdesk 的自助頁用的是本人的身分，不需要它。
@@ -456,7 +481,7 @@ slapd 不是放在容器裡的話，中間三行換成 `sudo systemctl stop slap
    ```
 
 2. 用新的設定檔再產生一次，放到另一個新的資料夾，`cd` 進去：`ldapdesk setup <另一個新的資料夾> --config <你的設定檔> --user <你的帳號>`
-3. 建 OU 和兩個角色群組，本來就有的會跳過：`. ./settings.sh; ./apply.sh -c org-branch.ldif`
+3. 先跑 `./list-roles.sh`，新的兩個角色群組要寫「還沒有這個群組」或「沒有人」，有人的話照第 6 步處理。再建 OU 和兩個角色群組，本來就有的會跳過：`. ./settings.sh; ./apply.sh -c org-branch.ldif`
 4. 換規則：`./acl-backup.sh > acl-before.ldif`，再照第 7 步比對、套用。做過第 11 步的話，先用舊的資料夾裡的 `09-limits.ldif` 退回，再套用新的。
 5. 重開 ldapdesk，登入頁就會多一個組織可以選。
 6. 看每個服務的 LDAP 設定。search base 只寫某一個 OU 的要改成整棵樹的 base，不然新組織的人登不進去。群組的 filter 還在，所以沒加進群組的人一樣進不去。

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/netip"
 	"os"
 	"reflect"
@@ -78,6 +79,7 @@ func (c *Config) Err(err error) string { return c.Lang.Err(err) }
 type LDAP struct {
 	URL           string `yaml:"url"`
 	Base          string `yaml:"base"`
+	Database      string `yaml:"database"` // Base 放在 slapd 的哪一個資料庫，沒寫就是 {1}mdb
 	AdminDN       string `yaml:"admin_dn"`
 	PeoplePolicy  string `yaml:"people_policy"`
 	ServicePolicy string `yaml:"service_policy"`
@@ -272,6 +274,7 @@ func parse(b []byte, l lang.Lang) (*Config, error) {
 	c := new(Config)
 	b = pick(b, l)
 	c.Web.Admin.LDAPAdmin = true
+	c.LDAP.Database = "{1}mdb"
 	d := yaml.NewDecoder(bytes.NewReader(b))
 	d.KnownFields(true)
 	if err := d.Decode(c); err != nil {
@@ -288,8 +291,20 @@ func parse(b []byte, l lang.Lang) (*Config, error) {
 			*d = n
 		}
 	}
+	for ip, name := range maps.Clone(c.Logins.KnownIPs) { // 登入紀錄裡的是整理過的，寫法不一樣就對不到名稱
+		if a, err := netip.ParseAddr(ip); err == nil {
+			delete(c.Logins.KnownIPs, ip)
+			c.Logins.KnownIPs[SameIP(a)] = name
+		}
+	}
 	return c, nil
 }
+
+// MaxKeepDays 是登入紀錄最多留幾天，設定檔寫得更大也照這個。再大的話換算成時間會放不下，反而刪掉最近的。
+const MaxKeepDays = 36500
+
+// SameIP 是 IP 在登入紀錄裡的寫法。::ffff:192.0.2.1 和 192.0.2.1 是同一個。
+func SameIP(a netip.Addr) string { return a.Unmap().WithZone("").String() }
 
 // dns 是所有寫 DN 的欄位。逗號後面的空格要先拿掉，不然直接放進權限規則，就什麼都比對不到。
 func (c *Config) dns() []*string {

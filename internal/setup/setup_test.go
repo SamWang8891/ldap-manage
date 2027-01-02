@@ -77,7 +77,7 @@ func TestAnotherServer(t *testing.T) {
 		}
 	}
 	for name, want := range map[string]string{
-		"00-hide-nt-hash.ldif":  "sambaPasswordHistory by self =w by group/groupOfUniqueNames/uniqueMember=\"cn=acme-root,ou=Groups,o=acme\" =w",
+		"00-hide-nt-hash.ldif":  "userPKCS12 by self =w by group/groupOfUniqueNames/uniqueMember=\"cn=acme-root,ou=Groups,o=acme\" =w",
 		"03-unique.ldif":        "olcUniqueURI: serialize ldap:///o=acme?mail?sub\n",
 		"04-policy.ldif":        "dn: cn=default,ou=Policies,o=acme\nchangetype: modify\nreplace: pwdFailureCountInterval\npwdFailureCountInterval: 600\n",
 		"05-groups.ldif":        "uniqueMember: cn=admin,o=acme\n\n# 第一個 IT\ndn: cn=acme-root,ou=Groups,o=acme\nchangetype: modify\nadd: uniqueMember\nuniqueMember: uid=jo,ou=staff,o=acme\n",
@@ -89,6 +89,47 @@ func TestAnotherServer(t *testing.T) {
 	} {
 		if !strings.Contains(files[name], want) {
 			t.Errorf("%s 裡沒有\n%s\n得到\n%s", name, want, files[name])
+		}
+	}
+}
+
+// 一台 slapd 有兩個資料庫的話，套到另一個會把別人的權限換掉，所以每一個檔案都要照設定檔寫的。
+func TestAnotherDatabase(t *testing.T) {
+	c := load(t, func(s string) string { return strings.Replace(s, `database: "{1}mdb"`, `database: "{3}mdb"`, 1) })
+	files, err := Files(c, &c.Orgs[0], "jo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := 0
+	for name, text := range files {
+		if strings.Contains(text, "olcDatabase={1}mdb") {
+			t.Errorf("%s 裡還有 {1}mdb", name)
+		}
+		if strings.HasSuffix(name, ".ldif") && strings.Contains(text, "olcDatabase={3}mdb,cn=config\n") {
+			found++
+		}
+	}
+	if found != 6 { // 00、02、03、06、07、09
+		t.Errorf("只有 %d 個檔案是改這個資料庫的", found)
+	}
+	if !strings.Contains(files["settings.sh"], "DATABASE='{3}mdb'\n") {
+		t.Errorf("settings.sh 是\n%s", files["settings.sh"])
+	}
+}
+
+// 用 NT hash 登入的服務只需要 NT hash。LM hash 和以前的密碼誰都不能讀。
+func TestOnlyTheNTHash(t *testing.T) {
+	c := load(t, same)
+	files, err := Files(c, &c.Orgs[0], "jo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for line := range strings.Lines(files["00-hide-nt-hash.ldif"]) {
+		if !strings.HasPrefix(line, "olcAccess: ") {
+			continue
+		}
+		if only := strings.Contains(line, "}to attrs=sambaNTPassword by "); only != strings.Contains(line, " read") {
+			t.Errorf("讀得到的只能有 sambaNTPassword：%s", line)
 		}
 	}
 }

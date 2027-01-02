@@ -238,8 +238,8 @@ func TestLoginLockedOrOff(t *testing.T) {
 		{"被鎖住", directory.Replace("pwdAccountLockedTime", directory.FormatTime(time.Now())), wait},
 		{"停用了", directory.Replace("pwdEndTime", directory.FormatTime(time.Now().Add(-time.Minute))), wait},
 		// 停用到一半、或用別的工具停用的，LDAP 會讓他登入，但是什麼都改不了
-		{"只停用了 Samba", directory.Replace("sambaAcctFlags", "[DU         ]"), "帳號已停用，無法變更密碼和 SSH 金鑰，請聯絡組織管理員"},
-		{"只有標記", directory.Add("description", "ldapdesk:disabled at=20261224T063100Z by=mgr.mei groups=- also=-"), "帳號已停用，"},
+		{"只停用了 Samba", directory.Replace("sambaAcctFlags", "[DU         ]"), "帳號停用未完成，密碼仍可登入其他服務 無法在此鎖定帳號，也無法變更密碼和 SSH 金鑰，請聯絡組織管理員或系統管理員"},
+		{"只有標記", directory.Add("description", "ldapdesk:disabled at=20261224T063100Z by=mgr.mei groups=- also=-"), "帳號停用未完成，密碼仍可登入其他服務"},
 	} {
 		p := l.person("hq")
 		p.set(x.mod)

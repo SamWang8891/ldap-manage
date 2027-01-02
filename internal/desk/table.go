@@ -216,6 +216,9 @@ func (t *tabling) people(out *Table, q TableQuery) error {
 		if row.Off {
 			state = d.t("已停用", "Disabled")
 		}
+		if p.HalfOff(d.o.Now()) {
+			state = d.t("停用未完成", "Partly disabled")
+		}
 		row.put(state)
 		out.Rows = append(out.Rows, row)
 	}

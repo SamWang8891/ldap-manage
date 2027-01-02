@@ -23,7 +23,7 @@ class Node {
   append(...all) { this.children.push(...all); }
   after(node) { (this.next ??= []).push(node); }
   focus() { this.page.focused = this; }
-  reset() { this.wasReset = true; }
+  reset() { this.wasReset = true; this.fire("reset"); }
   submit() { this.page.submitted = this; }
 }
 
@@ -164,6 +164,17 @@ for (const [fresh, again, at, text, lang] of [
   page.tick();
   assert.ok(form.wasReset, "打到一半的密碼不能留在畫面上");
   assert.equal(page.wentTo, "/login?why=idle");
+}
+
+// 用連結設密碼的那一頁也一樣，產生的密碼要清掉
+{
+  const form = password("", "", "");
+  const page = open("/start/set", { forms: [form], dataset: { left: "1800", over: "/start/set" } });
+  form.generate.fire("click");
+  assert.ok(!form.made.hidden && form.made.children[0].textContent);
+  page.now = 1800000;
+  page.tick();
+  assert.deepEqual([form.wasReset, form.made.hidden, form.made.children[0].textContent, page.wentTo], [true, true, "", "/start/set"]);
 }
 
 // 邊打邊標：清單上每一條是勾、叉，還是還不知道

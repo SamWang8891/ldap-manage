@@ -28,7 +28,20 @@ const (
 	batchLines = 5000    // 讀這麼多行存一次
 	maxLine    = 1 << 20 // 超過這麼長的一行不是 slapd 寫的，跳過
 	backups    = 14      // 備份留幾份
+	tailSize   = 256     // 讀到的位置前面記住幾個位元組，一行的時間和連線編號都在裡面
 )
+
+var (
+	errRewritten = lang.Err("log 檔已清空重寫", "The log file was truncated and rewritten") // 已經不是上次讀的內容，例如 logrotate 的 copytruncate
+	errMoving    = lang.Err("log 正在換檔", "The log is being rotated")                   // 剛剛列出來的檔案改名了，等一下重新列一次就好
+)
+
+func unread(err error) error {
+	if errors.Is(err, fs.ErrNotExist) {
+		return errMoving
+	}
+	return lang.Err("無法讀取 log：%s", "Can't read the log: %s", err)
+}
 
 // Collector 記得讀到哪裡。
 type Collector struct {
@@ -42,6 +55,7 @@ type Collector struct {
 	file   *os.File
 	pos    store.Position
 	saved  store.Position  // 已經存進資料庫的，只看 Inode 和 Offset
+	tail   []byte          // 讀到的位置前面那幾個位元組，再讀的時候要一樣
 	skip   time.Time       // 不是零值的話，這個時間以前的行都讀過了
 	batch  *loginlog.Batch // 還沒存成功的。存進去之前不能往下讀，不然會漏
 
@@ -130,43 +144,62 @@ func (k *Collector) say(err error) {
 	k.said = text
 }
 
-// tidy 刪掉太舊的，再備份。先刪，打錯欄位的密碼才不會留在備份裡。備份一天只會做一份。
+// tidy 刪掉太舊的，再備份。備份一天只會做一份。
 func (k *Collector) tidy(now time.Time) error {
+	if err := k.forget(store.StrangersGone(now)); err != nil {
+		return err
+	}
 	if _, err := k.store.Prune(now, k.cfg.Logins.KeepDays); err != nil {
 		return err
 	}
 	return k.store.Backup(filepath.Join(k.cfg.DataDir, "backup"), now, backups)
 }
 
+// forget 忘掉狀態裡記著的陌生名字。沒有新的 log 也要存，不然舊的一直在資料庫裡。
+func (k *Collector) forget(before time.Time) error {
+	known, err := k.store.KnownNames()
+	if err != nil {
+		return err
+	}
+	k.parser.Forget(before, known)
+	k.saved = store.Position{}
+	return k.save()
+}
+
 // CatchUp 把現在有的都讀完、存好。
 func (k *Collector) CatchUp(ctx context.Context) error {
 	for ctx.Err() == nil {
-		if err := k.save(); err != nil {
-			return err
+		more, err := k.step()
+		if err == errRewritten {
+			more, err = true, k.rewritten()
 		}
-		if k.file == nil {
-			if err := k.open(); err != nil {
-				return err
-			}
-			if k.file == nil { // 剛好在換檔，等一下再看
-				return nil
-			}
+		if err == errMoving {
+			return nil
 		}
-		more, err := k.read()
-		if err != nil {
-			return err
-		}
-		if more {
-			continue
-		}
-		if err := k.save(); err != nil {
-			return err
-		}
-		if moved, err := k.next(); err != nil || !moved {
+		if err != nil || !more {
 			return err
 		}
 	}
 	return ctx.Err()
+}
+
+// step 讀一批、存好。more 是 true 代表後面可能還有。
+func (k *Collector) step() (more bool, err error) {
+	if err := k.save(); err != nil {
+		return false, err
+	}
+	if k.file == nil {
+		if err := k.open(); err != nil || k.file == nil { // 沒有錯誤也沒打開，是剛好在換檔，等一下再看
+			return false, err
+		}
+	}
+	if more, err := k.read(); err != nil || more {
+		return more, err
+	}
+	if err := k.save(); err != nil {
+		return false, err
+	}
+	return k.next()
 }
 
 // logFile 是一個現在有的 log 檔。
@@ -236,19 +269,112 @@ func (k *Collector) open() error {
 	if k.pos.Inode == 0 {
 		return k.use(list[0], 0)
 	}
-	for _, f := range list {
-		if f.inode != k.pos.Inode {
-			continue
-		}
-		if ok, err := k.sameFile(f.path); err != nil {
-			return lang.Err("無法讀取 log：%s", "Can't read the log: %s", err)
-		} else if ok {
-			return k.use(f, k.pos.Offset)
+	f, ok, err := k.find(list)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return k.lost(list)
+	}
+	return k.use(f, k.pos.Offset)
+}
+
+// find 找上次讀到的位置在哪個檔案。inode 都不是的話看內容，一樣的是複本：copytruncate 留下來的，或整個資料夾搬過。
+// 新的先看，從舊的複本接著讀的話，後面的會再讀一次。
+func (k *Collector) find(list []logFile) (found logFile, ok bool, err error) {
+	if k.pos.Offset == 0 && !k.pos.LastLine.IsZero() { // 上一個讀完了，這一個還沒開始，看內容看不出中間是不是又換過檔
+		return logFile{}, false, nil
+	}
+	for _, same := range []bool{true, false} {
+		for _, f := range slices.Backward(list) {
+			if same != (f.inode == k.pos.Inode) || !same && k.pos.LastLine.IsZero() {
+				continue
+			}
+			if ok, err := k.sameFile(f.path); err != nil {
+				if !same && errors.Is(err, fs.ErrPermission) { // 別人留下的複本，讀不到就當作不是，不能因為它整個停下來
+					continue
+				}
+				return f, false, unread(err)
+			} else if ok {
+				return f, true, nil
+			}
 		}
 	}
-	// 上次的檔案已經不在了，從最舊的開始，跳過讀過的時間
+	return logFile{}, false, nil
+}
+
+// lost 是哪個檔案都對不上了，例如從備份放回來的少了前面幾天。上次最後那一行還找得到就從它後面開始，
+// 找不到的話從最舊的開始，跳過讀過的時間。時間不是每一行都照順序，所以先找那一行。
+func (k *Collector) lost(list []logFile) error {
+	for _, f := range slices.Backward(list) {
+		end, err := endOf(f.path, k.pos.LastLine)
+		if errors.Is(err, fs.ErrPermission) && f.inode != list[len(list)-1].inode { // 現在在寫的那一個讀不到才是問題
+			list = slices.DeleteFunc(slices.Clone(list), func(x logFile) bool { return x.inode == f.inode })
+			continue
+		}
+		if err != nil {
+			return unread(err)
+		}
+		if end > 0 {
+			return k.use(f, end)
+		}
+	}
 	k.skip = k.pos.LastLine
 	return k.use(list[0], 0)
+}
+
+// endOf 是檔案裡時間剛好是 at 的最後一行，結尾在哪裡。沒有是 0。
+func endOf(path string, at time.Time) (end int64, err error) {
+	f, err := os.Open(path)
+	if err != nil || at.IsZero() {
+		return 0, err
+	}
+	defer f.Close()
+	r := bufio.NewReaderSize(f, 1<<16)
+	hit, start := false, true // start 是現在這一段從一行的開頭開始
+	for pos := int64(0); ; {
+		part, err := r.ReadSlice('\n')
+		pos += int64(len(part))
+		if start {
+			t, ok := lineTime(part)
+			hit = ok && t.Equal(at)
+		}
+		if start = err == nil; start && hit {
+			end = pos
+		}
+		switch {
+		case errors.Is(err, io.EOF):
+			return end, nil
+		case err != nil && !errors.Is(err, bufio.ErrBufferFull):
+			return 0, err
+		}
+	}
+}
+
+// rewritten 是正在讀的檔案清空過、重新寫了。清空之前還沒讀到的在複本裡，所以先接著讀複本，讀完 next 會換回來從頭讀。
+// 找不到複本的話就從頭讀這個，除非重寫的時候把讀過的也留著。
+func (k *Collector) rewritten() error {
+	list, err := k.files()
+	if err != nil {
+		return err
+	}
+	f, ok, err := k.find(list)
+	if err != nil {
+		return err
+	}
+	if ok {
+		return k.use(f, k.pos.Offset)
+	}
+	at := slices.IndexFunc(list, func(f logFile) bool { return f.inode == k.pos.Inode })
+	if at < 0 { // 剛好又換了檔，重新找
+		k.closeLog()
+		return nil
+	}
+	end, err := endOf(list[at].path, k.pos.LastLine)
+	if err != nil {
+		return unread(err)
+	}
+	return k.use(list[at], end)
 }
 
 // sameFile 確認這個檔案真的是上次讀的那一個。檔案刪掉之後，新的檔案可能拿到一樣的 inode，
@@ -288,19 +414,24 @@ func (k *Collector) sameFile(path string) (bool, error) {
 // use 換成讀這個檔案。列出來之後又換檔的話，同一個檔名已經是別的檔案了，這時候不動，等一下重新列一次。
 func (k *Collector) use(f logFile, offset int64) error {
 	file, err := os.Open(f.path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
 	if err != nil {
-		return lang.Err("無法讀取 log：%s", "Can't read the log: %s", err)
+		return unread(err)
 	}
 	info, err := file.Stat()
 	if err != nil || inode(info) != f.inode {
 		_ = file.Close()
 		return err
 	}
+	tail := make([]byte, min(offset, tailSize))
+	if _, err := file.ReadAt(tail, offset-int64(len(tail))); err != nil {
+		_ = file.Close()
+		if errors.Is(err, io.EOF) { // 剛剛才清空
+			return nil
+		}
+		return unread(err)
+	}
 	k.closeLog()
-	k.file, k.pos.Inode, k.pos.Offset = file, f.inode, offset
+	k.file, k.pos.Inode, k.pos.Offset, k.tail = file, f.inode, offset, tail
 	return nil
 }
 
@@ -310,9 +441,15 @@ func (k *Collector) next() (moved bool, err error) {
 	if err != nil {
 		return false, err
 	}
+	if len(list) == 0 {
+		return false, nil
+	}
 	at := slices.IndexFunc(list, func(f logFile) bool { return f.inode == k.pos.Inode })
-	if len(list) == 0 || at == len(list)-1 {
-		return false, k.truncated()
+	var to *logFile
+	if at >= 0 {
+		if to, err = filled(list[at+1:]); err != nil || to == nil {
+			return false, err
+		}
 	}
 	// 上次讀到底和換檔之間可能又寫了幾行。新的檔案出現之後舊的就不會再變了，所以現在再讀一次就是全部
 	for more := true; more; {
@@ -323,33 +460,54 @@ func (k *Collector) next() (moved bool, err error) {
 			return false, err
 		}
 	}
-	if at >= 0 {
-		return true, k.use(list[at+1], 0)
+	if to == nil {
+		return true, k.lost(list)
 	}
-	k.skip = k.pos.LastLine
-	return true, k.use(list[0], 0)
+	// 剛讀完的可能是下一個的複本，那就從一樣的地方接下去，不能從頭再讀一次
+	same, err := k.sameFile(to.path)
+	if err != nil {
+		return false, unread(err)
+	}
+	if same && !k.pos.LastLine.IsZero() {
+		return true, k.use(*to, k.pos.Offset)
+	}
+	return true, k.use(*to, 0)
 }
 
-// truncated 處理同一個檔案被清空重寫的情況，例如有人用 logrotate 的 copytruncate。
-func (k *Collector) truncated() error {
-	info, err := k.file.Stat()
-	if err == nil && info.Size() < k.pos.Offset {
-		k.pos.Offset = 0
+// filled 是第一個有內容的檔案。都還是空的就回傳 nil，先停在舊的，換過去的話位置是 0，之後又換了檔也看不出來。
+func filled(list []logFile) (*logFile, error) {
+	for i := range list {
+		info, err := os.Stat(list[i].path)
+		if err != nil {
+			return nil, unread(err)
+		}
+		if info.Size() > 0 {
+			return &list[i], nil
+		}
 	}
-	return err
+	return nil, nil
 }
 
 // read 讀一批完整的行給 parser。還沒寫完的最後一行留到下次。more 是 true 代表後面還有。
+// 先看位置前面的還是不是上次讀到的。只看檔案大小的話，清空之後又寫得比上次長就看不出來，會從中間開始讀。
 func (k *Collector) read() (more bool, err error) {
-	if _, err := k.file.Seek(k.pos.Offset, io.SeekStart); err != nil {
+	if _, err := k.file.Seek(k.pos.Offset-int64(len(k.tail)), io.SeekStart); err != nil {
 		return false, lang.Err("無法讀取 log：%s", "Can't read the log: %s", err)
 	}
 	r := bufio.NewReaderSize(k.file, 1<<16)
+	before := make([]byte, len(k.tail))
+	switch _, err := io.ReadFull(r, before); {
+	case errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF), err == nil && !bytes.Equal(before, k.tail):
+		return false, errRewritten
+	case err != nil:
+		return false, lang.Err("無法讀取 log：%s", "Can't read the log: %s", err)
+	}
 	var long []byte // 一行超過緩衝區的時候接在這裡
 	size := int64(0)
 	for n := 0; n < batchLines; {
 		part, err := r.ReadSlice('\n')
 		size += int64(len(part))
+		last := part
 		whole := err == nil
 		if errors.Is(err, io.EOF) {
 			return false, nil
@@ -368,7 +526,12 @@ func (k *Collector) read() (more bool, err error) {
 		}
 		if size <= maxLine {
 			k.feed(bytes.TrimRight(part, "\r\n"))
+			last = part
+		} else {
+			k.tail = nil // 中間的沒有留著，接不起來
 		}
+		k.tail = append(k.tail, last[max(0, len(last)-tailSize):]...)
+		k.tail = slices.Delete(k.tail, 0, max(0, len(k.tail)-tailSize))
 		k.pos.Offset += size
 		size, long = 0, long[:0]
 		n++

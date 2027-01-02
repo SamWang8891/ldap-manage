@@ -184,6 +184,37 @@ func (p *Parser) Take() Batch {
 	return b
 }
 
+// Forget 忘掉 before 以前、不在 known 裡的名字。那可能是打在帳號欄的密碼，只能留幾天 (SPEC.md 第 8.3 節)，
+// 而記著它的這幾樣，平常要等有新的進來才會清。
+func (p *Parser) Forget(before time.Time, known map[string]bool) {
+	p.forget(before, func(name string) bool { return known[name] || !p.known[name].IsZero() })
+}
+
+// WithoutStrangers 是同一份 MarshalJSON 存的狀態，不在 known 裡的名字全部拿掉。
+func WithoutStrangers(b []byte, known map[string]bool) ([]byte, error) {
+	var s state
+	if err := json.Unmarshal(b, &s); err != nil {
+		return nil, err
+	}
+	s.forget(time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC), func(name string) bool { return known[name] }) // log 裡的時間最晚到 9999 年
+	return json.Marshal(s)
+}
+
+func (s *state) forget(before time.Time, known func(name string) bool) {
+	old := func(at time.Time, names ...string) bool {
+		return at.Before(before) && slices.ContainsFunc(names, func(n string) bool { return n != "" && !strings.HasPrefix(n, "cn=") && !known(n) })
+	}
+	s.Lookups = slices.DeleteFunc(s.Lookups, func(l lookup) bool { return old(l.At, l.Name, l.By) })
+	maps.DeleteFunc(s.Locks, func(d string, l *lock) bool {
+		_, uid := dn.First(d)
+		return old(l.last(), uid)
+	})
+	for _, c := range s.Conns {
+		c.Ops = slices.DeleteFunc(c.Ops, func(o op) bool { return old(o.At, o.Name, o.Who.UID) })
+		c.Events = slices.DeleteFunc(c.Events, func(e recent) bool { return old(e.At, e.UID) })
+	}
+}
+
 // LastAt 是最後一行看得懂的時間。
 func (p *Parser) LastAt() time.Time { return p.Last }
 

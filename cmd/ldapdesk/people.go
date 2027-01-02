@@ -190,10 +190,10 @@ func (a *app) logins(args []string) (int, error) {
 	}
 	texts := tui.LoginTexts(s.cfg, list, a.now())
 	wide := tui.Widest(0, texts, func(s string) string { return s })
-	ip := tui.Widest(0, list, func(l desk.Login) string { return l.IP })
+	ip := tui.Widest(0, list, desk.Login.Source)
 	for i, line := range texts {
 		if ip > 0 { // 看不到來源的人整欄都沒有
-			line = tui.Fit(line, wide) + "   " + tui.Fit(tui.Clean(list[i].IP), ip)
+			line = tui.Fit(line, wide) + "   " + tui.Fit(tui.Clean(list[i].Source()), ip)
 		}
 		if list[i].Conn != "" {
 			line += "   conn=" + list[i].Conn
@@ -281,7 +281,7 @@ func (a *app) audit(args []string) (int, error) {
 	action := func(x store.Audit) string { return desk.ActionName(s.cfg.Lang, x.Action) }
 	at, by, what := tui.Widest(0, list, clock), tui.Widest(0, list, actor), tui.Widest(0, list, action)
 	for _, x := range list {
-		line := strings.TrimRight(tui.Fit(clock(x), at)+"  "+tui.Fit(actor(x), by)+"  "+tui.Fit(action(x), what)+"  "+x.Target, " ")
+		line := strings.TrimRight(tui.Fit(clock(x), at)+"  "+tui.Fit(actor(x), by)+"  "+tui.Fit(action(x), what)+"  "+desk.TargetName(s.cfg.Lang, x.Target), " ")
 		// 只有一步的動作，那一步就叫動作的名稱，不用再說一次。以前寫的是存起來的名稱，現在是寫的時候那種語言的
 		if x.Detail != "" && x.Detail != x.Action && !slices.ContainsFunc(lang.All, func(l lang.Lang) bool { return x.Detail == desk.ActionName(l, x.Action) }) {
 			line = a.t("%s：%s", "%s: %s", line, x.Detail)

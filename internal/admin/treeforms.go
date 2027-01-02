@@ -250,7 +250,7 @@ func (c *call) treeDelete() error {
 			a := &ask{id: rand.Text(), path: c.r.URL.Path, target: entry, on: "/tree", home: c.toEntry(up), danger: true, shown: plan,
 				build: func(d *desk.Desk) (*desk.Plan, error) { return d.DeleteEntry(entry, typed) }}
 			c.v.add(a)
-			if err := c.do(a); err != nil {
+			if err := c.do(a, plan.Seen()); err != nil {
 				return err
 			}
 			return c.redirect(withQuery("/tree/delete", url.Values{"dn": {entry}, "id": {a.id}}))

@@ -67,6 +67,7 @@ type crowd struct {
 	why   []string            // 不能做的原因，照出現的順序
 	stuck map[string][]string // 原因 → 哪幾個
 	warn  []string
+	basis []string // 同 changing 的
 }
 
 func (c *crowd) cannot(name, why string) {
@@ -116,7 +117,7 @@ func (c *crowd) fill(p *Plan) (*Plan, error) {
 		p.aside = append(p.aside, c.d.t("略過 %d 個不需變更的：%s", lang.N(n, "Skip %d that needs no change: %s", "Skip %d that need no change: %s"), n, had))
 		p.Will = append(p.Will, p.aside...)
 	}
-	p.Warn = append(append(p.Warn, c.warn...), c.left()...)
+	p.Warn, p.basis = append(append(p.Warn, c.warn...), c.left()...), append(p.basis, c.basis...)
 	p.steps = c.steps
 	p.after = c.sum(p.notes)
 	return p, nil
@@ -382,7 +383,7 @@ func (d *Desk) editMany(b Bulk) (*Plan, error) {
 		if one.person != nil {
 			s.who = one.person.UID
 		}
-		c.steps, c.warn = append(c.steps, s), union(c.warn, one.warn)
+		c.steps, c.warn, c.basis = append(c.steps, s), union(c.warn, one.warn), union(c.basis, one.basis)
 	}
 	n := c.count(len(c.steps))
 	plan.Title = d.t("編輯%s的%s", "Edit %[2]s for %[1]s", n, named(l, f.Label))

@@ -43,6 +43,50 @@ var wordCases = []struct {
 		"已停用",
 		"停用者：不明，不是由 ldapdesk 停用",
 		"恢復帳號時會產生新的密碼連結"},
+	{"停用，之前設了到期日", func(w *world) {
+		w.disable()
+		w.p.Mark = directory.ParseMark("ldapdesk:disabled at=20261220T020500Z by=mgr.mei groups=gitlab also=- until=20990630T000000Z")
+	}, Disabled,
+		"已停用",
+		"停用者：許美 (mgr.mei)，12/20 10:05 | 原到期日：2099/6/30 08:00，恢復時還原",
+		"恢復帳號時會產生新的密碼連結"},
+	{"停用，之前的到期日已經過了", func(w *world) {
+		w.disable()
+		w.p.Mark = directory.ParseMark("ldapdesk:disabled at=20261220T020500Z by=mgr.mei groups=gitlab also=- until=20261221T000000Z")
+	}, Disabled,
+		"已停用",
+		"停用者：許美 (mgr.mei)，12/20 10:05",
+		"恢復帳號時會產生新的密碼連結"},
+	{"停用之後用別的工具打開了，標記還在", func(w *world) { w.p.Mark = stopped }, HalfDisabled,
+		"停用未完成",
+		"剩餘存取權：密碼、Samba、GitLab、Mantis | 停用者：許美 (mgr.mei)，12/20 10:05",
+		"完成停用，或恢復帳號。不確定請先詢問許美"},
+	{"自行鎖定只有標記，密碼還能用", func(w *world) { w.selfLock(); w.p.PwdEnd, w.p.SambaFlags = time.Time{}, "[U          ]" }, HalfDisabled,
+		"停用未完成",
+		"剩餘存取權：密碼、Samba | 停用者：ming.wang，13:31",
+		"完成停用，或恢復帳號。帳號可能遭盜用，請先向使用者本人確認"},
+	{"自行鎖定，Samba 由 Samba 自己鎖著，改不了", func(w *world) { w.selfLock(); w.p.SambaFlags = "[UL         ]" }, HalfDisabled,
+		"停用未完成",
+		"剩餘存取權：Samba | 停用者：ming.wang，13:31",
+		"完成停用，或恢復帳號。帳號可能遭盜用，請先向使用者本人確認"},
+	{"有還沒到的到期日", func(w *world) { w.p.PwdEnd = time.Date(2099, 6, 30, 0, 0, 0, 0, time.UTC) }, EndDate,
+		"帳號於 2099/6/30 08:00 到期",
+		"影響：到期後無法以密碼登入。到期前使用者無法自行鎖定帳號",
+		"由其他工具設定，請確認日期是否正確"},
+	{"改名的標記寫的是別人", func(w *world) {
+		w.person("m.wang", hq)
+		w.p.Descriptions = halfRenamed
+	}, RenameIncomplete,
+		"帳號名稱變更的標記有誤",
+		"標記：m.wang → ming.wang | 原因：標記的原帳號名稱 m.wang 由其他帳號使用",
+		"移除標記。帳號名稱和群組不變"},
+	{"改名的標記不是寫他，組織管理員在看", func(w *world) {
+		w.notAdmin()
+		w.p.Descriptions = []string{"ldapdesk:renaming from=m.wang to=x.wang"}
+	}, RenameIncomplete,
+		"帳號名稱變更的標記有誤",
+		"標記：m.wang → x.wang | 原因：標記的新帳號名稱是 x.wang，不是這個帳號",
+		"請系統管理員王小山 (admin.wang) 移除標記。帳號名稱和群組不變"},
 	{"還沒建完", func(w *world) { w.p.Mark = creating }, CreateIncomplete,
 		"建立未完成",
 		"操作者：許美 (mgr.mei)，14:00",
@@ -491,6 +535,14 @@ var wordCases = []struct {
 		"需變更密碼",
 		"密碼設定者：不明，12/23 14:31 | 密碼連結：若曾產生，有效至 12/26 14:31",
 		"先確認使用者能否登入。可以登入：請到自助網站變更密碼。無法登入：確認不是刻意鎖定後，再產生密碼連結"},
+	{"用這個工具換的，但是沒有給過連結的紀錄，過了連結的期限也不能說是連結", func(w *world) { w.oneTime(4 * day); w.Linked = false }, LinkExpired,
+		"需變更密碼",
+		"密碼設定者：許美 (mgr.mei)，12/20 14:31 | 密碼連結：若曾產生，已於 12/23 14:31 過期",
+		"先確認使用者能否登入。可以登入：請到自助網站變更密碼。無法登入：確認不是刻意鎖定後，再產生密碼連結"},
+	{"同上，還沒過連結的期限", func(w *world) { w.oneTime(day); w.Linked = false }, MustChange,
+		"需變更密碼",
+		"密碼設定者：許美 (mgr.mei)，12/23 14:31 | 密碼連結：若曾產生，有效至 12/26 14:31",
+		"先確認使用者能否登入。可以登入：請到自助網站變更密碼。無法登入：確認不是刻意鎖定後，再產生密碼連結"},
 	{"產生連結的時候斷線，沒有人拿到", func(w *world) { w.oneTime(4 * day); w.LinkLost = true }, MustChange,
 		"未設定密碼",
 		"",
@@ -512,7 +564,7 @@ var wordCases = []struct {
 		"先確認使用者能否登入。可以登入：請到自助網站變更密碼。無法登入：確認不是刻意鎖定後，再產生密碼連結"},
 	{"查不到密碼是誰設的，已經超過連結的期限", func(w *world) { w.oneTime(30 * day); w.Changes = nil }, LinkExpired,
 		"需變更密碼",
-		"密碼設定者：他人，11/24 14:31",
+		"密碼設定者：他人，11/24 14:31 | 密碼連結：若曾產生，已於 11/27 14:31 過期",
 		"先確認使用者能否登入。可以登入：請到自助網站變更密碼。無法登入：確認不是刻意鎖定後，再產生密碼連結"},
 	{"NAS 停用，密碼也被別人動過", func(w *world) {
 		w.join(w.p, "app-nas")

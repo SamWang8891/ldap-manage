@@ -49,7 +49,7 @@ func (d *Desk) edit(e EntryEdit) (*Plan, error) {
 	if len(c.will) == 0 {
 		return nil, noChange("未變更", "No changes")
 	}
-	plan.Will, plan.Warn, plan.notes = c.will, append(plan.Warn, c.warn...), c.notes
+	plan.Will, plan.Warn, plan.basis, plan.notes = c.will, append(plan.Warn, c.warn...), c.basis, c.notes
 	c.moveFirst(plan)
 	plan.steps = append(append(plan.steps, c.save(d.oneLine(c.will))), c.confirm...)
 	return plan, nil
@@ -127,6 +127,7 @@ type changing struct {
 	drop    string
 	will    []string
 	warn    []string
+	basis   []string // warn 裡面，按下去的時候才有的話要再看一次的
 	notes   []string
 	confirm []step
 	follow  bool
@@ -264,6 +265,11 @@ func (c *changing) check(f *fields.Field, before, now []string) error {
 			}
 			return c.renumber(first(before), first(now))
 		}
+		warn, err := c.d.gate(c.snap).members(c.entry, attr, added, nil)
+		if err != nil {
+			return err
+		}
+		c.heed(warn...)
 	case "mail", "sshPublicKey":
 		for _, v := range added {
 			if attr == "sshPublicKey" {
@@ -273,7 +279,7 @@ func (c *changing) check(f *fields.Field, before, now []string) error {
 			if err != nil {
 				return err
 			}
-			c.warn = union(c.warn, some(before))
+			c.heed(some(before)...)
 		}
 		return c.owned(attr, added, bad)
 	case "memberUid", "uniqueMember", "member":
@@ -301,6 +307,13 @@ func numberOK(attr string, numbers []string) error {
 
 // free 說這些編號有沒有別人在用。兩個人同一個編號的話，在主機上就是同一個人。
 func (c *changing) free(attr string, added []string, bad func(error) error) error {
+	if attr == "uidNumber" {
+		old, err := c.d.oldNumber(c.d.everywhere, added)
+		if err != nil {
+			return err
+		}
+		c.heed(old...)
+	}
 	for _, v := range added {
 		filter := "(" + attr + "=" + ldap.EscapeFilter(v) + ")"
 		if attr == "gidNumber" { // 人也有這一欄，那是他的主要群組
@@ -427,9 +440,12 @@ func (c *changing) members(attr string, before, now []string, bad func(error) er
 			c.confirm = append(c.confirm, c.settled(d.t("確認%s已移除", "Check that %s was removed", who(p)), func() (State, string, error) { return c.d.leave(g.DN, p.DN) }))
 		}
 	}
-	c.warn = append(c.warn, warn...)
+	c.heed(warn...)
 	return nil
 }
+
+// heed 和 Plan.heed 一樣。
+func (c *changing) heed(s ...string) { c.warn, c.basis = union(c.warn, s), union(c.basis, s) }
 
 // settled 是寫完之後確認那個人真的進去或出來了。已經是的話就是做好了，不是跳過。
 func (c *changing) settled(text string, run func() (State, string, error)) step {

@@ -13,7 +13,7 @@ import (
 )
 
 func (w *world) server() []Finding {
-	return Server(ServerInput{Cfg: w.Cfg, Snap: w.Snap, Logins: w.Logins, LogAt: w.LogAt, Now: w.Now})
+	return Server(ServerInput{Cfg: w.Cfg, Snap: w.Snap, Logins: w.Logins, LogAt: w.LogAt, Now: w.Now, Signed: w.signed, Stray: w.stray})
 }
 
 // lines 是 check --ids 印的樣子。
@@ -59,6 +59,12 @@ var serverRules = []struct {
 		w.Snap.Posix[1].Members = []string{"left.long.ago", "deploy", "unix-reader"}
 		w.reader()
 	}, []string{"leftover_names left.long.ago sudo-access"}},
+	{"Samba 的電腦、只有 posixAccount 的帳號，不是使用者，但是真的有", func(w *world) {
+		w.Snap.Others = []*directory.Elsewhere{{DN: "uid=PC1$,ou=machines," + base, UIDs: []string{"PC1$"}}, {DN: "uid=batch,ou=robots," + base, UIDs: []string{"batch", "batch2"}}}
+		w.Snap.Posix[1].Members = []string{"pc1$", "batch", "batch2", "pc2$"}
+		w.Snap.Sudo[0].Users = []string{"Batch"}
+		w.cn("old-team").Members = []string{dn.Key("uid=pc1$,ou=machines," + base), dn.Key("uid=batch,ou=robots," + base)}
+	}, []string{"leftover_names pc2$ sudo-access"}},
 	{"sudo 規則裡有已經不在的人", func(w *world) {
 		w.Snap.Sudo[0].Users = []string{"%sudo-access", "ALL", "all", "#1000", "+hosts", "!someone", "root", "", "left.sudo.rule"}
 	}, []string{"leftover_names left.sudo.rule admins-all"}},
@@ -144,6 +150,9 @@ var serverRules = []struct {
 	{"服務帳號被要求先改密碼", func(w *world) {
 		w.Snap.Accounts = append(w.Snap.Accounts, &directory.ServiceAccount{DN: "cn=gitlab,ou=services," + base, CN: "gitlab", Policy: w.Cfg.LDAP.ServicePolicy, PwdReset: true})
 	}, []string{"service_policy gitlab services"}},
+	{"範圍寫在別的屬性", func(w *world) {
+		w.stray = []directory.StrayScope{{Name: "gitlab", Attr: "description"}, {Name: "gitlab", Attr: "info"}, {Name: "unix-reader", Attr: "description"}}
+	}, []string{"scope_ignored gitlab,unix-reader description,info"}},
 	{"主機用來查人的帳號用錯密碼政策", func(w *world) { w.reader().Policy = "" },
 		[]string{"service_policy unix-reader hq"}},
 
@@ -155,8 +164,21 @@ var serverRules = []struct {
 		[]string{"service_denied harbor 172.20.0.1"}},
 	{"服務帳號登不進去，之後又好了", func(w *world) {
 		w.serviceDenied("harbor", ago(time.Hour))
-		w.saw(loginlog.Denied, "harbor", ago(time.Minute)) // 會去驗密碼，代表服務帳號已經登入了
+		w.serviceOK("harbor", ip, ago(time.Minute))
 	}, nil},
+	{"服務帳號登不進去，之後有人透過那個服務登入，不代表它好了", func(w *world) {
+		w.serviceDenied("harbor", ago(time.Hour))
+		w.saw(loginlog.Denied, "harbor", ago(2*time.Minute)) // 可能是另一台，或是之前就開著的連線
+		w.saw(loginlog.OK, "harbor", ago(time.Minute))
+	}, []string{"service_denied harbor 172.20.0.1"}},
+	{"同一個服務帳號有兩台在用，只有一台登得進去", func(w *world) {
+		w.serviceDenied("harbor", ago(time.Hour))
+		w.serviceOK("harbor", "172.20.0.2", ago(time.Minute))
+	}, []string{"service_denied harbor 172.20.0.1"}},
+	{"服務帳號登入成功之後又登不進去", func(w *world) {
+		w.serviceOK("harbor", ip, ago(time.Hour))
+		w.serviceDenied("harbor", ago(time.Minute))
+	}, []string{"service_denied harbor 172.20.0.1"}},
 	{"服務帳號之前是好的", func(w *world) {
 		w.serviceDenied("harbor", ago(time.Hour))
 		w.saw(loginlog.OK, "harbor", ago(2*time.Hour))
@@ -235,6 +257,14 @@ func (w *world) serviceDenied(app string, at time.Time) {
 	e.UID, e.DN = "cn="+app, dn.Key("cn="+app+",ou=services,"+base)
 }
 
+// serviceOK 是服務帳號自己登入成功。登入紀錄不記這個，只記最近一次是什麼時候。
+func (w *world) serviceOK(app, from string, at time.Time) {
+	if w.signed == nil {
+		w.signed = map[loginlog.Use]time.Time{}
+	}
+	w.signed[loginlog.Use{Account: "cn=" + app, Kind: loginlog.UseLogin, Value: from}] = at
+}
+
 func (w *world) admin(what loginlog.What, at time.Time) *loginlog.Event {
 	e := w.saw(what, "", at)
 	e.UID, e.DN = loginlog.AdminUID, dn.Key(w.Cfg.LDAP.AdminDN)
@@ -302,6 +332,7 @@ func TestFindingActions(t *testing.T) {
 		{"停用中的人要用停用收乾淨，不是保護他", func(w *world) { w.manager(); w.join(w.p, "app-harbor-admins"); w.p.PwdEnd = ago(time.Hour) }, false, "", ""},
 		{"服務帳號登不進去", func(w *world) { w.serviceDenied("harbor", ago(time.Hour)) }, true, "", "cn=harbor"},
 		{"管理帳號登入失敗", func(w *world) { w.admin(loginlog.Denied, ago(time.Hour)) }, true, "", "cn=admin"},
+		{"範圍寫在別的屬性", func(w *world) { w.stray = []directory.StrayScope{{Name: "gitlab", Attr: "info"}} }, true, "", ""},
 		{"LDAP 一直重開", func(w *world) {
 			w.saw(loginlog.Restart, "", ago(time.Hour))
 			w.saw(loginlog.Restart, "", ago(2*time.Hour))
@@ -383,6 +414,12 @@ func TestServerWords(t *testing.T) {
 		},
 			"left.long.ago 已不存在，但仍列在 GitLab、sudo-access、sudo 規則 admins-all",
 			"移除此名稱，否則日後同名的使用者會直接取得這些權限"},
+		{"自行鎖定了", (*world).selfLock,
+			"王小明 (ming.wang) 於 13:31 自行鎖定帳號",
+			"帳號可能遭盜用。請先向使用者本人確認，再到使用者頁面恢復帳號"},
+		{"只寫了自行鎖定的標記，密碼還能用", func(w *world) { w.selfLock(); w.p.PwdEnd = time.Time{} },
+			"王小明 (ming.wang) 自行鎖定帳號未完成，密碼仍可登入",
+			"帳號可能遭盜用。請立即到使用者頁面完成停用，或向使用者本人確認後恢復帳號"},
 		{"搬過組織的人", func(w *world) { w.leaveAll(); w.join(w.p, "app-vpn"); w.move(w.p, "ou=branch,"+base) },
 			"ming.wang 的 DN 和 VPN 的紀錄不符，可能移動過組織",
 			"移除舊的紀錄。確認是同一個使用者且仍需要後，再重新加入"},

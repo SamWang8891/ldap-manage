@@ -25,6 +25,7 @@ type Tally struct {
 	What         loginlog.What
 	Times        int
 	Last         time.Time
+	ID           int64 // 編號最大的那一筆
 }
 
 // Audit 是操作紀錄的一筆。

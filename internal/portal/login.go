@@ -30,17 +30,18 @@ var why = map[string]lang.Text{
 	"out": {ZH: "已登出", EN: "Signed out"},
 	"cookie": {ZH: "帳號密碼正確，但瀏覽器未接受 cookie，無法登入。請允許此網站使用 cookie，或改用其他瀏覽器",
 		EN: "Your password is correct, but your browser blocked the cookie needed to sign in. Allow cookies for this site, or use another browser"},
-	"idle":       {ZH: "閒置過久，已自動登出。未送出的內容沒有儲存", EN: "Signed out because of inactivity. Anything you didn't submit wasn't saved"},
-	"full":       {ZH: "已達登入時間上限，已自動登出。未送出的內容沒有儲存", EN: "Signed out because your session reached its time limit. Anything you didn't submit wasn't saved"},
-	"over":       {ZH: "登入已失效，請重新登入。原因可能是閒置過久，或已在其他地方登入", EN: "Your session ended. Sign in again. You may have been inactive, or signed in somewhere else"},
-	"over-post":  {ZH: "未執行，登入已失效。請重新登入後重試。原因可能是閒置過久，或已在其他地方登入", EN: "Nothing was changed because your session ended. Sign in and try again. You may have been inactive, or signed in somewhere else"},
-	"cut":        {ZH: "連線中斷，請重新登入", EN: "Connection lost. Sign in again"},
-	"cut-post":   {ZH: "未執行，連線中斷。請重新登入後重試", EN: "Connection lost, and nothing was changed. Sign in and try again"},
-	"changed":    {ZH: "權限或密碼已變更，請重新登入", EN: "Your access or password changed. Sign in again"},
-	"new":        {ZH: "密碼已變更，請用新密碼登入", EN: "Password changed. Sign in with your new password"},
-	"new-maybe":  {ZH: "連線逾時，無法確認密碼是否已變更。請先用新密碼登入，失敗時再用原本的密碼", EN: "Timed out, so your password may or may not have changed. Try the new password first, then the old one"},
-	"lock-maybe": {ZH: "連線逾時，無法確認帳號是否已鎖定。請重新登入確認，無法登入表示已鎖定", EN: "Timed out, so your account may or may not be locked. Try to sign in. If you can't, it's locked"},
-	"key-maybe":  {ZH: "連線逾時，無法確認 SSH 金鑰是否已變更。請重新登入後查看清單", EN: "Timed out, so your SSH keys may or may not have changed. Sign in again and check the list"},
+	"idle":         {ZH: "閒置過久，已自動登出。未送出的內容沒有儲存", EN: "Signed out because of inactivity. Anything you didn't submit wasn't saved"},
+	"full":         {ZH: "已達登入時間上限，已自動登出。未送出的內容沒有儲存", EN: "Signed out because your session reached its time limit. Anything you didn't submit wasn't saved"},
+	"over":         {ZH: "登入已失效，請重新登入。原因可能是閒置過久，或已在其他地方登入", EN: "Your session ended. Sign in again. You may have been inactive, or signed in somewhere else"},
+	"over-post":    {ZH: "未執行，登入已失效。請重新登入後重試。原因可能是閒置過久，或已在其他地方登入", EN: "Nothing was changed because your session ended. Sign in and try again. You may have been inactive, or signed in somewhere else"},
+	"cut":          {ZH: "連線中斷，請重新登入", EN: "Connection lost. Sign in again"},
+	"cut-post":     {ZH: "未執行，連線中斷。請重新登入後重試", EN: "Connection lost, and nothing was changed. Sign in and try again"},
+	"changed":      {ZH: "權限或密碼已變更，請重新登入", EN: "Your access or password changed. Sign in again"},
+	"changed-post": {ZH: "未執行，權限或密碼已變更，請重新登入", EN: "Nothing was changed because your access or password changed. Sign in again"},
+	"new":          {ZH: "密碼已變更，請用新密碼登入", EN: "Password changed. Sign in with your new password"},
+	"new-maybe":    {ZH: "連線逾時，無法確認密碼是否已變更。請先用新密碼登入，失敗時再用原本的密碼", EN: "Timed out, so your password may or may not have changed. Try the new password first, then the old one"},
+	"lock-maybe":   {ZH: "連線逾時，無法確認帳號是否已鎖定。請重新登入確認，無法登入表示已鎖定", EN: "Timed out, so your account may or may not be locked. Try to sign in. If you can't, it's locked"},
+	"key-maybe":    {ZH: "連線逾時，無法確認 SSH 金鑰是否已變更。請重新登入後查看清單", EN: "Timed out, so your SSH keys may or may not have changed. Sign in again and check the list"},
 }
 
 // loginURL 是登入頁。tab 是登入之後要去的，沒寫就是改密碼；why 是為什麼要登入，可以是空的。
@@ -210,8 +211,11 @@ func (s *Site) login(w http.ResponseWriter, r *http.Request) {
 		refuse(http.StatusForbidden, loginPage{Problem: s.locked()}, nil)
 	case errors.Is(err, errOff):
 		// 不讓他進去。什麼都改不了，進去之後馬上又會被登出，他會以為是網站壞了
-		problem := s.t("帳號已停用，無法變更密碼和 SSH 金鑰，請聯絡%s", "Your account is disabled, so you can't change your password or SSH keys. Contact your %s", s.managers())
-		refuse(http.StatusForbidden, loginPage{Problem: []string{problem}}, nil)
+		// 登得進來，就是停用只做了一半，密碼在別的地方還能用。說已停用的話，他會以為安全了
+		refuse(http.StatusForbidden, loginPage{Problem: []string{
+			s.t("帳號停用未完成，密碼仍可登入其他服務", "Your account is only partly disabled, and your password still works for other services"),
+			s.t("無法在此鎖定帳號，也無法變更密碼和 SSH 金鑰，請聯絡%s", "You can't lock the account or change your password or SSH keys here. Contact your %s", s.unlockers()),
+		}}, nil)
 	case directory.Is(err, directory.Unreachable):
 		refuse(http.StatusServiceUnavailable, loginPage{Problem: []string{s.down()}}, nil)
 	default:
@@ -289,6 +293,8 @@ func notSent(err error) bool {
 
 func (s *Site) logout(w http.ResponseWriter, r *http.Request) {
 	setCookie(w, uidCookie, "", -1)
+	s.opened.End(w, r) // 打開過的連結也要收掉，不然下一個用這台電腦的人還能設密碼
+	s.ready.End(w, r)
 	s.leave(w, r, "out")
 }
 

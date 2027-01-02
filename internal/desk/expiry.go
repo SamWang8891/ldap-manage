@@ -7,6 +7,7 @@ import (
 
 	"ldapdesk/internal/diagnose"
 	"ldapdesk/internal/directory"
+	"ldapdesk/internal/words"
 )
 
 // 到期日記在兩個地方：主機看 shadow 的日期，網路磁碟機和 Windows 看 Samba 的時間。
@@ -89,6 +90,34 @@ func (d *Desk) SetExpiry(uid, day string) (*Plan, error) {
 			p.Title, p.done = d.t("移除%s的到期日", "Remove expiration date for %s", he), d.t("%s的到期日已移除", "Expiration date removed for %s", he)
 		}
 		return p, nil
+	})
+}
+
+// DropEndDate 拿掉還沒到的 pwdEndTime。已經過了的是停用，要用恢復：那樣會換掉密碼。
+func (d *Desk) DropEndDate(uid string) (*Plan, error) {
+	return d.plan(func() (*Plan, error) {
+		_, p, err := d.person(uid, Admin)
+		if err != nil {
+			return nil, err
+		}
+		now := d.o.Now()
+		switch {
+		case p.PwdEnd.IsZero():
+			return nil, refuse(NotNow, "%s沒有設定到期日", "%s has no expiration date", who(p))
+		case p.PasswordOff(now):
+			return nil, refuse(NotNow, "%s已停用，請改按「%s」", `%s is disabled. Select "%s" instead`, who(p), d.act(actRestore))
+		}
+		end, text := directory.FormatTime(p.PwdEnd), d.t("移除到期日%s，帳號不再到期", "Remove the expiration date, %s. The account won't expire", words.Clock(d.cfg, p.PwdEnd, now))
+		return &Plan{
+			Title: d.t("移除%s的到期日", "Remove expiration date for %s", who(p)), Button: d.act(actNoEnd), action: actNoEnd, target: p.UID,
+			Will: []string{text}, done: d.t("%s的到期日已移除", "Expiration date removed for %s", who(p)),
+			steps: []step{{text: text, run: func() (State, string, error) {
+				return Done, "", write(func() error { return d.conn.Modify(p.DN, directory.Delete("pwdEndTime", end)) }, func() (bool, error) {
+					e, err := d.conn.Entry(p.DN, "pwdEndTime")
+					return err == nil && e.Get("pwdEndTime") == "", err
+				})
+			}}},
+		}, nil
 	})
 }
 

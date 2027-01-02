@@ -164,7 +164,7 @@ func (s server) write(name, text string) {
 // paste 開一個新的終端機，在 from 貼上一塊指令。
 func (s server) paste(from, block string) {
 	s.t.Helper()
-	block = strings.NewReplacer("/srv/ldapdesk", s.home+"/srv", "<新的版本>", "v2.0.0").Replace(block)
+	block = strings.NewReplacer("/srv/ldapdesk", s.home+"/srv", "/root/", s.home+"/root/", "<新的版本>", "v2.0.0", "<要用的那一份>", "ldapdesk-1.db").Replace(block)
 	c := exec.Command("bash")
 	c.Dir, c.Stdin = filepath.Join(s.home, from), strings.NewReader(block)
 	c.Env = append(os.Environ(), "PATH="+s.bin+":"+os.Getenv("PATH"), "VERSION=")
@@ -184,11 +184,11 @@ func TestUpgradeAndBack(t *testing.T) {
 	const old = "LDAPDESK_VERSION=v1.0.0\nLDAPDESK_IMAGE=registry.example.org:5000/x/ldapdesk"
 	const latest = "LDAPDESK_VERSION=v2.0.0\nLDAPDESK_IMAGE=registry.example.org:5000/x/ldapdesk" // 只換版本，名稱不能變
 	s := newServer(t)
-	b := blocks(t, "README.md", "升級和退回", "bash")
-	if len(b) != 5 {
-		t.Fatalf("要有五塊：下載、換、啟動、退回、換回資料庫，得到 %d 塊", len(b))
+	up, down := blocks(t, "README.md", "升級和退回", "bash"), blocks(t, "README.md", "退回舊的版本", "bash")
+	if len(up) != 3 || len(down) != 4 {
+		t.Fatalf("升級要有三塊：下載、換、啟動；退回要有四塊：找出金鑰、刪掉、退回、換回資料庫。得到 %d 塊和 %d 塊", len(up), len(down))
 	}
-	download, change, back, backData := b[0], b[1], b[3], b[4]
+	download, change, back, backData := up[0], up[1], down[2], down[3]
 	s.paste("", download)
 	s.want(".env", old) // 舊的還在跑
 	s.want("compose.yaml", "舊的 compose")
@@ -243,6 +243,112 @@ func TestUpgradeWithoutCopy(t *testing.T) {
 	s.paste("", blocks(t, "README.md", "升級和退回", "bash")[1])
 	s.want(".env", "LDAPDESK_VERSION=v1.0.0\nLDAPDESK_IMAGE=registry.example.org:5000/x/ldapdesk")
 	s.want("compose.yaml", "舊的 compose")
+}
+
+// .env 可以把設定檔、金鑰和資料庫放在別的地方。照說明貼上去，動到的要是那裡的，不是資料夾裡沒有在用的那一份。
+func TestOtherPaths(t *testing.T) {
+	s := newServer(t)
+	home, err := filepath.EvalSymlinks(s.home) // macOS 的暫存資料夾是連結
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.home = home
+	for name, script := range map[string]string{"chown": "", "openssl": "echo 新的金鑰"} {
+		if err := os.WriteFile(filepath.Join(s.bin, name), []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	env := "LDAPDESK_VERSION=v1.0.0\nLDAPDESK_CONFIG_FILE='" + home + "/my etc/real.yaml'\nLDAPDESK_LINK_KEY_FILE=" + home + "/the etc/key # 金鑰\nLDAPDESK_DATA_DIR=../lib/db"
+	for name, text := range map[string]string{
+		"srv/.env": env, "srv/link_key": "沒有在用的金鑰", "srv/new/compose.yaml": "新的 compose",
+		"my etc/real.yaml": "真的設定", "the etc/key": "真的金鑰", "lib/db/ldapdesk.db": "真的資料", "lib/db/ldapdesk.db-wal": "x", "lib/db/backup/ldapdesk-1.db": "昨天的資料", "root/x": "",
+	} {
+		s.write(name, text)
+	}
+	s.paste("", blocks(t, "README.md", "換金鑰", "bash")[0])
+	s.want("../the etc/key", "新的金鑰")
+	s.want("link_key", "沒有在用的金鑰")
+
+	save := blocks(t, "README.md", "備份和還原", "bash")
+	s.paste("", save[0])
+	tgz, _ := filepath.Glob(home + "/root/*.tgz")
+	if len(tgz) != 1 {
+		t.Fatalf("沒有備份：%v", tgz)
+	}
+	list, err := exec.Command("tar", "-tzf", tgz[0]).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]bool{"/my etc/real.yaml": true, "/the etc/key": true, "/lib/db/backup/ldapdesk-1.db": true, "/srv/.env": true, "/srv/server/06-acl.ldif": true,
+		"/lib/db/ldapdesk.db": false, "/lib/db/ldapdesk.db-wal": false} {
+		if got := strings.Contains(string(list), strings.TrimPrefix(home, "/")+name+"\n"); got != want {
+			t.Errorf("備份裡有 %s = %v\n%s", name, got, list)
+		}
+	}
+
+	up, down := blocks(t, "README.md", "升級和退回", "bash"), blocks(t, "README.md", "退回舊的版本", "bash")
+	s.paste("", up[1])
+	s.want("before-v2.0.0/config.yaml", "真的設定")
+	s.want("before-v2.0.0/data/ldapdesk.db", "真的資料")
+	s.want("compose.yaml", "新的 compose")
+	s.write("my etc/real.yaml", "新的設定")
+	s.write("lib/db/ldapdesk.db", "新的資料")
+	s.paste("", down[2])
+	s.want(".env", env)
+	s.want("../my etc/real.yaml", "真的設定")
+	s.want("config.yaml", "舊的設定") // 沒有在用的那一份不要動
+	s.paste("", down[3])
+	s.want("../lib/db/ldapdesk.db", "真的資料")
+	s.want("../lib/db.new/ldapdesk.db", "新的資料")
+
+	s.paste("", save[1])
+	s.want("../lib/db/ldapdesk.db", "昨天的資料")
+	s.want("old/ldapdesk.db", "真的資料")
+	s.want("data/ldapdesk.db", "舊的資料")
+}
+
+// 換回舊的規則之前，停用的人留著的金鑰要先刪掉，而且找得回來。沒有查成的話不能說沒有人。
+func TestKeysBeforeOldRules(t *testing.T) {
+	const key = "sshPublicKey: ssh-ed25519 AAAAfake a@example.org"
+	for _, x := range []struct{ name, slapcat, says, left string }{
+		{"有兩個人", "printf 'dn: uid=a,dc=example,dc=org\nuserPassword:: eA==\n" + key + "\n\ndn: uid=b,dc=example,dc=org\n" + key + "\n" + key + "2\n'", "2",
+			"dn: uid=a,dc=example,dc=org\nchangetype: modify\ndelete: sshPublicKey\n\ndn: uid=b,dc=example,dc=org\nchangetype: modify\ndelete: sshPublicKey"},
+		{"沒有人", ":", "0", ""},
+		{"查到一半斷了", "printf 'dn: uid=a,dc=example,dc=org\n'; exit 1", "", ""},
+	} {
+		s := newServer(t)
+		s.write("srv/server/settings.sh", "BASE=dc=example,dc=org\nRUN=\n")
+		s.write("srv/server/apply.sh", "#!/bin/sh\ncat > \"${0%/*}/applied\"\n")
+		for name, script := range map[string]string{"slapcat": `case "$*" in *"(description=ldapdesk:disabled*)(sshPublicKey=*)"*) ` + x.slapcat + `;; *) exit 9;; esac`,
+			"grep": `case "$1" in -c) exec ` + lookPath(t, "grep") + ` "$@" > "` + s.home + `/count";; *) exec ` + lookPath(t, "grep") + ` "$@";; esac`} {
+			if err := os.WriteFile(filepath.Join(s.bin, name), []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		b := blocks(t, "README.md", "退回舊的版本", "bash")
+		s.paste("", b[0])
+		count, _ := os.ReadFile(filepath.Join(s.home, "count"))
+		if got := strings.TrimSpace(string(count)); got != x.says {
+			t.Errorf("%s：說有 %q 個，要 %q", x.name, got, x.says)
+		}
+		if x.left == "" {
+			continue
+		}
+		s.paste("", b[1])
+		s.want("server/applied", x.left)
+		if saved, err := os.ReadFile(filepath.Join(s.home, "srv/server/disabled-keys.ldif")); err != nil || strings.Count(string(saved), key) != 3 || strings.Contains(string(saved), "userPassword") {
+			t.Errorf("要留著金鑰，不能有密碼：%s %v", saved, err)
+		}
+	}
+}
+
+func lookPath(t *testing.T, name string) string {
+	t.Helper()
+	path, err := exec.LookPath(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return path
 }
 
 // 換規則之前要先存現在的。不然照 server/README.md 退回去，會變回裝 ldapdesk 之前的規則。

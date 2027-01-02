@@ -200,8 +200,8 @@ func (d *Desk) sameNumber(find finder, entry, attr string, numbers []string, gro
 			warn = append(warn, some(before)...)
 		}
 	case strings.EqualFold(attr, "uidNumber"):
-		if d.o.Store == nil && len(numbers) > 0 {
-			warn = append(warn, d.t("%s，無法確認此編號是否曾屬於已刪除的使用者", "%s. Can't tell whether this number belonged to a deleted user", noStore))
+		if warn, err = d.oldNumber(find, numbers); err != nil {
+			return nil, err
 		}
 		for _, n := range numbers {
 			same, err := find("(uidNumber="+ldap.EscapeFilter(n)+")", func(e *directory.Entry) bool { return slices.Contains(e.All("uidNumber"), n) }, "1.1")
@@ -220,6 +220,24 @@ func (d *Desk) sameNumber(find finder, entry, attr string, numbers []string, gro
 			if owner != "" {
 				warn = append(warn, d.t("%s曾屬於已刪除的%s，主機上可能仍有其檔案", "%s belonged to %s, now deleted. Their files may still be on hosts", "uidNumber "+n, owner))
 			}
+		}
+	}
+	return warn, nil
+}
+
+// oldNumber 是 uidNumber 換成這幾個之前要提醒的：LDAP 的名單已經寫著這個編號，或這台沒有資料庫，不知道是不是刪掉的人用過的。
+func (d *Desk) oldNumber(find finder, numbers []string) (warn []string, err error) {
+	if d.o.Store == nil && len(numbers) > 0 {
+		warn = append(warn, d.t("%s，無法確認此編號是否曾屬於已刪除的使用者", "%s. Can't tell whether this number belonged to a deleted user", noStore))
+	}
+	for _, n := range numbers {
+		v := ldap.EscapeFilter("#" + n)
+		in, err := find("(|(sudoUser="+v+")(sudoUser=!"+v+")(memberUid="+v+"))", func(e *directory.Entry) bool { return slices.Contains(listedNumbers(e), n) }, "1.1")
+		if err != nil {
+			return nil, err
+		}
+		if len(in) > 0 {
+			warn = append(warn, d.t("%s已列出編號%s，儲存後立即套用於此使用者", "%s already lists %s. It applies to this user as soon as you save", short(d.cfg.Lang, rawNames(in)), "#"+n))
 		}
 	}
 	return warn, nil

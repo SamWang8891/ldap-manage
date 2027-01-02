@@ -41,7 +41,7 @@ func Files(c *config.Config, org *config.Org, admin string) (map[string]string, 
 		if err != nil {
 			return nil, err
 		}
-		out[e.Name()] = string(b)
+		out[e.Name()] = strings.ReplaceAll(string(b), "olcDatabase={1}mdb,", "olcDatabase="+c.LDAP.Database+",")
 	}
 	out["00-hide-nt-hash.ldif"] = hideNTHash(c)
 	out["03-unique.ldif"] = unique(c)
@@ -71,25 +71,27 @@ func readme(c *config.Config, text string) string {
 	).Replace(text)
 }
 
-// hideNTHash 只在最前面加一條，不動現有的規則，所以不用等到整份換掉那一步。
+// hideNTHash 只在最前面加兩條，不動現有的規則，所以不用等到整份換掉那一步。
 func hideNTHash(c *config.Config) string {
 	var readers strings.Builder
 	for _, account := range c.NTHashReaders() {
 		fmt.Fprintf(&readers, " by dn.exact=\"%s\" read", account)
 	}
-	return made + `# 先擋住 NT hash，06-acl.ldif 套用之後就用不到了。本人還能寫自己的，會自己寫 NT hash 的改密碼網頁才不會壞
-dn: olcDatabase={1}mdb,cn=config
+	return made + fmt.Sprintf(`# 先擋住 NT hash，06-acl.ldif 套用之後就用不到了。本人還能寫自己的，會自己寫 NT hash 的改密碼網頁才不會壞
+# 更舊的 LM hash、以前的密碼和裡面有私鑰的憑證沒有服務要用，所以誰都讀不到
+dn: olcDatabase=%s,cn=config
 changetype: modify
 add: olcAccess
-olcAccess: {0}to attrs=sambaNTPassword,sambaLMPassword,sambaPasswordHistory by self =w by group/groupOfUniqueNames/uniqueMember="` + c.Access.Admins + `" =w` + readers.String() + ` by * none
-`
+olcAccess: {0}to attrs=sambaNTPassword by self =w by group/groupOfUniqueNames/uniqueMember="%s" =w%s by * none
+olcAccess: {1}to attrs=sambaLMPassword,sambaPasswordHistory,pwdHistory,userPKCS12 by self =w by group/groupOfUniqueNames/uniqueMember="%[2]s" =w by * none
+`, c.LDAP.Database, c.Access.Admins, &readers)
 }
 
 func unique(c *config.Config) string {
 	s := made + `# 整棵樹裡不能重複的欄位。cn 和 uid 通常本來就有，這裡多加三個
 # serialize: 兩個人同時建帳號時排隊檢查，不會漏
 # 已經重複的資料不會擋住套用，那些人的其他欄位也還能改，只有重複的那個欄位要改成不重複才寫得進去
-dn: olcOverlay={2}unique,olcDatabase={1}mdb,cn=config
+dn: olcOverlay={2}unique,olcDatabase=` + c.LDAP.Database + `,cn=config
 changetype: modify
 replace: olcUniqueURI
 `
@@ -184,7 +186,7 @@ func readers(c *config.Config) string {
 // 本來就讀得到，只是一次的筆數有上限。服務帳號照舊。
 func limits(c *config.Config) string {
 	s := made + `# 一般帳號一次最多只能讀 500 筆，超過的話管人的人會打不開畫面，也沒有人能加 SSH key。只放寬給組織裡的人，服務帳號照舊
-dn: olcDatabase={1}mdb,cn=config
+dn: olcDatabase=` + c.LDAP.Database + `,cn=config
 changetype: modify
 add: olcLimits
 `
@@ -209,10 +211,14 @@ func settings(c *config.Config) string {
 BASE='%s'
 ADMIN_DN='%s'
 PEOPLE_POLICY='%s'
-# 角色群組，check-member-of.sh 用
+# BASE 放在 slapd 的哪一個資料庫。apply.sh 套用之前會再查一次
+DATABASE='%s'
+# 角色群組，list-roles.sh 和 check-member-of.sh 用
 ROLE_GROUPS='%s'
+# 主機自己的帳號，不在 LDAP 裡是正常的，find-leftovers.sh 用
+RESERVED='%s'
 # 怎麼在跑 slapd 的地方執行指令。slapd 不是放在叫 openldap 的容器裡的話，改這兩行
 RUN=${RUN-"sudo docker exec -i openldap"}
 LDAPI=${LDAPI:-ldapi:///}
-`, c.LDAP.Base, c.LDAP.AdminDN, c.LDAP.PeoplePolicy, strings.Join(roles, "\n"))
+`, c.LDAP.Base, c.LDAP.AdminDN, c.LDAP.PeoplePolicy, c.LDAP.Database, strings.Join(roles, "\n"), strings.Join(c.Account.Reserved, " "))
 }

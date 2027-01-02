@@ -136,6 +136,7 @@
 <li>{{if .Group}}{{t "群組" "Group"}} {{if .Who.URL}}<a class="whom" href="{{.Who.URL}}"><span class="mono small">{{.Who.UID}}</span></a>{{else}}<span class="mono small">{{.Who.UID}}</span>{{end}}{{else}}{{template "person" .Who}}{{end}}
 {{- with .Org}} <span class="small muted">{{.}}</span>{{end}}
 {{- if .Gone}} <span class="status muted">{{t "已刪除" "Deleted"}}</span>{{end}}
+{{- if .Primary}} <span class="status muted">{{t "主要群組" "Primary group"}}</span>{{end}}
 {{- if .Broken}} <span class="chip bad">{{t "未生效" "Not in effect"}}</span>{{end}}
 {{- if .Off}} <span class="chip off">{{t "已停用" "Disabled"}}</span>{{end}}</li>
 {{- end}}

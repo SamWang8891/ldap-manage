@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-ldap/ldap/v3"
 
+	"ldapdesk/internal/config"
 	"ldapdesk/internal/diagnose"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
@@ -25,9 +26,13 @@ type NewName struct {
 type renamed struct {
 	from string
 	NewName
+	raw string // 已經寫在 LDAP 裡的原文，還沒寫的是空的
 }
 
 func (r renamed) String() string {
+	if r.raw != "" {
+		return r.raw
+	}
 	yes := map[bool]string{true: "yes", false: "no"}
 	return directory.RenameMark + "from=" + r.from + " to=" + r.UID + " home=" + yes[r.Home] + " mail=" + yes[r.Mail]
 }
@@ -38,30 +43,74 @@ func renamingOf(p *directory.Person) *renamed {
 	if r == nil {
 		return nil
 	}
-	return &renamed{r.From, NewName{UID: r.To, Home: r.Home, Mail: r.Mail}}
+	return &renamed{r.From, NewName{UID: r.To, Home: r.Home, Mail: r.Mail}, r.Raw}
 }
 
 // halfRenamed 是名字換到一半的人現在不能刪的原因：群組裡可能還是舊的名字，收不到。只有記號、還沒換的不算，什麼都還沒動。
-func (d *Desk) halfRenamed(p *directory.Person) error {
+func (d *Desk) halfRenamed(s *directory.Snapshot, p *directory.Person) error {
 	r := p.Renaming()
 	switch {
 	case r == nil || !r.Started(p):
 		return nil
+	case diagnose.BadRename(d.cfg, s, p) != "":
+		return refuse(NotNow, "帳號名稱變更的標記有誤，請先按「%s」", `The username change marker is invalid. Select "%s" first`, d.act(actUnrename))
 	case d.rights.In(p.Org) != Admin:
 		return refuse(NotNow, "帳號名稱變更未完成，請先由%s按「%s」", `The username change isn't finished. Ask your %s to select "%s" first`, d.admin(), d.act(finishRename))
 	}
 	return refuse(NotNow, "帳號名稱變更未完成，請先按「%s」", `The username change isn't finished. Select "%s" first`, d.act(finishRename))
 }
 
-// renaming 找出要改名的人。改到一半的話，用舊的和新的名字都找得到。
+// renaming 找出要改名的人。改到一半的話，用舊的和新的名字都找得到。舊的名字現在有人用的話就是那個人，不看別人的標記怎麼寫。
 func (d *Desk) renaming(s *directory.Snapshot, uid string) (*directory.Person, *renamed, error) {
+	now := s.Person(uid)
 	for _, p := range s.People {
-		if r := renamingOf(p); r != nil && (strings.EqualFold(r.from, uid) || p.UID == strings.ToLower(uid)) {
+		if r := renamingOf(p); r != nil && (p.UID == strings.ToLower(uid) || now == nil && strings.EqualFold(r.from, uid)) {
 			return p, r, nil
 		}
 	}
 	p, err := d.find(s, uid)
 	return p, nil, err
+}
+
+// DropRename 拿掉不能照著做的改名標記，看 diagnose.BadRename。帳號名稱和群組都不動。
+// 還能接著做完的不能拿掉，不然群組裡留著舊的名字，沒有人會知道。
+func (d *Desk) DropRename(uid string) (*Plan, error) {
+	return d.plan(func() (*Plan, error) {
+		s, err := d.rawAllowed(nil)
+		if err != nil {
+			return nil, err
+		}
+		p, err := d.find(s, uid)
+		if err != nil {
+			return nil, err
+		}
+		r := p.Renaming()
+		switch {
+		case r == nil:
+			return nil, refuse(NotNow, "%s沒有帳號名稱變更的標記", "%s has no username change marker", who(p))
+		case r.Started(p) && diagnose.BadRename(d.cfg, s, p) == "":
+			return nil, d.halfRenamed(s, p)
+		}
+		text := d.t("移除標記：%s", "Remove the marker: %s", r.From+" → "+r.To)
+		return &Plan{
+			Title: d.t("移除%s的帳號名稱變更標記", "Remove the username change marker from %s", who(p)), Button: d.act(actUnrename), action: actUnrename, target: p.UID,
+			Will: []string{text, d.t("帳號名稱、群組和 sudo 規則不變", "The username, groups, and sudo rules stay the same")},
+			Warn: []string{d.t("若確實變更過帳號名稱，主機群組和 sudo 規則中的舊名稱須自行修改", "If the username really was changed, update the old name in host groups and sudo rules by hand")},
+			done: d.t("%s的變更標記已移除", "Marker removed from %s", who(p)),
+			steps: []step{{text: text, run: func() (State, string, error) {
+				return Done, "", write(func() error {
+					err := d.conn.Modify(p.DN, directory.Delete("description", r.Raw))
+					if directory.Is(err, directory.Gone) {
+						return nil
+					}
+					return err
+				}, func() (bool, error) {
+					e, err := d.conn.Entry(p.DN, "description")
+					return err == nil && !slices.Contains(e.All("description"), r.Raw), err
+				})
+			}}},
+		}, nil
+	})
 }
 
 // Rename 改帳號名稱。uid 是舊的。中間斷掉的話再做一次就會接下去，那時候看的是記號，n 不算。
@@ -80,6 +129,9 @@ func (d *Desk) Rename(uid string, n NewName) (*Plan, error) {
 		}
 		if err := d.canRename(p); err != nil {
 			return nil, err
+		}
+		if bad := diagnose.BadRename(d.cfg, s, p); bad != "" {
+			return nil, refuse(NotNow, "無法繼續變更帳號名稱。%s。請到使用者頁面按「%s」", `Can't finish the username change. %s. Select "%s" on the user's page`, bad, d.act(actUnrename))
 		}
 		o, spelled, before := d.cfg.Org(p.Org), p.Spelled(), ""
 		var old *renamed // 接不下去的記號，換成新的
@@ -101,7 +153,7 @@ func (d *Desk) Rename(uid string, n NewName) (*Plan, error) {
 			if n.UID == spelled {
 				return nil, wrongInput("uid", "與目前的帳號名稱相同", "This is already the username")
 			}
-			r = &renamed{spelled, n}
+			r = &renamed{from: spelled, NewName: n}
 			if before, err = d.heldBefore(n.UID, n.UID+"@"+o.MailDomain, p); err != nil { // 改回自己以前的名字不用提醒
 				return nil, err
 			}
@@ -118,6 +170,12 @@ func (d *Desk) Rename(uid string, n NewName) (*Plan, error) {
 		}
 		if before != "" {
 			plan.heed(before)
+		}
+		if names := append(m.names(m.refs), m.names(m.lists)...); started && len(names) > 0 {
+			plan.heed(d.t("這些仍登記為%s，完成後改為%s：%s。請確認兩者是同一個使用者", "These still list %s and will switch to %s: %s. Make sure both are the same person", m.from, m.UID, d.cfg.Lang.Join(names)))
+			if d.cfg.IsReserved(strings.ToLower(m.from)) {
+				plan.heed(d.t("%s是保留的名稱，這些也可能是給主機本機帳號的", "%s is a reserved name, so these may be meant for a local account on the hosts", m.from))
+			}
 		}
 		if !started {
 			plan.steps = append(plan.steps, m.begin())
@@ -147,6 +205,8 @@ func (d *Desk) canRename(p *directory.Person) error {
 		return refuse(NotNow, "無法在這裡變更帳號名稱。%s", "The username can't be changed here. %s", diagnose.NameNote(d.cfg, p))
 	case d.cfg.Org(p.Org) == nil:
 		return refuse(NotNow, "使用者不在任何組織，請先移動到組織再變更帳號名稱", "This user isn't in any organization. Move them to one before changing the username")
+	case p.Mark != nil && p.Mark.Restore:
+		return refuse(NotNow, "帳號恢復未完成，請先按「%s」", `The account is only partly restored. Select "%s" first`, d.act(finishRestore))
 	case p.Mark != nil && p.Mark.Kind == directory.Creating:
 		return refuse(NotNow, "帳號建立未完成，請先按「%s」", `Account setup is incomplete. Select "%s" first`, d.act(finishCreate))
 	}
@@ -160,21 +220,60 @@ type renaming struct {
 	snap   *directory.Snapshot
 	person *directory.Person
 	to     string             // 新的 DN
-	lists  []*directory.Entry // 用帳號記成員，而且寫著舊名字的
+	lists  []*directory.Entry // 用帳號記人，而且寫著舊名字的：主機群組、sudo 規則
+	refs   []*directory.Entry // 用 DN 寫著舊名字的：群組、他是誰的主管
 	change []directory.Mod    // 最後一起改的欄位
 	fields []string           // 上面那些給人看的話
 	old    *renamed           // 要換掉的舊記號
 	taken  bool               // 剛要改的時候，新的名字被別人拿走了
 }
 
-// look 找出每個寫著舊名字的地方。群組裡的 DN 不用找，LDAP 會自己換。
+// nameAttrs 是用帳號記人的欄位：主機群組的成員，sudo 規則的誰可以用、可以當誰。
+var nameAttrs = []string{"memberUid", "sudoUser", "sudoRunAsUser", "sudoRunAs"}
+
+// swap 把一個值裡的舊名字換成新的。前面的 ! 是「這個人不行」，可以有好幾個，要留著：漏掉的話，改完名字他就變成可以了。
+// 名單上的大小寫可能不一樣，都是他。不是他的話 ok 是 false。
+func (m *renaming) swap(v string) (to string, ok bool) {
+	name := strings.TrimLeft(v, "!")
+	return strings.TrimSuffix(v, name) + m.UID, strings.EqualFold(name, m.from)
+}
+
+// edits 是一份用帳號記人的名單要怎麼改，不用改的是空的。先刪再加，只差大小寫的才不會算重複。
+func (m *renaming) edits(e *directory.Entry) (mods []directory.Mod) {
+	for _, attr := range nameAttrs {
+		var gone, made []string
+		for _, v := range e.All(attr) {
+			if to, ok := m.swap(v); ok && to != v {
+				gone = append(gone, v)
+				if !slices.Contains(e.All(attr), to) {
+					made = union(made, []string{to})
+				}
+			}
+		}
+		if len(gone) > 0 {
+			mods = append(mods, directory.Delete(attr, gone...))
+		}
+		if len(made) > 0 {
+			mods = append(mods, directory.Add(attr, made...))
+		}
+	}
+	return mods
+}
+
+// look 找出每個寫著舊名字的地方。用帳號記人的整批讀回來自己比，因為 LDAP 找這幾欄的時候分大小寫。
 func (m *renaming) look(domain string) error {
-	old := ldap.EscapeFilter(m.from)
-	found, err := m.d.conn.Search(m.d.cfg.LDAP.Base, directory.Sub, "(|(memberUid="+old+")(sudoUser="+old+"))", "cn", "memberUid", "sudoUser")
+	var filter strings.Builder
+	for _, a := range nameAttrs {
+		filter.WriteString("(" + a + "=*)")
+	}
+	found, err := m.d.conn.Search(m.d.cfg.LDAP.Base, directory.Sub, "(|"+filter.String()+")", append([]string{"cn"}, nameAttrs...)...)
 	if err != nil {
 		return err
 	}
-	m.lists = found
+	m.lists = slices.DeleteFunc(found, func(e *directory.Entry) bool { return len(m.edits(e)) == 0 })
+	if m.refs, err = m.referring(); err != nil {
+		return err
+	}
 	e, err := m.d.conn.Entry(m.person.DN, "cn", "homeDirectory", "mail")
 	if err != nil {
 		return err
@@ -199,15 +298,54 @@ func (m *renaming) look(domain string) error {
 
 func (m *renaming) will() []string {
 	out := append([]string{m.d.t("帳號名稱由%s改為%s，密碼不變", "Change the username from %s to %s. The password stays the same", m.from, m.UID)}, m.fields...)
-	var names []string
+	var powers, groups, others []string // 管理權限另外列，才看得出來這個名字有多大的權限
 	for _, g := range m.groups() {
-		names = append(names, groupName(m.d.cfg, g))
+		if name := groupName(m.d.cfg, g); adminGroup(m.d.cfg, g) {
+			powers = append(powers, name)
+		} else {
+			groups = append(groups, name)
+		}
 	}
-	for _, e := range m.lists {
-		names = append(names, e.Get("cn"))
+	for _, e := range m.refs {
+		name := m.names([]*directory.Entry{e})
+		switch g := m.snap.Group(e.DN); {
+		case g != nil && adminGroup(m.d.cfg, g):
+			powers = union(powers, name)
+		case g != nil || len(e.All("member"))+len(e.All("uniqueMember"))+len(e.All("roleOccupant")) > 0:
+			groups = union(groups, name)
+		default:
+			others = union(others, name)
+		}
 	}
-	if len(names) > 0 {
-		out = append(out, m.d.t("更新這些群組與 sudo 規則中的名稱：%s", "Update the username in these groups and sudo rules: %s", m.d.cfg.Lang.Join(names)))
+	groups = union(groups, m.names(m.lists))
+	if len(powers) > 0 {
+		out = append(out, m.d.t("更新這些管理權限中的名稱：%s", "Update the username in these admin rights: %s", m.d.cfg.Lang.Join(powers)))
+	}
+	if len(groups) > 0 {
+		out = append(out, m.d.t("更新這些群組與 sudo 規則中的名稱：%s", "Update the username in these groups and sudo rules: %s", m.d.cfg.Lang.Join(groups)))
+	}
+	if len(others) > 0 {
+		out = append(out, m.d.t("更新這些資料中的名稱，例如 manager：%s", "Update the username in these entries, such as manager: %s", m.d.cfg.Lang.Join(others)))
+	}
+	return out
+}
+
+// adminGroup 說這個群組是不是管理權限：角色群組、受保護，和只有系統管理員能給的服務。
+func adminGroup(c *config.Config, g *directory.Group) bool {
+	return g.Kind != directory.OtherGroup && (g.Kind != directory.ServiceGroup || c.AdminOnly(g.Service))
+}
+
+// names 是這幾筆資料給人看的名字。
+func (m *renaming) names(list []*directory.Entry) (out []string) {
+	for _, e := range list {
+		switch g := m.snap.Group(e.DN); {
+		case g != nil:
+			out = append(out, groupName(m.d.cfg, g))
+		case len(e.All("sudoUser"))+len(e.All("sudoRunAsUser"))+len(e.All("sudoRunAs")) > 0:
+			out = append(out, m.d.t("sudo 規則%s", "sudo rule %s", RawName(e.DN)))
+		default:
+			out = append(out, RawName(e.DN))
+		}
 	}
 	return out
 }
@@ -282,26 +420,10 @@ func (m *renaming) follow() []step {
 		}})
 	}
 	for _, e := range m.lists {
-		var mods []directory.Mod
-		var gone []string
-		for _, attr := range []string{"memberUid", "sudoUser"} {
-			have := e.All(attr)
-			old := directory.ListedAs(have, m.from)
-			if len(old) == 0 {
-				continue
-			}
-			if !slices.Contains(have, m.UID) {
-				mods = append(mods, directory.Add(attr, m.UID))
-			}
-			mods, gone = append(mods, directory.Delete(attr, old...)), append(gone, old...)
-		}
 		out = append(out, step{text: m.d.t("更新%s中的名稱", "Update the username in %s", e.Get("cn")), soft: true, run: func() (State, string, error) {
-			return Done, "", write(func() error { return m.d.conn.Modify(e.DN, mods...) }, func() (bool, error) {
-				now, err := m.d.conn.Entry(e.DN, "memberUid", "sudoUser")
-				if err != nil {
-					return false, err
-				}
-				return len(minus(gone, slices.Concat(now.All("memberUid"), now.All("sudoUser")))) == len(gone), nil
+			return Done, "", write(func() error { return m.d.conn.Modify(e.DN, m.edits(e)...) }, func() (bool, error) {
+				now, err := m.d.conn.Entry(e.DN, nameAttrs...)
+				return err == nil && len(m.edits(now)) == 0, err
 			})
 		}})
 	}
@@ -311,16 +433,25 @@ func (m *renaming) follow() []step {
 // dnAttrs 是可能寫著他的 DN 的欄位。主管這幾個 LDAP 通常會自己換，但要看 server 怎麼設。
 var dnAttrs = []string{"uniqueMember", "member", "manager", "owner", "secretary", "seeAlso", "roleOccupant"}
 
-func (m *renaming) leftovers() (State, string, error) {
-	old := dn.Join("uid", m.from, dn.Parent(m.person.DN))
-	if dn.Equal(old, m.to) { // 只改了大小寫
-		return Done, "", nil
+// before 是他改名之前的 DN。
+func (m *renaming) before() string { return dn.Join("uid", m.from, dn.Parent(m.person.DN)) }
+
+// referring 找出用 DN 寫著舊名字的資料。只改大小寫的話 LDAP 當作同一個，沒有東西要換。
+func (m *renaming) referring() ([]*directory.Entry, error) {
+	old := m.before()
+	if dn.Equal(old, m.to) {
+		return nil, nil
 	}
 	var filter strings.Builder
 	for _, a := range dnAttrs {
 		filter.WriteString("(" + a + "=" + ldap.EscapeFilter(old) + ")")
 	}
-	list, err := m.d.conn.Search(m.d.cfg.LDAP.Base, directory.Sub, "(|"+filter.String()+")", dnAttrs...)
+	return m.d.conn.Search(m.d.cfg.LDAP.Base, directory.Sub, "(|"+filter.String()+")", dnAttrs...)
+}
+
+func (m *renaming) leftovers() (State, string, error) {
+	old := m.before()
+	list, err := m.referring()
 	if err != nil {
 		return 0, "", err
 	}

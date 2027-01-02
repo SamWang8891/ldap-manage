@@ -310,6 +310,7 @@ func (l *lab) gaveLink(uid string) {
 	l.t.Helper()
 	_, p := l.look(uid)
 	l.logins(loginlog.Event{At: p.PwdChanged, UID: uid, DN: p.DN, What: loginlog.PasswordChanged, By: "mgr.mei", App: "ldapdesk-admin"})
+	l.ok(l.store.WriteAudit(store.Audit{At: p.PwdChanged, Actor: "mgr.mei", Via: "web", Action: "產生設密碼連結", Target: uid, Result: "ok"})) // 沒有這一筆的話，不知道是不是連結
 }
 
 // checked 用管理帳號看一次名單，之後每個人都知道密碼有沒有被別的工具鎖住。

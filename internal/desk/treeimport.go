@@ -422,7 +422,7 @@ func (x *importing) modify(r ldifRecord, now *directory.Entry) error {
 		return nil
 	}
 	var send []directory.Mod
-	var did, warn []string
+	var did, warn, heed []string // heed 是按下去的時候才有的話，要再看一次的
 	var also []also
 	if kept {
 		warn = []string{x.d.t("保留說明中 ldapdesk 的紀錄（服務帳號的可見範圍、停用前的服務），檔案未包含這些內容", "Keeps ldapdesk's records in the description (service account scope, services before disabling). The file doesn't include them")}
@@ -441,16 +441,20 @@ func (x *importing) modify(r ldifRecord, now *directory.Entry) error {
 		if err != nil {
 			return x.refused(r, lang.Err("無法修改%s", "Can't change %s", r.dn), err)
 		}
-		warn = slices.Concat(warn, same, more)
+		heed = slices.Concat(heed, same, more)
 		x.list(c.attr, c.made)
 		if own := x.d.ownLines(c.attr, c.gone); len(own) > 0 {
-			x.plan.heed(x.about(r.dn)(unmarked(l, own)))
+			x.plan.heed(x.about(r.dn)(x.d.unmarked(r.dn, own)))
 		}
 	}
 	x.put(r.dn, next)
+	for i, s := range heed {
+		heed[i] = x.about(r.dn)(s)
+	}
 	for i, s := range warn {
 		warn[i] = x.about(r.dn)(s)
 	}
+	warn, x.plan.basis = append(warn, heed...), append(x.plan.basis, heed...)
 	x.add(r, l.T("編輯%s：%s", "Edit %s: %s", r.dn, strings.Join(did, l.T("；", "; "))), warn, func() (State, string, error) {
 		err := write(func() error { return x.d.conn.Modify(r.dn, send...) }, func() (bool, error) {
 			e, err := x.d.conn.Entry(r.dn, "*", "+")

@@ -54,6 +54,8 @@ const (
 	actDelete    = "刪除使用者"
 	actMoved     = "搬組織"
 	actRename    = "改帳號名稱"
+	actUnrename  = "拿掉改名的標記"
+	actNoEnd     = "移除到期日"
 	actEdit      = "改資料"
 	actFill      = "補上缺的欄位"
 	actUnlock    = "解鎖"
@@ -150,6 +152,8 @@ var kinds = []struct {
 		{oldFill, lang.Text{ZH: "補上缺少的屬性", EN: "Add missing attributes"}},
 		{actRename, lang.Text{ZH: "變更帳號名稱", EN: "Change username"}},
 		{finishRename, lang.Text{ZH: "完成變更帳號名稱", EN: "Finish changing username"}},
+		{actUnrename, lang.Text{ZH: "移除變更標記", EN: "Remove marker"}},
+		{actNoEnd, lang.Text{ZH: "移除到期日", EN: "Remove expiration date"}},
 	}},
 	{"rights", lang.Text{ZH: "管理權限", EN: "Admin rights"}, []action{
 		{actDuties, lang.Text{ZH: "變更管理權限", EN: "Change admin rights"}},

@@ -81,7 +81,7 @@ func TestTablePeople(t *testing.T) {
 	l.same("照部門的大小排，沒有的放最後", got.text(),
 		a+"|9|GitLab、Mantis|0912、0200|"+mark+"|總部|使用中",
 		b+"|10|||"+mark+"|分部|使用中",
-		c+"||||"+mark+"|總部|已停用")
+		c+"||||"+mark+"|總部|停用未完成") // 只有標記，密碼還能用
 	l.same("放不進表格的", got.Left, "userPassword", "nope", "sambaNTPassword")
 	if got.All < 3 || got.Rows[2].Name != "測試"+c || got.Rows[2].UID != c || !got.Rows[2].Off || got.Rows[0].Off {
 		t.Errorf("共 %d 筆，%+v", got.All, got.Rows)

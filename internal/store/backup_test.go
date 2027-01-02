@@ -152,3 +152,46 @@ func TestBackupFails(t *testing.T) {
 		t.Errorf("新的沒存成功，舊的要留著，剩下 %q", got)
 	}
 }
+
+// 備份留 14 天，所以不認識的名字一個都不能放進去，那可能是打在帳號欄的密碼。讀 log 的狀態裡也有。
+func TestBackupWithoutStrangers(t *testing.T) {
+	const typed = "typed-in-the-wrong-box"
+	dir, s := t.TempDir(), temp(t)
+	var add []loginlog.Event
+	for i := range 200 {
+		e := loginlog.Event{ID: int64(i + 1), At: noon, UID: "ming.wang", What: loginlog.Denied}
+		if i%10 != 0 {
+			e.UID = typed
+		}
+		add = append(add, e)
+	}
+	state := `{"lines":9,"next_id":201,"conns":{},"lookups":[{"conn":1,"op":1,"at":"2026-12-24T12:00:00Z","name":"` + typed + `","app":"gitlab"},
+		{"conn":1,"op":2,"at":"2026-12-24T12:00:00Z","name":"ming.wang","app":"gitlab"}],"locks":{"uid=` + typed + `,dc=x":{"fails":[1798113600],"used":1}},"ways":{}}`
+	pos := Position{Inode: 5, Offset: 100, LastLine: noon, Parser: []byte(state)}
+	if err := s.Save(loginlog.Batch{Add: add, Known: map[string]time.Time{"ming.wang": noon}}, pos); err != nil {
+		t.Fatal(err)
+	}
+	backup(t, s, dir, noon, 14)
+	if got := logins(t, s, LoginQuery{}); len(got) != 200 {
+		t.Errorf("正在用的資料庫還沒到期，不能刪，剩 %d 筆", len(got))
+	}
+	if got := names(t, dir); !slices.Equal(got, []string{"ldapdesk-2026-12-24.db"}) {
+		t.Fatalf("資料夾裡有 %q", got)
+	}
+	path := filepath.Join(dir, "ldapdesk-2026-12-24.db")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := bytes.Count(raw, []byte(typed)); n != 0 {
+		t.Errorf("備份裡還找得到 %d 次", n)
+	}
+	b := open(t, path)
+	if got := logins(t, b, LoginQuery{}); len(got) != 20 {
+		t.Errorf("認識的人的要留著，剩 %d 筆", len(got))
+	}
+	p := position(t, b)
+	if !bytes.Contains(p.Parser, []byte(`"ming.wang"`)) || !bytes.Contains(p.Parser, []byte(`"next_id":201`)) || p.Offset != pos.Offset {
+		t.Errorf("還要能從備份接著讀：%+v %s", p, p.Parser)
+	}
+}

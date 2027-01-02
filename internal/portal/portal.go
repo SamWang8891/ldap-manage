@@ -50,7 +50,7 @@ type Site struct {
 	handler http.Handler
 
 	limit  *web.Limiter
-	spare  *web.Limiter // 登入頁錯滿之後，還留一次給連結
+	spare  *web.Limiter // 登入頁錯滿之後，還留一次給連結和鎖定帳號
 	people *web.Sessions[*person]
 	opened *web.Sessions[link.Claims] // 打開了連結、確定能用的人。連結的內容只在這裡，cookie 裡只有隨機的字
 	ready  *web.Sessions[ready]       // 剛用連結設好密碼的人

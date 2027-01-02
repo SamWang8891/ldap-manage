@@ -3,6 +3,7 @@ package fields
 import (
 	"strings"
 
+	"ldapdesk/internal/directory"
 	"ldapdesk/internal/lang"
 )
 
@@ -128,7 +129,8 @@ var catalog = index([]spec{
 		Warn: t("選「是」後，使用者需先到自助網站變更密碼才能登入主機。多數其他服務仍可登入", "If Yes, the user can't sign in to hosts until they change the password in self-service. Most other services still let them in")},
 	{Key: "pwdAccountLockedTime", Label: t("鎖定時間", "Lockout time"), Kind: Lock},
 	{Key: "pwdStartTime", Label: t("密碼生效時間", "Password valid from"), Kind: Moment},
-	{Key: "pwdEndTime", Label: t("密碼到期時間", "Password expires"), Kind: Moment},
+	{Key: "pwdEndTime", Label: t("密碼到期時間", "Password expires"), Kind: Moment,
+		Picks: []pick{{directory.SelfLockEnd, t("使用者自行鎖定", "Locked by the user")}}}, // 固定的值，不是真的到期日
 	{Key: "pwdPolicySubentry", Label: t("密碼政策", "Password policy"), Kind: Entry, Mono: true, Note: t("未填時使用預設政策", "The default policy applies if this is empty")},
 	{Key: "pwdChangedTime", Label: t("上次變更密碼", "Last password change"), Kind: Moment, System: true},
 	{Key: "pwdFailureTime", Label: t("最近密碼錯誤", "Recent wrong passwords"), Kind: Moment, System: true},

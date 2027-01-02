@@ -57,7 +57,7 @@ func (d *Desk) Delete(uid string) (*Plan, error) {
 		return &Plan{
 			Title: d.t("刪除%s", "Delete %s", who(p)), Button: deletePerson.In(d.cfg.Lang), Type: p.UID, action: actDelete, target: p.UID,
 			Will: x.will(), Warn: append(b.notHim(p), append([]string{d.t("刪除後無法復原。若只是暫時不用，停用即可", "This can't be undone. If you only need to block access for now, keep the account disabled")}, x.stays()...)...),
-			steps: x.steps(), notes: x.stays(), copy: x.tell(),
+			basis: b.namesakes(p), steps: x.steps(), notes: x.stays(), copy: x.tell(),
 			done: d.t("已刪除%s", "Deleted %s", who(p)), notDone: d.t("%s刪除未完成", "%s was only partly deleted", who(p)),
 			goOn: d.t("到使用者頁面再按一次「%s」繼續。找不到使用者表示已刪除", `Select "%s" again on the user's page to continue. If the user isn't there, they're already deleted`, deletePerson),
 		}, nil
@@ -70,7 +70,7 @@ func (b *Board) canDelete(p *directory.Person, h had) error {
 	if d.me(p) {
 		return refuse(NotNow, "不能刪除自己的帳號", "You can't delete your own account")
 	}
-	if err := cmp.Or(b.lastAdmin(p, h), d.halfRenamed(p)); err != nil {
+	if err := cmp.Or(b.lastAdmin(p, h), d.halfRenamed(b.Snap, p)); err != nil {
 		return err
 	}
 	switch {
@@ -122,11 +122,16 @@ func (x *removal) look() error {
 	for _, g := range x.snap.PosixOf(p) { // LDAP 找這兩欄的時候分大小寫，名單上寫的可能不一樣
 		filter += "(entryDN=" + ldap.EscapeFilter(g.DN) + ")"
 	}
-	for _, r := range x.snap.SudoOf(p) {
-		filter += "(entryDN=" + ldap.EscapeFilter(r.DN) + ")"
+	for _, r := range x.snap.Sudo {
+		if slices.ContainsFunc(r.Users, func(v string) bool { return x.him("sudoUser", v) }) {
+			filter += "(entryDN=" + ldap.EscapeFilter(r.DN) + ")"
+		}
 	}
-	list, err := x.d.conn.Search(x.d.cfg.LDAP.Base, directory.Sub, "(|"+filter+")", append([]string{"cn", "memberUid", "sudoUser"}, dnAttrs...)...)
+	list, err := x.d.conn.Search(x.d.cfg.LDAP.Base, directory.Sub, "(|"+filter+")", append([]string{"cn", "objectClass", "memberUid", "sudoUser"}, dnAttrs...)...)
 	if err != nil {
+		return err
+	}
+	if err := x.stuck(list); err != nil {
 		return err
 	}
 	for _, e := range list {
@@ -138,6 +143,38 @@ func (x *removal) look() error {
 		}
 	}
 	return nil
+}
+
+// stuck 說哪一筆會擋住：那個欄位一定要有值，又只寫著他一個，拿不掉。等做到一半才發現的話，他已經移出別的地方了。
+// 群組的成員不算，可以放佔位用的，看 strike。
+func (x *removal) stuck(list []*directory.Entry) error {
+	schema, err := x.d.schemaOf()
+	if err != nil {
+		return err
+	}
+	for _, e := range list {
+		must, _ := schema.Allowed(e.All("objectClass"))
+		for _, attr := range append([]string{"memberUid", "sudoUser"}, dnAttrs...) {
+			have := e.All(attr)
+			if attr == "member" || attr == "uniqueMember" || len(have) == 0 || !hasFold(must, attr) ||
+				slices.ContainsFunc(have, func(v string) bool { return !x.him(attr, v) }) {
+				continue
+			}
+			return refuse(NotNow, "%s的必填屬性%s只有此使用者，無法移除。請先到「所有屬性」改為其他使用者，或刪除該筆資料", `%s requires %s, and this user is its only value. First set another user under "All attributes", or delete that entry`, e.DN, attr)
+		}
+	}
+	return nil
+}
+
+// him 說這個欄位的這個值寫的是不是他。sudo 規則前面有 ! 的是「他不行」，也要拿掉，不然之後同名的人會莫名其妙不能用。
+func (x *removal) him(attr, v string) bool {
+	if slices.Contains(dnAttrs, attr) {
+		return dn.Equal(v, x.person.DN)
+	}
+	if attr == "sudoUser" {
+		v = strings.TrimLeft(v, "!")
+	}
+	return strings.EqualFold(v, x.person.UID) || attr == "sudoUser" && v == x.number()
 }
 
 // number 是 sudo 規則裡直接寫編號的樣子。沒有編號的人是 -1：寫 0 的話會動到 root 的規則。
@@ -286,12 +323,6 @@ func (x *removal) record() step {
 
 // strike 從一筆資料拿掉每一個寫到他的值。
 func (x *removal) strike(e *directory.Entry) (State, string, error) {
-	him := func(attr, v string) bool {
-		if slices.Contains(dnAttrs, attr) {
-			return dn.Equal(v, x.person.DN)
-		}
-		return strings.EqualFold(v, x.person.UID) || attr == "sudoUser" && v == x.number()
-	}
 	attrs, did := append([]string{"memberUid", "sudoUser"}, dnAttrs...), false
 	now, err := x.d.conn.Entry(e.DN, attrs...)
 	if directory.Is(err, directory.NotFound) {
@@ -302,7 +333,7 @@ func (x *removal) strike(e *directory.Entry) (State, string, error) {
 	}
 	for _, attr := range attrs {
 		for _, v := range now.All(attr) {
-			if !him(attr, v) {
+			if !x.him(attr, v) {
 				continue
 			}
 			err := x.d.conn.Modify(e.DN, directory.Delete(attr, v))

@@ -188,7 +188,7 @@ func auditWide(l lang.Lang, list []store.Audit, w int) (actor, target int) {
 	const least, most, what = 8, 24, 16
 	actor, target = least, least
 	for _, a := range list {
-		actor, target = max(actor, Width(Clean(a.Actor))), max(target, Width(Clean(a.Target)))
+		actor, target = max(actor, Width(Clean(a.Actor))), max(target, Width(Clean(desk.TargetName(l, a.Target))))
 	}
 	actor = min(actor, most)
 	return actor, max(least, min(target, most, w-stampWide(l)-2-actor-2-2-what))
@@ -198,7 +198,7 @@ func auditWide(l lang.Lang, list []store.Audit, w int) (actor, target int) {
 func (m *model) auditText(a store.Audit, actor, target int) string {
 	s := stamp(m.cfg, a.At, m.o.Now()) + "  " + Fit(Clean(a.Actor), actor) + "  "
 	if target > 0 {
-		s += Fit(Clean(a.Target), target) + "  "
+		s += Fit(Clean(desk.TargetName(m.cfg.Lang, a.Target)), target) + "  "
 	}
 	name := desk.ActionName(m.cfg.Lang, a.Action)
 	what := Clean(name)
@@ -222,7 +222,7 @@ func onlyAction(a store.Audit) bool {
 func (m *model) auditDetail(a store.Audit) string {
 	who := a.Actor
 	if a.Target != "" {
-		who += " → " + a.Target
+		who += " → " + desk.TargetName(m.cfg.Lang, a.Target)
 	}
 	s := m.t("%s，%s，%s", "%s, %s, %s", fullTime(m.cfg, a.At), who, desk.ActionName(m.cfg.Lang, a.Action))
 	if via := map[string]string{"web": "ldapdesk-admin", "tui": "ldapdesk-tui", "cli": "ldapdesk-cli"}[a.Via]; via != "" {

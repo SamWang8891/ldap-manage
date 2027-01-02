@@ -81,6 +81,7 @@ type accountView struct {
 	OffWhen      string
 	Undo         string // 改回剛剛的設定，送到哪裡
 	Same         bool   // 沒有改就按了
+	Stale        bool   // 打開這一頁之後別人改過，現在畫的是新的
 	NoteField    field
 	NoteSaved    bool
 	Raw          string // 所有屬性那一頁
@@ -114,9 +115,11 @@ func (c *call) service() error {
 	}
 	home := menuItem{Name: c.t("返回%s", "Back to %s", p.Label()), URL: accountURL("account", p.DN)}
 	act := func(danger bool, want *scope.Scope, build func(d *desk.Desk, dn string) (*desk.Plan, error)) error {
-		return c.propose(&ask{target: p.Name, on: servicesURL, home: home, danger: danger, scope: want, build: func(d *desk.Desk) (*desk.Plan, error) { return build(d, p.DN) }})
+		return c.propose(&ask{target: p.Name, on: servicesURL, home: home, danger: danger, scope: want, scopeOf: p.Seen(), build: func(d *desk.Desk) (*desk.Plan, error) { return build(d, p.DN) }})
 	}
-	v := c.accountView(p, c.picked())
+	picked, stale := c.picked(p.Seen())
+	v := c.accountView(p, picked)
+	v.Stale = stale
 	code := http.StatusOK
 	switch form := c.form("form"); {
 	case c.r.Method != http.MethodPost:
@@ -127,11 +130,19 @@ func (c *call) service() error {
 		return act(false, nil, (*desk.Desk).EnableService)
 	case form == "note":
 		note := c.form("note")
+		if c.r.PostForm.Has("had_note") && c.form("had_note") != p.NoteSeen() {
+			v.NoteField.Value, code = note, http.StatusConflict
+			v.NoteField.Error = c.t("剛由其他人變更，目前為「%s」。再次儲存會取代", `Someone else just changed this. It's now "%s". Saving again replaces it`, p.Note)
+			break
+		}
 		err := c.saveNote(p, note)
 		if !desk.Is(err, desk.BadInput) {
 			return err
 		}
 		v.NoteField.Value, v.NoteField.Error, code = note, c.why(err), http.StatusUnprocessableEntity
+	case c.r.PostForm.Has("seen") && c.form("seen") != p.Seen(): // 照他勾的改的話，別人剛收回的會加回去
+		v = c.accountView(p, nil)
+		v.Stale, code = true, http.StatusConflict
 	default:
 		want := c.scopeForm()
 		err := act(false, &want, func(d *desk.Desk, dn string) (*desk.Plan, error) { return d.SetScope(dn, want) })
@@ -145,11 +156,16 @@ func (c *call) service() error {
 }
 
 // picked 是他剛剛勾的：看過會差在哪裡，又回來改的時候要留著。沒有是 nil。
-func (c *call) picked() *scope.Scope {
-	if a := c.v.find(c.r.URL.Path, c.r.URL.Query().Get("back")); a != nil {
-		return a.scope
+// seen 是現在的樣子。和他勾的時候不一樣了 (stale) 就不能留，照舊的勾選送出會把別人剛收回的加回去。
+func (c *call) picked(seen string) (s *scope.Scope, stale bool) {
+	a := c.v.find(c.r.URL.Path, c.r.URL.Query().Get("back"))
+	if a == nil || a.scope == nil {
+		return nil, false
 	}
-	return nil
+	if a.scopeOf != seen {
+		return nil, true
+	}
+	return a.scope, false
 }
 
 // accountView 的 picked 是要先勾好的，nil 就照現在的。
@@ -158,7 +174,7 @@ func (c *call) accountView(p *desk.ServicePage, picked *scope.Scope) *accountVie
 	v := &accountView{
 		frame: c.frame(p.Label(), servicesURL), ServicePage: p, Always: c.join(cfg.Services.Scope.Always),
 		ChangeNote: desk.ScopeWarning(cfg), Undo: c.undoURL(p.Name), Raw: entryURL(p.DN), Password: accountURL("password", p.DN), Back: c.toServices(),
-		NoteField: field{Name: "note", Label: c.t("說明", "Description"), Value: p.Note, Hint: c.t("主機、負責人等", "Host, owner, and so on")},
+		NoteField: field{Name: "note", Label: c.t("說明", "Description"), Value: p.Note, Had: p.NoteSeen(), Hint: c.t("主機、負責人等", "Host, owner, and so on")},
 	}
 	if !p.Reader {
 		v.Rename, v.Delete = accountURL("rename", p.DN), accountURL("delete", p.DN)
@@ -248,8 +264,28 @@ func (c *call) givenPassword() secret.String {
 	return password.OneTime()
 }
 
+// formOf 是 a 的表單，打過的除了密碼都放回去。
+func (c *call) formOf(a *ask) string {
+	q := url.Values{"back": {a.id}}
+	if dn := c.r.URL.Query().Get("dn"); dn != "" {
+		q.Set("dn", dn)
+	}
+	return withQuery(a.path, q)
+}
+
 // serviceForm 是只有幾格的那幾頁：建立、變更密碼、重新命名。填錯了就在那一格說。
 func (c *call) serviceForm(v *serviceFormView, a *ask) error {
+	if old := c.v.find(c.r.URL.Path, c.r.URL.Query().Get("back")); c.r.Method != http.MethodPost && old != nil && old.typed != nil {
+		old.drop()
+		v.Group = old.typed["group"]
+		for i := range v.Fields {
+			v.Fields[i].Value = old.typed[v.Fields[i].Name]
+		}
+	}
+	a.typed = map[string]string{"group": v.Group}
+	for _, f := range v.Fields {
+		a.typed[f.Name] = f.Value
+	}
 	v.Secret = field{Name: "password", Label: c.t("密碼", "Password"), Hint: c.t("留空會自動產生，下一頁僅顯示一次", "Leave blank to generate one. The next page shows it only once")}
 	code := http.StatusOK
 	if c.r.Method == http.MethodPost {

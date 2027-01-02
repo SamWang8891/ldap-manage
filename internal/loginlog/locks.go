@@ -98,6 +98,15 @@ func (p *Parser) succeed(dn string, start time.Time) {
 	delete(p.Locks, dn)
 }
 
+// last 是最後一次失敗，或鎖起來的時間。
+func (l *lock) last() time.Time {
+	at := l.From
+	if n := len(l.Fails); n > 0 && l.Fails[n-1] > at.Unix() {
+		at = time.Unix(l.Fails[n-1], 0)
+	}
+	return at
+}
+
 func counts(fail, now int64, interval int) bool { return interval == 0 || now <= fail+int64(interval) }
 
 // forgotten 說沒有鎖，失敗也都不算數了，留著和沒有一樣。

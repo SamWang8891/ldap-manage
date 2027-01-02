@@ -322,21 +322,25 @@ func TestLimitFromConfig(t *testing.T) {
 	}
 }
 
-// 有人用一堆 IP 和亂編的帳號灌進來，記憶體不能一直長，也不能把別人已經錯的次數擠掉。
+// 有人用一堆 IP 和亂編的帳號灌進來，記憶體不能一直長，不能把別人已經錯的次數擠掉，也不能讓大家都登不進去。
 func TestLimitMemory(t *testing.T) {
 	clk := newClock()
 	l := NewLimiter(lockout, clk.now)
-	if tries(l, "ming.wang", "ip", 3) != 3 {
-		t.Fatal("前 3 次要放行")
+	if tries(l, "ming.wang", "ip", 3) != 3 || tries(l, "jh.lin", "ip", 2) != 2 {
+		t.Fatal("前幾次要放行")
 	}
 	for i := range maxKeys + 1000 {
+		clk.pass(time.Millisecond)
 		l.Try(fmt.Sprintf("fake%d", i), fmt.Sprintf("ip%d", i))
 	}
 	if a, b := len(l.accounts.at), len(l.ips.at); a > maxKeys || b > maxKeys {
 		t.Errorf("記了 %d 個帳號、%d 個 IP，最多只能 %d", a, b, maxKeys)
 	}
-	if wait, ok := l.Try("沒看過的人", "沒看過的 IP"); ok || wait <= 0 || wait > time.Minute {
-		t.Errorf("滿了要先擋，等下一次清理，得到 %v %v", wait, ok)
+	if got := tries(l, "沒看過的人", "沒看過的 IP", 5); got != 3 {
+		t.Errorf("滿了，別人還是要能登入，次數也照算，得到 %d", got)
+	}
+	if got := tries(l, "jh.lin", "本人的 IP", 5); got != 1 {
+		t.Errorf("錯過兩次的人只剩一次，得到 %d", got)
 	}
 	clk.pass(2 * time.Minute)
 	if tries(l, "ming.wang", "ip", 1) != 0 {
@@ -348,6 +352,64 @@ func TestLimitMemory(t *testing.T) {
 	}
 	if a, b := len(l.accounts.at), len(l.ips.at); a != 1 || b != 1 {
 		t.Errorf("過期的要清掉，還剩 %d 個帳號、%d 個 IP", a, b)
+	}
+}
+
+// 滿了的時候，過期的、次數少的先丟，一樣多的丟最舊的。
+func TestMakeRoom(t *testing.T) {
+	clk := newClock()
+	start := clk.now()
+	ago := func(list ...time.Duration) (at []attempt) {
+		for _, d := range list {
+			at = append(at, attempt{when: start.Add(-d)})
+		}
+		return at
+	}
+	a := attempts{limit: 3, window: 20 * time.Minute, at: map[string][]attempt{
+		"過期的": ago(30*time.Minute, 25*time.Minute, 21*time.Minute), "一次，舊的": ago(50*time.Minute, 5*time.Minute), "一次，新的": ago(time.Minute),
+		"兩次": ago(19*time.Minute, 18*time.Minute), "三次": ago(19*time.Minute, 18*time.Minute, 17*time.Minute),
+	}}
+	for _, want := range []string{"過期的", "一次，舊的", "一次，新的", "兩次", "三次"} {
+		if a.makeRoom(start); a.at[want] != nil {
+			t.Fatalf("這次該丟「%s」，還剩 %v", want, a.at)
+		}
+	}
+}
+
+// IPv6 一台機器就有整個 /64 可以換，換了還是同一個來源。IPv4 一個位址算一個，換個寫法也一樣。
+func TestLimitNetwork(t *testing.T) {
+	passed := func(ips ...string) (n int) {
+		l := NewLimiter(lockout, newClock().now)
+		for i := range 60 {
+			n += tries(l, fmt.Sprintf("user%d", i), ips[i%len(ips)], 1)
+		}
+		return n
+	}
+	for _, x := range []struct {
+		ips  []string
+		want int
+	}{
+		{[]string{"2001:db8:0:1::1", "2001:db8:0:1::2", "2001:DB8:0:1:ffff:ffff:ffff:ffff"}, 20},
+		{[]string{"2001:db8:0:1::1", "2001:db8:0:2::1"}, 40},
+		{[]string{"192.0.2.1", "192.0.2.2"}, 40},
+		{[]string{"192.0.2.1", "::ffff:192.0.2.1", "::ffff:c000:201"}, 20},
+		{[]string{"fe80::1%eth0", "fe80::2%eth1"}, 20},
+	} {
+		if got := passed(x.ips...); got != x.want {
+			t.Errorf("%v 放行 %d 次，應該是 %d 次", x.ips, got, x.want)
+		}
+	}
+	l := NewLimiter(lockout, newClock().now)
+	if tries(l, "ming.wang", "2001:db8::1", 3) != 3 {
+		t.Fatal("前 3 次要放行")
+	}
+	l.Undo("ming.wang", "2001:db8::2")
+	if got := tries(l, "ming.wang", "2001:db8::3", 5); got != 1 {
+		t.Errorf("同一段的要還得回來，得到 %d", got)
+	}
+	l.Succeed("ming.wang", "2001:db8::4")
+	if got := tries(l, "ming.wang", "2001:db8::5", 5); got != 3 {
+		t.Errorf("登入成功，同一段的都不留，得到 %d", got)
 	}
 }
 

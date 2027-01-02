@@ -37,7 +37,7 @@ const (
 )
 
 // System 是 server 自己記的欄位，看得到那個人就看得到。裡面沒有寫到別人。
-var System = []string{"entryDN", "entryUUID", "objectClass", "structuralObjectClass", "hasSubordinates", "subschemaSubentry", "createTimestamp", "modifyTimestamp"}
+var System = []string{"entryDN", "entryUUID", "objectClass", "structuralObjectClass", "hasSubordinates", "subschemaSubentry", "createTimestamp", "modifyTimestamp", "entryCSN"}
 
 // Scope 是一個服務帳號的範圍。欄位群用代號記，名稱在設定檔裡。
 type Scope struct {

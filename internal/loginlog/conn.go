@@ -23,6 +23,7 @@ type conn struct {
 	Gone   time.Time `json:"gone,omitzero"`    // 服務用 DN 查一個人、沒有查到的時間
 	Host   bool      `json:"host,omitempty"`   // 是主機的 sssd 開來檢查密碼的
 	Whole  []uint64  `json:"whole,omitempty"`  // 服務帳號的查詢，還不知道要哪些欄位的
+	Some   []uint64  `json:"some,omitempty"`   // 說了要哪些欄位，但是還沒有結果，後面可能還有
 	Ops    []op      `json:"ops,omitempty"`
 	Events []recent  `json:"events,omitempty"` // 之後還可能會變的
 }
@@ -104,6 +105,7 @@ func (p *Parser) arrive(c *conn, ip string) {
 	c.IP = ip
 	if c.Me.Kind == account {
 		p.use(c, UseIP, ip, p.Last)
+		p.use(c, UseLogin, ip, c.First) // 不知道確切的時間，寧可算早一點
 	}
 	for i := range p.Lookups {
 		if l := &p.Lookups[i]; l.Conn == c.ID {
@@ -370,6 +372,7 @@ func (p *Parser) login(c *conn, o op, code int, at time.Time) {
 		switch code {
 		case 0:
 			p.use(c, UseIP, c.IP, at)
+			p.use(c, UseLogin, c.IP, at)
 			if !strings.HasPrefix(c.App, ownApp) {
 				c.App = app
 			}

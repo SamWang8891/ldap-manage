@@ -73,7 +73,7 @@ type reader struct {
 func (l *lab) reader() *reader {
 	s, err := l.root.Load()
 	l.ok(err)
-	names := []string{"測試", "Test", "測", "T", "試", "t"}
+	names := []string{"測試", "Test", "測", "T", "試", "t", "多m", "Name m"} // 最後一個是同時在跑的 TestCreateMany 之後才會建的人
 	for _, p := range s.People {
 		for _, n := range []string{p.DisplayName, p.SN, p.GivenName} {
 			if han.MatchString(n) {

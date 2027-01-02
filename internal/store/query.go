@@ -62,6 +62,13 @@ func (f *filter) between(since, until time.Time) {
 
 // query 查最新的 limit 筆，新的在前。0 是不限。
 func query[T any](db *sql.DB, sel string, f filter, limit int, scan func(*sql.Rows) (T, error)) ([]T, error) {
+	var out []T
+	err := each(db, sel, f, limit, scan, func(v T) { out = append(out, v) })
+	return out, err
+}
+
+// each 和 query 一樣，只是一筆一筆交給 use，不用全部留著。
+func each[T any](db *sql.DB, sel string, f filter, limit int, scan func(*sql.Rows) (T, error), use func(T)) error {
 	if len(f.conds) > 0 {
 		sel += " WHERE " + strings.Join(f.conds, " AND ")
 	}
@@ -73,25 +80,30 @@ func query[T any](db *sql.DB, sel string, f filter, limit int, scan func(*sql.Ro
 		sel += " LIMIT ?"
 		f.args = append(f.args, limit)
 	}
-	return all(db, sel, scan, f.args...)
+	return read(db, sel, scan, use, f.args...)
 }
 
 // all 讀出每一筆。
 func all[T any](db *sql.DB, sel string, scan func(*sql.Rows) (T, error), args ...any) ([]T, error) {
+	var out []T
+	err := read(db, sel, scan, func(v T) { out = append(out, v) }, args...)
+	return out, err
+}
+
+func read[T any](db *sql.DB, sel string, scan func(*sql.Rows) (T, error), use func(T), args ...any) error {
 	rows, err := db.Query(sel, args...)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer rows.Close()
-	var out []T
 	for rows.Next() {
 		v, err := scan(rows)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		out = append(out, v)
+		use(v)
 	}
-	return out, rows.Err()
+	return rows.Err()
 }
 
 func fromMicro(n int64) time.Time { return time.UnixMicro(n).UTC() }

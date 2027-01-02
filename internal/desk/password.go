@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"ldapdesk/internal/directory"
+	"ldapdesk/internal/loginlog"
 	"ldapdesk/internal/password"
 	"ldapdesk/internal/secret"
 	"ldapdesk/internal/store"
@@ -154,6 +155,15 @@ func (d *Desk) newPassword(person string, pw secret.String, change bool) func() 
 		}
 		return Done, "", err
 	}
+}
+
+// byLink 說 e 這一次換密碼，是不是給了連結。要有操作紀錄才算，log 分不出來。
+func (b *Board) byLink(e loginlog.Event) bool {
+	if b.d.o.Store == nil {
+		return false
+	}
+	list, err := b.d.o.Store.Audits(store.AuditQuery{Targets: []string{e.UID}, Actions: linkActs, Since: e.At.Add(-sameTime), Until: e.At.Add(linkTime)})
+	return err == nil && slices.ContainsFunc(list, func(a store.Audit) bool { return a.Result == "ok" && a.Actor == strings.TrimPrefix(e.By, "cn=") })
 }
 
 // byHand 說這個人在 at 換的密碼，是不是有人在這裡直接設的。log 分不出來，它看到的和給連結一樣。names 是他從那時候起用過的帳號。

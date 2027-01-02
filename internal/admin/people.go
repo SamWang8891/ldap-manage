@@ -210,11 +210,7 @@ func (c *call) personView(v *desk.View) *personView {
 	}
 
 	x.services(cfg, v)
-	for _, duty := range v.Duties {
-		if duty.Has {
-			x.Duties = append(x.Duties, duty.Name)
-		}
-	}
+	x.Duties = v.Held()
 	if may.Duties {
 		x.DutyURL = c.along(u + "/edit#duties")
 	}
@@ -242,7 +238,7 @@ func (x *personView) buttons(c *call, p *directory.Person, may desk.May, offered
 		{may.Link && !offered[diagnose.NewLink], "link", c.t("產生密碼連結", "Create password link"), "/link"},
 		{may.Restore && !offered[diagnose.Restore], "restore", c.t("恢復帳號", "Restore account"), "/restore"},
 		{may.Disable && !offered[diagnose.FinishDisable], "disable", c.t("停用帳號", "Disable account"), "/disable"},
-		{may.Raw && p.Renaming() != nil && !offered[diagnose.FinishRename], "edit", c.t("完成變更帳號名稱", "Finish changing username"), "/rename"},
+		{may.Raw && p.Renaming() != nil && !offered[diagnose.FinishRename] && !offered[diagnose.DropRename], "edit", c.t("完成變更帳號名稱", "Finish changing username"), "/rename"},
 		{may.Delete, "delete", c.t("刪除使用者", "Delete user"), "/delete"},
 	} {
 		if b.ok {

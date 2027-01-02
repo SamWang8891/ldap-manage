@@ -10,6 +10,7 @@ import (
 
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/dn"
+	"ldapdesk/internal/lang"
 )
 
 // Person 是一個人在 LDAP 裡的資料。時間欄位沒有值的時候是零值。
@@ -22,6 +23,7 @@ type Person struct {
 
 	Classes      []string // objectClass
 	UIDNumber    int
+	GIDNumber    int // 主要群組的編號
 	SSHKeys      []string
 	MemberOf     []string // 整理過的 DN (dn.Key)
 	Descriptions []string // description 的每一個值，原文
@@ -131,7 +133,13 @@ type SudoRule struct {
 	Users, Hosts, Commands []string
 }
 
-// ServiceAccount 是 ou=services 底下的帳號。
+// Elsewhere 是名單裡寫到、LDAP 裡真的有，但不在使用者名單的一筆：Samba 的電腦 (uid=pc$)、只有 posixAccount 的帳號。
+type Elsewhere struct {
+	DN   string
+	UIDs []string // uid 的每一個值，原文
+}
+
+// ServiceAccount 是 services.accounts_base 底下的帳號。
 type ServiceAccount struct {
 	DN, CN     string
 	Policy     string
@@ -157,8 +165,9 @@ type Snapshot struct {
 	Posix    []*PosixGroup
 	Sudo     []*SudoRule
 	Accounts []*ServiceAccount
-	Policy   *Policy  // 讀不到就是 nil
-	Missing  []string // 設定檔有寫、LDAP 裡找不到的 DN
+	Others   []*Elsewhere // 不是整棵樹的，只有名單裡寫到的
+	Policy   *Policy      // 讀不到就是 nil
+	Missing  []string     // 設定檔有寫、LDAP 裡找不到的 DN
 
 	cfg   *config.Config
 	kinds map[string]PasswordKind // 整理過的 DN → 密碼的存法，見 KeepKinds
@@ -187,6 +196,21 @@ func (s *Snapshot) ByDN(d string) *Person {
 		}
 	}
 	return nil
+}
+
+// Known 是 LDAP 裡真的有的帳號，不是使用者的也算：uid (小寫) 和整理過的 DN。名單裡寫的不在這裡面，才是已經不存在。
+func (s *Snapshot) Known() (names, entries map[string]bool) {
+	names, entries = map[string]bool{}, map[string]bool{}
+	for _, p := range slices.Concat(s.People, s.Readers) {
+		names[p.UID], entries[dn.Key(p.DN)] = true, true
+	}
+	for _, o := range s.Others {
+		entries[dn.Key(o.DN)] = true
+		for _, uid := range o.UIDs {
+			names[strings.ToLower(uid)] = true
+		}
+	}
+	return names, entries
 }
 
 // Group 用 DN 找群組，找不到回傳 nil。
@@ -266,7 +290,6 @@ func ListedAs(list []string, uid string) []string {
 	return out
 }
 
-// PosixOf 是這個人在裡面的主機群組，不管放在哪裡。
 // PosixName 是主機群組在畫面上的名字，每一個都不一樣。兩個地方有同名的，後面寫是哪一個底下的。
 func (s *Snapshot) PosixName(g *PosixGroup) string {
 	place := func(x *PosixGroup) string { _, name := dn.First(dn.Parent(x.DN)); return name }
@@ -283,6 +306,7 @@ func (s *Snapshot) PosixName(g *PosixGroup) string {
 	return name
 }
 
+// PosixOf 是名單上寫著這個人的主機群組，不管放在哪裡。主要群組不寫在名單上，看 PrimaryOf。
 func (s *Snapshot) PosixOf(p *Person) []*PosixGroup {
 	var out []*PosixGroup
 	for _, g := range s.Posix {
@@ -293,11 +317,54 @@ func (s *Snapshot) PosixOf(p *Person) []*PosixGroup {
 	return out
 }
 
-// HostPowersOf 是 PosixOf 裡面在主機上有特別權限的：放在 access.posix_groups_base 底下的，和 sudo 規則寫到的。
+// PrimaryOf 是這個人的主要群組，名單上也寫著他的不算。在主機上和名單上的人一樣，只是拿不掉，要改他自己的 gidNumber。
+func (s *Snapshot) PrimaryOf(p *Person) []*PosixGroup {
+	var out []*PosixGroup
+	for _, g := range s.Posix {
+		if g.GIDNumber > 0 && g.GIDNumber == p.GIDNumber && len(ListedAs(g.Members, p.UID)) == 0 {
+			out = append(out, g)
+		}
+	}
+	return out
+}
+
+// HostPowersOf 是這個人在裡面的主機群組 (主要群組也算)，在主機上有特別權限的：放在 access.posix_groups_base 底下的，和 sudo 規則寫到的。
 func (s *Snapshot) HostPowersOf(p *Person) []*PosixGroup {
-	return slices.DeleteFunc(s.PosixOf(p), func(g *PosixGroup) bool {
-		return g.Elsewhere && !slices.ContainsFunc(s.Sudo, func(r *SudoRule) bool { return len(ListedAs(r.Users, "%"+g.CN)) > 0 })
-	})
+	return append(slices.DeleteFunc(s.PosixOf(p), func(g *PosixGroup) bool { return g.Elsewhere && !s.inSudo(g) }), s.PrimaryPowersOf(p)...)
+}
+
+// PrimaryPowersOf 是 HostPowersOf 裡面，因為是主要群組才有的。
+func (s *Snapshot) PrimaryPowersOf(p *Person) []*PosixGroup {
+	return slices.DeleteFunc(s.PrimaryOf(p), func(g *PosixGroup) bool { return !s.PrimaryPower(p.UID, g) })
+}
+
+// PrimaryPower 說主要群組是 g 的話，uid 在主機上算不算有特別的權限。
+// 新帳號的預設群組每個人都有，不算特別；和他自己的帳號同名的是只有他一個人的群組，sudo 規則沒有寫到就也不算。
+func (s *Snapshot) PrimaryPower(uid string, g *PosixGroup) bool {
+	switch {
+	case g.GIDNumber == s.cfg.Account.GIDNumber:
+		return false
+	case s.inSudo(g):
+		return true
+	}
+	return !g.Elsewhere && !strings.EqualFold(g.CN, uid)
+}
+
+func (s *Snapshot) inSudo(g *PosixGroup) bool {
+	return slices.ContainsFunc(s.Sudo, func(r *SudoRule) bool { return len(ListedAs(r.Users, "%"+g.CN)) > 0 })
+}
+
+// HostPowerName 是 HostPowersOf 的一個在句子裡怎麼寫。從主要群組來的要寫出來，不然在群組的名單上找不到他。
+func (s *Snapshot) HostPowerName(l lang.Lang, p *Person, g *PosixGroup) string {
+	if len(ListedAs(g.Members, p.UID)) > 0 {
+		return g.CN
+	}
+	return PrimaryName(l, g.CN)
+}
+
+// PrimaryName 是在群組的名稱後面說這是主要群組。
+func PrimaryName(l lang.Lang, group string) string {
+	return l.T("%s（主要群組）", "%s (primary group)", group)
 }
 
 // SudoAs 是 sudo 規則的名單裡寫著這個人的：他的帳號，或是 # 加上他的編號。

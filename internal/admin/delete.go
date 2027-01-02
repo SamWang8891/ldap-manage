@@ -12,7 +12,7 @@ func (c *call) deletePerson() error {
 func (c *call) mistyped(a *ask) *confirmView {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.report != nil || a.shown == nil || a.shown.Type == "" {
+	if a.report != nil || a.shown == nil || a.shown.Type == "" || c.form("seen") != a.shown.Seen() { // 最後一個是要再看一次，do 會說
 		return nil
 	}
 	typed := c.form("typed")

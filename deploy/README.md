@@ -241,6 +241,8 @@ cd /srv/ldapdesk
 server/acl-backup.sh | docker compose run --rm -T tui acl check
 ```
 
+`services.scope.attribute` 已經在用就不要改：服務帳號的範圍寫在原本的屬性，改了之後全部變成沒有限制。一定要改的話，換完規則馬上到「服務帳號」一個一個重新設定，「系統檢查」會列出還沒設定的。
+
 有差別的話，先存一份現在的，再產生新的：
 
 ```bash
@@ -280,48 +282,67 @@ rm -rf server-old; mv server server-old; mv server-new server
 
 ### 換金鑰
 
-不該看到 `link_key` 的人看到了，就要換：
+不該看到 `link_key` 的人看到了，就要換。先換金鑰，再處理連結。反過來的話，新的連結還是用外流的金鑰做的：
 
 ```bash
 cd /srv/ldapdesk
-(umask 077; openssl rand -base64 32 > link_key.new); chown 65532:65532 link_key.new; mv link_key.new link_key
-docker compose restart
-docker compose run --rm tui doctor --all
+from_env() { sed -n "s/^$1=//p" .env | tail -n 1 | sed "s/ #.*//; s/^[\"']//; s/[\"'] *\$//"; }
+KEY=$(from_env LDAPDESK_LINK_KEY_FILE); KEY=${KEY:-./link_key}
+(umask 077; openssl rand -base64 32 > "$KEY.new") && chown 65532:65532 "$KEY.new" && mv "$KEY.new" "$KEY" &&
+docker compose restart &&
+docker compose run --rm tui doctor --all --verbose
 ```
 
-給出去還沒用的連結會全部失效。最後那個指令列出來「未設定密碼」的人，都要再給一次新的連結。「需變更密碼」的人不用，他手上沒有連結。
+給出去還沒用的連結，從這時候開始都打不開了。**但是連結裡的一次性密碼在 LDAP 還能登入**，看過連結、又有舊金鑰的人解得出來，所以要馬上換掉。最後那個指令列出來的這些人，每一個都要處理，連結還沒過期的也在裡面（要有 `--verbose` 才會列）：
+
+| 列出來的 | 怎麼做 |
+|---|---|
+| 「未設定密碼」 | 產生新的連結，舊的一次性密碼就不能用了：`docker compose run --rm tui link <帳號>`。還要用的人把新的連結傳給他 |
+| 「密碼連結已過期」、「密碼連結已失效」 | 一樣產生新的。暫時不用的人可以只撤銷：`docker compose run --rm tui expire <帳號>` |
+| 「需變更密碼」 | 密碼是別人直接設的，不是連結，不用處理。只有他的頁面寫著「若曾產生，…」的不確定，先問他是不是在用現在的密碼，不是的話產生新的連結 |
 
 ## 備份和還原
 
-人、密碼、群組照你原本備份 LDAP 的方法。這裡要備份的是 `/srv/ldapdesk`，但是**不能直接複製正在用的資料庫**，會少東西。`ldapdesk-collect` 每天會存一份完整的到 `data/backup/`，留 14 份，備份那個就好：
+人、密碼、群組照你原本備份 LDAP 的方法。這裡要備份的是 `/srv/ldapdesk`，但是**不能直接複製正在用的資料庫**，會少東西。`ldapdesk-collect` 每天會存一份完整的到資料庫的資料夾裡的 `backup/`，留 14 份，備份那個就好。`.env` 把設定檔、金鑰、資料庫放在別的地方的話，也會一起放進去：
 
 ```bash
-(umask 077; tar -C /srv -czf /root/ldapdesk-$(date +%F).tgz --exclude='ldapdesk/data/ldapdesk.db*' ldapdesk)
+cd /srv/ldapdesk
+from_env() { sed -n "s/^$1=//p" .env | tail -n 1 | sed "s/ #.*//; s/^[\"']//; s/[\"'] *\$//"; }
+DATA=$(from_env LDAPDESK_DATA_DIR) CONFIG=$(from_env LDAPDESK_CONFIG_FILE) KEY=$(from_env LDAPDESK_LINK_KEY_FILE)
+DATA=$(realpath "${DATA:-./data}"); more=()
+for p in "$DATA" "$(realpath "${CONFIG:-./config.yaml}")" "$(realpath "${KEY:-./link_key}")"; do
+  [[ $p == /srv/ldapdesk/* ]] || more+=("$p")
+done
+(umask 077; tar -czf /root/ldapdesk-$(date +%F).tgz --exclude="$DATA/ldapdesk.db*" /srv/ldapdesk "${more[@]}")
 ```
 
-裡面有金鑰，`server/` 裡的 LDAP 備份沒刪的話也在裡面，所以要放在只有 root 看得到的地方。
+它會說 `Removing leading '/'`，沒關係。裡面有金鑰，`server/` 裡的 LDAP 備份沒刪的話也在裡面，所以要放在只有 root 看得到的地方。
 
 還原資料庫：
 
 ```bash
 cd /srv/ldapdesk
+from_env() { sed -n "s/^$1=//p" .env | tail -n 1 | sed "s/ #.*//; s/^[\"']//; s/[\"'] *\$//"; }
+DATA=$(from_env LDAPDESK_DATA_DIR); DATA=${DATA:-./data}
 docker compose stop
-mkdir -p old && mv data/ldapdesk.db* old/
-ls data/backup
-cp data/backup/<要用的那一份> data/ldapdesk.db
-chown 65532:65532 data/ldapdesk.db
+mkdir -p old && mv "$DATA"/ldapdesk.db* old/
+ls "$DATA/backup"
+cp "$DATA/backup/<要用的那一份>" "$DATA/ldapdesk.db"
+chown 65532:65532 "$DATA/ldapdesk.db"
 docker compose start
 ```
 
-備份之後的登入紀錄會自動從 slapd 的 log 補回來。操作紀錄補不回來，只能去查 LDAP 自己的 accesslog。沒問題之後，`old/` 就可以刪掉。
+備份之後的登入紀錄會自動從 slapd 的 log 補回來。備份裡沒有「未知帳號」的登入失敗，因為有人會把密碼打在帳號欄。操作紀錄補不回來，只能去查 LDAP 自己的 accesslog。備份之後刪掉的使用者，資料庫也不記得他用過的 `uidNumber`，要是他在主機上還有檔案，新增使用者之後看一下編號有沒有重複用到。沒問題之後，`old/` 就可以刪掉。
 
 整台換新的時候，先把 LDAP 還原好，再解開備份：
 
 ```bash
-tar -C /srv -xzpf <備份檔>
+tar -C / -xzpf <備份檔>
 ```
 
-image 會自己再下載，用自己建的才要照〈自己建 image〉建回來。確認 `.env` 裡的 log 資料夾和群組編號。`data/` 裡還沒有資料庫，所以只要做上面 `cp` 和 `chown` 那兩行，再 `docker compose up -d`。
+用 `tar -tzf <備份檔> | head -1` 看，是 `ldapdesk/` 開頭、不是 `srv/` 的話，那是照以前的說明備份的，要換成 `-C /srv`。
+
+image 會自己再下載，用自己建的才要照〈自己建 image〉建回來。確認 `.env` 裡的 log 資料夾和群組編號。這時候還沒有資料庫，所以只要做上面前兩行、`cp` 和 `chown` 那兩行，再 `docker compose up -d`。
 
 ## 升級和退回
 
@@ -340,8 +361,11 @@ LDAPDESK_VERSION=$VERSION docker compose --project-directory . -f new/compose.ya
 ```bash
 cd /srv/ldapdesk
 VERSION=<新的版本>
+from_env() { sed -n "s/^$1=//p" .env | tail -n 1 | sed "s/ #.*//; s/^[\"']//; s/[\"'] *\$//"; }
+CONFIG=$(from_env LDAPDESK_CONFIG_FILE) DATA=$(from_env LDAPDESK_DATA_DIR); CONFIG=${CONFIG:-./config.yaml} DATA=${DATA:-./data}
 docker compose stop
-grep -q "^LDAPDESK_VERSION=$VERSION$" .env || { rm -rf before-$VERSION; mkdir before-$VERSION; cp -a .env compose.yaml config.yaml data before-$VERSION/; } &&
+grep -q "^LDAPDESK_VERSION=$VERSION$" .env || { rm -rf before-$VERSION; mkdir -p before-$VERSION/data &&
+  cp -a .env compose.yaml before-$VERSION/ && cp -pL "$CONFIG" before-$VERSION/config.yaml && cp -a "$DATA/." before-$VERSION/data/; } &&
 sed -i "s|^LDAPDESK_VERSION=.*|LDAPDESK_VERSION=$VERSION|" .env &&
 cp new/compose.yaml compose.yaml &&
 docker compose run --rm tui check
@@ -357,29 +381,57 @@ docker compose up -d
 server/acl-backup.sh | docker compose run --rm -T tui acl check
 ```
 
-最後那個說有差別的話，是新的版本改了權限規則，照〈改設定〉換掉。換掉之前：
+最後那個說有差別的話，是新的版本改了權限規則，照〈改設定〉換掉。一定要像這樣先換程式、再換規則：v0.4.0 的規則不收更早的版本寫的自行鎖定，反過來的話，使用者會鎖定不了自己的帳號。換掉之前：
 
 - 停用使用者時要勾選「刪除 SSH 金鑰」。新的版本預設保留金鑰，靠新的規則讓主機讀不到；還是舊的規則的話，留著的金鑰照樣能登入主機。
 - 自助頁的「鎖定我的帳號」會說「LDAP 尚未開放此功能」。
 
-要退回去：
+`server/` 裡的腳本和說明不會跟著換。要用新的，就照〈加一個組織〉的第一塊再產生一次，把舊的 `server/settings.sh` 最後兩行抄到 `server-new/settings.sh`，再照那一段的最後一塊換上去。
+
+### 退回舊的版本
+
+**退回到 v0.2 或更早的版本，要先刪掉停用的人留著的 SSH 金鑰，再換回舊的權限規則。** 從 v0.3.0 開始，停用和自行鎖定預設會留著金鑰，靠權限規則讓主機讀不到。舊的規則不會擋，換回去的那一刻，這些人又能用金鑰登入主機。退回到 v0.3.0 或更新的版本，不用做下面這兩塊。
+
+先停下來，才不會有新的人留著金鑰，再看有哪些人。最後會印出有幾個，說 `0` 就跳過下一塊；什麼數字都沒有就是沒有查成，看它的錯誤，不要往下做：
 
 ```bash
 cd /srv/ldapdesk
 docker compose stop
-cp -p before-<新的版本>/{.env,compose.yaml,config.yaml} .
+. server/settings.sh
+(umask 077; set -o pipefail; $RUN slapcat -o ldif-wrap=no -b "$BASE" -a '(&(description=ldapdesk:disabled*)(sshPublicKey=*))' </dev/null |
+  sed -n '/^dn:/p; /^sshPublicKey:/p' > server/disabled-keys.ldif) &&
+{ grep '^dn:' server/disabled-keys.ldif; grep -c '^dn:' server/disabled-keys.ldif; }
+```
+
+把這些人的金鑰都刪掉，會問 `cn=admin` 的密碼。刪掉的留在 `server/disabled-keys.ldif`，之後恢復誰的帳號，可以從裡面找出來還給他：
+
+```bash
+cd /srv/ldapdesk
+awk '/^dn:/{print; print "changetype: modify\ndelete: sshPublicKey\n"}' server/disabled-keys.ldif | server/apply.sh -
+```
+
+再跑一次上一塊，要印出 `0`。然後退回舊的版本：
+
+```bash
+cd /srv/ldapdesk
+from_env() { sed -n "s/^$1=//p" .env | tail -n 1 | sed "s/ #.*//; s/^[\"']//; s/[\"'] *\$//"; }
+docker compose stop
+cp -p before-<新的版本>/{.env,compose.yaml} . &&
+CONFIG=$(from_env LDAPDESK_CONFIG_FILE) && cp -p before-<新的版本>/config.yaml "${CONFIG:-./config.yaml}" &&
 docker compose up -d
 server/acl-backup.sh | docker compose run --rm -T tui acl check
 ```
 
-升級時換過權限規則的話，最後那個會說有差別，一樣照〈改設定〉換回來。
+升級時換過權限規則的話，最後那個會說有差別，一樣照〈改設定〉換回來。退回到 v0.2 或更早的版本，要確定前面的金鑰都刪掉了才換。
 
-舊的版本說「無法開啟資料庫」的話，再把升級前的那份換回來。升級之後的登入紀錄會補上，操作紀錄不會，要看就到 `data.new` 裡找：
+舊的版本說「無法開啟資料庫」的話，再把升級前的那份換回來。升級之後的登入紀錄會補上，操作紀錄不會，要看就到原本的資料夾名稱加上 `.new` 的那一個（平常是 `data.new`）裡找：
 
 ```bash
 cd /srv/ldapdesk
+from_env() { sed -n "s/^$1=//p" .env | tail -n 1 | sed "s/ #.*//; s/^[\"']//; s/[\"'] *\$//"; }
+DATA=$(from_env LDAPDESK_DATA_DIR); DATA=${DATA:-./data}; DATA=${DATA%/}
 docker compose stop
-mv data data.new; cp -a before-<新的版本>/data .
+mv "$DATA" "$DATA.new" && cp -a before-<新的版本>/data "$DATA"
 docker compose up -d
 ```
 
@@ -417,6 +469,8 @@ cd /srv/ldapdesk
 docker compose ps -a
 docker compose logs --tail 20
 ```
+
+表裡的 `config.yaml`、`link_key`、`data` 是平常的位置，`.env` 改過的話換成那裡寫的。
 
 | 看到的 | 怎麼做 |
 |---|---|

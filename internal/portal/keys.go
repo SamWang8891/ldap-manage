@@ -95,7 +95,10 @@ func keysHome(w http.ResponseWriter, r *http.Request) {
 func (s *Site) addKey(w http.ResponseWriter, r *http.Request, p *person, e *directory.Entry) {
 	typed, called := r.PostForm.Get("key"), r.PostForm.Get("called")
 	refuse := func(code int, where string, err error) {
-		x := keysPage{Called: field{Value: called}}
+		x := keysPage{}
+		if sshkey.CanShow(called) { // 也可能貼錯格了
+			x.Called.Value = called
+		}
 		text := s.cfg.Err(err)
 		if x.Private = errors.Is(err, sshkey.ErrPrivateKey); x.Private {
 			x.Called.Value = ""
@@ -113,6 +116,12 @@ func (s *Site) addKey(w http.ResponseWriter, r *http.Request, p *person, e *dire
 	have := e.All("sshPublicKey")
 	k, err := sshkey.Parse(typed)
 	where := "key"
+	if !errors.Is(err, sshkey.ErrPrivateKey) && sshkey.IsPrivate(called) { // 公鑰也填錯的話，要先說的是這個
+		err, where = sshkey.ErrPrivateKey, "called"
+	}
+	if err == nil && !sshkey.CanShow(called) { // 存下去就會顯示在清單上
+		err, where = lang.Err("名稱過長，可能是金鑰的內容。請填寫電腦名稱，例如 work-laptop", "That name is too long and may be part of a key. Enter a computer name, such as work-laptop"), "called"
+	}
 	if err == nil {
 		if k, err = k.Named(called); err != nil {
 			where = "called"

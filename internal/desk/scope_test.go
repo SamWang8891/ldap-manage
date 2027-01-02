@@ -52,6 +52,26 @@ func (l *lab) asked(account string, at time.Time, attrs ...string) {
 	l.ok(l.store.Save(loginlog.Batch{Uses: uses}, store.Position{LastLine: at}))
 }
 
+// not_people 的帳號 DN 不是 uid= 開頭的話，權限規則認不得它，寫了範圍也沒有用，所以不能讓人以為限制了。
+func TestScopeOfOddReader(t *testing.T) {
+	l := newLab(t)
+	l.cfg.NotPeople = append(l.cfg.NotPeople, "t-odd", "t-even")
+	d := l.as("admin.wang")
+	reader := func(attr, name string) string {
+		who := attr + "=" + name + ",ou=hq," + base
+		l.ok(l.root.Create(who, one("objectClass", "inetOrgPerson"), one("uid", name), one("cn", name), one("sn", "x")))
+		t.Cleanup(func() { _ = l.root.Remove(who) })
+		return who
+	}
+	want := scope.Scope{Limited: true, Everyone: true}
+	if _, err := d.SetScope(reader("cn", "t-odd"), want); err == nil || !strings.Contains(err.Error(), "ACL 無法限制此帳號") {
+		t.Errorf("得到 %v", err)
+	}
+	if _, err := d.SetScope(reader("uid", "t-even"), want); err != nil {
+		t.Errorf("寫法對的要可以：%v", err)
+	}
+}
+
 // 新的服務一開始只看得到能用它的人，之後改的馬上有用，而且和畫面說的一樣。
 func TestScopeOfNewService(t *testing.T) {
 	l := newLab(t)

@@ -12,12 +12,13 @@ type Mark struct {
 	Kind    MarkKind
 	At      time.Time
 	By      string
-	Groups  []string // 服務代號
-	Also    []string // 停用時移出的其他群組和 sudo 規則的名字
-	Keys    int      // 停用時刪掉幾把 SSH key。-1 是不知道，以前的標記沒有記
-	Restore bool     // Kind 是 Creating 的時候，是恢復到一半，不是新帳號建到一半
-	Self    bool     // Kind 是 Disabled 的時候，是他自己在自助網站鎖定的，群組都還在
-	Raw     string   // LDAP 裡的原文，刪掉的時候要用一模一樣的值
+	Groups  []string  // 服務代號
+	Also    []string  // 停用時移出的其他群組和 sudo 規則的名字
+	Keys    int       // 停用時刪掉幾把 SSH key。-1 是不知道，以前的標記沒有記
+	Until   time.Time // 停用之前的到期日 (pwdEndTime)，恢復的時候寫回去。沒有、以前的標記、本人自己鎖定的是零值
+	Restore bool      // Kind 是 Creating 的時候，是恢復到一半，不是新帳號建到一半
+	Self    bool      // Kind 是 Disabled 的時候，是他自己在自助網站鎖定的，群組都還在
+	Raw     string    // LDAP 裡的原文，刪掉的時候要用一模一樣的值
 }
 
 type MarkKind string
@@ -29,6 +30,10 @@ const (
 
 // SambaOff 是停用的 sambaAcctFlags。權限規則比的是一模一樣的值，所以大家都用這個。
 const SambaOff = "[DU         ]"
+
+// SelfLockEnd 是本人鎖定自己的時候寫的 pwdEndTime。權限規則只讓他寫這一個值：能寫別的日期的話，偷了密碼的人
+// 先寫一個很久以後的，他就不能鎖定了。什麼時候鎖定的看標記的 at。
+const SelfLockEnd = "20000101000000Z"
 
 const (
 	markPrefix = "ldapdesk:"
@@ -52,6 +57,9 @@ func (m Mark) String() string {
 	}
 	if (m.Kind == Disabled || m.Restore) && m.Keys >= 0 {
 		s += " keys=" + strconv.Itoa(m.Keys)
+	}
+	if m.Kind == Disabled && !m.Until.IsZero() {
+		s += " until=" + m.Until.UTC().Format(markTime)
 	}
 	if m.Self { // 權限規則認的就是這個順序，見 internal/acl 的 lockSelf
 		s += " self=yes"
@@ -89,6 +97,8 @@ func ParseMark(raw string) *Mark {
 			if n, err := strconv.Atoi(v); err == nil && n >= 0 {
 				m.Keys = n
 			}
+		case "until":
+			m.Until, _ = time.Parse(markTime, v)
 		case "restore":
 			m.Restore = v == "yes"
 		case "self":
@@ -100,6 +110,11 @@ func ParseMark(raw string) *Mark {
 
 // SelfLocked 說他是不是自己在自助網站鎖定的。群組都還在，只有密碼和 Samba 停用了。
 func (p *Person) SelfLocked() bool { return p.Mark != nil && p.Mark.Kind == Disabled && p.Mark.Self }
+
+// HalfOff 說他有停用的標記，但是密碼還能登入：只做了一半，或後來用別的工具打開了。
+func (p *Person) HalfOff(now time.Time) bool {
+	return p.Mark != nil && p.Mark.Kind == Disabled && !p.PasswordOff(now)
+}
 
 // findMark 找出標記。正常只會有一個，有兩個的話停用的優先。
 func findMark(descriptions []string) *Mark {
@@ -118,7 +133,8 @@ const RenameMark = markPrefix + "renaming "
 // Rename 是改到一半的帳號名稱。
 type Rename struct {
 	From, To   string
-	Home, Mail bool // 家目錄、email 也換成新名字的
+	Home, Mail bool   // 家目錄、email 也換成新名字的
+	Raw        string // LDAP 裡的原文，刪掉的時候要用一模一樣的值
 }
 
 // Renaming 是這個人改到一半的名字，沒有就是 nil。
@@ -128,7 +144,7 @@ func (p *Person) Renaming() *Rename {
 		if !ok {
 			continue
 		}
-		r := &Rename{}
+		r := &Rename{Raw: v}
 		for _, kv := range strings.Fields(rest) {
 			switch k, v, _ := strings.Cut(kv, "="); k {
 			case "from":

@@ -69,6 +69,15 @@ CREATE TABLE IF NOT EXISTS deleted_person (  -- 刪掉的人。不會過期，�
   PRIMARY KEY (dn, uid_number)
 );`
 
+// oldStrangers 只做一次：v0.4.0 以前看了未知帳號的登入紀錄，操作紀錄會寫下那個名字，而那可能是打在帳號欄的密碼。
+// 換成和現在一樣的寫法。認得的不動：登入成功過、被服務查到過、刪掉的人、服務，和有別的操作紀錄的。
+//
+// user_version 是做過了沒有。舊的程式不看它，所以退回去還能用。lang:same
+const oldStrangers = `UPDATE audit SET target = '未知帳號' WHERE action = '看登入紀錄' AND target <> '全部' AND target NOT LIKE '未知帳號%' AND target NOT LIKE 'cn=%'
+	AND target NOT IN (SELECT uid FROM known_name) AND target NOT IN (SELECT uid FROM deleted_person) AND target NOT IN (SELECT app FROM login_event)
+	AND target NOT IN (SELECT target FROM audit WHERE action <> '看登入紀錄');
+PRAGMA user_version = 1;`
+
 // Store 可以很多個 goroutine 一起用，也可以很多個程式同時開同一個檔案。
 type Store struct{ db *sql.DB }
 
@@ -140,6 +149,9 @@ func setUp(db *sql.DB, wait time.Duration) error {
 	defer cancel()
 	for {
 		_, err := db.ExecContext(ctx, "PRAGMA journal_mode = WAL;"+schema)
+		if err == nil {
+			err = upgrade(ctx, db)
+		}
 		if errors.Is(err, context.DeadlineExceeded) {
 			return lang.Err("已由其他程式鎖定", "locked by another program")
 		}
@@ -148,4 +160,13 @@ func setUp(db *sql.DB, wait time.Duration) error {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+}
+
+func upgrade(ctx context.Context, db *sql.DB) error {
+	var done int
+	if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&done); err != nil || done > 0 {
+		return err
+	}
+	_, err := db.ExecContext(ctx, oldStrangers)
+	return err
 }

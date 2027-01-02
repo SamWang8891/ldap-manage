@@ -20,15 +20,15 @@ func Rows(in Input, p *directory.Person) []Row {
 		rows = append(rows, Row{RowOrg, c.t("組織", "Organization"), c.t("無", "None"), false})
 	}
 	rows = append(rows, c.mailRow(), c.groupRow())
-	if others := c.Snap.OthersOf(p); len(others) > 0 && !p.PasswordOff(in.Now) { // 停用的寫在上面那一列
+	if others := c.Snap.OthersOf(p); len(others) > 0 && (!c.off() || p.SelfLocked()) { // 停用的寫在上面那一列，自己鎖定的那一列和平常一樣
 		rows = append(rows, Row{RowOthers, c.t("其他群組", "Other groups"), c.unmanaged(others), true})
 	}
 	rows = append(rows, c.passwordRow())
 	// 不用 Samba 的人不列。有一邊停用或鎖定的話兩邊都要列，才看得出來是不是都關了
-	if c.usesSamba() || p.HasSamba() && (p.SambaBlocked() || p.PasswordOff(in.Now) || c.passwordLocked()) {
+	if c.usesSamba() || p.HasSamba() && (p.SambaBlocked() || c.off() || c.passwordLocked()) {
 		rows = append(rows, c.sambaRow())
 	}
-	if past := c.expiries(); len(past) > 0 && !p.PasswordOff(in.Now) { // 沒過的不列，那是正常的
+	if past := c.expiries(); len(past) > 0 && !c.off() { // 沒過的不列，那是正常的
 		rows = append(rows, Row{RowExpiry, c.t("到期日", "Expiration"), c.t("已過期：%s", "Expired: %s", c.days(past)), false})
 	}
 	if len(p.SSHKeys) > 0 {
@@ -78,12 +78,12 @@ func (c *checkup) mailRow() Row {
 
 // keysRow 只寫名字。別人叫他刪掉哪一把的時候，要看得出來還在不在。
 func (c *checkup) keysRow() Row {
-	n, open := len(c.p.SSHKeys), c.leftover().keys && c.p.PasswordOff(c.Now)
+	n, open := len(c.p.SSHKeys), c.leftover().keys && c.off()
 	text := c.t("%d 把", lang.N(n, "%d key", "%d keys"), n)
 	switch {
 	case open:
 		text = c.t("仍有%d 把", lang.N(n, "%d key remaining", "%d keys remaining"), n)
-	case c.p.PasswordOff(c.Now):
+	case c.off():
 		text = c.t("保留 %d 把，停用中", lang.N(n, "%d key kept, disabled", "%d keys kept, disabled"), n)
 	}
 	var names []string
@@ -103,7 +103,7 @@ func (c *checkup) keysRow() Row {
 
 func (c *checkup) groupRow() Row {
 	label := c.t("群組", "Groups")
-	if c.p.PasswordOff(c.Now) && !c.p.SelfLocked() { // 自己鎖定的，群組都還在，和平常一樣列
+	if c.off() && !c.p.SelfLocked() { // 自己鎖定的，群組都還在，和平常一樣列
 		places := c.leftover().places
 		if others := c.Snap.OthersOf(c.p); len(others) > 0 { // 停用不會動這些，所以不算沒做完，但是不能說都移除了
 			places = append(places, c.unmanaged(others))
@@ -145,9 +145,11 @@ func (c *checkup) passwordRow() Row {
 		return row(true, c.t("已停用", "Disabled"))
 	case c.passwordLocked():
 		return row(true, c.t("已由其他工具鎖定", "Locked by another tool"))
+	case p.HalfOff(c.Now):
+		return row(false, c.t("仍可登入", "Can still sign in"))
 	case p.PwdReset && p.PwdChanged.IsZero():
 		return row(false, c.t("未設定", "Not set"))
-	case p.PwdReset && c.ByHand:
+	case p.PwdReset && (c.ByHand || c.noLink() && c.lastChange() != nil && c.lastChange().Ours()):
 		set := c.t("%s設定", "Set %s", c.clock(p.PwdChanged))
 		if by := c.changedBy(); by != "" {
 			set = c.t("%s由%s設定", "Set %s by %s", c.clock(p.PwdChanged), by)
@@ -184,7 +186,7 @@ func (c *checkup) changedBy() string {
 
 func (c *checkup) sambaRow() Row {
 	row := func(ok bool, text string) Row { return Row{RowSamba, c.t("Samba 密碼", "Samba password"), text, ok} }
-	switch off := c.p.PasswordOff(c.Now) || c.passwordLocked(); {
+	switch off := c.off() || c.passwordLocked(); {
 	case !c.p.HasSamba(): // 本來就登不進去，停用的人這樣就對了
 		return row(off, c.t("未設定，缺少 Samba 屬性", "Not set, missing Samba attributes"))
 	case off && c.p.SambaOff():

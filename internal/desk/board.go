@@ -28,7 +28,7 @@ type Board struct {
 	LogAt time.Time // 最後一行 log 的時間。零值代表這台看不到登入紀錄
 
 	d      *Desk
-	logs   []loginlog.Event             // 全部的人最近 24 小時的，舊的在前
+	logs   []loginlog.Event             // 全部的人最近 24 小時的，舊的在前。連著的成功只有最後一次，見 store.LoginsToCheck
 	byName map[string][]loginlog.Event  // 帳號或 email → 他的，舊的在前
 	people map[string]*directory.Person // 整理過的 DN → 人
 	set    map[string][]loginlog.Event  // 整理過的 DN → 現在的密碼是誰設的。只有還沒換成自己的密碼的人
@@ -37,10 +37,12 @@ type Board struct {
 	hand map[string]bool     // 整理過的 DN → 現在的密碼是有人直接設的，不是連結
 	lost map[string]bool     // 整理過的 DN → 沒有人有連結：換了一次性密碼但是中間斷了，或是有人讓舊連結完全失效了
 	cut  map[string]bool     // 整理過的 DN → 上面說的第二種
+	link map[string]bool     // 整理過的 DN → 操作紀錄裡有給過連結，時間也對得上現在的密碼。沒有的話不能當成他手上有連結
 
 	checked []string   // 見 Checked
 	help    *helpers   // 要請別人的時候，是哪些人
 	hashes  *hashCount // Server 問到的，換語言的時候不用再問
+	stray   *[]directory.StrayScope
 }
 
 // hashCount 是登入的人讀得到幾個別人的 NT hash。more 是還有更多，沒有數完。
@@ -79,7 +81,7 @@ func (b *Board) LoadLogins() error {
 	if err != nil {
 		return err
 	}
-	logs, err := b.d.o.Store.Logins(store.LoginQuery{Since: b.d.o.Now().Add(-day)})
+	logs, err := b.d.o.Store.LoginsToCheck(b.d.o.Now().Add(-day))
 	if err != nil {
 		return err
 	}
@@ -121,6 +123,7 @@ func (b *Board) LoadLogins() error {
 
 const (
 	sameTime = 5 * time.Second // LDAP 和 log 記的時間最多差多少
+	linkTime = 5 * time.Minute // 換了一次性密碼之後，操作紀錄最晚多久才寫。整個動作做完才記，加很多服務的話會晚一點
 
 	// 這兩個放在找不到原本的 DN 的紀錄裡。只要和現在的位置不一樣就好，不用知道原本在哪裡
 	movedDN   = "moved"
@@ -191,7 +194,7 @@ func (b *Board) setByAudits(people []*directory.Person) error {
 			case a.Action != actMoved && (a.Action == actPassword) != b.hand[dn.Key(p.DN)]: // 才給連結，又直接設了一個
 			case a.Action == actMoved && found != nil: // 連結跟著失效
 				found.DN = movedDN
-			case a.Action != actMoved && found == nil && after < 5*time.Minute: // 整個動作做完才記，加很多服務的話會晚一點
+			case a.Action != actMoved && found == nil && after < linkTime: // 整個動作做完才記，加很多服務的話會晚一點
 				found = &loginlog.Event{At: p.PwdChanged, UID: p.UID, App: "ldapdesk-" + a.Via, What: loginlog.PasswordChanged, By: a.Actor}
 				if a.Target != p.UID {
 					found.DN = renamedDN
@@ -206,7 +209,7 @@ func (b *Board) setByAudits(people []*directory.Person) error {
 	return nil
 }
 
-// findLost 找出換了一次性密碼、但是連結沒有給任何人看到的人。登入紀錄只知道密碼換了，會說成給過他連結。
+// findLost 找出換了一次性密碼、但是連結沒有給任何人看到的人，和真的給過連結的人 (link)。登入紀錄只知道密碼換了。
 func (b *Board) findLost() error {
 	oldest := b.oldestReset()
 	if oldest.IsZero() {
@@ -216,14 +219,14 @@ func (b *Board) findLost() error {
 	if err != nil {
 		return err
 	}
-	b.lost, b.cut = map[string]bool{}, map[string]bool{}
+	b.lost, b.cut, b.link = map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, p := range b.Snap.People {
 		if !p.PwdReset || p.PwdChanged.IsZero() {
 			continue
 		}
 		failed, given, cut := false, false, false
 		for _, a := range audits { // 新的在前面
-			if after := a.At.Sub(p.PwdChanged); !slices.Contains(b.was[dn.Key(p.DN)], a.Target) || after < -sameTime || after >= 5*time.Minute {
+			if after := a.At.Sub(p.PwdChanged); !slices.Contains(b.was[dn.Key(p.DN)], a.Target) || after < -sameTime || after >= linkTime {
 				continue
 			}
 			if cut = a.Action == actExpire; cut { // 沒有全部做完也一樣，密碼已經換掉了，更早給的都不能用
@@ -236,6 +239,7 @@ func (b *Board) findLost() error {
 		})
 		lost := (failed || cut) && !given && !theirs && !b.hand[dn.Key(p.DN)] // 直接設過密碼的話，他手上有的是那一個
 		b.lost[dn.Key(p.DN)], b.cut[dn.Key(p.DN)] = lost, lost && cut
+		b.link[dn.Key(p.DN)] = given && !theirs && !b.hand[dn.Key(p.DN)]
 	}
 	return nil
 }
@@ -258,6 +262,19 @@ func (d *Desk) logAt() (time.Time, error) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	return at, err
+}
+
+// today 是這個人最近 24 小時的每一筆，舊的在前。loginsOf 少了連著的成功，只能拿來看有什麼問題。
+func (b *Board) today(p *directory.Person) []loginlog.Event {
+	if b.d.o.Store == nil {
+		return nil
+	}
+	events, err := b.loginsSince(p, b.d.o.Now().Add(-day))
+	if err != nil { // 剛剛才讀過，先用手上的
+		return b.loginsOf(p)
+	}
+	slices.Reverse(events)
+	return events
 }
 
 // loginsOf 是這個人最近 24 小時的，舊的在前。有的服務用 email 登入，所以兩個都找。
@@ -288,7 +305,7 @@ func (b *Board) input(p *directory.Person) diagnose.Input {
 	d := b.d
 	in := diagnose.Input{
 		Cfg: d.cfg, Snap: b.Snap, Logins: b.own(p), LogAt: b.LogAt, ShowIP: d.rights.In(p.Org) == Admin, Now: d.o.Now(),
-		Changes: b.notOthers(p, b.set[dn.Key(p.DN)]), LinkLost: b.lost[dn.Key(p.DN)], LinkOff: b.cut[dn.Key(p.DN)], ByHand: b.hand[dn.Key(p.DN)], Me: d.uid, Names: b.whoHelps().names,
+		Changes: b.notOthers(p, b.set[dn.Key(p.DN)]), LinkLost: b.lost[dn.Key(p.DN)], LinkOff: b.cut[dn.Key(p.DN)], Linked: b.link[dn.Key(p.DN)], ByHand: b.hand[dn.Key(p.DN)], Me: d.uid, Names: b.whoHelps().names,
 	}
 	if d.rights.In(p.Org) != Admin {
 		in.Admin = b.whom(Admin, p).String()
@@ -523,7 +540,7 @@ func (b *Board) View(uid string) (*View, error) {
 			v.Sudo = append(v.Sudo, r.CN)
 		}
 	}
-	events := b.loginsOf(p)
+	events := b.today(p)
 	v.Locked = b.lockedSpans(p, events)
 	v.Failures, v.Unseen, v.Fine = b.failures(events), b.unseen(p), v.fine()
 	for _, e := range slices.Backward(events) {
@@ -532,6 +549,19 @@ func (b *Board) View(uid string) (*View, error) {
 		}
 	}
 	return v, nil
+}
+
+// Held 是他現在有的管理權限。從主要群組來的會寫出來，不然在群組的名單上找不到他。
+func (v *View) Held() (out []string) {
+	for _, x := range v.Duties {
+		switch {
+		case x.Has:
+			out = append(out, x.Name)
+		case x.Primary:
+			out = append(out, directory.PrimaryName(v.lang, x.Name))
+		}
+	}
+	return out
 }
 
 // Shown 是他的頁面上要寫的問題。Problems 是全部，給名單和程式用。
@@ -756,6 +786,17 @@ func (b *Board) Server() (findings []diagnose.Finding, note string, err error) {
 		b.hashes = &hashes
 	}
 	in := diagnose.ServerInput{Cfg: d.cfg, Snap: b.Snap, Logins: b.logs, LogAt: b.LogAt, Hashes: hashes.n, MoreHashes: hashes.more, Now: d.o.Now()}
+	if in.Signed, err = d.signed(); err != nil {
+		return nil, "", err
+	}
+	if b.stray == nil {
+		stray, err := d.conn.StrayScopes()
+		if err != nil {
+			return nil, "", err
+		}
+		b.stray = &stray
+	}
+	in.Stray = *b.stray
 	findings = diagnose.Server(in)
 	b.checked = diagnose.Checked(in, findings)
 	unknown, fine, err := d.unknownFields()
@@ -806,6 +847,7 @@ type Member struct {
 	Broken    bool   // 在名單裡，但是沒有生效
 	Off       bool   // 停用中
 	Gone      bool   // 寫的是一個人，但是已經沒有這個人了
+	Primary   bool   // 名單上沒有他，是他的主要群組
 }
 
 // Groups 是每個群組有誰，只有系統管理員能看。
@@ -815,8 +857,12 @@ func (b *Board) Groups() ([]GroupList, error) {
 		return nil, b.d.onlyAdmin()
 	}
 	now := d.o.Now()
+	known, entries := s.Known()
 	member := func(p *directory.Person, raw string) Member {
 		if p == nil {
+			if known[strings.ToLower(raw)] || entries[dn.Key(raw)] { // 不是使用者，但是真的有，例如 Samba 的電腦
+				return Member{UID: raw}
+			}
 			attr, _ := dn.First(raw)
 			// 主機自己的帳號 (root、ubuntu) 本來就不在 LDAP 裡
 			return Member{UID: raw, Gone: attr == "uid" || attr == "" && !diagnose.NotName(raw) && !d.cfg.IsReserved(strings.ToLower(raw))}
@@ -865,6 +911,15 @@ func (b *Board) Groups() ([]GroupList, error) {
 	for _, g := range s.Posix {
 		l := names(HostGroups, g.CN, g.DN, "", g.Members)
 		l.Name = s.PosixName(g)
+		if g.GIDNumber != d.cfg.Account.GIDNumber { // 預設的那個每個人都是，列出來只會找不到真的加進去的
+			for _, p := range s.People {
+				if slices.Contains(s.PrimaryOf(p), g) {
+					x := member(p, p.UID)
+					x.Primary = true
+					l.Members = append(l.Members, x)
+				}
+			}
+		}
 		out = append(out, l)
 	}
 	for _, r := range s.Sudo {

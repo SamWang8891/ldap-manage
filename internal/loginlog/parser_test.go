@@ -259,3 +259,53 @@ func TestTime(t *testing.T) {
 		t.Errorf("要存成 UTC，精確到微秒：%v、%v", e, p.LastAt())
 	}
 }
+
+// 沒有人用的名字可能是打在帳號欄的密碼，過了期限狀態裡就不能還有。認得的和還沒到期的都要留著。
+func TestForgetStrangers(t *testing.T) {
+	p := NewParser(load(t))
+	for _, l := range script(
+		service(0, 1, "10.0.0.5", "gitlab"), search(1, 1, 1, member("gitlab", "typed-search"), 0), search(2, 1, 2, member("gitlab", "jh.lin"), 1),
+		`3 conn=1 op=3 SRCH base="{B}" scope=2 deref=0 filter="`+member("gitlab", "typed-waiting")+`"`, // 沒有結果
+		`4 conn=2 op=0 BIND dn="uid=typed-bind,{E}" method=128`,
+		bind(5, 3, 0, "uid=typed-noip,{E}", 49), // 沒看到 ACCEPT，還在等 IP
+		bind(6, 4, 0, "uid=ming.wang,{E}", 0), login(7, 5, "10.0.0.6", "ming.wang", 49),
+	) {
+		p.Line(l)
+	}
+	for i := range 6 {
+		for _, l := range script(login(float64(10+i), 10+i, "10.0.0.6", "typed-locked", 49)) {
+			p.Line(l)
+		}
+	}
+	known := map[string]bool{"jh.lin": true}
+	has := func(b []byte) string {
+		var out []string
+		for _, name := range []string{"typed-search", "typed-waiting", "typed-bind", "typed-noip", "typed-locked", "jh.lin", "ming.wang", "cn=gitlab"} {
+			if strings.Contains(string(b), name) {
+				out = append(out, name)
+			}
+		}
+		return strings.Join(out, " ")
+	}
+	state := func() []byte {
+		b, err := p.MarshalJSON()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	const all = "typed-search typed-waiting typed-bind typed-noip typed-locked jh.lin ming.wang cn=gitlab"
+	if p.Forget(day, known); has(state()) != all {
+		t.Errorf("還沒到期就忘了：剩 %s", has(state()))
+	}
+	clean, err := WithoutStrangers(state(), map[string]bool{"jh.lin": true, "ming.wang": true})
+	if err != nil || has(clean) != "jh.lin ming.wang cn=gitlab" {
+		t.Errorf("放進備份的有 %s，%v", has(clean), err)
+	}
+	if q := NewParser(load(t)); q.UnmarshalJSON(clean) != nil || q.NextID != p.NextID || len(q.Conns) != len(p.Conns) {
+		t.Error("拿掉之後還要能接著讀")
+	}
+	if p.Forget(day.Add(time.Hour), known); has(state()) != "jh.lin ming.wang cn=gitlab" { // ming.wang 剛剛登入成功，還沒存進資料庫
+		t.Errorf("過期的沒有忘掉：剩 %s", has(state()))
+	}
+}

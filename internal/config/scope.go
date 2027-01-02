@@ -93,6 +93,11 @@ func (c *Config) ScopePlace(entry string) (at, member string) {
 // secretAttrs 是密碼和 hash，哪一個範圍都不能放。
 var secretAttrs = []string{"userPassword", "sambaNTPassword", "sambaLMPassword", "sambaPasswordHistory", "pwdHistory", "userPKCS12"}
 
+// SecretAttr 說這個欄位放的是不是密碼或 hash。
+func SecretAttr(name string) bool {
+	return slices.ContainsFunc(secretAttrs, func(s string) bool { return strings.EqualFold(s, name) })
+}
+
 // memberAttrs 裡面寫的是別人。規則會一個一個值看是不是看得到的人，寫進 see 的話就全部看到了。
 var memberAttrs = []string{"uniqueMember", "member", "memberUid", "sudoUser", "owner", "manager", "secretary", "seeAlso", "roleOccupant", "creatorsName", "modifiersName"}
 
