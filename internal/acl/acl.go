@@ -32,9 +32,9 @@ const DisabledMark = "ldapdesk:disabled"
 // renamingMark 是改帳號名稱改到一半的標記。接著做的人會照它換掉群組裡的名字，所以只有系統管理員能寫。
 const renamingMark = "ldapdesk:renaming"
 
-// state 是看得出誰剛換過密碼、誰手上有還沒用的密碼連結、誰被鎖住的欄位。
+// State 是看得出誰剛換過密碼、誰手上有還沒用的密碼連結、誰被鎖住的欄位。
 // 管理員剛改過誰也算：剛產生連結的人，modifiersName 就是那個管理員。
-const state = "pwdReset,pwdChangedTime,pwdAccountLockedTime,pwdFailureTime,sambaPwdLastSet,modifiersName"
+var State = []string{"pwdReset", "pwdChangedTime", "pwdAccountLockedTime", "pwdFailureTime", "sambaPwdLastSet", "modifiersName"}
 
 // changed 是什麼時候改過。sssd 要看這個才知道哪些人有變，所以服務帳號還讀得到。
 const changed = "modifyTimestamp,entryCSN"
@@ -201,10 +201,10 @@ func (b *builder) adminOnlyGroups(o config.Org) []string {
 	return out
 }
 
-// recent 擋住 state：知道誰正在等密碼連結的人，可以算好時間寄假的連結給他。
+// recent 擋住 State：知道誰正在等密碼連結的人，可以算好時間寄假的連結給他。
 // 看得到的人用 break 往下走，能不能改還是看後面的規則。
 func (b *builder) recent(services *limits) {
-	admin := group(b.c.Access.Admins) + " break"
+	admin, state := group(b.c.Access.Admins)+" break", strings.Join(State, ",")
 	if readers := b.c.NTHashReaders(); len(readers) > 0 {
 		b.say("上次變更密碼的時間：Samba 沒有這個會要求每個人改密碼，所以讀得到 NT hash 的服務也讀得到")
 		for i, r := range readers {

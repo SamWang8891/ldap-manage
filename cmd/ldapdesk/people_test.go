@@ -234,7 +234,7 @@ func TestLogins(t *testing.T) {
 	t.Parallel()
 	h := sampleHost(t)
 	r := h.as("admin.wang", "logins", "ming.wang")
-	r.want(0, "12/23 23:59  Mantis        成功                    127.0.0.1   conn=1009\n", "")
+	r.want(0, "12/23 23:59  Mantis        成功                    127.0.0.1 (這台電腦)   conn=1009\n", "")
 	if !strings.Contains(r.out, "GitLab        密碼錯誤   ← 自此鎖定   127.0.0.1") {
 		t.Errorf("要看得出是哪一次鎖的，得到\n%s", r.out)
 	}

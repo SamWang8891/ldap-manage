@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"ldapdesk/internal/acl"
 	"ldapdesk/internal/config"
 	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
@@ -80,8 +81,8 @@ func (d *Desk) opens(f config.ScopeField, attr string) bool {
 	})
 }
 
-// passwordStatus 是密碼狀態。沒有限制的服務帳號反而讀不到，有範圍的照勾的 (internal/acl 的 state)。
-var passwordStatus = []string{"pwdReset", "pwdChangedTime", "pwdAccountLockedTime", "pwdFailureTime", "sambaPwdLastSet", "modifiersName"}
+// passwordStatus 是密碼狀態。沒有限制的服務帳號反而讀不到，有範圍的照勾的。
+var passwordStatus = acl.State
 
 // canRead 說這個範圍讀不讀得到這個欄位。nt 是設定檔准它讀 NT hash。
 func (d *Desk) canRead(s scope.Scope, attr string, nt bool) bool {

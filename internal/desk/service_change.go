@@ -53,10 +53,20 @@ func (d *Desk) recently(x *ServiceAccount) string {
 	return ""
 }
 
+// ruled 說權限規則認不認得這個 not_people 的帳號 (internal/acl 的 limits)。規則比的是這個寫法的 DN，別的寫了範圍也沒有用，它還是看得到每一個人。
+func (d *Desk) ruled(account string) bool {
+	return slices.ContainsFunc(d.cfg.Orgs, func(o config.Org) bool {
+		return slices.ContainsFunc(d.cfg.NotPeople, func(n string) bool { return dn.Equal(account, dn.Join("uid", n, o.OU)) })
+	})
+}
+
 // cleanScope 拿掉不能有的，補上它自己的服務。
 func (d *Desk) cleanScope(s *directory.Snapshot, x *ServiceAccount, want scope.Scope) (scope.Scope, error) {
 	if !want.Limited {
 		return scope.Scope{}, nil
+	}
+	if x.Reader && !d.ruled(x.DN) {
+		return want, refuse(NotNow, "ACL 無法限制此帳號。DN 需以 uid= 開頭，並直接位於組織的 OU 底下，目前為%s", "The ACL can't limit this account. Its DN must start with uid= and be directly in an organization's OU. It's now %s", x.DN)
 	}
 	want.Own = nil
 	if x.Group != "" {

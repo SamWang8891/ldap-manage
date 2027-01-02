@@ -215,7 +215,7 @@ func TestLogins(t *testing.T) {
 		}
 	}
 	b.press("此帳號的登入").want(200, "共 1 筆")
-	if list, err := l.store.Audits(store.AuditQuery{}); err != nil || strings.Contains(fmt.Sprint(list), "my.secret.word") || !strings.Contains(fmt.Sprint(list), "不存在的帳號 #") {
+	if list, err := l.store.Audits(store.AuditQuery{}); err != nil || strings.Contains(fmt.Sprint(list), "my.secret.word") || !strings.Contains(fmt.Sprint(list), "未知帳號 #") {
 		t.Errorf("操作紀錄裡有他打的字：%+v %v", list, err)
 	}
 	b.open("/logins?what=failed").press("依使用者").press("cn=admin "+clock(7)).want(200, "共 1 筆", "cn=admin 是管理帳號，不是使用者")

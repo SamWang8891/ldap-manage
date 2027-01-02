@@ -145,7 +145,7 @@ func TestLoginsByName(t *testing.T) {
 		targets = append(targets, a.Target)
 	}
 	slices.Sort(targets)
-	if want := []string{uid, "vpn", "不存在的帳號", "不存在的帳號 #1", "全部"}; !slices.Equal(targets, want) {
+	if want := []string{uid, "vpn", "全部", "未知帳號", "未知帳號 #1"}; !slices.Equal(targets, want) {
 		t.Errorf("記了 %q，應該是 %q", targets, want)
 	}
 

@@ -302,14 +302,14 @@ func (b *Board) AllLogins(f LoginFilter) ([]Login, error) {
 	return b.query(q, true, who, nil)
 }
 
-// everyone 是操作紀錄裡，沒有指定看誰的登入紀錄。stranger 是看了不存在的帳號的，後面接 Numbered。
+// everyone 是操作紀錄裡，沒有指定看誰的登入紀錄。stranger 是看了未知帳號的，後面接 Numbered。
 // 存進資料庫的，不跟著語言變。lang:same
-const everyone, stranger = "全部", "不存在的帳號"
+const everyone, stranger = "全部", "未知帳號"
 
 // TargetName 是操作紀錄裡的對象在畫面上怎麼寫。
 func TargetName(l lang.Lang, target string) string {
 	if rest, ok := strings.CutPrefix(target, stranger); ok {
-		return l.T("不存在的帳號%s", "No such account%s", rest)
+		return l.T("未知帳號%s", "Unknown account%s", rest)
 	}
 	return target
 }

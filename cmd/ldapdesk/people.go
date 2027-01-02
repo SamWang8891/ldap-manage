@@ -190,10 +190,10 @@ func (a *app) logins(args []string) (int, error) {
 	}
 	texts := tui.LoginTexts(s.cfg, list, a.now())
 	wide := tui.Widest(0, texts, func(s string) string { return s })
-	ip := tui.Widest(0, list, func(l desk.Login) string { return l.IP })
+	ip := tui.Widest(0, list, desk.Login.Source)
 	for i, line := range texts {
 		if ip > 0 { // 看不到來源的人整欄都沒有
-			line = tui.Fit(line, wide) + "   " + tui.Fit(tui.Clean(list[i].IP), ip)
+			line = tui.Fit(line, wide) + "   " + tui.Fit(tui.Clean(list[i].Source()), ip)
 		}
 		if list[i].Conn != "" {
 			line += "   conn=" + list[i].Conn

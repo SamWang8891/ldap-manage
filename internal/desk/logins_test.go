@@ -183,14 +183,14 @@ func TestStrangerNotInAudit(t *testing.T) {
 	for _, a := range slices.Backward(list) {
 		got = append(got, a.Target)
 	}
-	if want := []string{"不存在的帳號 #3", "不存在的帳號 #3", "不存在的帳號 #4", "moved.away", "不存在的帳號", "不存在的帳號"}; !slices.Equal(got, want) {
+	if want := []string{"未知帳號 #3", "未知帳號 #3", "未知帳號 #4", "moved.away", "未知帳號", "未知帳號"}; !slices.Equal(got, want) {
 		t.Errorf("記了 %q\n應該是 %q", got, want)
 	}
-	if got := TargetName(lang.EN, got[0]) + "|" + TargetName(lang.ZH, got[0]) + "|" + TargetName(lang.EN, "moved.away"); got != "No such account #3|不存在的帳號 #3|moved.away" {
+	if got := TargetName(lang.EN, got[0]) + "|" + TargetName(lang.ZH, got[0]) + "|" + TargetName(lang.EN, "moved.away"); got != "Unknown account #3|未知帳號 #3|moved.away" {
 		t.Errorf("畫面上寫 %s", got)
 	}
 	// 用操作紀錄裡寫的也找得回那幾筆操作
-	if list, err := b.Audits(AuditFilter{Target: "不存在的帳號 #3", Action: sawLogins}); err != nil || len(list) != 2 {
+	if list, err := b.Audits(AuditFilter{Target: "未知帳號 #3", Action: sawLogins}); err != nil || len(list) != 2 {
 		t.Errorf("找到 %d 筆，%v", len(list), err)
 	}
 
