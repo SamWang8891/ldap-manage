@@ -13,6 +13,10 @@ import (
 
 var reIndex = regexp.MustCompile(`^\{\d+\}`)
 
+// reImage 是 image 自己加在最前面的規則，最多兩條，只給容器裡從 ldapi:/// 連進來的。
+// 整條都要對得上：後面多寫一個「by users read」的話，就不是 image 加的，要列出來。
+var reImage = regexp.MustCompile(`^to ([^ "]|"[^"]*")+( [^ "=]+(\.[a-z]+)?=([^ "]|"[^"]*")+)* by (dn\.exact="gidNumber=0\+uidNumber=0,cn=peercred,cn=external,cn=auth" )?sockurl\.exact="ldapi:///" [a-z]+ by \* break$`)
+
 // Check 比對線上的規則和設定檔產生的，回傳哪裡不一樣，一樣就是空的。
 // r 是 slapd/acl-backup.sh 的輸出。
 func Check(c *config.Config, r io.Reader) ([]string, error) {
@@ -32,9 +36,8 @@ func Check(c *config.Config, r io.Reader) ([]string, error) {
 	if !strings.EqualFold(content, "TRUE") {
 		out = append(out, c.T("olcAddContentAcl 未啟用，建立資料時不會檢查各屬性的權限", "olcAddContentAcl is off, so attribute permissions aren't checked when an entry is created"))
 	}
-	// 這兩條是 image 自己加在最前面的，只給容器裡的 root 用
 	skipped := 0
-	for skipped < len(have) && strings.Contains(have[skipped], `sockurl.exact="ldapi:///"`) {
+	for skipped < min(2, len(have)) && reImage.MatchString(have[skipped]) {
 		skipped++
 	}
 	have = have[skipped:]

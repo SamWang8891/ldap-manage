@@ -30,6 +30,9 @@ const (
 // SambaOff 是停用的 sambaAcctFlags。權限規則比的是一模一樣的值，所以大家都用這個。
 const SambaOff = "[DU         ]"
 
+// SelfLockEnd 是本人鎖定自己的時候寫的 pwdEndTime。權限規則只讓他寫這一個值，真正的時間在標記裡。
+const SelfLockEnd = "20000101000000Z"
+
 const (
 	markPrefix = "ldapdesk:"
 	markTime   = "20060102T150405Z"

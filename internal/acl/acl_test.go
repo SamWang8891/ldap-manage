@@ -61,6 +61,8 @@ func TestCheck(t *testing.T) {
 		return out
 	}
 	sock := []string{`to * by sockurl.exact="ldapi:///" manage by * break`, `to dn.base="" by sockurl.exact="ldapi:///" read by * break`}
+	root := `by dn.exact="gidNumber=0+uidNumber=0,cn=peercred,cn=external,cn=auth" sockurl.exact="ldapi:///" write by * break`
+	image := []string{"to attrs=entry,objectClass " + root, `to filter="(objectClass=pwdPolicyChecker)" attrs=pwdCheckModule,pwdUseCheckModule,pwdCheckModuleArg ` + root}
 	replaceFirst := func(old, new string) []string {
 		r := fresh()
 		for i := range r {
@@ -80,6 +82,10 @@ func TestCheck(t *testing.T) {
 	}{
 		{"一樣", backup(fresh()), nil},
 		{"image 自己加的兩條", backup(append(sock, fresh()...)), nil},
+		{"image 2.6.10 加的兩條", backup(append(image, fresh()...)), nil},
+		{"同一條裡還給了別人", backup(append([]string{`to * by sockurl.exact="ldapi:///" manage by users read by * break`}, fresh()...)), []string{"多出規則（{0}）"}},
+		{"後面不是 break", backup(append([]string{`to * by sockurl.exact="ldapi:///" manage by * read`}, fresh()...)), []string{"多出規則（{0}）"}},
+		{"第三條", backup(append([]string{sock[0], sock[1], sock[0]}, fresh()...)), []string{"多出規則（{2}）"}},
 		{"base64", strings.Replace(backup(fresh()), "olcAccess: "+all[0].Text, "olcAccess:: "+base64.StdEncoding.EncodeToString([]byte("{0}"+all[0].Text)), 1), nil},
 		{"換行和多的空白", strings.Replace(backup(fresh()), " by self none", "\n   by   self none", 1), nil},
 		{"少一條", backup(append(fresh()[:4:4], fresh()[5:]...)), []string{"缺少規則"}},

@@ -104,15 +104,22 @@ func (l *limits) named(uid string) (out []string) {
 	return out
 }
 
-const hashes = "sambaNTPassword,sambaLMPassword,sambaPasswordHistory,pwdHistory"
+// gone 放在最前面：帳號刪掉之後，還開著的連線什麼都看不到。範圍寫在它自己的資料裡，少了那筆資料，後面的規則會當成沒有限制。
+func (l *limits) gone() {
+	l.b.say("服務帳號刪掉之後，還開著的連線什麼都看不到")
+	l.rule("*", l.by("user/objectClass", "break"), l.all("none"))
+}
 
-// hashes 擋在 NT hash 那一條的前面：有限制的只剩下看得到的人的 NT hash。
+// secrets 是誰都不能讀的，寫了 nt_hash 的也一樣。userPKCS12 裡面有私鑰。
+const secrets = "sambaLMPassword,sambaPasswordHistory,pwdHistory,userPKCS12"
+
+// hashes 擋在 NT hash 那一條的前面：有限制的只剩下看得到的人的 NT hash，而且就算在管理用的群組裡也不能寫。
 func (l *limits) hashes() {
 	l.b.say("服務帳號的範圍：有限制的服務帳號，就算設定檔寫了 nt_hash，也只看得到範圍裡的人的 NT hash")
 	l.rule("attrs=sambaNTPassword",
 		l.by(fmt.Sprintf("(%s) + %s + (this/-1 & %s)", l.has(scope.See+scope.NTHash), l.sees("this"), l.orgs), "break"),
 		l.limited("none"))
-	l.rule("attrs="+strings.TrimPrefix(hashes, "sambaNTPassword,"), l.limited("none"))
+	l.rule("attrs="+secrets, l.limited("none"))
 }
 
 // free 是沒有限制的服務帳號，在這裡就決定完，後面的都不用看。
@@ -174,7 +181,7 @@ func (l *limits) rules() {
 	l.rule("*", l.by(fmt.Sprintf("%s + (this/-1 & %s)", l.sees("this"), l.orgs), "break"), l.limited("none"))
 
 	l.b.say("服務帳號可以改的：", c.Labels.Admin, "、受保護的人、", c.Labels.Manager, "、", c.Labels.Helpdesk, "和停用的人，勾了什麼都不能改")
-	alive := `filter="(!(|(sambaAcctFlags=[DU         ])(description=` + DisabledMark + `*)))"`
+	alive := `filter="(!` + disabled + `)"`
 	change := func(what, id, access string) {
 		l.rule(alive+" "+what, l.by(fmt.Sprintf("(%s) + %s", l.has(scope.Change+id), l.others), "break"), l.by(l.has(scope.Change+id), access))
 	}
@@ -245,9 +252,17 @@ func (l *limits) members(entry string) {
 		return
 	}
 	at, value, people := l.at(entry)+" attrs="+attr, "^([^]]+)$", l.named("${v1}")
+	// 不是人的帳號在資料裡看不到，名單裡也不能看到。sudo 的不擋：「!他」看不到的話，反而變成他可以
+	if not := l.b.c.NotPeople; len(not) > 0 && entry != config.EntrySudo {
+		who := "^" + either(not) + "$"
+		if entry == config.EntryGroups {
+			who = "^([^,]*[+])?uid=" + either(not) + "[,+]"
+		}
+		l.rule(fmt.Sprintf(`%s val.regex="%s"`, at, who), l.limited("none"))
+	}
 	switch entry {
-	case config.EntryGroups:
-		people = []string{l.sees("[${v1}]")}
+	case config.EntryGroups: // 名單裡也會有服務帳號和別的群組，看得到全部的人不包含它們，所以只看組織底下的
+		value, people = "^([^]]+,"+l.b.people+")$", []string{l.sees("[${v1}]")}
 	case config.EntrySudo: // 前面有 ! 的是「他不行」，看不到的話反而變成可以。ALL、群組和數字不是在說哪個人的名字
 		value = "^!*([^]]+)$"
 		l.rule(at+` val.regex="^!*(ALL$|[%+#])"`, l.by(open, "read"))

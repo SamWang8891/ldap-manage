@@ -50,6 +50,11 @@ yes "建人"              newp "$MGR" new.one "$E" 50001
 yes "建人時就要求改密碼" newp "$MGR" new.two "$E" 50002 10000 new.two@example.org 'pwdReset: TRUE'
 yes "改名字"            mod "$MGR" "uid=new.one,$E" 'replace: displayName' 'displayName: zz'
 yes "記狀態、清狀態"    mod "$MGR" "uid=new.one,$E" 'add: description' 'description: ldapdesk:creating at=x by=mgr.mei groups=mantis' - 'delete: description' 'description: ldapdesk:creating at=x by=mgr.mei groups=mantis'
+M='ldapdesk:renaming from=admin.wang to=new.one home=no mail=no'
+for x in "$M" "${M/renaming/RENAMING}" "  $M"; do no50 "寫變更帳號名稱的標記 [$x]" mod "$MGR" "uid=new.one,$E" 'add: description' "description: $x"; done
+no50 "整個換成它"       mod "$MGR" "uid=new.one,$E" 'replace: description' "description: $M"
+no50 "建人時就帶著它"   newp "$MGR" new.mark "$E" 50021 10000 new.mark@example.org "description: $M"
+yes "系統管理員可以寫、可以拿掉" mod "$SYS" "uid=new.one,$E" 'add: description' "description: $M" - 'delete: description' "description: $M"
 yes "加進一般 app 群組" join "$MGR" app-mantis "uid=new.one,$E"
 yes "移出一般 app 群組" leave "$MGR" app-mantis "uid=new.one,$E"
 yes "設一次性密碼"      ldappasswd $MGR -s Temp-Set-Password "uid=new.one,$E"
@@ -91,6 +96,11 @@ join "$ADM" app-harbor-admins "uid=left.app,$E" >/dev/null
 no50 "建名字還留在系統管理員群組的人"      newp "$MGR" left.group "$E" 50011
 no50 "建名字還留在 sudo 規則的人"     newp "$MGR" left.sudo "$E" 50012
 no50 "建名字還留在 app 群組的人"      newp "$MGR" left.app "$E" 50013
+printf 'dn: cn=by-number,ou=SUDOers,%s\nobjectClass: sudoRole\ncn: by-number\nsudoHost: ALL\nsudoUser: #50022\nsudoUser: !#50023\n' "$B" | ldapadd $ADM >/dev/null
+no50 "建編號還留在 sudo 規則的人"     newp "$MGR" left.number "$E" 50022
+no50 "建編號被 sudo 規則排除的人"     newp "$MGR" left.number "$E" 50023
+yes "隔壁的編號可以"                  newp "$MGR" left.number "$E" 50024
+ldapdelete $ADM "uid=left.number,$E" "cn=by-number,ou=SUDOers,$B"
 no50 "建主機上本來就有的名字"         newp "$MGR" ubuntu "$E" 50014
 no50 "用大寫建保留的名字"             newp "$MGR" UbunTu "$E" 50014
 no50 "用兩個欄位的 DN 建保留的名字"   env -u X bash -c "$(declare -f newp); RDN=uid=ubuntu+sn=x CN=ubuntu newp '$MGR' ubuntu '$E' 50014"
@@ -117,6 +127,20 @@ no  "helpdesk 重設受保護的人的密碼"  ldappasswd $HD -s Hack-Password-1
 no  "helpdesk 重設組織管理員的密碼"  ldappasswd $HD -s Hack-Password-1 "uid=mgr.lost,$E"
 yes "受保護的人改自己的密碼"         ldappasswd $(as vip.lost) -a $PW -s $PW "uid=vip.lost,$E"
 yes "組織管理員重設另一個組織管理員的密碼" ldappasswd $MGR -s $PW "uid=mgr.lost,$E"
+yes "受保護的人加自己的 SSH key"     mod "$(as vip.lost)" "uid=vip.lost,$E" 'add: sshPublicKey' 'sshPublicKey: ssh-ed25519 AAAA5 laptop'
+lock vip.lost; lock mgr.lost
+for x in "helpdesk|$HD|vip.lost" "helpdesk|$HD|mgr.lost" "組織管理員|$MGR|vip.lost"; do IFS='|' read -r t w u <<<"$x"
+  no50 "$t 要求 $u 換密碼" mod "$w" "uid=$u,$E" 'replace: pwdReset' 'pwdReset: TRUE'
+  no50 "$t 解鎖 $u"        mod "$w" "uid=$u,$E" 'delete: pwdAccountLockedTime'; done
+yes "組織管理員解鎖另一個組織管理員" mod "$MGR" "uid=mgr.lost,$E" 'delete: pwdAccountLockedTime'
+no50 "組織管理員改受保護的人的姓名"  mod "$MGR" "uid=vip.lost,$E" 'replace: displayName' 'displayName: zz'
+no50 "組織管理員停用受保護的人"      mod "$MGR" "uid=vip.lost,$E" 'replace: pwdEndTime' 'pwdEndTime: 20200101000000Z'
+no50 "組織管理員刪受保護的人的 SSH key" mod "$MGR" "uid=vip.lost,$E" 'delete: sshPublicKey'
+join "$ADM" ldap-managers-hq "uid=vip.lost,$E" >/dev/null   # 現在只記到他是組織管理員，沒有記到他受保護
+eq  "memberOf 只有組織管理員"        "$(get vip.lost memberOf)" "cn=ldap-managers-hq,$G"
+no  "組織管理員重設他的密碼"         ldappasswd $MGR -s Hack-Password-1 "uid=vip.lost,$E"
+no50 "組織管理員解鎖他"              mod "$MGR" "uid=vip.lost,$E" 'delete: pwdAccountLockedTime'
+leave "$ADM" ldap-managers-hq "uid=vip.lost,$E" >/dev/null
 for x in "vip.lost ldap-protected" "mgr.lost ldap-managers-hq"; do read -r u g <<<"$x"; leave "$ADM" $g "uid=$u,$E" >/dev/null; ldapdelete $ADM "uid=$u,$E"; done
 echo "組織管理員不能動只有系統管理員能動的人的服務"
 no50 "把系統管理員移出服務"                leave "$MGR" app-gitlab "uid=admin.wang,$E"
@@ -193,6 +217,10 @@ eq "沒有登入的，看不出有沒有這個帳號" "$(for u in desk.lee no.su
 eq "mantis 用群組 filter 找得到人" "$(cnt "$(svc mantis)" "(&(uid=ming.wang)(memberOf=cn=app-mantis,$G))" uid)" 1
 eq "mantis 讀不到 NT hash"         "$(cnt "$(svc mantis)" '(uid=ming.wang)' sambaNTPassword)" 0
 eq "NAS 讀得到 NT hash"            "$(cnt "$(svc nas)" '(uid=ming.wang)' sambaNTPassword)" 1
+mod "$ADM" "uid=ming.wang,$E" 'replace: sambaLMPassword' 'sambaLMPassword: AAAABBBBCCCCDDDDAAAABBBBCCCCDDDD' - 'replace: sambaPasswordHistory' "sambaPasswordHistory: $(printf '0%.0s' $(seq 64))" >/dev/null
+eq "LM hash 和歷史密碼真的有"      "$(for a in sambaLMPassword sambaPasswordHistory; do cnt "$ADM" '(uid=ming.wang)' $a; done | tr -d '\n')" 11
+eq "NAS 讀不到 LM hash 和歷史密碼" "$(for a in sambaLMPassword sambaPasswordHistory pwdHistory; do cnt "$(svc nas)" '(uid=ming.wang)' $a; done | tr -d '\n')" 000
+mod "$ADM" "uid=ming.wang,$E" 'replace: sambaLMPassword' - 'replace: sambaPasswordHistory' >/dev/null
 eq "匿名什麼都讀不到"              "$(ldapsearch -x -H "$URL" -LLL -b "$B" '(uid=*)' uid 2>/dev/null | grep -c '^uid:')" 0
 echo "流程: 新人第一次設密碼"
 yes "組織管理員建人"             newp "$MGR" zh.xu "$E" 50010; join "$MGR" app-mantis "uid=zh.xu,$E" >/dev/null 2>&1
@@ -215,11 +243,17 @@ ldappasswd $HD -s Reset-By-Helpdesk "uid=zh.xu,$E" >/dev/null 2>&1
 no  "停用中被重設密碼，還是登不進去" ldapwhoami $(as zh.xu Reset-By-Helpdesk)
 yes "恢復"                 mod "$MGR" "$ZH" 'delete: pwdEndTime' - 'replace: sambaAcctFlags' 'sambaAcctFlags: [U          ]' - 'delete: description' "description: $MARK"
 yes "恢復後登得進去"       ldapwhoami $(as zh.xu Reset-By-Helpdesk)
+echo "停用的人，DN 是 cn= 開頭"   # 密碼用舊的連線改。ldappasswd 會先登入，再從標準輸入讀新的密碼
+RDN=cn=off.cn CN=off.cn newp "$ADM" off.cn "$E" 50097 10000 off.cn@example.org 'uid: off.cn' >/dev/null; OC="cn=off.cn,$E"; ldappasswd $ADM -s $PW "$OC"; mod "$ADM" "$OC" 'replace: pwdReset' >/dev/null
+( sleep 3; printf 'dn: %s\nchangetype: modify\nreplace: userPassword\nuserPassword: Off-Cn-Password-1\n' "$OC" ) | ldapmodify -x -H "$URL" -D "$OC" -w $PW >"$O.late" 2>&1 & LATE=$!
+sleep 1; mod "$ADM" "$OC" 'add: description' "description: $MARK" >/dev/null
+wait $LATE; cp "$O.late" "$O"; if grep -q '(50)' "$O"; then ok "擋住: 停用前就開著的連線，不能改自己的密碼"; else fail "擋住: 停用前就開著的連線，不能改自己的密碼"; fi
+ldapdelete $ADM "$OC"
 echo "流程: 本人鎖定自己的帳號"
 KEYS() { cnt "$1" '(uid=lock.me)' sshPublicKey; }
 LM="uid=lock.me,$E"; LP=Lock-Me-Password-1; newp "$ADM" lock.me "$E" 50096 >/dev/null; ldappasswd $ADM -s $LP "$LM"
 mod "$ADM" "$LM" 'replace: pwdReset' - 'replace: sshPublicKey' 'sshPublicKey: ssh-ed25519 AAAA8 mine' >/dev/null; LW=$(as lock.me $LP)
-NOW=$(date -u +%Y%m%dT%H%M%SZ); SELF="ldapdesk:disabled at=$NOW by=lock.me groups=- also=- keys=0 self=yes"
+NOW=$(date -u +%Y%m%dT%H%M%SZ); SELF="ldapdesk:disabled at=$NOW by=lock.me groups=- also=- keys=0 self=yes"; END=20000101000000Z   # 本人只能寫這一個到期時間
 no50 "寫別人鎖的"                 mod "$LW" "$LM" 'add: description' "description: ${SELF/by=lock.me/by=mgr.mei}"
 no50 "在標記裡寫群組，恢復時就會加入" mod "$LW" "$LM" 'add: description' "description: ${SELF/groups=-/groups=gitlab}"
 no50 "在標記裡寫管理權限"         mod "$LW" "$LM" 'add: description' "description: ${SELF/also=-/also=ldap-admins}"
@@ -228,7 +262,11 @@ no50 "寫別種標記"                 mod "$LW" "$LM" 'add: description' "descr
 no50 "寫一般的說明"               mod "$LW" "$LM" 'add: description' 'description: x'
 no50 "整個換掉說明"               mod "$LW" "$LM" 'replace: description' "description: $SELF"
 no50 "把 Samba 改成別的"          mod "$LW" "$LM" 'delete: sambaAcctFlags' 'sambaAcctFlags: [U          ]' - 'add: sambaAcctFlags' 'sambaAcctFlags: [NU         ]'
-no50 "鎖別人"                     mod "$LW" "uid=jh.lin,$E" 'add: pwdEndTime' "pwdEndTime: $(past)"
+no50 "先寫一個以後的到期日，之後就鎖不了" mod "$LW" "$LM" 'add: pwdEndTime' 'pwdEndTime: 20990101000000Z'
+no50 "寫別的到期日"               mod "$LW" "$LM" 'add: pwdEndTime' "pwdEndTime: $(past)"
+for x in '[UL         ]' '[NU         ]' '[DU         ]'; do mod "$ADM" "$LM" 'replace: sambaAcctFlags' "sambaAcctFlags: $x" >/dev/null; no50 "拿掉 Samba 的 $x" mod "$LW" "$LM" 'delete: sambaAcctFlags' "sambaAcctFlags: $x"; done
+mod "$ADM" "$LM" 'replace: sambaAcctFlags' 'sambaAcctFlags: [U          ]' >/dev/null
+no50 "鎖別人"                     mod "$LW" "uid=jh.lin,$E" 'add: pwdEndTime' "pwdEndTime: $END"
 no50 "替別人寫標記"               mod "$LW" "uid=jh.lin,$E" 'add: description' "description: ${SELF/by=lock.me/by=jh.lin}"
 eq  "鎖定之前 sssd 讀得到 SSH key" "$(KEYS "$SR")" 1
 # 鎖定之前先開好幾條他自己的連線，當作小偷的，鎖定之後才送出修改
@@ -240,12 +278,13 @@ later 4 'delete: sambaAcctFlags' 'sambaAcctFlags: [DU         ]'
 later 5 'delete: pwdEndTime'
 later 6 'delete: sshPublicKey'
 sleep 1
-yes "本人鎖定自己的帳號"          mod "$LW" "$LM" 'add: description' "description: $SELF" - 'delete: sambaAcctFlags' 'sambaAcctFlags: [U          ]' - 'add: sambaAcctFlags' 'sambaAcctFlags: [DU         ]' - 'add: pwdEndTime' "pwdEndTime: $(past)"
+yes "本人鎖定自己的帳號"          mod "$LW" "$LM" 'add: description' "description: $SELF" - 'delete: sambaAcctFlags' 'sambaAcctFlags: [U          ]' - 'add: sambaAcctFlags' 'sambaAcctFlags: [DU         ]' - 'add: pwdEndTime' "pwdEndTime: $END"
 no  "鎖定後登不進去"              ldapwhoami $LW
 wait
 i=0; for t in "改密碼" "加 SSH key" "拿掉標記" "打開 Samba" "拿掉到期" "刪 SSH key"; do i=$((i+1)); cp "$O.$i" "$O"; if grep -q '(50)' "$O"; then ok "擋住: 鎖定前就開著的連線，不能$t"; else fail "擋住: 鎖定前就開著的連線，不能$t"; fi; done
 eq  "SSH key 還留著，組織管理員看得到" "$(KEYS "$MGR")" 1
 eq  "sssd 讀不到了"               "$(KEYS "$SR")" 0
+[ -z "$TWO" ] || eq "別的組織的組織管理員讀不到" "$(join "$SYS" ldap-managers-branch "uid=branch.mgr,$T" >/dev/null; KEYS "$(as branch.mgr "$PW" "$T")"; leave "$SYS" ldap-managers-branch "uid=branch.mgr,$T" >/dev/null)" 0
 eq  "一般使用者和服務也讀不到"    "$(KEYS "$(as jh.lin)")$(KEYS "$(svc mantis)")" 00
 no50 "helpdesk 解開"              mod "$HD" "$LM" 'delete: pwdEndTime'
 no50 "helpdesk 拿掉標記"          mod "$HD" "$LM" 'delete: description' "description: $SELF"
@@ -254,7 +293,7 @@ no  "helpdesk 重設密碼，還是登不進去" ldapwhoami $(as lock.me Reset-B
 yes "組織管理員恢復"              mod "$MGR" "$LM" 'delete: pwdEndTime' - 'replace: sambaAcctFlags' 'sambaAcctFlags: [U          ]' - 'delete: description' "description: $SELF"
 yes "恢復後登得進去"              ldapwhoami $(as lock.me Reset-By-Helpdesk)
 eq  "sssd 又讀得到 SSH key"       "$(KEYS "$SR")" 1
-no50 "unix-reader 鎖定自己"       mod "$SR" "uid=unix-reader,$E" 'add: pwdEndTime' "pwdEndTime: $(past)"
+no50 "unix-reader 鎖定自己"       mod "$SR" "uid=unix-reader,$E" 'add: pwdEndTime' "pwdEndTime: $END"
 ldapdelete $ADM "$LM"
 if [ -n "$TWO" ]; then
 echo "兩個組織: 各管各的"
@@ -308,6 +347,8 @@ eq  "本人看得到自己的"                  "$(sees "$MW" "uid=ming.wang,$E"
 eq  "一般使用者看不到什麼時候改過"      "$(ldapsearch $MW -LLL -b "$RS" -s base modifyTimestamp entryCSN | grep -c '^modify\|^entryCSN')" 0
 eq  "sssd 看得到什麼時候改過"           "$(ldapsearch $(as unix-reader) -LLL -b "$RS" -s base modifyTimestamp modifiersName | grep -c '^modify')" 1
 no50 "本人不能拿掉要換密碼的記號"       mod "$MW" "uid=ming.wang,$E" 'replace: pwdReset' 'pwdReset: FALSE'
+eq  "服務帳號的只有系統管理員看得到"    "$(ldappasswd $ADM -s Lab-Service-1 "cn=mantis,$S"; for w in "$SYS" "$MGR" "$HD" "$MW"; do ldapsearch $w -LLL -b "cn=mantis,$S" -s base pwdChangedTime modifiersName | grep -c '^pwdChangedTime\|^modifiersName'; done | tr -d '\n')" 2000
+eq  "群組是誰改的也一樣"                "$(for w in "$SYS" "$MGR" "$HD" "$MW"; do cnt "$w" '(cn=app-gitlab)' modifiersName; done | tr -d '\n')" 1000
 [ -z "$TWO" ] || eq "別的組織的組織管理員看不到" "$(sees "$(as branch.mgr $PW "$T")" "$RS")" "1 0"
 ldapdelete $ADM "$RS"
 echo "服務帳號的範圍"
@@ -383,6 +424,12 @@ eq "主機群組自己的密碼讀不到"                 "$(ldapsearch $SVC -LL
 eq "主機群組放在別的地方也看得到範圍裡的人"   "$(ldapsearch $SVC -LLL -b "$B" '(cn=t-elsewhere)' memberUid | sed -n 's/^memberUid: //p')" "ming.wang"
 eq "sudo 規則說「他不行」的也要看得到"         "$(ldapsearch $SVC -LLL -b "$B" '(cn=t-not)' sudoUser | sed -n 's/^sudoUser: //p' | sort | tr '\n' ' ')" "$(printf '%s\n' ALL '!ming.wang' '!%linux-team' '!#50001' | sort | tr '\n' ' ')"
 ldapdelete $ADM "cn=t-elsewhere,$G" "cn=t-not,ou=SUDOers,$B"
+mod "$ADM" "cn=linux-team,ou=unix,$B" 'add: memberUid' 'memberUid: unix-reader' >/dev/null; join "$ADM" app-gitlab "uid=unix-reader,$E" >/dev/null; join "$ADM" app-gitlab "cn=mantis,$S" >/dev/null
+scope gitlab scope who=all see=hosts see=groups
+eq "看得到全部的人，名單裡也沒有不是人的帳號" "$(ldapsearch $SVC -LLL -o ldif-wrap=no -b "$B" '(|(cn=app-gitlab)(cn=linux-team))' uniqueMember memberUid | grep -c 'unix-reader\|cn=mantis')" 0
+eq "名單裡的人都還在"                   "$(ldapsearch $SVC -LLL -o ldif-wrap=no -b "$B" '(|(cn=app-gitlab)(cn=linux-team))' uniqueMember memberUid | grep -c 'ming\.wang\|desk\.lee')" 3
+eq "看得到什麼時候改過，sssd 要用"       "$(ldapsearch $SVC -LLL -b "uid=ming.wang,$E" -s base modifyTimestamp entryCSN modifiersName | grep -c '^modify\|^entryCSN')" 2
+mod "$ADM" "cn=linux-team,ou=unix,$B" 'delete: memberUid' 'memberUid: unix-reader' >/dev/null; leave "$ADM" app-gitlab "uid=unix-reader,$E" >/dev/null; leave "$ADM" app-gitlab "cn=mantis,$S" >/dev/null
 echo "服務帳號的範圍: NT hash"
 eq "沒有範圍的 NAS 讀得到每個人的"    "$(scope nas; cnt "$(svc nas)" '(uid=ming.wang)' sambaNTPassword)" 1
 eq "有範圍、沒有勾 NT hash 的讀不到"  "$(scope nas scope who=all see=samba; cnt "$(svc nas)" '(uid=ming.wang)' sambaNTPassword)" 0
@@ -408,7 +455,12 @@ for x in "系統管理員|uid=admin.two,$E" "受保護的人|uid=yiting.chen,$E"
   d=${x#*|}; no "全部勾了也不能設密碼: ${x%%|*}" pw "$d"; no50 "全部勾了也不能加 SSH key: ${x%%|*}" key "$d"; no50 "全部勾了也不能改姓名: ${x%%|*}" name "$d"; done
 leave "$ADM" ldap-protected "uid=vip.gone,$E" >/dev/null; ldapdelete $ADM "uid=vip.gone,$E"
 mod "$ADM" "$ONE" 'replace: pwdEndTime' "pwdEndTime: $(past)" - 'replace: sambaAcctFlags' 'sambaAcctFlags: [DU         ]' >/dev/null
-no50 "停用的人不能設密碼" pw "$ONE"; no50 "停用的人不能加 SSH key" mod "$SVC" "$ONE" 'add: sshPublicKey' 'sshPublicKey: ssh-ed25519 AAAA9 svc'
+for x in '[DU         ]' '[DUL        ]' '[DUX        ]' '[DULX       ]'; do mod "$ADM" "$ONE" 'replace: sambaAcctFlags' "sambaAcctFlags: $x" >/dev/null
+  no50 "停用的人不能設密碼 $x" pw "$ONE"; no50 "停用的人不能加 SSH key $x" mod "$SVC" "$ONE" 'add: sshPublicKey' 'sshPublicKey: ssh-ed25519 AAAA9 svc'; done
+join "$ADM" ldap-admins "$SID" >/dev/null
+no50 "在系統管理員群組裡也一樣：不能改姓名" name "$ONE"; no50 "也不能換掉別人的私鑰" mod "$SVC" "$ONE" 'replace: userPKCS12' 'userPKCS12:: AAAA'
+for a in 'sambaNTPassword: C8229694BE9B20BBFD41491016940C6C' 'sambaLMPassword: C8229694BE9B20BBFD41491016940C6C'; do no50 "也不能寫 ${a%%:*}" mod "$SVC" "$ONE" "replace: ${a%%:*}" "$a"; done
+leave "$ADM" ldap-admins "$SID" >/dev/null
 no50 "不能把自己加進管理用的群組" join "$SVC" ldap-admins "$SID"; no50 "不能改服務的群組" join "$SVC" app-gitlab "$ONE"
 echo "服務帳號的範圍: 只有系統管理員能改範圍"
 put() { mod "$1" "$SID" 'replace: description' 'description: ldapdesk:scope' 'description: ldapdesk:who=all'; }
@@ -429,6 +481,20 @@ yes "恢復" mod "$SYS" "$SID" 'delete: pwdEndTime' - 'replace: description' 'de
 yes "恢復之後登得進去" ldapwhoami $SVC
 scope gitlab
 eq "拿掉範圍之後讀到的和一開始一樣多" "$(leave "$ADM" x x >/dev/null 2>&1; ldapdelete $ADM "$ONE"; ldapsearch $SVC -LLL -o ldif-wrap=no -b "$B" '*' + 2>/dev/null | grep -vc 'pwdFailureTime')" "$free"
+echo "服務帳號刪掉之後，還開著的連線"
+for x in "沒有範圍|t-free|" "有範圍|t-some|who=$T" ; do IFS='|' read -r t a w <<<"$x"; printf 'dn: cn=%s,%s\nobjectClass: organizationalRole\nobjectClass: simpleSecurityObject\ncn: %s\nuserPassword: Lab-Service-1\n' $a "$S" $a | ldapadd $ADM >/dev/null
+  [ -z "$w" ] || scope $a scope "$w"; join "$ADM" ldap-helpdesk-hq "cn=$a,$S" >/dev/null
+  ( ldapsearch $(svc $a) -LLL -b "$B" -f <(echo "cn=app-gitlab"; sleep 3; echo uid=ming.wang; echo cn=app-gitlab; echo cn=mantis) '(%s)' cn uid sshPublicKey ) >"$O.late" 2>&1 & LATE=$!
+  sleep 1; ldapdelete $ADM "cn=$a,$S"; wait $LATE; eq "$t的什麼都看不到" "$(grep -c '^dn:' "$O.late")" "$([ -n "$w" ] && echo 0 || echo 1)"; leave "$ADM" ldap-helpdesk-hq "cn=$a,$S" >/dev/null 2>&1; done
+NAS=$(ldapsearch $ADM -LLL -o ldif-wrap=no -b "cn=nas,$S" -s base); ( ldapsearch $(svc nas) -LLL -b "$B" -f <(echo ming.wang; sleep 3; echo ming.wang) '(uid=%s)' sambaNTPassword ) >"$O.late" 2>&1 & LATE=$!
+sleep 1; ldapdelete $ADM "cn=nas,$S"; wait $LATE; eq "NAS 的讀不到 NT hash" "$(grep -c '^sambaNTPassword' "$O.late")" 1
+ldapadd $ADM <<<"$NAS" >/dev/null; yes "加回去就讀得到" test "$(cnt "$(svc nas)" '(uid=ming.wang)' sambaNTPassword)" = 1
+echo "不是人的帳號，DN 是 cn= 開頭"
+UR=$(ldapsearch $ADM -LLL -o ldif-wrap=no -b "uid=unix-reader,$E" -s base); ldapdelete $ADM "uid=unix-reader,$E"
+printf 'dn: cn=reader,%s\nobjectClass: inetOrgPerson\ncn: reader\nsn: x\nuid: unix-reader\n' "$E" | ldapadd $ADM >/dev/null; CR="cn=reader,$E"; ldappasswd $ADM -s $PW "$CR"
+no50 "組織管理員不能重設它的密碼" ldappasswd $MGR -s Hack-Password-1 "$CR"; no50 "helpdesk 不能重設它的密碼" ldappasswd $HD -s Hack-Password-1 "$CR"
+no50 "組織管理員不能停用它" mod "$MGR" "$CR" 'replace: pwdEndTime' 'pwdEndTime: 20200101000000Z'; no50 "它不能改自己的密碼" ldappasswd -x -H "$URL" -D "$CR" -w $PW -s Hack-Password-1
+yes "系統管理員可以" ldappasswd $SYS -s $PW "$CR"; ldapdelete $ADM "$CR"; ldapadd $ADM <<<"$UR" >/dev/null
 echo "已知的坑"
 mod "$ADM" "uid=new.two,$E" 'replace: userPassword' 'userPassword: {SHA}rIuK9kZZLD/4Wkvb/MEGp9LyhSE=' >/dev/null
 no  "密碼存成沒有加鹽的，還是猜得出來" test "$(rc del "$SVC" "uid=new.two,$E" '{SHA}rIuK9kZZLD/4Wkvb/MEGp9LyhSE=')" = "$(rc del "$SVC" "uid=new.two,$E" '{SHA}x')"

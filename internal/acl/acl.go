@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"ldapdesk/internal/config"
+	"ldapdesk/internal/directory"
 	"ldapdesk/internal/dn"
 	"ldapdesk/internal/lang"
 	"ldapdesk/internal/words"
@@ -28,12 +29,19 @@ type Rule struct {
 // DisabledMark 是停用的人 description 裡標記的開頭，規則和程式要用同一個。
 const DisabledMark = "ldapdesk:disabled"
 
+// renamingMark 是改帳號名稱改到一半的標記。接著做的人會照它換掉群組裡的名字，所以只有系統管理員能寫。
+const renamingMark = "ldapdesk:renaming"
+
 // state 是看得出誰剛換過密碼、誰手上有還沒用的密碼連結、誰被鎖住的欄位。
 // 管理員剛改過誰也算：剛產生連結的人，modifiersName 就是那個管理員。
 const state = "pwdReset,pwdChangedTime,pwdAccountLockedTime,pwdFailureTime,sambaPwdLastSet,modifiersName"
 
 // changed 是什麼時候改過。sssd 要看這個才知道哪些人有變，所以服務帳號還讀得到。
 const changed = "modifyTimestamp,entryCSN"
+
+// disabled 是停用的人。Samba 的是 D 再加上它自己可能會多寫的 L (鎖住) 和 X (密碼不會到期)，值只能一個一個列。
+// 只有 pwdEndTime 過期、別的都沒寫的人看不出來，規則沒有辦法和現在的時間比。
+const disabled = "(|(sambaAcctFlags=[DU         ])(sambaAcctFlags=[DUL        ])(sambaAcctFlags=[DUX        ])(sambaAcctFlags=[DULX       ])(description=" + DisabledMark + "*))"
 
 const (
 	add  = "=arscxd" // 只能加，不能改或刪。單值欄位等於只有建立的時候能寫
@@ -42,9 +50,10 @@ const (
 )
 
 type builder struct {
-	c     *config.Config
-	rules []Rule
-	note  string
+	c      *config.Config
+	people string // 每個組織的人，DN 後面那一段的 regex
+	rules  []Rule
+	note   string
 }
 
 func (b *builder) say(parts ...string) { b.note = words.Say(parts...) }
@@ -85,28 +94,33 @@ func Rules(c *config.Config) ([]Rule, error) {
 		base     = q(c.LDAP.Base)
 		ous      []string // 每個組織的 OU 名稱
 		managers []string // 每個組織的組織管理員
-		people   string   // 所有組織的人
 	)
 	for _, o := range c.Orgs {
 		_, v := dn.First(o.OU)
 		ous = append(ous, strings.ToLower(v))
 		managers = append(managers, group(o.Managers)+" write")
 	}
-	people = "ou=" + either(ous) + "," + base
+	b.people = "ou=" + either(ous) + "," + base
+	people := b.people
 
 	services := b.limits()
+	services.gone()
 	services.hashes()
-	b.say("NT hash 和歷史密碼：誰都讀不到，只有設定檔裡寫了 nt_hash 的服務例外")
+	b.say("NT hash：誰都讀不到，只有設定檔裡寫了 nt_hash 的服務例外。歷史密碼和裡面有私鑰的憑證沒有例外")
 	readers := []string{admin + " " + put}
 	for _, r := range c.NTHashReaders() {
 		readers = append(readers, fmt.Sprintf(`dn.exact="%s" read`, r))
 	}
-	b.rule("attrs="+hashes, append(readers, "* none")...)
-	b.rule("attrs=userPKCS12", admin+" "+put, "* none") // 裡面有私鑰
+	b.rule("attrs=sambaNTPassword", append(readers, "* none")...)
+	b.rule("attrs="+secrets, admin+" "+put, "* none")
 	b.recent(services)
 
 	if len(c.NotPeople) > 0 {
-		who := fmt.Sprintf(`dn.regex="^uid=%s,%s$"`, either(c.NotPeople), people)
+		names := make([]string, len(c.NotPeople)) // 看 uid 這一欄，不看 DN：DN 是 cn= 開頭的也算
+		for i, n := range c.NotPeople {
+			names[i] = "(uid=" + n + ")"
+		}
+		who := fmt.Sprintf(`dn.regex="^.+,%s$" filter="%s"`, people, anyOf(names))
 		b.say("不是人的帳號 (設定檔 not_people)：只有", l.Admin, "能動，連它自己都不能改")
 		services.rule(who, services.limited("none"))
 		b.rule(who+" attrs=userPassword", "anonymous auth", admin+" "+put, "* none")
@@ -117,7 +131,7 @@ func Rules(c *config.Config) ([]Rule, error) {
 	services.rules()
 
 	b.say("停用的人就算還開著舊的連線，也不能改自己的密碼和 SSH key，也不能把自己打開")
-	b.rule(fmt.Sprintf(`dn.regex="^uid=[^,+]+,%s$" filter="(|(sambaAcctFlags=[DU         ])(description=%s*))" attrs=userPassword,sshPublicKey,objectClass,description,sambaAcctFlags,pwdEndTime`, people, DisabledMark),
+	b.rule(fmt.Sprintf(`dn.regex="^.+,%s$" filter="%s" attrs=userPassword,sshPublicKey,objectClass,description,sambaAcctFlags,pwdEndTime`, people, disabled),
 		"self none", "* break")
 	b.lockSelf(people)
 
@@ -206,27 +220,32 @@ func (b *builder) recent(services *limits) {
 		own := []string{admin, group(o.Managers) + " break", group(o.Helpdesk) + " break"}
 		b.rule(people+state, slices.Concat(services.limited("break"), own, end)...)
 		b.rule(people+changed, slices.Concat(services.all("break"), own, end)...)
-		roles = append(roles, own[1:]...)
+		// 上面往下走的人也會走到最後那一條，所以那裡也要放行，但是只有他自己的組織底下的人
+		for _, g := range []string{o.Managers, o.Helpdesk} {
+			roles = append(roles, fmt.Sprintf(`%s set="this/-1 & [%s]" break`, group(g), dn.Key(o.OU)))
+		}
 	}
-	// 上面往下走的人也會走到這裡，所以每個組織的都要放行。別的組織的人在上面就擋掉了
 	b.rule("attrs="+state, slices.Concat(services.limited("break"), roles, end)...)
 
-	b.say("停用的人的 SSH key：還留著，但是主機和服務讀不到，恢復之後才能再用")
-	b.rule(fmt.Sprintf(`filter="(description=%s*)" attrs=sshPublicKey`, DisabledMark), append(roles, "* none")...)
+	b.say("停用的人的 SSH key：還留著，但是只有管他的人讀得到，主機和服務都讀不到，恢復之後才能再用")
+	kept := fmt.Sprintf(`filter="(description=%s*)" attrs=sshPublicKey`, DisabledMark)
+	b.rule(kept, slices.Concat(services.limited("none"), roles, []string{"* none"})...)
 }
 
 // lockSelf 讓本人在自助網站鎖定自己的帳號。只能加，不能拿掉，所以偷了密碼的人也解不開。
 //
 // 標記要一個字一個字比：恢復的時候會照標記把人加回群組，讓他自己寫 groups= 的話，他寫什麼就會拿到什麼。
 // 已經鎖住的人在前一條就擋掉了，所以這幾條要放在它的後面。
+// 到期的時間只能是固定的那一個：規則沒有辦法和現在比，讓他自己填的話，偷了密碼的人先填一個 2099 年的，本人就鎖不了了。
+// Samba 已經是 L 或 N 的不能動，不然他可以拿掉 Samba 自己的鎖。
 func (b *builder) lockSelf(people string) {
 	one := fmt.Sprintf(`dn.regex="^uid=([^],+]+),%s$"`, people)
 	b.say("本人可以鎖定自己的帳號，但是不能解開：只能加停用的標記、停用 Samba、讓密碼到期")
 	b.rule(one+` attrs=description val.regex="^`+DisabledMark+` at=[0-9]{8}T[0-9]{6}Z by=([^] ]+) groups=- also=-( keys=[0-9]+)? self=yes$"`,
 		`self set.expand="[${d1}] & [${v1}]" `+add, "* break")
 	b.rule(one+` attrs=sambaAcctFlags val="[DU         ]"`, "self "+add, "* break")
-	b.rule(one+` attrs=sambaAcctFlags val.regex="^[[][^]D]*[]]$"`, "self "+drop, "* break")
-	b.rule(one+` attrs=pwdEndTime val.regex="^[0-9]{14}Z$"`, "self "+add, "* break")
+	b.rule(one+` attrs=sambaAcctFlags val.regex="^[[][^]DLN]*[]]$"`, "self "+drop, "* break")
+	b.rule(one+` attrs=pwdEndTime val.regex="^`+directory.SelfLockEnd+`$"`, "self "+add, "* break")
 }
 
 func (b *builder) org(o config.Org, ou string) {
@@ -248,6 +267,20 @@ func (b *builder) org(o config.Org, ou string) {
 		memberOf = append(memberOf, "(memberOf="+g+")")
 		members = append(members, "["+g+"]/uniqueMember")
 	}
+	off := func(who string, groups []string, access string) string {
+		return who + ` set="this & (` + strings.Join(groups, " | ") + `)" ` + access
+	}
+
+	// 下面看的是他的 memberOf，那是 server 另外記的，有時候會漏。所以先直接看一次群組的名單，名單上有的就擋住
+	b.say(o.Name, "：", l.Admin+"、受保護的人、管別的組織的人，", l.Manager, "和", l.Helpdesk, "都不能動。", l.Helpdesk, "也不能動", l.Manager)
+	guard := func(what, access string, first ...string) {
+		b.rule(in+what, slices.Concat([]string{admin + " break"}, first,
+			[]string{off(manager, members, access), off(helpdesk, append(slices.Clone(members), "["+o.Managers+"]/uniqueMember"), access), "* break"})...)
+	}
+	guard(" attrs=userPassword", "none", "self break")
+	guard(" attrs=sshPublicKey", "read", "self break")
+	guard(" attrs=objectClass val=ldapPublicKey", "read", "self break")
+	guard("", "read")
 
 	b.say(o.Name, "：", l.Admin+"、受保護的人、管別的組織的人，只有本人和", l.Admin, "能動")
 	only := in + ` filter="` + anyOf(memberOf) + `"`
@@ -261,11 +294,8 @@ func (b *builder) org(o config.Org, ou string) {
 	b.rule(mine+" attrs=userPassword", "self =wx", "anonymous auth", admin+" "+put, manager+" "+put, "* none")
 	b.rule(mine+" attrs=pwdReset,pwdAccountLockedTime", admin+" write", manager+" write", "users read")
 
-	// 上面看的是他的 memberOf，那是 server 另外記的，有時候會漏。密碼最要緊，所以再直接看一次群組的名單
 	b.say(o.Name, "的其他人：密碼和鎖定")
-	off := func(groups []string) string { return ` set="this & (` + strings.Join(groups, " | ") + `)" none` }
-	b.rule(in+" attrs=userPassword", "self =wx", "anonymous auth", admin+" "+put,
-		manager+off(members), manager+" "+put, helpdesk+off(append(members, "["+o.Managers+"]/uniqueMember")), helpdesk+" "+put, "* none")
+	b.rule(in+" attrs=userPassword", "self =wx", "anonymous auth", admin+" "+put, manager+" "+put, helpdesk+" "+put, "* none")
 	b.rule(in+" attrs=pwdReset,pwdAccountLockedTime", admin+" write", manager+" write", helpdesk+" write", "users read")
 
 	b.say(o.Name, "的 SSH key：本人自己管，", l.Manager, "只能刪")
@@ -289,10 +319,14 @@ func (b *builder) org(o config.Org, ou string) {
 	same("homeDirectory", strings.Replace(c.Account.Home, "{uid}", "${d1}", 1))
 	b.rule(fmt.Sprintf(`%s attrs=loginShell val="%s"`, in, c.Account.Shell), admin+" write", manager+" "+add, "users read")
 	b.rule(fmt.Sprintf(`%s attrs=gidNumber val=%d`, in, c.Account.GIDNumber), admin+" write", manager+" "+add, "users read")
-	b.rule(fmt.Sprintf(`%s attrs=uidNumber val.regex="^%s$"`, in, config.NumberRange(c.Account.UIDNumber.Min, c.Account.UIDNumber.Max)), admin+" write", manager+" "+add, "users read")
+	// sudo 規則可以用 #編號 指定人，拿到那個編號就有那條規則的權限
+	b.rule(fmt.Sprintf(`%s attrs=uidNumber val.regex="^(%s)$"`, in, config.NumberRange(c.Account.UIDNumber.Min, c.Account.UIDNumber.Max)), admin+" write",
+		fmt.Sprintf(`%s set.expand="[ldap:///%s??sub?(|(sudoUser=%%23${v1})(sudoUser=!%%23${v1}))]/entryDN" read`, manager, c.LDAP.Base), manager+" "+add, "users read")
 	b.rule(fmt.Sprintf(`%s attrs=sambaSID val.regex="^%s-%s$"`, in, q(c.Account.SambaSID), c.SIDRange()), admin+" write", manager+" "+add, "users read")
 	b.rule(fmt.Sprintf(`%s attrs=objectClass val.regex="^%s$"`, in, either(b.classes())), admin+" write", manager+" "+add, "users read")
 
+	b.say(o.Name, "：變更帳號名稱的標記只有", l.Admin, "能寫")
+	b.rule(in+` attrs=description val.regex="^`+renamingMark+`"`, admin+" write", "users read")
 	b.say(o.Name, "的", l.Manager, "可以改的欄位。沒列在這裡的都不能改")
 	b.rule(in+" attrs=sn,givenName,displayName,title,telephoneNumber,description,sambaAcctFlags,sambaDomainName,pwdEndTime",
 		admin+" write", manager+" write", "users read")
